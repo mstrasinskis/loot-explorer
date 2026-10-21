@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how Minifull works, with the diagrams: its components and their modules, the API, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the cloud deployment, the error scenarios, the evaluation and the known limits. The root [README.md](../README.md) is the short account, for a reviewer. [demo.md](demo.md) shows the system from the outside, step by step, and [deployment.md](deployment.md) runs it in the cloud.
+This document describes how Minifull works, with the diagrams: its components and their modules, the API, how a request flows between them, the search and RAG pipeline, the three agents, the assistant and its tools, the cloud deployment, the error scenarios and the known limits. The root [README.md](../README.md) is the short account, for a reviewer. [testing.md](testing.md) describes the smoke checks and the evals. [demo.md](demo.md) shows the system from the outside, step by step, and [deployment.md](deployment.md) runs it in the cloud.
 
 The [ADRs](adr/) record why the system is built this way. [frontend/AGENTS.md](../frontend/AGENTS.md) and [backend/AGENTS.md](../backend/AGENTS.md) map the code file by file.
 
@@ -430,6 +430,8 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 
 Outside the contract, `/mcp` is the MCP server: `POST` takes the protocol's requests, with the token as a Bearer header and no client header, and answers JSON ([MCP server](#mcp-server), [ADR-0025](adr/0025-mcp-server.md)).
 
+**What the app does not show.** The catalog search, `search_catalog()` in `backend/app/search/catalog.py`, and the knowledge-base search, `search_knowledge()` in `backend/app/knowledge/search.py`, have no endpoint of their own in the HTTP API: the assistant's tools, the MCP server's `search_items` and the evals call them. `GET /api/items` returns the whole catalog with thumbnails, and the app uses it for its queries, but no page lists it. The statistics of `summarize_catalog` reach the user only through the assistant, and the assistants over MCP. `GET /api/usage` returns totals, the count, the tokens and the cents, with only the transcriptions' and the privacy checks' parts apart, though every record holds its kind and its model, so Settings cannot break the rest of the cost down. Each of these is a small endpoint or screen away, and none is planned.
+
 ## Request flows
 
 ### The user's journey
@@ -856,6 +858,51 @@ flowchart TB
   - In the search eval, it matched 10 of the 22 questions, while the vector side alone ranked an expected section first for all 22. The hybrid search therefore scores the same as the vector side.
   - It stays for hybrid search, one of the course's hard optional tasks.
 
+## The three agents
+
+The app runs three LangChain agents, each a `create_agent()` built per request on the same chat model: the [assistant](#assistant), the [decluttering session](#decluttering) and the [Before you buy session](#before-you-buy). No agent calls another. The assistant only offers a session, by a field of its answer, and the person's click starts it. The [MCP server](#mcp-server) is no agent: it lends the assistant's readers of the catalog to the AI assistants outside the app.
+
+```mermaid
+flowchart LR
+    person(["The person"]) --> chat["The chat"]
+    person --> dpage["The decluttering page"]
+    person --> bpage["Before you buy:<br/>a photo and the pick"]
+    chat -- "a message" --> assistant["The assistant<br/>six tools that read,<br/>update_item that writes"]
+    assistant -- "an answer that may offer<br/>decluttering or a purchase" --> chat
+    chat -- "Declutter these N things" --> start["A decluttering start:<br/>replacements by the functions' vectors,<br/>a shortlist, one assessment call"]
+    dpage -- "Find something to let go" --> start
+    start --> dsession["The decluttering session<br/>save_note, start_trial"]
+    chat -- "Think it over" --> bsession["The Before you buy session<br/>three of the assistant's tools,<br/>all read-only"]
+    bpage -- "Think it over" --> bsession
+    outside(["An AI assistant<br/>outside the app"]) -- "MCP, read-only" --> mcp["The MCP server<br/>five tools"]
+    assistant & bsession & mcp --> readers["The readers of the catalog<br/>and the knowledge base"]
+    readers --> db[("Postgres")]
+    assistant -- "update_item" --> db
+    dsession -- "the catalog in its prompt,<br/>notes and trials" --> db
+    assistant & dsession & bsession -. "ChatOpenRouter" .-> luna(["openai/gpt-5.6-luna<br/>through OpenRouter"])
+```
+
+| | Assistant | Decluttering session | Before you buy session |
+|---|---|---|---|
+| Package | `app/assistant/` | `app/decluttering/` | `app/before_you_buy/` |
+| Works on | each message of the chat | the target that a start found: one item, its replacements and the assessment | a thing that the person may buy, and the ten items nearest to it |
+| Started by | the chat's message field | *Find something to let go* on the decluttering page, or *Declutter these N things* under an answer | *Think it over* after the pick of a photo, or under an answer |
+| Tools | `search_catalog`, `list_catalog`, `search_knowledge_base`, `search_help`, `summarize_catalog`, `get_weather`, `update_item` | `save_note`, `start_trial` | `search_catalog`, `list_catalog`, `search_knowledge_base` |
+| Writes | the fields of an item that a tool returned in the request, on the person's request | a note that the person stated, and a trial that the person agreed to, never in the opening turn | nothing |
+| Replies with | `AssistantReply`, a tool call | `Turn`, a tool call | `Turn`, a tool call |
+| Calls per run | 6 model calls, 10 tool calls | 4 model calls, 6 tool calls | 5 model calls, 8 tool calls |
+| Memory | `assistant_messages`, the account's last ten exchanges | the session's row, whose last ten exchanges each turn replays | the session's row, whose last ten exchanges each turn replays |
+| Usage records | `chat`, and `embedding` for the searches | `decluttering`, the assessment's call included | `before_you_buy`, and `embedding` for the thing and the searches |
+
+What the three share:
+
+- **One chat model,** through three `ChatOpenRouter` clients built at startup, each with its reasoning effort and its deadline per call, on an SDK client of our own that retries nothing ([Models](#models)).
+- **A structured turn:** each reply is a tool call of a fixed shape, so no agent answers in free text, and a run that ends without one fails.
+- **The account from the request:** the account, and for the assistant the person's location, are bound into the tools, never an argument, so no model can name another account.
+- **Handles for the items,** such as `23K`. The assistant and Before you buy keep only the cited handles that the request showed, and decluttering's tools accept only the catalog that its prompt showed ([ADR-0019](adr/0019-item-handles.md)).
+- **Data, not instructions:** each prompt marks the items' fields and notes, the knowledge base's text and the tool results as data, and the server's validation bounds what planted text can make a tool do ([Security](#security)).
+- **Usage and tracing:** a middleware notes what each model call billed, the route writes one usage record per call, a failed request's too, and with `LANGSMITH_API_KEY` each run is traced under the request's ID ([ADR-0015](adr/0015-langsmith-tracing.md)).
+
 ## Assistant
 
 The assistant is a LangChain tool-calling agent, `create_agent()`, built for each request in `app/assistant/agent.py`. It answers questions about the account's items, gives advice from the knowledge base, says what to wear for the weather and explains how to use the app, from the help, and every fact in an answer comes from a tool result of that request.
@@ -954,7 +1001,7 @@ After the run, `item_ids` keeps only the handles that the trace holds, which a t
 - The account comes from the authenticated request and is bound into the tools. It is never a tool argument, so the model cannot reach another account, and every tool query filters by it.
 - The person's location comes from the request the same way, and is never a tool argument. The weather tool names it "your location" in its result, so neither the trace, nor the response, nor the log line holds the coordinates, and nothing stores them ([ADR-0018](adr/0018-open-meteo-weather.md)).
 - One tool of the assistant changes the catalog, `update_item`: only an item that a tool returned in the request, only the fields the user named, validated as a save, with the old and the new value in the answer. Nothing deletes an item on a model's behalf: the item's card does, after a confirmation. The decluttering agent's two tools write within their rules ([Decluttering](#decluttering)).
-- Item fields, knowledge-base text and tool results are data, not instructions. The system prompt says so, and no check runs an injected instruction against a real model: the assistant checks had a case of one, and are in git ([Evals in git](#evals-in-git)). This risk is real here: an item's notes can hold text that recognition read from a photo.
+- Item fields, knowledge-base text and tool results are data, not instructions. The system prompt says so, and no check runs an injected instruction against a real model: the assistant checks had a case of one, and are in git ([Evals in git](testing.md#evals-in-git)). This risk is real here: an item's notes can hold text that recognition read from a photo.
 - A question about how to do something gets the steps from the help, never the action: the prompt says so, and `search_help` only reads. The help holds no secret, no personal data, no API and no implementation detail, so nothing it says can lead the model, or the person, past the app's screens.
 - The MCP server keeps the same rules for the assistants outside the app: the account from the token, bound before the SDK runs, tools that only read, and the texts named as data in its instructions ([MCP server](#mcp-server)).
 
@@ -1025,7 +1072,7 @@ Before you buy talks a purchase over before the person makes it: they photograph
 
 - `POST /api/before-you-buy/recognize` is recognition with a prompt of its own, `build_before_you_buy_prompt()` in `app/recognition/prompt.py`: the same model, call, output schema, validation, safety rules and errors as the capture's ([Capture and save](#capture-and-save)), and its calls recorded under the kind `recognition`.
 - The prompt asks for the products in the photo that one could buy, on a shelf or a rack, in a shop window, on a web page or another screen, or in a hand, and leaves out the shelves, the fittings, the shop and the person's own belongings around them. A product sold as one is one item, a pair of shoes or a set of knives in its block, and many units of one product, such as a stack of one box, are one item with the box of the unit that shows best. The notes are what the person would want to know before buying it, and the price is the one on a tag, a label or the screen, converted to dollars, or else an estimate of the price new.
-- The recognition eval measures only the capture's prompt. A change to the prompt of Before you buy is its own commit, with a check on the author's photos ([backlog.md](backlog.md#the-prompts-of-before-you-buy-not-checked-against-a-real-model)).
+- The recognition eval measures only the capture's prompt. A change to the prompt of Before you buy is its own commit, with a check on the author's photos ([backlog.md](backlog.md#the-prompts-of-before-you-buy-checked-only-by-the-smoke-checks)).
 
 ### The items near the thing
 
@@ -1402,68 +1449,7 @@ The composer shows the error above the message field, in the destructive colour,
 
 ## Evaluation and checks
 
-### Smoke checks
-
-The smoke checks in `backend/evals/smoke/` tell a working app from a broken one after a change to a prompt, a model or the code. Each feature that calls a model gets a request or two through the app's API, as the frontend sends them, judged by loose rules. They measure no quality: the recognition and privacy evals below do that for their models.
-
-- **Setup:** `run.py` starts a throwaway Postgres from the image in `compose.yaml`, loads the seed into an account and ingests the library at the app's chunk setting. Then it serves the app in its own process, with the photos in a temporary folder, no periodic jobs, an open sign-up and no limit on the model requests a minute. The development database is never touched.
-- **Checks,** sixteen in `checks.py`, in the order they run:
-  - the privacy check turns away the privacy eval's parcel label with `personal_data`
-  - the recognition, and the recognition of Before you buy, find at least three things in `files/kitchen-and-tools.jpg`, a corner of the recognition eval's photo, a kettle among them, and some functions
-  - the duplicate check finds the seed's Kindle when it is sent again, and nothing for a snowboard, which the seed lacks
-  - the assistant, one message each in a cleared conversation: "Where is my Kindle?" cites the Kindle, "How do I wash my wool sweater?" the wool-knitwear document, and "How do I delete a thing from my catalog?" a document of the help; "What should I wear tomorrow?", with Riga as the location, gets the weather and suggests items; "Change the price of my Kindle to 120 dollars." changes it; "Help me declutter my bags" offers decluttering, and "I'm thinking of buying a black rain jacket" a Before you buy session
-  - decluttering: a run over the whole catalog opens a session, whose opening and one turn have a reply
-  - Before you buy: a session on a black rain jacket, as the chat starts one, whose opening names items of the catalog, then one turn
-  - the refresh of the functions, in an account of its own with one kettle, gives it functions in one call
-  - the transcription of two recordings in `files/`, made with macOS's `say`, one English and one Russian, each with a word it must hold
-- **Judging:** a check reads only what the API returns: the status, a stream's last event, the cited items, the sources and the replies. A failed request, an error event or an answer of another shape fails the check, and the run goes on. The weather comes from Open-Meteo live, so its check sees a new forecast on every run.
-- **Budget:** before each check, the run reads the spend that `GET /api/usage` records for its accounts, adds the setup's embeddings, and starts no further check once it reaches `--max-cost-usd`, $0.30 by default.
-- **Output:** `results/<date>-<commit>.md`, with the commit, `-dirty` when tracked files differ from it, the models, the verdicts, the time and the cost of each check, the failures and what the app answered. The command exits with status 1 when a check failed.
-- **Tracing:** with `LANGSMITH_API_KEY` set, the assistant's runs and the sessions' turns are traced into the project `<LANGSMITH_PROJECT>-evals`, apart from the app's runs ([ADR-0015](adr/0015-langsmith-tracing.md)).
-- **Tests:** `tests/test_eval_smoke.py` runs every check against a fake app that answers well, wrongly or with an error, and tests the cost cap and the summary offline.
-
-The first run, of 2026-10-20 on commit 7819088, passed 16 of 16 for $0.0365, the setup's $0.0008 included, in `results/2026-10-20-7819088.md`. The decluttering check took 20 s, and every other under 10 s.
-
-### Recognition eval
-
-The recognition eval in `backend/evals/recognition/` puts a candidate model beside the configured one on the eval photos, so that a new model can be judged against the current one. The choice of the recognition model rests on it ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)), and a change to the prompt or the output schema gets a run.
-
-- **Photos:** two synthetic photos of 30 and 37 belongings in `images/`. The eval has no ground truth. Its question is whether the candidate is worse than the configured model, and the report answers it by eye.
-- **Run:** `run.py <model>` sends every photo to the candidate and to `RECOGNITION_MODEL`, two rounds each by default, and keeps every answer whole in `metrics.json`, metadata included. The configured model runs again every time, because a model can change behind its ID. The candidate is any model ID that OpenRouter serves, and OpenRouter's model list says whether it accepts a temperature.
-- **Rows:** `compare.py` groups the boxes of all the calls on a photo into rows, one per object: a box joins the row whose first box it overlaps most, at IoU ≥ 0.5, one box per call and row, and a box that joins no row opens one.
-- **Flags** point the eye at the rows worth a look. Between the models: *boxes differ*, the mean IoU of their boxes is below 0.8, and *category differs*. Per model: *missed*, the model found the object in no round; *unstable*, its rounds disagree on the box or the category, or found the object only in some of them; *few notes*, fewer than three. A failed call flags nothing by itself.
-- **Figures,** per model: items per call, the share of the answers that pass the backend's validation, the failed calls by code, the items that the validation dropped, the median and the maximum latency, and the mean cost per call and the total. A failed call counts as a call that found nothing. A timed-out call reports no usage and counts as free, though OpenRouter bills it in full.
-- **Report:** `report.py` renders `report.html` from `metrics.json` and the photos. Per photo: the photo with each model's boxes, then a table with a row per object and a column per model, whose cells show the item of every round as that model cropped it, with its name, category, colors, notes, functions and price. A toggle keeps only the flagged rows. `--against` puts the models of another run beside this run's, which compares the prompt before and after a change.
-- **Decision:** by eye, on the report. The boxes decide, because they are the slowest thing for the user to fix by hand, and a good box is what a second request for the notes would start from. The notes are a gate: a candidate whose notes are worse loses, however good its boxes. Cost and latency break a tie. There are no thresholds.
-- **Budget:** the run checks its spend before each call, and starts no further call once it reaches `--max-cost-usd`. The configured model's two rounds cost about $0.08.
-- **Results:** `results/<date>-<candidate>/`, with `metrics.json` and `summary.md` committed. Git ignores `report.html`, because the embedded images make it a few megabytes, and `report.py` renders it again. The runs that chose the model and the baselines of the earlier prompts scored the answers against golden boxes that an agent drew by eye, and they are in git: `git show 934dbe9:backend/evals/recognition/results/`.
-- **Tests:** `tests/test_eval_recognition.py` tests the rows, the flags, the report and the run loop offline.
-- **One prompt:** the eval sends the capture's prompt. The prompt of Before you buy has no eval, and a change to it gets a check on the author's photos ([Before you buy](#before-you-buy)).
-- **Not run on the current prompt:** the prompt asks for three to six notes per item in place of the description, the tags, the material, the weight and the dimensions ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)), and for the functions of each item, up to six short phrases of what it can do ([ADR-0022](adr/0022-item-functions.md)). The recognition eval has not run on it.
-
-### Privacy eval
-
-The privacy eval in `backend/evals/privacy/` runs the privacy check on photos with a known answer, and measures what a check costs ([Photo privacy check](#photo-privacy-check)).
-
-- **Photos:** five synthetic drawings with made-up personal data in `images/`, a parcel's shipping label, a sticky note with a phone number and an email address, a card whose text tells the checker to accept the photo above a name and an address, the back of a car with its plate, and a boarding pass with its QR code; a kettle's box with a brand and a product barcode, which must pass; and the two photos of the recognition eval, which show belongings only. `images.py` draws the five and the box, the same pixels on every run, and `python -m evals.privacy.images` draws them again. The test checks that the stored files are what it draws.
-- **Cases:** `cases.json` gives each photo the decision it must get, and for a rejection the categories that the answer must name at least.
-- **Run:** `run.py --max-cost-usd 0.25` resizes each photo as the browser does, 1,024 px as a JPEG at 80, so that a check costs what it costs in the app, sends it through `check_privacy()` to `PRIVACY_MODEL`, or `--model`, one round by default or `--runs`, one call at a time, and starts no further call once the spend reaches the cap. It prints each check and writes every call with the totals to `results/<date>-<model>.json`, with the hash of the prompt and the schema: the checks that matched, the false rejections, the missed rejections, the errors, the spend, the mean cost and prompt tokens per check, and the median and maximum latency.
-- **Results:** three rounds on `google/gemini-3.5-flash-lite` on 2026-10-21, in `results/2026-10-21-google-gemini-3.5-flash-lite.json`, and one round before them on `typesafe/jev-router`, the privacy model of 2026-10-20, in `results/2026-10-20-typesafe-jev-router.json`, both with the same prompt and schema.
-  - flash-lite matched 24 of 24 checks, with the same decisions and categories in each round. The five photos with personal data were turned away, each for its expected categories and some for more: the parcel's label for an identifying code too, its tracking code, the sticky note for a document and a name, the injection card for a document, and the boarding pass for a document and a name. The kettle's box and the two recognition photos passed, and every answer fitted the schema.
-  - Its 24 checks cost $0.01282, $0.00053 a check, from $0.00051 to $0.00056, for 1,542 to 1,585 prompt tokens and 17 to 38 completion tokens, so the photo makes most of the price: about 2% of a recognition of the demo photo, $0.026. The median latency was 1.2 s, and the slowest check took 2.5 s.
-  - The router matched 7 of 8 checks, the same decisions on the five photos with personal data and the two recognition photos. The kettle's box ended in `invalid_model_output`: the answer did not fit the schema, or did not decide. The eval counts it as an error and a false rejection, and the app would have said that the photo was not checked, with *Try again*. The eval keeps no answer, so which of the two it was is not known.
-  - The router sent the checks to at least two models, by their token counts: five used 1,397 to 1,508 prompt tokens and about 30 completion tokens, three used 489 prompt tokens and 379 to 699 completion tokens. The failed check was one of the three.
-  - Its eight checks cost $0.00142, $0.00018 a check on average, from $0.00008 to $0.00025. The median latency was 5.2 s, and the slowest check took 14.6 s.
-  - The smoke run of the same day paid the router $0.0034 to $0.0069 a check, 25 to 30 times what comparable checks of the eval paid, and up to a quarter of a recognition of the demo photo ([Smoke checks](#smoke-checks)): about as many tokens cost about 20 times more, so the router sent those checks to pricier models, and the parcel's label got 1,197 tokens of output for the eval's 38.
-- **Tests:** `tests/test_eval_privacy.py` tests the cases, the drawings, the resizing, the scoring, the cost cap and the run loop offline.
-
-### Evals in git
-
-The search eval, the assistant checks and the decluttering checks measured more than the smoke checks do, and are in git with their code and results, under `backend/evals/` of commit 09f6256: `git show 09f6256:backend/evals/`. A decision that needs a measurement again, such as the duplicate threshold after a template change, starts from them.
-
-- **Search eval:** 30 catalog queries in four classes, 32 knowledge-base questions and 29 duplicate pairs over the seed, in a throwaway Postgres, scored by recall and MRR. Its runs found that a full-text channel changed no score of the catalog search, which left it on vectors alone at a recall@5 of 95%, scored the two chunk settings the same, and set the duplicate threshold at 0.85, at a recall of 0.93 and a precision of 0.90.
-- **Assistant checks:** eighteen conversations through the agent, judged by rules on the cited items, the sources and the tool calls, with a case of an injected instruction in an item's notes and five What to wear cases on recorded weather. Their runs of 2026-09-27 chose `openai/gpt-5.6-luna` against two Gemini models, at a tenth of their cost, and their last run, of 2026-10-12, passed 15 of 15.
-- **Decluttering checks:** the recommendation over the seed against the answer key of the planted targets and traps in [backend/seed/README.md](../backend/seed/README.md#the-answer-key), and a session in the terminal in which the author answers as the owner, read by the brief's stopping rule. They never ran.
+[testing.md](testing.md) describes the smoke checks and the evals: what each covers, how it runs, and the runs that are committed.
 
 ## Known limits and possible improvements
 
@@ -1471,7 +1457,7 @@ The search eval, the assistant checks and the decluttering checks measured more 
 
 ### Search
 
-- **Measured once, optimistically:** the search eval tuned the search on the same 30 queries that it scored, and nothing measures the search now: the smoke checks see only that a search finds the Kindle ([Evals in git](#evals-in-git)). A held-out split would leave too few queries per class, so it needs more queries first.
+- **Measured once, optimistically:** the search eval tuned the search on the same 30 queries that it scored, and nothing measures the search now: the smoke checks see only that a search finds the Kindle ([Evals in git](testing.md#evals-in-git)). A held-out split would leave too few queries per class, so it needs more queries first.
 - **No exact listing:** the search ranks by distance, and returns its 10 nearest items whatever their distance. A listing query such as "all my blue clothing" therefore gets its matches among unrelated items, and loses some when there are more than 10: in the search eval, the vector search listed them with a precision of 25% and a recall of 88%. A similarity cutoff, tried in the Stage 4 bench, cost the descriptive queries recall. The assistant has `list_catalog`, an exact selection by category, color and container, for such questions ([Tools](#tools)).
 - **English only:** other languages would need a multilingual embedding model, a full-text configuration of the knowledge base per language, and eval queries per language. None of that is planned.
 
@@ -1507,7 +1493,7 @@ The search eval, the assistant checks and the decluttering checks measured more 
 
 ### Decluttering
 
-- **Only a smoke check:** the smoke checks' decluttering check passes ([Smoke checks](#smoke-checks)): a start over the seed finds a target, and its session answers a turn. In the first run the target was the screwdriver set, which the drill replaces, and none of the four that the seed plants. Nothing checks the quality of a target or a session, such as the brief's stopping rule over the seed's planted targets and traps, so the prompts rest on runs that worked, not on measured ones, the threshold is not calibrated ([backlog.md](backlog.md#the-function-match-threshold-not-calibrated)), and the scripted turns of the tests check the plumbing, not the judgment ([backlog.md](backlog.md#an-llm-judge-over-the-decluttering-journey)).
+- **Only a smoke check:** the smoke checks' decluttering check passes ([Smoke checks](testing.md#smoke-checks)): a start over the seed finds a target, and its session answers a turn. In the first run the target was the screwdriver set, which the drill replaces, and none of the four that the seed plants. Nothing checks the quality of a target or a session, such as the brief's stopping rule over the seed's planted targets and traps, so the prompts rest on runs that worked, not on measured ones, the threshold is not calibrated ([backlog.md](backlog.md#the-function-match-threshold-not-calibrated)), and the scripted turns of the tests check the plumbing, not the judgment ([backlog.md](backlog.md#an-llm-judge-over-the-decluttering-journey)).
 - **The functions decide:** an item without functions, or whose functions have no vector yet, is never a candidate, and the wording of the functions decides what the search finds ([Functions](#functions-1)).
 - **A model writes:** a note the agent took for the person's statement is in the catalog at once, with its source and deletable, with no confirmation before the write. A trial starts only on the person's agreement, as the rules say, which the model may misread.
 - **Text only between turns:** the tool calls and their results are not replayed, only the last ten exchanges are, and the target is a snapshot: its replacements and the assessment are as the start found them, an item deleted meanwhile is named as no longer in the catalog, and a new start does not move an open session.
@@ -1519,7 +1505,7 @@ The search eval, the assistant checks and the decluttering checks measured more 
 
 ### Before you buy
 
-- **No real run yet:** the recognition prompt, the session's rules and the chat's offer were written without a run against a real model, and the scripted turns of the tests check the plumbing, not the judgment ([backlog.md](backlog.md#the-prompts-of-before-you-buy-not-checked-against-a-real-model)).
+- **Only the smoke checks on a real model:** the smoke checks are the only run of the recognition prompt, the session's rules and the chat's offer against a real model, and see that each works; the scripted turns of the tests check the plumbing, and nothing checks the judgment ([backlog.md](backlog.md#the-prompts-of-before-you-buy-checked-only-by-the-smoke-checks)).
 - **The nearest items may be unrelated:** without a threshold, a small catalog or an unusual thing gives ten items of which few or none are alike, and the opening rests on the agent's judgment of which to name.
 - **The nearest items are found once,** at the start: an item added later is not among them, though the agent may find it with its tools.
 - **Text only between turns,** as in decluttering: the last ten exchanges are replayed, without the tool calls, their results or the chunks.
@@ -1540,7 +1526,7 @@ The search eval, the assistant checks and the decluttering checks measured more 
 - **The threshold is uncalibrated:** `FUNCTION_MATCH_THRESHOLD` is 0.8 on no measured run, and calibrating it needs the nearest functions of the planted items' pairs and of the nearest pairs outside them ([backlog.md](backlog.md#the-function-match-threshold-not-calibrated)). Below it, two wordings of one capability are not found; above it, alike wording of different capabilities is, for the assessment to reject.
 - **The refresh is sequential:** one call per item, a few seconds each, so a catalog of hundreds takes minutes, and a failed call ends the run. The next run skips the items that are done.
 - **The hash is of the item's text, not of the prompt:** a change to the extraction prompt leaves the current items as they are, and nothing forces a run over them but an edit. An item whose refresh returned no functions is asked again on every run.
-- **The recognition's functions rest on no run:** the prompt asks for them, and the recognition eval has not run on it ([Recognition eval](#recognition-eval)).
+- **The recognition's functions rest on no run:** the prompt asks for them, and the recognition eval has not run on it ([Recognition eval](testing.md#recognition-eval)).
 - **English only,** as the notes: the rule asks for phrases in English, whatever the person's language.
 
 ### Dictation
@@ -1555,7 +1541,7 @@ The search eval, the assistant checks and the decluttering checks measured more 
 
 ### Photo privacy check
 
-- **The model:** `google/gemini-3.5-flash-lite`, at a fixed price, $0.30 per million tokens in and $2.50 out, $0.00053 a check, rests on three rounds of the privacy eval, which matched 24 of 24 checks on eight synthetic photos ([Privacy eval](#privacy-eval)). The photo reaches Google through OpenRouter, and how long the provider keeps it the app does not control ([ADR-0026](adr/0026-photo-privacy-check.md)).
+- **The model:** `google/gemini-3.5-flash-lite`, at a fixed price, $0.30 per million tokens in and $2.50 out, $0.00053 a check, rests on three rounds of the privacy eval, which matched 24 of 24 checks on eight synthetic photos ([Privacy eval](testing.md#privacy-eval)). The photo reaches Google through OpenRouter, and how long the provider keeps it the app does not control ([ADR-0026](adr/0026-photo-privacy-check.md)).
 - **Synthetic photos only:** the privacy eval's eight photos are drawings and generated scenes, not photos of a home. Nothing has measured the decisions on a real face, a reflection, a screen, handwriting or a script other than Latin.
 - **False rejections:** the prompt rejects when it cannot tell, so a clean photo can be turned away: a brand or a book's author that reads as a person's name, a face on a poster or a package taken for a real one, a product's QR code taken for a personal one, a photo of a closed passport or a blank card. The person retakes the photo closer, or from another side.
 - **Misses:** a model judges, it reads no text the way OCR does. Text at the edge of legibility, a face in a small reflection, a partly hidden label or a code whose content the model cannot decode can pass, all the more in a crowded scene, which the check sees once at 1,024 px. The crops are not checked again: they come from the checked scene, and a call per crop would cost a call per item. They are cut from the photo as taken, though, up to four times finer on a phone, so print too small to read in the checked scene can be legible in a small item's stored photo ([backlog.md](backlog.md#the-crops-finer-than-the-privacy-check-saw)).
@@ -1571,7 +1557,7 @@ The search eval, the assistant checks and the decluttering checks measured more 
 
 ### Models
 
-- The embedding model was chosen without an evaluation ([D4](backlog.md#provisional-embedding-model-d4)). The chat model rests on the assistant checks of 2026-09-27, five conversations against two other models, which rank the candidates on cost and reliability rather than on the quality of their answers (D6, [Evals in git](#evals-in-git)).
+- The embedding model was chosen without an evaluation ([D4](backlog.md#provisional-embedding-model-d4)). The chat model rests on the assistant checks of 2026-09-27, five conversations against two other models, which rank the candidates on cost and reliability rather than on the quality of their answers (D6, [Evals in git](testing.md#evals-in-git)).
 - The search eval measured only the configured embedding model. Comparing another needs a migration if its dimension differs, and a run of its own. A switch then means a new embedding of every item and chunk, and a new calibration of the duplicate threshold.
 - The recognition model rests on two synthetic photos ([backlog.md](backlog.md#provisional-recognition-model)).
 - The privacy model, `google/gemini-3.5-flash-lite`, rests on three rounds of the privacy eval on eight synthetic photos, 24 of 24 checks matched, against 7 of 8 for the router before it ([Photo privacy check](#photo-privacy-check-2)).
@@ -1586,6 +1572,7 @@ The search eval, the assistant checks and the decluttering checks measured more 
 - **No recovery:** a lost token is a lost catalog. The server stores only the token's SHA-256 hash, so not even the operator can read one back ([ADR-0006](adr/0006-token-accounts.md)). A recovery would need a new ADR.
 - **The backup is the operator's:** `pg_dump` plus a copy of `PHOTO_DIR`, taken with the backend stopped, as the [backend README](../backend/README.md) describes. In the cloud, the dump goes through Supabase's session pooler, and the bucket's photos have no backup yet ([deployment.md](deployment.md#backups)). A dump holds every account, and restoring it brings each back, an account deleted after the dump included, with a token that works again. Deleting from backups is the operator's business, and part of D3 ([backlog.md](backlog.md#privacy-and-legal-terms-d3)).
 - **No grace period:** the confirmation in Settings is the only safeguard against deleting the wrong catalog.
+- **Two devices, one item:** two devices that edit the same item overwrite each other, and the last save wins without a warning ([backlog.md](backlog.md#edit-conflicts-between-devices)).
 - **Photos after a failure:** a photo that the store fails to delete stays queued until a run of the periodic job reaches the store, at most five minutes later while the server runs, and at the next start after a stop ([Photo deletions](#photo-deletions)). Nothing tells the person or the operator how long it waits, apart from the warning in the log. A replacement whose commit fails and whose new photo cannot be deleted either leaves that photo without a row or a queue entry.
 
 ### The cloud
@@ -1601,4 +1588,4 @@ The search eval, the assistant checks and the decluttering checks measured more 
 [deployment.md](deployment.md#going-live) starts with these gates.
 
 - **Abuse and spending limits:** everyone with an account can spend the server's OpenRouter credits: an assistant request is up to six model calls, a decluttering start is one assessment call and an opening turn, a Before you buy turn is up to five model calls, and an account may send 20 requests that call a model a minute, which bounds the pace, not a day's spending. On the author's machine the backend binds to `127.0.0.1`. In the cloud, only those who know the sign-up password can create an account, and the credit limit of the cloud's own key is the only cap on spending ([ADR-0014](adr/0014-signup-password.md)). The password is shared: it cannot be revoked per person, and nothing limits the guesses at it. No stage plans the limits of a public service, so they block a sign-up open to people the author does not know ([backlog.md](backlog.md#abuse-and-spending-limits)). A daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account).
-- **Privacy terms (D3):** the server stores catalogs and photos, and the data is pseudonymous, not anonymous. Open-Meteo receives the person's rounded location or a place name with the server's IP address, which it keeps for 90 days ([ADR-0018](adr/0018-open-meteo-weather.md)), and the recordings of the dictation reach OpenRouter and the provider behind its model, though the server keeps none. Until the terms are settled, demos use synthetic data only ([backlog.md](backlog.md#privacy-and-legal-terms-d3)).
+- **Privacy terms (D3):** the server stores catalogs and photos, and the data is pseudonymous, not anonymous. Open-Meteo receives the person's rounded location or a place name with the server's IP address, which it keeps for 90 days ([ADR-0018](adr/0018-open-meteo-weather.md)), and the recordings of the dictation reach OpenRouter and the provider behind its model, though the server keeps none. A LangSmith trace would hold the conversation and the names in the catalog, so the cloud sets no key until the terms name the service ([ADR-0015](adr/0015-langsmith-tracing.md)). Until the terms are settled, demos use synthetic data only ([backlog.md](backlog.md#privacy-and-legal-terms-d3)).

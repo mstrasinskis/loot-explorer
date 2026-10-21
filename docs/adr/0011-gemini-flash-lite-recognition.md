@@ -47,4 +47,4 @@ A run sends one photo to one model. A timed-out run reports no usage, so it coun
 - Nothing changes in the code or the configuration, so the request body and Stage 1's golden fixtures stay as they are.
 - Recognizing a photo of 30 to 37 items takes 24–35 s and costs $0.02–0.03.
 - The descriptions are weaker than Gemini 3.8 Flash's, by the judge's unchecked scores. The user fixes a poor one by hand. [Recognizing one item again](../backlog.md#recognize-one-item-again), in the backlog, could help later.
-- A later run of the eval, which now puts a candidate beside the configured model for a check by eye ([architecture.md](../architecture.md#recognition-eval)), may pick another model. A new ADR then supersedes this one, and the default switches in its own commit.
+- A later run of the eval, which now puts a candidate beside the configured model for a check by eye ([testing.md](../testing.md#recognition-eval)), may pick another model. A new ADR then supersedes this one, and the default switches in its own commit.
