@@ -1072,7 +1072,7 @@ Before you buy talks a purchase over before the person makes it: they photograph
 
 - `POST /api/before-you-buy/recognize` is recognition with a prompt of its own, `build_before_you_buy_prompt()` in `app/recognition/prompt.py`: the same model, call, output schema, validation, safety rules and errors as the capture's ([Capture and save](#capture-and-save)), and its calls recorded under the kind `recognition`.
 - The prompt asks for the products in the photo that one could buy, on a shelf or a rack, in a shop window, on a web page or another screen, or in a hand, and leaves out the shelves, the fittings, the shop and the person's own belongings around them. A product sold as one is one item, a pair of shoes or a set of knives in its block, and many units of one product, such as a stack of one box, are one item with the box of the unit that shows best. The notes are what the person would want to know before buying it, and the price is the one on a tag, a label or the screen, converted to dollars, or else an estimate of the price new.
-- The recognition eval measures only the capture's prompt. A change to the prompt of Before you buy is its own commit, with a check on the author's photos ([backlog.md](backlog.md#the-prompts-of-before-you-buy-not-checked-against-a-real-model)).
+- The recognition eval measures only the capture's prompt. A change to the prompt of Before you buy is its own commit, with a check on the author's photos ([backlog.md](backlog.md#the-prompts-of-before-you-buy-checked-only-by-the-smoke-checks)).
 
 ### The items near the thing
 
@@ -1505,7 +1505,7 @@ The composer shows the error above the message field, in the destructive colour,
 
 ### Before you buy
 
-- **No real run yet:** the recognition prompt, the session's rules and the chat's offer were written without a run against a real model, and the scripted turns of the tests check the plumbing, not the judgment ([backlog.md](backlog.md#the-prompts-of-before-you-buy-not-checked-against-a-real-model)).
+- **Only the smoke checks on a real model:** the smoke checks are the only run of the recognition prompt, the session's rules and the chat's offer against a real model, and see that each works; the scripted turns of the tests check the plumbing, and nothing checks the judgment ([backlog.md](backlog.md#the-prompts-of-before-you-buy-checked-only-by-the-smoke-checks)).
 - **The nearest items may be unrelated:** without a threshold, a small catalog or an unusual thing gives ten items of which few or none are alike, and the opening rests on the agent's judgment of which to name.
 - **The nearest items are found once,** at the start: an item added later is not among them, though the agent may find it with its tools.
 - **Text only between turns,** as in decluttering: the last ten exchanges are replayed, without the tool calls, their results or the chunks.

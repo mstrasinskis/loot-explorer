@@ -12,7 +12,7 @@ The review of the whole app after the photo privacy check, run on 2026-10-20 on 
   - the MCP server, the dictation and the uploads
   - secrets, logs, traces and errors
 - **Out of scope:** the cloud itself. No request reached Render or Supabase, nothing ran against production, and nothing loaded the service. The cloud's settings are judged from `render.yaml` and the runbook, not observed.
-- **No paid calls.** No eval ran, and no model was called. The privacy model's accuracy below comes from the author's first eval run, `backend/evals/privacy/results/2026-10-20-typesafe-jev-router.json`, which this review only read.
+- **No paid calls.** No eval ran, and no model was called. The privacy model's accuracy below comes from the author's eval runs, `backend/evals/privacy/results/2026-10-21-google-gemini-3.5-flash-lite.json`, which this review only read.
 - **How:**
   - five parallel code reviews, one per area above, each finding then checked against the code by hand, and dropped or kept with its evidence
   - a reproduction for each fixed finding, which is now a regression test that fails without its fix
@@ -315,11 +315,10 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 ## Unverified assumptions
 
 - **The privacy model's accuracy:**
-  - **What was measured:** the author's single run, 8 synthetic photos:
-    - 5 photos with personal data, all turned away, the card with the injected instruction among them
-    - 2 scenes, both accepted
-    - 1 product box, turned away as an invalid answer, which is the check failing closed
-  - **Still unknown:** the rates on real photos, small print, faces in reflections, and repeated runs. False negatives are the guard's real gap.
+  - **What was measured:** the author's three rounds on `google/gemini-3.5-flash-lite`, 8 synthetic photos each, 24 of 24 checks matched, with no error:
+    - 5 photos with personal data, turned away in every round, the card with the injected instruction among them
+    - 2 scenes and 1 product box, accepted in every round
+  - **Still unknown:** the rates on real photos, small print, faces in reflections and handwriting. False negatives are the guard's real gap.
 - **The providers:** that OpenRouter and the providers behind it honour strict structured output, and keep what their policies say. Neither was tested here.
 - **The cloud as deployed:** this review did not look at the live services, so these assumptions rest on `render.yaml` and the runbook:
   - `SIGNUP_PASSWORD` is set.
@@ -398,7 +397,7 @@ In the app, the frontend's spec shows the message and no *Try again*:
 cd frontend && npx playwright test tests/capture-recognition.spec.ts -g personal_data
 ```
 
-Live, as the author's paid step, with the key in `backend/.env`, about $0.0002 per check:
+Live, as the author's paid step, with the key in `backend/.env`, about $0.0005 per check:
 
 1. Start the backend and `npm run dev`.
 2. Press the camera in the chat's composer, and choose `backend/evals/privacy/images/parcel-label.png`, a synthetic parcel label.
