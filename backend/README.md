@@ -246,7 +246,7 @@ With `LANGSMITH_API_KEY` set, each run of the assistant goes to [LangSmith](http
 
 ## Smoke checks
 
-The smoke checks ([architecture.md](../docs/architecture.md#smoke-checks)) send each feature that calls a model a request or two through the app's API, on the seed catalog, and judge the answers by loose rules: whether the app still works after a change to a prompt, a model or the code. They use the key in `.env` and spend credits, and the weather check calls Open-Meteo.
+The smoke checks ([testing.md](../docs/testing.md#smoke-checks)) send each feature that calls a model a request or two through the app's API, on the seed catalog, and judge the answers by loose rules: whether the app still works after a change to a prompt, a model or the code. They use the key in `.env` and spend credits, and the weather check calls Open-Meteo.
 
 ```bash
 uv run python -m evals.smoke.run --max-cost-usd 0.30
@@ -282,7 +282,7 @@ uv run python -m evals.recognition.run <model> --max-cost-usd 1
 - `--against evals/recognition/results/<other folder>` puts the models of another run beside this run's, to compare two runs of one model, before and after a prompt change for example.
 - The eval never overwrites a results folder. Another run of the same candidate on the same day goes to a folder ending in `-2`, then `-3`.
 
-[architecture.md](../docs/architecture.md#recognition-eval) describes the rows, the flags and the figures.
+[testing.md](../docs/testing.md#recognition-eval) describes the rows, the flags and the figures.
 
 ## Privacy eval
 
@@ -298,7 +298,7 @@ uv run python -m evals.privacy.run --max-cost-usd 0.25
 - The console shows each check's decision, the categories found, the latency and the cost, never the model's answer. The results go to `evals/privacy/results/<date>-<model>.json`, with every call and the totals: the checks that matched, the false and missed rejections, the errors, the spend, the mean cost and prompt tokens per check, and the latencies. A rejection matches only when it names the expected categories. The eval never overwrites a results file.
 - The runs are committed in `evals/privacy/results/`: three rounds of 2026-10-21 on `google/gemini-3.5-flash-lite`, 24 of 24 checks matched, for $0.0128 in all, and one round of 2026-10-20 on `typesafe/jev-router`, the model before, 7 of 8, for $0.0014.
 
-[architecture.md](../docs/architecture.md#privacy-eval) describes it and reads the run.
+[testing.md](../docs/testing.md#privacy-eval) describes it and reads the run.
 
 ## Tests and checks
 

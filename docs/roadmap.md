@@ -37,7 +37,7 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 
 After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, because search is developed against seed data.
 
-Stages 1 to 7 were done by 2026-09-28, and Stage 8 on 2026-10-11, from the [proposal](excess-review-proposal.md); no stage is planned after it, and the decluttering gate, a pass of the smoke checks, was met by their first run on 2026-10-20 ([architecture.md](architecture.md#smoke-checks)). The course deliverable, due 2026-10-01, needed Stages 1, 3a, 4 and 5, and Stage 2 ran in parallel with 3a. Stage 3b was done without the daily limit, which waits in the [backlog](backlog.md#a-daily-limit-per-account). Going live on Render and Supabase is the author's step, after the gates in [backlog.md](backlog.md#gates), and [deployment.md](deployment.md) is the runbook.
+Stages 1 to 7 were done by 2026-09-28, and Stage 8 on 2026-10-11, from the [proposal](excess-review-proposal.md); no stage is planned after it, and the decluttering gate, a pass of the smoke checks, was met by their first run on 2026-10-20 ([testing.md](testing.md#smoke-checks)). The course deliverable, due 2026-10-01, needed Stages 1, 3a, 4 and 5, and Stage 2 ran in parallel with 3a. Stage 3b was done without the daily limit, which waits in the [backlog](backlog.md#a-daily-limit-per-account). Going live on Render and Supabase is the author's step, after the gates in [backlog.md](backlog.md#gates), and [deployment.md](deployment.md) is the runbook.
 
 ## Open decisions
 

@@ -122,6 +122,6 @@ Every model call goes through the backend, with the key in `backend/.env`, and e
 ## Where to look next
 
 - [architecture.md](architecture.md): how it works, the evaluation results and the known limits
-- The results folders under `backend/evals/*/results/`, the author's eval runs, which [architecture.md](architecture.md#evaluation-and-checks) reads
+- The results folders under `backend/evals/*/results/`, the author's eval runs, which [testing.md](testing.md) reads
 - [backlog.md](backlog.md): the gates of going live, the provisional decisions and the deferred work
 - `backend/openapi.json`: the API contract, which `http://127.0.0.1:8000/docs` shows while the server runs
