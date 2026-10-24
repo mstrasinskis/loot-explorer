@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.accounts.service import find_account
 from app.config import Settings
+from app.crypto import Key, SealError, unwrap_key
 from app.db import SessionDep
 from app.errors import ApiError, ErrorCode
 from app.models import Account
@@ -75,6 +76,24 @@ async def current_account(
 
 
 CurrentAccount = Annotated[Account, Depends(current_account)]
+
+
+async def account_key(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_token)],
+    account: CurrentAccount,
+) -> Key:
+    """The key that seals the account's data, which only its token unwraps (ADR-0028). It lives
+    in the request's memory, and in the closures of its background tasks, and nowhere else."""
+    if credentials is None:
+        raise ApiError("unauthorized", "Send the account token in an Authorization: Bearer header.")
+    try:
+        return unwrap_key(credentials.credentials, account.id, account.wrapped_key)
+    except SealError:
+        # Only a changed row can get here, since the token matched its hash.
+        raise ApiError("unauthorized", "The account token is not valid.") from None
+
+
+AccountKey = Annotated[Key, Depends(account_key)]
 
 RecordUsage = Callable[[UsageKind, Usage, ErrorCode | None], Awaitable[None]]
 

@@ -22,7 +22,7 @@ The MCP server is removed in a change of its own, on its own branch. It is one r
   - `seal()` and `unseal()` of bytes, and of JSON, under associated data that name the table, the column and the row. The format: a version byte, a 96-bit nonce, the ciphertext and the tag.
 - **`accounts.wrapped_key`,** not null. Its migration queues every account's photo folder, deletes every account, and adds the column.
 - **`create_account()`** makes the account key and stores it wrapped.
-- **The request's key:** `current_account` keeps the token, and a dependency, `AccountKey`, unwraps the account key once per request. A token whose key does not unwrap gets 401, as an unknown token does.
+- **The request's key:** a dependency, `AccountKey`, unwraps the account key with the request's token, once per request. A key that does not unwrap gets 401, as an unknown token does.
 - **The tests:** a round trip; a value that does not open under another key, another row's associated data, a changed byte or an unknown version; a wrapped key that opens with its token and with no other; a new account's key; and known answers of the derivation and the seal, which WebCrypto reproduces.
 - **`cryptography`** becomes a direct dependency.
 

@@ -32,6 +32,9 @@ class Account(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     token_hash: Mapped[bytes] = mapped_column(unique=True)
+    # The account key, which seals the account's data, sealed by a key that only the token
+    # derives (app/crypto.py, ADR-0028)
+    wrapped_key: Mapped[bytes]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # The number of the item created last, from which `save_item()` counts on. A number is never
     # reused, so a deleted item's number stays free.

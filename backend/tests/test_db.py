@@ -111,7 +111,8 @@ async def test_the_numbering_migration_numbers_the_existing_items_by_creation(
                 ),
                 {"account_id": account_id, "item_id": item_id, "created": created},
             )
-        command.upgrade(config, "head")
+        # Not to the head, whose migration of the account keys deletes every account.
+        command.upgrade(config, "4f1c9a7b2e63")
         items = connection.execute(
             text("SELECT account_id, id, number FROM items ORDER BY account_id, number")
         ).all()
@@ -128,6 +129,36 @@ async def test_the_numbering_migration_numbers_the_existing_items_by_creation(
         (second, other, 1),
     ]
     assert [tuple(row) for row in accounts] == [(first, 2), (second, 1)]
+
+
+async def test_the_key_migration_deletes_every_account_and_queues_its_photos(
+    db_connection: AsyncConnection,
+) -> None:
+    """Without the tokens, nothing can make the accounts' keys, so the migration that adds them
+    deletes every account and queues its photo folder (ADR-0028)."""
+    first, second = uuid.UUID(int=1), uuid.UUID(int=2)
+
+    def run(connection: Connection) -> tuple[int, list[Row[Any]]]:
+        config = alembic_config(connection)
+        command.downgrade(config, "1bec2b6895c3")
+        connection.execute(
+            text(
+                "INSERT INTO accounts (id, token_hash, created_at) VALUES "
+                "(:first, :first_hash, now()), (:second, :second_hash, now())"
+            ),
+            {"first": first, "first_hash": b"1", "second": second, "second_hash": b"2"},
+        )
+        command.upgrade(config, "f7f24519a6d1")
+        accounts = connection.execute(text("SELECT count(*) FROM accounts")).scalar_one()
+        queued = connection.execute(
+            text("SELECT account_id, photo_file FROM photo_deletions ORDER BY account_id")
+        ).all()
+        return accounts, queued
+
+    accounts, queued = await db_connection.run_sync(run)
+
+    assert accounts == 0
+    assert [tuple(row) for row in queued] == [(first, None), (second, None)]
 
 
 @pytest.mark.filterwarnings("error")

@@ -21,6 +21,7 @@ import pytest
 import respx
 import uvicorn.config
 from fastapi import FastAPI
+from fastapi.security import HTTPAuthorizationCredentials
 from PIL import Image
 from sqlalchemy import Table, event, select
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -38,10 +39,13 @@ from app.before_you_buy.sessions import new_session
 from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.photo_deletions import delete_queued_photos
 from app.config import Settings
+from app.crypto import SealError, place, seal, unseal, unwrap_key
 from app.db import Base
 from app.decluttering.schemas import Assessment, Target
 from app.decluttering.sessions import create_session
 from app.decluttering.trials import start_trial
+from app.dependencies import account_key
+from app.errors import ApiError
 from app.main import create_app
 from app.models import (
     Account,
@@ -197,6 +201,40 @@ async def test_new_account_gets_a_token_that_the_database_holds_only_as_a_hash(
     assert before <= body["createdAt"] <= after
     [stored] = (await db_connection.scalars(select(Account.token_hash))).all()
     assert stored == hashlib.sha256(body["token"].encode()).digest()
+
+
+async def test_new_account_gets_a_key_that_only_its_token_unwraps(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    token = await create_account(api)
+    async with joined_session(db_connection) as session:
+        account = (await session.scalars(select(Account))).one()
+
+    key = await account_key(
+        HTTPAuthorizationCredentials(scheme="Bearer", credentials=token), account
+    )
+
+    where = place("items", "payload", uuid.UUID(int=1))
+    sealed = seal(key, b"a kettle", where)
+    assert unseal(unwrap_key(token, account.id, account.wrapped_key), sealed, where) == b"a kettle"
+    with pytest.raises(SealError):
+        unwrap_key(new_token(), account.id, account.wrapped_key)
+
+
+async def test_a_key_that_does_not_unwrap_is_refused_as_an_invalid_token(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    token = await create_account(api)
+    async with joined_session(db_connection) as session:
+        account = (await session.scalars(select(Account))).one()
+    changed = bytearray(account.wrapped_key)
+    changed[-1] ^= 1
+    account.wrapped_key = bytes(changed)
+
+    with pytest.raises(ApiError) as raised:
+        await account_key(HTTPAuthorizationCredentials(scheme="Bearer", credentials=token), account)
+
+    assert raised.value.code == "unauthorized"
 
 
 async def test_open_sign_up_ignores_a_sign_up_password(api: httpx.AsyncClient) -> None:

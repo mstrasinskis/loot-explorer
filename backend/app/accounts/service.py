@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.accounts.tokens import hash_token, is_well_formed, new_token
 from app.catalog.photo_deletions import queue_photo_deletion
+from app.crypto import new_wrapped_key
 from app.models import Account
 
 
@@ -29,8 +30,13 @@ def signup_password_matches(signup_password: SecretStr | None, given: str | None
 
 async def create_account(session: AsyncSession) -> tuple[Account, str]:
     """Create an account, and return it with its token, which the database never holds."""
-    token = new_token()
-    account = Account(id=uuid.uuid4(), token_hash=hash_token(token), created_at=datetime.now(UTC))
+    token, account_id = new_token(), uuid.uuid4()
+    account = Account(
+        id=account_id,
+        token_hash=hash_token(token),
+        wrapped_key=new_wrapped_key(token, account_id),
+        created_at=datetime.now(UTC),
+    )
     session.add(account)
     await session.commit()
     return account, token
