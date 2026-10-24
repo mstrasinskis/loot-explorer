@@ -8,11 +8,21 @@ import { capturePhoto, PHOTO_CAPTURE_FAILED_ALERT } from '../../utils/capturePho
 import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
 import type { CaptureLocationState } from './preview/types';
 
+type CaptureButtonProps = {
+  /** The composer's own by default; outlined, or heather as the main action, on a page. */
+  variant?: 'on-muted' | 'outline' | 'heather';
+  testId?: string;
+};
+
 /**
- * The composer's camera, which starts a capture: it opens the camera, then the review with the
- * photo. On the phone it is an icon, and on the desktop a pill with its label.
+ * The camera, which starts a capture: it opens the camera, then the review with the photo. On the
+ * phone it is an icon, and on the desktop a pill with its label. The composer has it, and the
+ * catalog page.
  */
-const CaptureButton: React.FC = () => {
+const CaptureButton: React.FC<CaptureButtonProps> = ({
+  variant = 'on-muted',
+  testId = 'home-add-item-button',
+}) => {
   const navigate = useNavigate();
   const { dialogNode, showAlert } = useAppDialog();
 
@@ -36,9 +46,9 @@ const CaptureButton: React.FC = () => {
     <>
       <Button
         type="button"
-        variant="on-muted"
+        variant={variant}
         onClick={handleStartCapture}
-        data-test-id="home-add-item-button"
+        data-test-id={testId}
         className="w-11 px-0 lg:w-auto lg:px-4"
       >
         <Camera aria-hidden="true" />

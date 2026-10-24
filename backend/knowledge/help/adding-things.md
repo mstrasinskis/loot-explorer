@@ -7,7 +7,7 @@ Things come into the catalog from photos: the app recognizes the things on a pho
 
 ## Taking the photo
 
-Press the camera button at the left of the chat's message field. On a phone it opens the camera; on a wide screen it is the button *Add from a photo*, which picks an image file. One photo can hold many things: a flat lay of clothes, a shelf, the contents of a drawer. Spread the things out in good light, so that each one is whole.
+Press the camera button at the left of the chat's message field, or the one at the top of *Your things*. On a phone it opens the camera; on a wide screen it is the button *Add from a photo*, which picks an image file. One photo can hold many things: a flat lay of clothes, a shelf, the contents of a drawer. Spread the things out in good light, so that each one is whole.
 
 ## Nothing personal on the photo
 

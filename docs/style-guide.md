@@ -335,7 +335,7 @@ The ⋮ button in the header, `size-11`, `bg-accent` while the menu is open. The
 
 ### Photos
 
-`object-cover`, never stretched. Large photos, the item's and the capture's, are `rounded-3xl`; the photos in the chat are `rounded-2xl`, with the name under them in Small; thumbnails are `size-12 rounded-lg` in a row of one line and `size-16 rounded-2xl` in a row of two, such as the capture's rows with their sliders.
+`object-cover`, never stretched. Large photos, the item's and the capture's, are `rounded-3xl`; the photos in the chat are `rounded-2xl`, with the name under them in Small; thumbnails are `size-12 rounded-lg` in a row of one line and `size-16 rounded-2xl` in a row of two, such as the capture's rows with their sliders. The catalog page's tiles are square and `rounded-2xl`, three to a row on the phone and up to eight as the page widens, with the name under them in Small on the phone, on up to two lines, and on the desktop over the photo's foot, `rounded-lg bg-background`, while the pointer or the focus is on the tile; a tile without a photo is `bg-muted` with its category's icon and its name in `text-muted-foreground`.
 
 ### The chat
 

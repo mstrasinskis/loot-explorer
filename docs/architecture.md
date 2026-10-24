@@ -357,6 +357,8 @@ flowchart TB
         trial["/trial/:id — the end of a trial,<br/>a child route over the chat"]
         capture["/capture — photo, recognition, review"]
         settings["/settings"]
+        catalog["/things — every item as a photo,<br/>searched, filtered and sorted in the browser"]
+        catalogItem["/things/:id — the item, a child route<br/>over the grid or beside it"]
         decluttering["/decluttering — the start, the trials and the sessions<br/>in a column, beside the intro or an open session"]
         session["/decluttering/sessions/:id — an item with its replacements<br/>and its session, a child route beside the column"]
         beforeYouBuy["/before-you-buy — a photo, the things on it, the pick"]
@@ -366,6 +368,7 @@ flowchart TB
         account["account/<br/>start screen, token, sign-up password"]
         assistantF["assistant/<br/>AssistantChat, AssistantMessage"]
         captureF["capture/<br/>CaptureButton, CapturePreview"]
+        catalogF["catalog/<br/>Catalog, CatalogTile, catalogView"]
         inventory["inventory/<br/>ItemDialog, ItemDetail, ItemEditDialog,<br/>PhotoEditDialog with the privacy check"]
         settingsF["settings/<br/>account, the notes about you,<br/>AI statistics, the refresh of the functions"]
         declutteringF["decluttering/<br/>Decluttering, StartProgress, DeclutteringTarget, DeclutteringTrials,<br/>DeclutteringSessions, DeclutteringSession, DeclutteringTurnCard,<br/>TrialCards, TrialCard, TrialEnd"]
@@ -382,14 +385,15 @@ flowchart TB
     gate --> routes
     gate --> account
     home --> assistantF & declutteringF
-    item --> inventory
+    item & catalogItem --> inventory
+    catalog --> catalogF
     trial --> declutteringF
     capture --> captureF
     settings --> settingsF
     decluttering & session --> declutteringF
     beforeYouBuy & beforeYouBuySession --> beforeYouBuyF
     assistantF & declutteringF & beforeYouBuyF --> dictation
-    assistantF & captureF & inventory & settingsF & declutteringF & beforeYouBuyF --> queries --> store --> client
+    assistantF & captureF & catalogF & inventory & settingsF & declutteringF & beforeYouBuyF --> queries --> store --> client
     account & dictation --> client
     client --> zustand
     client -.-> types
@@ -430,13 +434,13 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 
 Outside the contract, `/mcp` is the MCP server: `POST` takes the protocol's requests, with the token as a Bearer header and no client header, and answers JSON ([MCP server](#mcp-server), [ADR-0025](adr/0025-mcp-server.md)).
 
-**What the app does not show.** The catalog search, `search_catalog()` in `backend/app/search/catalog.py`, and the knowledge-base search, `search_knowledge()` in `backend/app/knowledge/search.py`, have no endpoint of their own in the HTTP API: the assistant's tools, the MCP server's `search_items` and the evals call them. `GET /api/items` returns the whole catalog with thumbnails, and the app uses it for its queries, but no page lists it. The statistics of `summarize_catalog` reach the user only through the assistant, and the assistants over MCP. `GET /api/usage` returns totals, the count, the tokens and the cents, with only the transcriptions' and the privacy checks' parts apart, though every record holds its kind and its model, so Settings cannot break the rest of the cost down. Each of these is a small endpoint or screen away, and none is planned.
+**What the app does not show.** The catalog search, `search_catalog()` in `backend/app/search/catalog.py`, and the knowledge-base search, `search_knowledge()` in `backend/app/knowledge/search.py`, have no endpoint of their own in the HTTP API: the assistant's tools, the MCP server's `search_items` and the evals call them. `GET /api/items` returns the whole catalog with thumbnails, which the app uses for its queries and the catalog page shows whole; the page's search matches words in the browser and is not this search. The statistics of `summarize_catalog` reach the user only through the assistant, and the assistants over MCP. `GET /api/usage` returns totals, the count, the tokens and the cents, with only the transcriptions' and the privacy checks' parts apart, though every record holds its kind and its model, so Settings cannot break the rest of the cost down. Each of these is a small endpoint or screen away, and none is planned.
 
 ## Request flows
 
 ### The user's journey
 
-There is no page that lists the whole catalog: the user reaches an item through an answer's cards, a decluttering session or a Before you buy turn, or by its URL. [demo.md](demo.md) walks through it step by step.
+The user reaches an item through the catalog page, *Your things* in the menu, an answer's cards, a decluttering session or a Before you buy turn, or by its URL. [demo.md](demo.md) walks through it step by step.
 
 ```mermaid
 flowchart TD
@@ -455,9 +459,12 @@ flowchart TD
     recognize --> review["Review: a marker and a row per item,<br/>Needs a look for the duplicates,<br/>edit, keep or skip"]
     review -- "save: the chat opens<br/>with the saved items" --> home
     home -- "ask a question" --> answer["Answer: reply, item cards,<br/>sources, tool calls, price"]
-    answer -- "an item card" --> item["The item, over the chat or beside it:<br/>photo, cost per use, figures, notes,<br/>arrows through the answer's items"]
+    answer -- "an item card" --> item["The item, over its page or beside it:<br/>photo, cost per use, figures, notes,<br/>arrows through the answer's or the page's items"]
     item -- "Edit / Delete" --> item
     item -- close --> home
+    home -- "Your things" --> catalogPage["Your things: every item as a photo,<br/>a search, the categories, the order"]
+    catalogPage -- "a photo" --> item
+    item -- "close, from the page" --> catalogPage
     home -- "Settings" --> settings["Settings: the notes about you,<br/>usage statistics, the prices shown or hidden,<br/>sign out, delete the catalog"]
     settings -- "sign out or delete" --> start
     home -- "Declutter" --> excess["Decluttering: the trials<br/>and the sessions"]
@@ -1489,7 +1496,7 @@ The composer shows the error above the message field, in the destructive colour,
 - **What to wear needs a secure context for the location:** the browser gives it only over HTTPS or on localhost, so a phone on the author's LAN over plain HTTP names a place instead. The app asks for the location only after an answer needed it, so a question without a place takes two turns, and the location lives in the chat's page, never on the server: a reload forgets it.
 - **The weather is a fixed window:** the parts of the day are the same local hours for everyone, the forecast reaches 16 days, and a question over a longer period gets one summary per day. Open-Meteo's free API allows non-commercial use only, which fits the project and would not fit a product ([ADR-0018](adr/0018-open-meteo-weather.md)).
 - **The conversation is the last ten exchanges:** the server keeps no more, so a long talk loses its first turns, and nothing tells the person so; a summary waits in the backlog ([backlog.md](backlog.md#a-summary-of-a-long-conversation)). The items that the capture review saved are a turn of the chat's own, which a reload forgets.
-- **No catalog list:** since 2026-09-28 no page lists the whole catalog. The user reaches an item through an answer's cards or by its URL, and browses by asking the assistant, whose `list_catalog` makes an exact selection.
+- **The catalog page reads the whole catalog:** `GET /api/items` returns every item with its thumbnail in one response, and the page searches, filters and sorts it in the browser, so a large catalog makes a heavy response, with no pages and no search on the server. The page's search matches the words of the names, the functions and the notes; a search by meaning is the assistant's.
 
 ### Decluttering
 

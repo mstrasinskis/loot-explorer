@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { routes } from './routes';
 import HomePage from './pages/HomePage';
 import ItemPage from './pages/ItemPage';
+import CatalogPage from './pages/CatalogPage';
 import TrialPage from './pages/TrialPage';
 import SettingsPage from './pages/SettingsPage';
 import DeclutteringPage from './pages/DeclutteringPage';
@@ -22,8 +23,18 @@ function App() {
           <Routes>
             <Route path={routes.home} element={<HomePage />}>
               {/* Children of the home route, so the chat stays mounted under the item or the trial. */}
-              <Route path={routes.item(':id')} element={<ItemPage />} />
+              <Route
+                path={routes.item(':id')}
+                element={<ItemPage itemRoute={routes.item} closeTo={routes.home} />}
+              />
               <Route path={routes.trial(':id')} element={<TrialPage />} />
+            </Route>
+            <Route path={routes.catalog} element={<CatalogPage />}>
+              {/* A child of the page, so the grid stays mounted under the item, as it was. */}
+              <Route
+                path={routes.catalogItem(':id')}
+                element={<ItemPage itemRoute={routes.catalogItem} closeTo={routes.catalog} />}
+              />
             </Route>
             <Route path={routes.capture} element={<CapturePreview />} />
             <Route path={routes.settings} element={<SettingsPage />} />

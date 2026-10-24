@@ -28,6 +28,7 @@ The frontend is a Render Static Site, the backend a Render Web Service in Frankf
 | The assistant | The home page: a chat agent with seven tools over the catalog, the knowledge base, the help and the weather, which streams its tool calls and cites its items and sources | [Assistant](docs/architecture.md#assistant) |
 | A knowledge base (RAG) | 16 documents of advice on belongings and 8 of help with the app, searched by vector and by full text, fused with Reciprocal Rank Fusion | [Knowledge base](docs/architecture.md#knowledge-base-rag) |
 | What to wear | The assistant reads the forecast from Open-Meteo and picks from your clothes for it | [ADR-0018](docs/adr/0018-open-meteo-weather.md) |
+| Your things | Every item as a photo, with a search over the names, the functions and the notes, the categories and four orders, and the item's card beside the grid | [The user's journey](docs/architecture.md#the-users-journey) |
 | Cost of ownership | Each item's age and cost per use, from its price, purchase date, upkeep and how often it is used | [The user's journey](docs/architecture.md#the-users-journey) |
 | Decluttering | Finds an item that other items could replace, by the vectors of what each can do, and a second agent talks it over with you and can start a trial of living without it | [Decluttering](docs/architecture.md#decluttering) |
 | Before you buy | A photo of a thing you may buy, set beside what you own like it, and a third agent that kindly tries to talk you out of it, until you give a good reason | [Before you buy](docs/architecture.md#before-you-buy) |
@@ -135,7 +136,7 @@ flowchart LR
 | Layer | What runs | Cost |
 |-------|-----------|------|
 | Backend tests | 1,194 pytest tests on a throwaway Postgres in Docker, with every outbound request mocked | free |
-| Frontend checks | the type check, the lint, the build, and 61 Playwright tests in 6 specs, with the API mocked | free |
+| Frontend checks | the type check, the lint, the build, and 68 Playwright tests in 7 specs, with the API mocked | free |
 | Smoke checks | 16 checks through the app's API on the real models, to tell a working app from a broken one | about $0.04 a run |
 | Recognition eval | a candidate model beside the configured one on two synthetic photos, with an HTML report | about $0.08, plus the candidate's |
 | Privacy eval | the privacy check on eight synthetic photos with a known answer, 24 of 24 matched in three rounds | $0.013 |
@@ -198,7 +199,8 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 
 ## Known limits
 
-- **No page lists the whole catalog.** You reach an item through the assistant's answers, and the server keeps only the chat's last ten exchanges.
+- **The chat keeps its last ten exchanges** on the server, and no more.
+- **The catalog page reads the whole catalog in one response,** with no pages, and searches it by words in the browser; a search by meaning is the assistant's.
 - **The token is the whole account,** with no recovery and no rotation: the answer to a leaked token is to delete the catalog and start a new one.
 - **Nothing measures the agents' judgment.** The smoke checks show that each feature works, not that an answer, a decluttering target or a purchase talk is good, and the chat and embedding models are provisional ([D6](docs/backlog.md#provisional-chat-model-d6), [D4](docs/backlog.md#provisional-embedding-model-d4)).
 - **The privacy check rests on synthetic photos.** Failing closed, it can turn away a clean photo, it can miss small text in a crowded scene, and every photo reaches Google through OpenRouter.

@@ -1,17 +1,27 @@
 ---
 title: Your things, finding, opening, editing and deleting them
-tags: [help, items, card, open, edit, delete, photo, cost per use, privacy]
+tags: [help, items, your things, catalog, search, category, sort, card, open, edit, delete, photo, cost per use, privacy]
 ---
 
 A thing is one entry of the catalog, with its photo, its fields, its notes and its functions. Its card is where you look at it, edit it and delete it.
 
-## Finding a thing
+## Your things, every thing at once
 
-There is no page that lists the whole catalog. Ask the chat: "Show all my bags", "How many blue things do I have?", "Where is my Kindle?", "What do I own?". The answer shows the things as photos; press one to open its card. The things you just added from a photo, the thing of a decluttering session and the things in trials open the same way. "Open the blue jacket" opens a card too.
+*Your things* in the menu shows every thing in the catalog as a photo, the newest first, with how many there are above them. On a phone each photo has its name under it; on a wide screen the name shows while the pointer is on the photo. A thing without a photo shows its category's icon. Press a photo to open its card.
+
+- The search field, *Search your things*, keeps the things whose name, functions or notes hold every word you type.
+- The chips under it, *All* and each category with how many things it holds, show one category. Press the pressed chip again, or *All*, to see them all.
+- The button beside the search sorts them: *Newest first*, *Name, A to Z*, *Price, highest first* or *Least used first*, which puts the things you never use at the top.
+
+With a search or a category, the line above the photos says how many are shown, such as *12 of 140 things*. When nothing matches, *Show all things* clears the search and the category. The page's address keeps the search, the category and the order, so a reload shows the same things. *Add from a photo* at the top adds new things, as the chat's camera does.
+
+## Finding a thing in the chat
+
+Ask the chat: "Show all my bags", "How many blue things do I have?", "Where is my Kindle?", "What do I own?". The answer shows the things as photos; press one to open its card. The things you just added from a photo, the thing of a decluttering session and the things in trials open the same way. "Open the blue jacket" opens a card too.
 
 ## The card
 
-The card shows the photo, the name with the category and the colors, the cost per use once the thing has a price, a purchase date and a usage frequency, the figures *Paid*, *Owned*, *Upkeep* and *Used* or *Worn*, the functions as chips and the notes. On a wide screen the card opens in a panel beside the chat, on a phone as a sheet over it. The arrows at its top, "1 of N", page through the things of the answer. Closing it returns to the chat as you left it.
+The card shows the photo, the name with the category and the colors, the cost per use once the thing has a price, a purchase date and a usage frequency, the figures *Paid*, *Owned*, *Upkeep* and *Used* or *Worn*, the functions as chips and the notes. On a wide screen the card opens in a panel beside the chat or the photos of *Your things*, on a phone as a sheet over them. The arrows at its top, "1 of N", page through the things of the answer, or the things that *Your things* shows. Closing it returns to the chat or the page as you left it.
 
 ## Editing
 

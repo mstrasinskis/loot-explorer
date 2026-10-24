@@ -6,6 +6,7 @@ import {
   Check,
   EllipsisVertical,
   Eraser,
+  LayoutGrid,
   type LucideIcon,
   ShoppingCart,
   SlidersVertical,
@@ -223,6 +224,9 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, back, phoneTitle }) => {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <MenuLink to={routes.catalog} icon={LayoutGrid} testId="catalog-link">
+            Your things
+          </MenuLink>
           <MenuLink to={routes.decluttering} icon={BrushCleaning} testId="decluttering-link">
             Declutter
           </MenuLink>
