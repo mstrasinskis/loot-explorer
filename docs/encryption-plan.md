@@ -1,0 +1,79 @@
+# Plan: the data sealed at rest
+
+The steps that build [ADR-0028](adr/0028-encryption-at-rest.md): every account's data sealed with a key that only its token opens, the functions and the vectors inside the item, the searches in numpy, and the data that exists deleted. This plan leaves the repository when its last step is done, and the ADR, [architecture.md](architecture.md) and [security-review.md](security-review.md) then describe the result.
+
+## Rules for every step
+
+- **Each step leaves a working app:** the tests, `ruff check` and `ruff format --check` pass, and the step is one or more commits on the branch `encryption-at-rest`.
+- **A migration per step that changes the schema.** No data is migrated ([ADR-0028](adr/0028-encryption-at-rest.md#decision)): a migration that adds a sealed column, which no row could fill, queues the photo folder of every account in `photo_deletions` and deletes every account first.
+- **The API does not change.** `openapi.json` is exported after each step and must not differ. The frontend does not change.
+- **Neither a key nor a token reaches a log line, an error, a response, a test fixture or a commit.** The tests make their tokens at runtime.
+- **No paid run.** The steps call no model. The smoke checks, the evals and the ingestion are the author's, in step 7.
+
+## Step 0: the MCP server removed
+
+The MCP server is removed in a change of its own, on its own branch. It is one reader of the catalog fewer to convert. Step 1 does not need it, and step 2 starts after it is merged.
+
+## Step 1: the account key
+
+- **`app/crypto.py`:**
+  - The token key: HKDF-SHA256 of the token, the account's ID as the salt, `minifull token key v1` as the info.
+  - The account key: 32 random bytes, wrapped and unwrapped by the token key.
+  - `seal()` and `unseal()` of bytes, and of JSON, under associated data that name the table, the column and the row. The format: a version byte, a 96-bit nonce, the ciphertext and the tag.
+- **`accounts.wrapped_key`,** not null. Its migration queues every account's photo folder, deletes every account, and adds the column.
+- **`create_account()`** makes the account key and stores it wrapped.
+- **The request's key:** `current_account` keeps the token, and a dependency, `AccountKey`, unwraps the account key once per request. A token whose key does not unwrap gets 401, as an unknown token does.
+- **The tests:** a round trip; a value that does not open under another key, another row's associated data, a changed byte or an unknown version; a wrapped key that opens with its token and with no other; a new account's key; and known answers of the derivation and the seal, which WebCrypto reproduces.
+- **`cryptography`** becomes a direct dependency.
+
+## Step 2: the functions and the vectors inside the item
+
+- **The schema:**
+  - `items.functions`, JSON for now, which step 3 folds into the payload: each function's text, source and time, and the hash of the text that the refresh read.
+  - `items.vectors`, sealed and deferred: the item's embedding, with the hash of its text and the template's version, and each function's embedding by the function's text.
+  - `items.embedding_model`, open, the model that made the vectors.
+  - `item_functions` and `item_embeddings` dropped.
+- **The writers:** `save_item()` drops the stale vectors in its own transaction; the background embedding and the refresh of the functions write under the item's row lock, after checking the text again, with the request's key in their closure.
+- **The searches,** in one module that reads an account's vectors, opens them and compares them in numpy, with the same measures, thresholds and ties: the catalog search, the duplicate check, the items near a Before you buy thing, and the replacements of decluttering, which become one product of two matrices instead of a query per function.
+- **`app.search.backfill`** embeds one account, whose token it reads from stdin, never from its arguments. The seed embeds its account with the key it made.
+- **`numpy`** becomes a direct dependency.
+- **The tests** of the searches keep their expectations: the same items found in the same order.
+
+## Step 3: the item sealed
+
+- **`items.payload`,** sealed: the name, the colors, the category, the purchase date, the price, the upkeep, the days between uses, whether it is a container, and the functions. The columns of those fields go.
+- **`items.thumbnail`** sealed in place.
+- **`notes.text`** sealed.
+- **The readers** open the payload once per row: the catalog's service, the assistant's tools, the decluttering run and its session, Before you buy, the usage statistics and the seed.
+- **The queries over the content in Python:** the filters and the order of `list_items`, the groups and sums of `summarize_items`, and any `WHERE` or `ORDER BY` on a field that is now sealed.
+- **`backend/AGENTS.md`:** a new field of the item goes into the payload, under its name.
+
+## Step 4: the sessions, the trials and the conversation sealed
+
+- **`decluttering_sessions`:** the target and the turns.
+- **`trials`:** the substitutes.
+- **`before_you_buy_sessions`:** the thing, the thumbnail and the turns.
+- **`assistant_messages`:** the person's message and the answer.
+- **The readers and writers** of these columns open and seal them, and nothing else changes.
+
+## Step 5: the photos sealed
+
+- **The photo store seals the bytes it writes and opens the bytes it reads,** under the photo's file name, for both stores, the directory and Supabase Storage, which gets `application/octet-stream`.
+- **`GET /api/items/{id}/photo`** returns the opened photo with its stored type, as before.
+
+## Step 6: the documents
+
+- **[architecture.md](architecture.md):** the data, the keys, the searches in numpy, the diagrams of the tables, and the known limits.
+- **[security-review.md](security-review.md):** the breach of the database as a trust boundary, what it reads and what it does not, and the open findings it changes.
+- **[deployment.md](deployment.md):** the backups, the backfill with a token, and what psql shows.
+- **[testing.md](testing.md):** the tests of the keys and of the searches.
+- **The `AGENTS.md` files, the root [README.md](../README.md) and the [backlog](backlog.md):** the scheduled backfill and the HNSW index go, and the cached matrix of vectors joins the backlog.
+- **The help, `backend/knowledge/help/`:** that a lost token loses the catalog for good, since no one can read it.
+- **This plan leaves the repository,** and [roadmap.md](roadmap.md) and [README.md](README.md) stop naming it.
+
+## Step 7: the author's steps
+
+- **Merging and pushing** the branch.
+- **The local database:** `uv run alembic upgrade head`, which deletes every account, then `uv run python -m app.seed` for a new demo account. The periodic job empties the photo folder within five minutes of the backend's start.
+- **The paid runs:** the smoke checks, and the recognition and privacy evals if wanted.
+- **The cloud:** a manual deploy of the API, whose migration deletes the cloud's accounts and queues the bucket's folders, then a new seed. Supabase's backups older than the deploy keep the plaintext until they expire.

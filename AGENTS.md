@@ -23,6 +23,7 @@ Minifull is a personal inventory. The user photographs their belongings, AI reco
 | [docs/deployment.md](docs/deployment.md) | The runbook of the cloud deployment: Supabase, Render, the checks, operations, backups and going live |
 | [docs/product-direction.md](docs/product-direction.md) | The product brief of decluttering: the journey, the knowledge it needs, the validation and the stopping rule |
 | [docs/excess-review-proposal.md](docs/excess-review-proposal.md) | The implementation proposal of decluttering, with the decisions taken while building it |
+| [docs/encryption-plan.md](docs/encryption-plan.md) | The steps that seal the data at rest with the token's key, under way |
 | [docs/security-review.md](docs/security-review.md) | The security review of the whole app: the trust boundaries, the findings fixed and open, the properties verified, the assumptions not verified, and a demo of the protections |
 
 ## Layout
