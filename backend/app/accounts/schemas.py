@@ -26,13 +26,3 @@ class CreateAccountResponse(ApiModel):
 class AccountResponse(ApiModel):
     created_at: int = Field(description="Unix milliseconds")
     item_count: int
-    mcp_enabled: bool = Field(
-        description="Whether the MCP server serves the account's catalog. Off for a new account."
-    )
-
-
-class UpdateAccountRequest(StrictApiModel):
-    mcp_enabled: bool = Field(
-        description="Whether the MCP server serves the account's catalog to the AI assistants "
-        "that send its token."
-    )

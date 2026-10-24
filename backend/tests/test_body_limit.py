@@ -10,7 +10,6 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import BODY_SLACK_BYTES, REQUEST_ID_HEADER, create_app
-from app.mcp.server import MCP_PATH
 from tests.helpers import CLIENT_HEADERS
 
 MAX_UPLOAD_BYTES = 1000
@@ -75,16 +74,5 @@ def test_a_body_without_a_length_is_cut_off_once_it_passes_the_limit(
     )
 
     assert "content-length" not in {name.lower() for name in response.request.headers}
-    assert response.status_code == 413
-    assert response.json() == TOO_LARGE
-
-
-def test_the_mcp_server_refuses_a_body_too_large_before_the_token_check(
-    limited: TestClient,
-) -> None:
-    response = limited.post(
-        MCP_PATH, content=b"x" * (LIMIT + 1), headers={"Content-Type": "application/json"}
-    )
-
     assert response.status_code == 413
     assert response.json() == TOO_LARGE

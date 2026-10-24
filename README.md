@@ -2,7 +2,7 @@
 
 Minifull is a personal inventory. You photograph your belongings, AI recognizes them, and you review and save them. An assistant then answers questions about your things and gives care advice, the app tracks what each thing costs you per use, decluttering finds the things that other things could replace and lets you try living without one, and Before you buy talks a purchase over before you make it.
 
-It is a React SPA over a FastAPI backend, with Postgres and pgvector, three LangChain agents on one chat model through OpenRouter, a RAG knowledge base, an MCP server, and a cloud deployment on Render and Supabase. This page is the overview; each section links to the document with the details.
+It is a React SPA over a FastAPI backend, with Postgres and pgvector, three LangChain agents on one chat model through OpenRouter, a RAG knowledge base, and a cloud deployment on Render and Supabase. This page is the overview; each section links to the document with the details.
 
 ## Demo
 
@@ -33,7 +33,6 @@ The frontend is a Render Static Site, the backend a Render Web Service in Frankf
 | Decluttering | Finds an item that other items could replace, by the vectors of what each can do, and a second agent talks it over with you and can start a trial of living without it | [Decluttering](docs/architecture.md#decluttering) |
 | Before you buy | A photo of a thing you may buy, set beside what you own like it, and a third agent that kindly tries to talk you out of it, until you give a good reason | [Before you buy](docs/architecture.md#before-you-buy) |
 | Dictation | A microphone in the three chats; the transcription joins the draft for you to edit, and nothing stores the recording or the text | [Dictation](docs/architecture.md#dictation) |
-| An MCP server | The AI assistants outside the app, such as Claude Code, read the catalog with five read-only tools, behind a switch in Settings | [MCP server](docs/architecture.md#mcp-server) |
 | Usage accounting | Every billed model call writes a record; each answer shows its price, and Settings the totals | [Models](docs/architecture.md#models) |
 | Token accounts | An anonymous token is the whole account, with no name or email; deleting the catalog deletes everything it owns | [ADR-0006](docs/adr/0006-token-accounts.md) |
 
@@ -43,7 +42,6 @@ The frontend is a Render Static Site, the backend a Render Web Service in Frankf
 flowchart LR
     person(["The person"]) --> spa["React SPA<br/>frontend/"]
     spa -- "our API only,<br/>a Bearer token" --> api["FastAPI backend<br/>backend/<br/>the three agents, every model call"]
-    outside(["An AI assistant outside the app"]) -- "MCP at /mcp, read-only" --> api
     api --> db[("Postgres + pgvector<br/>the catalog, the sessions,<br/>the conversation")]
     api --> photos[("Photo store<br/>files, or a Supabase bucket")]
     api -- "one key" --> openrouter["OpenRouter<br/>four models"]
@@ -71,7 +69,6 @@ flowchart LR
     person -- "a photo of a thing" --> bsession["The Before you buy session<br/>three read-only tools"]
     chat -- "Think it over" --> bsession
     assistant & bsession --> readers["The readers of the catalog<br/>and the knowledge base"]
-    outside(["An AI assistant outside the app"]) -- "MCP, five read-only tools" --> readers
 ```
 
 | | Assistant | Decluttering session | Before you buy session |
@@ -104,13 +101,13 @@ The backend is the only part that calls a service outside the app, and adding on
 | Open-Meteo | the forecast of What to wear, free for non-commercial use | a place name, or the location rounded to two decimals, which nothing stores or logs | none | [ADR-0018](docs/adr/0018-open-meteo-weather.md) |
 | LangSmith | the traces of the three agents, only when a key is set, which the cloud never does | whole agent runs | `LANGSMITH_API_KEY` | [ADR-0015](docs/adr/0015-langsmith-tracing.md) |
 
-The other way in, the AI assistants outside the app reach `/mcp` with the account's token ([ADR-0025](docs/adr/0025-mcp-server.md)). In the browser, the app asks for the microphone for dictation and for the location for What to wear, each only when it is needed, and a photo comes from the camera or a file through the browser's own picker.
+In the browser, the app asks for the microphone for dictation and for the location for What to wear, each only when it is needed, and a photo comes from the camera or a file through the browser's own picker.
 
 ## Security and privacy
 
 ```mermaid
 flowchart LR
-    client(["Any client: the app,<br/>an MCP client, a script"]) --> guards["The guards: a body limit, CORS,<br/>the client header, the token,<br/>20 model requests a minute"]
+    client(["Any client:<br/>the app or a script"]) --> guards["The guards: a body limit, CORS,<br/>the client header, the token,<br/>20 model requests a minute"]
     guards --> routes["The routes: strict bodies,<br/>uploads by their magic bytes"]
     routes --> check{"The privacy check<br/>of every photo"}
     check -- "personal data,<br/>or no clear answer" --> refused["Refused,<br/>stored nowhere"]
@@ -127,7 +124,7 @@ flowchart LR
 - **The privacy check fails closed.** Its answer is a decision and the kinds of personal data found, with no field to copy text into, and a photo it turns away, or one it could not decide on, goes to no other model. The browser re-encodes each photo, which drops EXIF and GPS ([ADR-0026](docs/adr/0026-photo-privacy-check.md)).
 - **Model output is untrusted:** strict JSON schemas, replies as tool calls, a grounding check against what the tools returned, tool arguments validated by the server, call limits per run, and a cap on the tokens of every answer.
 - **Catalog text is data, not instructions:** the prompts mark the items' fields, the notes, the knowledge base's text and the tool results as data. The assistant's one tool that writes changes only an item that a tool returned in the request, and no model can delete anything.
-- **The web edge:** the Content Security Policy lets only the site's own scripts run and lets the page connect only to itself and the backend, CORS admits only the site's origin, and `/mcp` refuses a browser's request and stays shut until the account's switch is on.
+- **The web edge:** the Content Security Policy lets only the site's own scripts run and lets the page connect only to itself and the backend, and CORS admits only the site's origin.
 
 [docs/security-review.md](docs/security-review.md) is the review of the whole app: the trust boundaries, the findings fixed and the ones open, the properties verified with their tests, the assumptions not verified, and a demo of the protections.
 
@@ -135,8 +132,8 @@ flowchart LR
 
 | Layer | What runs | Cost |
 |-------|-----------|------|
-| Backend tests | 1,194 pytest tests on a throwaway Postgres in Docker, with every outbound request mocked | free |
-| Frontend checks | the type check, the lint, the build, and 68 Playwright tests in 7 specs, with the API mocked | free |
+| Backend tests | 1,157 pytest tests on a throwaway Postgres in Docker, with every outbound request mocked | free |
+| Frontend checks | the type check, the lint, the build, and 67 Playwright tests in 7 specs, with the API mocked | free |
 | Smoke checks | 16 checks through the app's API on the real models, to tell a working app from a broken one | about $0.04 a run |
 | Recognition eval | a candidate model beside the configured one on two synthetic photos, with an HTML report | about $0.08, plus the candidate's |
 | Privacy eval | the privacy check on eight synthetic photos with a known answer, 24 of 24 matched in three rounds | $0.013 |
@@ -187,7 +184,6 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 | Decluttering | [backend/app/decluttering/](backend/app/decluttering/) |
 | Before you buy | [backend/app/before_you_buy/](backend/app/before_you_buy/) |
 | Recognition and the privacy check | [backend/app/recognition/](backend/app/recognition/), [backend/app/privacy/](backend/app/privacy/) |
-| The MCP server | [backend/app/mcp/](backend/app/mcp/) |
 | Accounts and the guards of every request | [backend/app/accounts/](backend/app/accounts/), [backend/app/dependencies.py](backend/app/dependencies.py) |
 | The model clients | [backend/app/llm/](backend/app/llm/) |
 | The data model and the API contract | [backend/app/models.py](backend/app/models.py), [backend/migrations/](backend/migrations/), [backend/openapi.json](backend/openapi.json) |

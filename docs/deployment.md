@@ -151,31 +151,24 @@ After the first deploy, in this order. Together they spend about three cents of 
    ```
 
    While the Data API is off, the answer is `503` with `PGRST002`.
-4. **The MCP server.** Without a token, it answers `401`, as the API does:
-
-   ```bash
-   curl -i -X POST https://loot-explorer-api.onrender.com/mcp
-   ```
-
-   With a catalog whose switch *Let AI assistants read this catalog over MCP* is on, the [backend README](../backend/README.md#mcp-server) sets Claude Code up on `https://loot-explorer-api.onrender.com/mcp`.
-5. **The site's policy.**
+4. **The site's policy.**
 
    ```bash
    curl -sI https://loot-explorer.onrender.com/ | grep -i content-security-policy
    ```
 
    It prints the policy of `render.yaml`, whose `connect-src` names the backend's URL.
-6. **The site.** Open `https://loot-explorer.onrender.com` and choose **Create a new catalog**. The start screen asks for the sign-up password: enter the one from the Environment of `loot-explorer-api`. The app shows the new token once. From here on, the browser's console shows no Content Security Policy violation. It does show one failed request, the `403` of the first try, which carried no password: that refusal is what makes the start screen ask for one.
-7. **A photo.** Press **+** and pick `backend/evals/recognition/images/demo-clothing-01.jpg` from the repository. The recognition takes about half a minute and costs about 2.6 cents. Save two items. In Supabase, under Storage, the bucket `loot` now holds one folder, named by the account's ID, with one object per saved item. Ask the assistant **"What is in my catalog?"** and open an item from its card: its photo comes from the bucket, through the backend. Then list the bucket with the publishable key of check 3, which must see nothing:
+5. **The site.** Open `https://loot-explorer.onrender.com` and choose **Create a new catalog**. The start screen asks for the sign-up password: enter the one from the Environment of `loot-explorer-api`. The app shows the new token once. From here on, the browser's console shows no Content Security Policy violation. It does show one failed request, the `403` of the first try, which carried no password: that refusal is what makes the start screen ask for one.
+6. **A photo.** Press **+** and pick `backend/evals/recognition/images/demo-clothing-01.jpg` from the repository. The recognition takes about half a minute and costs about 2.6 cents. Save two items. In Supabase, under Storage, the bucket `loot` now holds one folder, named by the account's ID, with one object per saved item. Ask the assistant **"What is in my catalog?"** and open an item from its card: its photo comes from the bucket, through the backend. Then list the bucket with the publishable key of check 3, which must see nothing:
 
    ```bash
    curl -sS -X POST 'https://<project ref>.supabase.co/storage/v1/object/list/loot' -H 'apikey: <publishable key>' -H 'Content-Type: application/json' -d '{"prefix":""}'
    ```
 
    It prints `[]`, although the bucket holds the photos.
-8. **The knowledge base.** Ask the assistant **"How do I wash my wool sweater?"** The answer has a **Source** line from the library, which shows that the ingestion ran.
-9. **Deletion.** In Settings, delete the catalog. The start screen comes back, and the folder is gone from the bucket.
-10. **The logs.** Open the Logs of `loot-explorer-api`. Each request has one JSON line, with no token, no account ID, no photo and no sign-up password ([backend README](../backend/README.md#logs)). Render's own health checks fill the log with `GET /api/health` lines, so search it: `invalid_signup_password` finds the refusals of steps 2 and 6, and `loot_` finds nothing.
+7. **The knowledge base.** Ask the assistant **"How do I wash my wool sweater?"** The answer has a **Source** line from the library, which shows that the ingestion ran.
+8. **Deletion.** In Settings, delete the catalog. The start screen comes back, and the folder is gone from the bucket.
+9. **The logs.** Open the Logs of `loot-explorer-api`. Each request has one JSON line, with no token, no account ID, no photo and no sign-up password ([backend README](../backend/README.md#logs)). Render's own health checks fill the log with `GET /api/health` lines, so search it: `invalid_signup_password` finds the refusals of steps 2 and 6, and `loot_` finds nothing.
 
 ## A seed catalog in the cloud
 
@@ -199,7 +192,7 @@ It creates an account, uploads the 8 seed photos to the bucket, embeds the items
   - **Supabase secret key:** create a new secret key, set `SUPABASE_SECRET_KEY`, deploy, then delete the old key under Settings, API Keys.
   - **Database password:** reset it in Supabase's database settings, set `POSTGRES_PASSWORD`, and deploy. Until the deploy, new connections fail.
   - **Sign-up password:** set a new `SIGNUP_PASSWORD`, such as one from `openssl rand -base64 24`, and deploy. From then on, only the new one creates accounts. Every account made with the old one keeps working, because the password opens only sign-up.
-  - **An account token** cannot be rotated. The answer to a leaked token is to delete the catalog in Settings and start a new one ([ADR-0006](adr/0006-token-accounts.md)). A token that an AI assistant held over MCP is shut out by unticking *Let AI assistants read this catalog over MCP* in Settings, with no new catalog ([ADR-0025](adr/0025-mcp-server.md)).
+  - **An account token** cannot be rotated. The answer to a leaked token is to delete the catalog in Settings and start a new one ([ADR-0006](adr/0006-token-accounts.md)).
 - **The Free plan pauses a project** after a week without database activity. The health check never queries the database, so Render's checks do not keep the project awake. The periodic job of the photo deletions reads the queue every five minutes, and whether Supabase counts that as activity has not been checked. While it is paused, every request that needs the database fails, until the author restores the project in Supabase's dashboard. The Pro plan never pauses.
 - **The pooler bounds the connections** to about 15 on the smallest compute. The backend's pool opens at most 15, and a deploy's pre-deploy command a few more for a moment. A second backend instance would need a larger compute.
 

@@ -16,7 +16,6 @@ flowchart LR
         api["FastAPI app<br/>backend/"]
     end
     spa -- "our API only<br/>Bearer token + client header" --> api
-    assistant(["An AI assistant outside the app,<br/>such as Claude Code"]) -- "MCP at /mcp<br/>Bearer token, read-only" --> api
     api -- "privacy checks, recognition, chat,<br/>embeddings, transcription" --> openrouter["OpenRouter"]
     openrouter --> models["google/gemini-3.5-flash-lite<br/>openai/gpt-5.6-luna<br/>voyageai/voyage-4-lite<br/>openai/gpt-4o-mini-transcribe"]
     api --> db[("Postgres + pgvector")]
@@ -28,7 +27,7 @@ flowchart LR
 | Part | What it is | What it holds |
 |------|-----------|---------------|
 | **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, with the active decluttering trials above it, an item in a sheet over the chat on the phone and in a panel beside it on the desktop, the capture review, the decluttering sessions, each on one item, the pick and the sessions of Before you buy and the settings, and no list of the whole catalog. Each chat's message field takes dictation, which the browser records. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. | The token and the settings in `localStorage`. The catalog and the conversation only in an in-memory query cache, the location once shared only in the chat page's state, and a dictation's recording only in memory until its transcription. |
-| **Backend** | A FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the three agents, for the assistant, the decluttering sessions and Before you buy, makes every model call and every weather lookup, checks every photo for personal data before a model recognizes it or the photo editor keeps it ([ADR-0026](adr/0026-photo-privacy-check.md)), transcribes the chats' dictation, records what each model call billed, and serves the catalog to the AI assistants outside the app over MCP, read-only, at `/mcp` ([ADR-0025](adr/0025-mcp-server.md)). It binds to `127.0.0.1` on the author's machine; in the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). | Nothing between requests: no copy of the catalog, no session and no conversation, which all live in the database. A process holds only clients: the database pool, the HTTP client, the photo store, the chat model, the decluttering model, the Before you buy model and the embeddings client. |
+| **Backend** | A FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the three agents, for the assistant, the decluttering sessions and Before you buy, makes every model call and every weather lookup, checks every photo for personal data before a model recognizes it or the photo editor keeps it ([ADR-0026](adr/0026-photo-privacy-check.md)), transcribes the chats' dictation, and records what each model call billed. It binds to `127.0.0.1` on the author's machine; in the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). | Nothing between requests: no copy of the catalog, no session and no conversation, which all live in the database. A process holds only clients: the database pool, the HTTP client, the photo store, the chat model, the decluttering model, the Before you buy model and the embeddings client. |
 | **Database** | Postgres with pgvector: the accounts, the items with their thumbnails and their notes, the item embeddings, the knowledge chunks, the usage records, the assistant's conversations, each account's last ten exchanges, the decluttering sessions and trials, and the Before you buy sessions. Postgres 18 in Docker on the author's machine, Supabase's Postgres in the cloud, through its session pooler over TLS. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). Every table has row-level security with no policy: the backend owns the tables and bypasses it, and Supabase's own API roles see no row ([ADR-0013](adr/0013-render-and-supabase.md)). | The source of truth |
 | **Photo store** | `PhotoStore`, one interface with two stores, chosen by `PHOTO_STORE`: files in `PHOTO_DIR` on the author's machine, a private Supabase Storage bucket in the cloud ([ADR-0013](adr/0013-render-and-supabase.md)). | One photo per item, the crop that the review confirmed, or a photo that replaced it. The originals are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
 | **AI providers** | OpenRouter, the only provider, with one model per purpose. Its key lives only in the backend's environment, and the browser never contacts it ([ADR-0002](adr/0002-recognition-on-backend.md)). LangSmith receives the traces of the assistant's runs and the turns of the decluttering and Before you buy sessions only when `LANGSMITH_API_KEY` is set, which the cloud never does: a trace holds the conversation, each model and tool call and the reply, never a key, a token or an account ID ([ADR-0015](adr/0015-langsmith-tracing.md)). | Nothing of ours. Every call has a deadline, nothing retries, and every billed call writes a usage record. |
@@ -126,7 +125,7 @@ Twelve tables hold the app's data. A thirteenth, `alembic_version`, is Alembic's
 
 | Table | What it holds | Written by | Read by |
 |-------|---------------|------------|---------|
-| `accounts` | One row per catalog: its ID, the SHA-256 of its token, when it was created, `last_item_number`, the counter that numbers its items ([ADR-0019](adr/0019-item-handles.md)), and `mcp_enabled`, whether the MCP server serves it, off in a new account ([ADR-0025](adr/0025-mcp-server.md)). No name, no email, and never the token itself. | `POST /api/accounts` and the seed command. `PATCH /api/accounts/me` sets the switch. `DELETE /api/accounts/me` deletes the row, and the cascade takes everything the account owns. | Every request with a token, by the token's hash, `GET /api/accounts/me`, for the creation time, the item count and the switch, and `/mcp`, for the switch |
+| `accounts` | One row per catalog: its ID, the SHA-256 of its token, when it was created, and `last_item_number`, the counter that numbers its items ([ADR-0019](adr/0019-item-handles.md)). No name, no email, and never the token itself. | `POST /api/accounts` and the seed command. `DELETE /api/accounts/me` deletes the row, and the cascade takes everything the account owns. | Every request with a token, by the token's hash, and `GET /api/accounts/me`, for the creation time and the item count |
 | `items` | One row per item, containers included: the fields of the API's `Item` except its notes and its functions, the 256 px JPEG thumbnail, and the name and type of the photo in the photo store. The key is the account and the ID that the client made. `number` is the item's number in the account, from the account's counter, never reused, by which the models name the item, as its handle ([ADR-0019](adr/0019-item-handles.md)). `stored_in` names the container by its ID, as text without a foreign key, or is empty. | `PUT /api/items/{id}`, which creates or replaces the item, and the seed. `PUT /api/items/{id}/photo` sets the thumbnail and the photo. `DELETE /api/items/{id}` deletes the row with its photo, and empties the `stored_in` of the items it held. | The item API, and the assistant's `search_catalog`, `list_catalog` and `summarize_catalog` |
 | `notes` | One row per note: one statement in free text of up to 500 characters, with its source, `recognition`, `user` or `decluttering`, its position in its list and when it was first saved. A note with an item is about that item: what it is, what it is made of, its features, its purposes, what the person said about it. A note without an item is about the person. A note with a related item is a link to that item, and its text says which. Both foreign keys to `items` include the account, so a note never points into another account ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)). | `PUT /api/items/{id}`, which replaces the item's notes with the request's list: a note whose text and related item the request repeats keeps its row, with its source and its time, and the others are deleted or written anew. `PUT /api/profile`, which replaces the notes about the person the same way. The seed, through the same function. An item's deletion takes its notes and the links to it. | The item API, the profile API, the embedding text, and the assistant's `search_catalog` |
 | `item_functions` | One row per function of an item: what it can do, a short phrase of up to 100 characters, with its source, `recognition`, `user` or `refresh`, its position in its list, when it was first saved, a 1,024-dimension vector of its own with the model that made it, null until a background task or the refresh makes it, and the SHA-256 of the item's text that the refresh read, null for a function of the person or the recognition. Its foreign key includes the account ([ADR-0022](adr/0022-item-functions.md)). | `PUT /api/items/{id}`, which replaces the item's functions as it replaces the notes, keeping the row of a repeated text with its source, its time and its vector; `POST /api/functions/refresh`, which writes the model's functions after the person's own, under the text's hash; the background task after a save, the refresh, the backfill and the seed, which set the vectors under a row lock. An item's deletion takes its functions. | The item API, the decluttering prompts, the Before you buy prompt and the assistant's `search_catalog`; the search for the replacements of an item, `app/search/replacements.py`, reads the vectors, and the shortlist of decluttering ranks what it finds. |
@@ -286,7 +285,6 @@ flowchart TB
         beforeYouBuy["before_you_buy/<br/>the thing, the nearest items,<br/>the session agent"]
         functions["functions/<br/>the rule of the functions in the prompts,<br/>the extraction, the refresh"]
         usage["usage/<br/>records and totals"]
-        mcp["mcp/<br/>the MCP server: the token check,<br/>five read-only tools"]
         transcription["transcription/<br/>the checks of a recording,<br/>its transcription"]
     end
     subgraph infra["Infrastructure"]
@@ -307,8 +305,6 @@ flowchart TB
     beforeYouBuy -- "three read-only tools, the trace,<br/>the usage middleware, the grounding helpers" --> assistant
     beforeYouBuy -- "the second prompt" --> recognition
     beforeYouBuy -- "the nearest items" --> search
-    mcp -- "the readers of the catalog" --> assistant
-    mcp -- "the replacements" --> search
     recognition -- "the privacy check first" --> privacy
     beforeYouBuy -- "the privacy check first" --> privacy
     privacy -- "a direct httpx call" --> openrouter
@@ -324,7 +320,7 @@ flowchart TB
     decluttering --> llm
     beforeYouBuy --> llm
     llm --> openrouter
-    accounts & catalog & profile & search & knowledge & assistant & decluttering & beforeYouBuy & usage & mcp --> db
+    accounts & catalog & profile & search & knowledge & assistant & decluttering & beforeYouBuy & usage --> db
 ```
 
 | Package | Responsibility |
@@ -340,7 +336,6 @@ flowchart TB
 | `decluttering/` | decluttering: the catalog as its prompts read it, the shortlist, the items that other items could replace, by rules over the replacements that `search/` finds, the assessment, one structured call over the shortlist, the choice of the target, the sessions, a second LangChain agent on one item with two tools that write, `save_note` and `start_trial`, under `/api/decluttering/sessions`, and the trials, `GET /api/decluttering/trials` and the actions `needed`, `extend` and `end` on one |
 | `before_you_buy/` | Before you buy: the thing, with the fields of an item, its recognition, `POST /api/before-you-buy/recognize`, the search for the items nearest to it, and the sessions, a third LangChain agent on one thing with three of the assistant's read-only tools, under `/api/before-you-buy/sessions` |
 | `usage/` | one record per billed model call, and the totals of `GET /api/usage`, with the transcriptions' part and the privacy checks' part apart |
-| `mcp/` | the MCP server at `/mcp`, outside the contract: the ASGI app that checks the token and the account's switch before the SDK's app, the five tools that only read, over the assistant's readers of the catalog and the replacements of `search/`, and their typed results ([MCP server](#mcp-server)) |
 | `transcription/` | the dictation of the chats, `POST /api/transcribe`: the checks of a recording, by its size and its first bytes, and the call that transcribes it, with nothing stored |
 | `llm/` | what every OpenRouter call shares, the chat model, our own embeddings client and the LangSmith tracing |
 | `periodic.py` | the periodic jobs, which the lifespan runs at startup and at each interval while the app runs ([Periodic jobs](#periodic-jobs)) |
@@ -408,8 +403,7 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 |--------|------|--------------|
 | `GET` | `/api/health` | the health check, with no header and no token |
 | `POST` | `/api/accounts` | creates an account and returns its token once. With `SIGNUP_PASSWORD` set, the body must carry that password. |
-| `GET` | `/api/accounts/me` | checks a token, and returns the account's creation time, item count and whether the MCP server is switched on |
-| `PATCH` | `/api/accounts/me` | switches the MCP server on or off for the account, and returns the account |
+| `GET` | `/api/accounts/me` | checks a token, and returns the account's creation time and item count |
 | `DELETE` | `/api/accounts/me` | deletes the account, its items, their embeddings, its usage records, its decluttering sessions and trials, its Before you buy sessions and its photos |
 | `GET` | `/api/items` | the account's items, each with its thumbnail |
 | `GET`, `PUT`, `DELETE` | `/api/items/{id}` | one item: read, upsert with validation, delete with its photo |
@@ -432,9 +426,7 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `POST` | `/api/transcribe` | the text of a dictation, a WebM, Ogg or MP4 recording of up to 2 MiB and a minute in a multipart body, in the language spoken, which nothing stores |
 | `GET` | `/api/usage` | what the account's model calls cost: the billed requests, their tokens and their cents, with the times of the first and the last, and the transcriptions' part and the privacy checks' part apart |
 
-Outside the contract, `/mcp` is the MCP server: `POST` takes the protocol's requests, with the token as a Bearer header and no client header, and answers JSON ([MCP server](#mcp-server), [ADR-0025](adr/0025-mcp-server.md)).
-
-**What the app does not show.** The catalog search, `search_catalog()` in `backend/app/search/catalog.py`, and the knowledge-base search, `search_knowledge()` in `backend/app/knowledge/search.py`, have no endpoint of their own in the HTTP API: the assistant's tools, the MCP server's `search_items` and the evals call them. `GET /api/items` returns the whole catalog with thumbnails, which the app uses for its queries and the catalog page shows whole; the page's search matches words in the browser and is not this search. The statistics of `summarize_catalog` reach the user only through the assistant, and the assistants over MCP. `GET /api/usage` returns totals, the count, the tokens and the cents, with only the transcriptions' and the privacy checks' parts apart, though every record holds its kind and its model, so Settings cannot break the rest of the cost down. Each of these is a small endpoint or screen away, and none is planned.
+**What the app does not show.** The catalog search, `search_catalog()` in `backend/app/search/catalog.py`, and the knowledge-base search, `search_knowledge()` in `backend/app/knowledge/search.py`, have no endpoint of their own in the HTTP API: the assistant's tools and the evals call them. `GET /api/items` returns the whole catalog with thumbnails, which the app uses for its queries and the catalog page shows whole; the page's search matches words in the browser and is not this search. The statistics of `summarize_catalog` reach the user only through the assistant. `GET /api/usage` returns totals, the count, the tokens and the cents, with only the transcriptions' and the privacy checks' parts apart, though every record holds its kind and its model, so Settings cannot break the rest of the cost down. Each of these is a small endpoint or screen away, and none is planned.
 
 ## Request flows
 
@@ -486,10 +478,9 @@ flowchart TD
 - The backend checks the client header first, then the token. The health check needs neither, and `POST /api/accounts` needs no token ([ADR-0006](adr/0006-token-accounts.md)). With `SIGNUP_PASSWORD` set, as in the cloud, `POST /api/accounts` needs the sign-up password in its body instead, which the backend compares in constant time ([ADR-0014](adr/0014-signup-password.md)).
   - Without the header, it answers 403 `forbidden`. A cross-site page cannot add the header without a CORS preflight, and CORS admits only the origins in `CORS_ALLOWED_ORIGINS`.
   - It hashes the token and looks the hash up. Without a known token, it answers 401 `unauthorized`. With one, it commits the lookup, so that no request waits for a model with a transaction open ([ADR-0007](adr/0007-postgres-pgvector.md)).
-- A request that calls a model counts against its account's limit, `MODEL_REQUESTS_PER_MINUTE`, 20 by default, in a sliding minute. Beyond it, the request gets 429 `rate_limited` before it reaches a model, with `Retry-After`, the seconds until the oldest request of the minute leaves it, and a refused request does not count. The limited routes are the two recognitions, the privacy check, the transcription, the duplicate check, the refresh of the functions, the assistant's messages, and the starts and turns of the decluttering and Before you buy sessions, eleven in all. The saves of the items and the needs of the trials, whose background tasks embed, and the MCP server, whose searches embed, count against nothing. The count lives in the process, the image's one, and a restart forgets it. It bounds the pace of an account, not a day's spending.
+- A request that calls a model counts against its account's limit, `MODEL_REQUESTS_PER_MINUTE`, 20 by default, in a sliding minute. Beyond it, the request gets 429 `rate_limited` before it reaches a model, with `Retry-After`, the seconds until the oldest request of the minute leaves it, and a refused request does not count. The limited routes are the two recognitions, the privacy check, the transcription, the duplicate check, the refresh of the functions, the assistant's messages, and the starts and turns of the decluttering and Before you buy sessions, eleven in all. The saves of the items and the needs of the trials, whose background tasks embed, count against nothing. The count lives in the process, the image's one, and a restart forgets it. It bounds the pace of an account, not a day's spending.
 - Every query filters by the request's account. The foreign key of an embedding entry includes the account, so an entry cannot point into another account.
-- The MCP server at `/mcp` is outside the contract and gets its checks before the SDK sees the request: the token alone, 401 as above, no client header, because the assistants are not the app's page, 403 while the account's switch is off, and 403 for a request with an Origin header, a browser's, because no page calls it ([MCP server](#mcp-server)).
-- Each request gets an ID and one JSON log line, with its method, path, status, latency and what the route adds, written once the response has ended, a streamed one's too. The response carries the ID in `X-Request-ID`, unless an unhandled error ends the request. No log line holds a token, an account ID, a query, a message, a photo, a recording, model output or an item field, other than the item IDs in request paths and the IDs that the grounding checks of the three agents dropped. A filter also redacts tokens from every log line, as a second line of defense. The root logger keeps no handler, so the libraries' own lines, such as httpx's line per outgoing request with its URL, are not printed: the MCP SDK's constructor would add one at INFO, and `build_server()` puts the root logger back as it was. A trace of the assistant, or of a session's turn of decluttering or Before you buy, when LangSmith tracing is on, does hold the conversation and the tool results, under the request's ID, but no token and no account ID ([Assistant](#assistant), [Decluttering](#decluttering), [Before you buy](#before-you-buy)).
+- Each request gets an ID and one JSON log line, with its method, path, status, latency and what the route adds, written once the response has ended, a streamed one's too. The response carries the ID in `X-Request-ID`, unless an unhandled error ends the request. No log line holds a token, an account ID, a query, a message, a photo, a recording, model output or an item field, other than the item IDs in request paths and the IDs that the grounding checks of the three agents dropped. A filter also redacts tokens from every log line, as a second line of defense. The root logger keeps no handler, so the libraries' own lines, such as httpx's line per outgoing request with its URL, are not printed. A trace of the assistant, or of a session's turn of decluttering or Before you buy, when LangSmith tracing is on, does hold the conversation and the tool results, under the request's ID, but no token and no account ID ([Assistant](#assistant), [Decluttering](#decluttering), [Before you buy](#before-you-buy)).
 
 ```mermaid
 flowchart LR
@@ -867,7 +858,7 @@ flowchart TB
 
 ## The three agents
 
-The app runs three LangChain agents, each a `create_agent()` built per request on the same chat model: the [assistant](#assistant), the [decluttering session](#decluttering) and the [Before you buy session](#before-you-buy). No agent calls another. The assistant only offers a session, by a field of its answer, and the person's click starts it. The [MCP server](#mcp-server) is no agent: it lends the assistant's readers of the catalog to the AI assistants outside the app.
+The app runs three LangChain agents, each a `create_agent()` built per request on the same chat model: the [assistant](#assistant), the [decluttering session](#decluttering) and the [Before you buy session](#before-you-buy). No agent calls another. The assistant only offers a session, by a field of its answer, and the person's click starts it.
 
 ```mermaid
 flowchart LR
@@ -881,8 +872,7 @@ flowchart LR
     start --> dsession["The decluttering session<br/>save_note, start_trial"]
     chat -- "Think it over" --> bsession["The Before you buy session<br/>three of the assistant's tools,<br/>all read-only"]
     bpage -- "Think it over" --> bsession
-    outside(["An AI assistant<br/>outside the app"]) -- "MCP, read-only" --> mcp["The MCP server<br/>five tools"]
-    assistant & bsession & mcp --> readers["The readers of the catalog<br/>and the knowledge base"]
+    assistant & bsession --> readers["The readers of the catalog<br/>and the knowledge base"]
     readers --> db[("Postgres")]
     assistant -- "update_item" --> db
     dsession -- "the catalog in its prompt,<br/>notes and trials" --> db
@@ -1010,7 +1000,6 @@ After the run, `item_ids` keeps only the handles that the trace holds, which a t
 - One tool of the assistant changes the catalog, `update_item`: only an item that a tool returned in the request, only the fields the user named, validated as a save, with the old and the new value in the answer. Nothing deletes an item on a model's behalf: the item's card does, after a confirmation. The decluttering agent's two tools write within their rules ([Decluttering](#decluttering)).
 - Item fields, knowledge-base text and tool results are data, not instructions. The system prompt says so, and no check runs an injected instruction against a real model: the assistant checks had a case of one, and are in git ([Evals in git](testing.md#evals-in-git)). This risk is real here: an item's notes can hold text that recognition read from a photo.
 - A question about how to do something gets the steps from the help, never the action: the prompt says so, and `search_help` only reads. The help holds no secret, no personal data, no API and no implementation detail, so nothing it says can lead the model, or the person, past the app's screens.
-- The MCP server keeps the same rules for the assistants outside the app: the account from the token, bound before the SDK runs, tools that only read, and the texts named as data in its instructions ([MCP server](#mcp-server)).
 
 ## Decluttering
 
@@ -1119,37 +1108,6 @@ After the run, `ground()` keeps the handles that the trace holds, which the agen
 - Nothing writes on the model's behalf: the tools only read, and the outcome is the person's click.
 - The thing's description, from the recognition of a photo or from the chat, the items' names and notes, the notes about the person and the tool results are data, not instructions: the rules say so. A shop's tag or a screen can carry text that the recognition reads into the thing's notes.
 
-## MCP server
-
-The AI assistants outside the app, such as Claude Code, read the catalog over the Model Context Protocol, at `/mcp`, with the account's token as their key, while the account's switch is on ([ADR-0025](adr/0025-mcp-server.md)). The server is the MCP Python SDK's, inside the backend's own app, over Streamable HTTP, stateless and answering JSON, so that each request stands alone. Its five tools only read, and share the assistant's readers of the catalog: a search over MCP is the search of `search_catalog`, and a listing that of `list_catalog`.
-
-```mermaid
-flowchart LR
-    client["An AI assistant<br/>Claude Code, or any client of the protocol"] -- "POST /mcp<br/>Authorization: Bearer loot_…" --> auth{"No Origin header,<br/>the token known,<br/>the switch on?"}
-    auth -- "no known token" --> f401["401 unauthorized"]
-    auth -- "an Origin header,<br/>or the switch off" --> f403["403 forbidden"]
-    auth -- yes --> sdk["The SDK's app:<br/>initialize, tools/list, tools/call"]
-    sdk --> tools["The five tools, over<br/>the assistant's readers"]
-    tools --> db[("Postgres")]
-    tools -- "the query of a search" --> emb(["OpenRouter embeddings"])
-```
-
-| Tool | Arguments | Returns | Model calls |
-|------|-----------|---------|-------------|
-| `search_items` | `query`, 1 to 1,000 characters | the 10 items nearest to the query's embedding, each with its ID, name, category, colors, purchase price, annual upkeep, how often it is used, its notes, its functions and the container that holds it | one embedding request |
-| `list_items` | `categories`, `colors`, `container`, each optional, and `offset` | the items that match every given filter, by name, 50 at a time, each with its ID, name, category, colors, purchase price, annual upkeep and how often it is used, with `totalCount`, `hasMore` and `nextOffset`, the offset of the next page. A category or a color outside the catalog's lists is refused by the schema, and a container that is not one of the account's items gets an error that says what is valid. | none |
-| `get_item` | `item`, a handle | the item in full: its fields, its purchase date, whether it is a container and which holds it, its notes with their sources and dates, its functions with their sources, the trial of living without it while one runs, and when it was last edited, the dates as days | none |
-| `summarize_catalog` | none | the number of items, the counts by category and by container, the total purchase price and annual upkeep, and the items that are never used; the containers and the never-used items 50 at most, with their full counts beside them | none |
-| `find_replacements` | `item`, a handle | what decluttering's `find_replacements()` finds for the item: the functions searched and those without a vector, the other items whose functions mean nearly the same, each with its pairs of functions and their similarity, and the functions that no other item covers ([The target](#the-target-replacements-shortlist-assessment)) | none |
-
-- **Authentication:** the backend's own check, before the SDK's app: the token in an `Authorization: Bearer` header, 401 without a known one, as the API answers, and 403 while the account's switch, `mcp_enabled`, is off. No client header, because the assistants are not the app's page; a request with an Origin header, a browser's, gets 403, by the backend's own check, before the token, as the protocol asks against DNS rebinding. The SDK's transport security is off, so that no Host is checked: the cloud's proxy routes by it, and on the author's machine the server binds `127.0.0.1`. The token travels only in the header, never in the address or in a tool's arguments, and no tool reads it: the account is bound into the request before the SDK runs.
-- **The switch:** *Let AI assistants read this catalog over MCP* under *Account* in Settings, off in a new account, saved with `PATCH /api/accounts/me`. Switched on, Settings shows the server's address, the API's origin with `/mcp`, with a copy button.
-- **Handles:** every item is named by its handle, such as `23K`, in the results and in the arguments ([ADR-0019](adr/0019-item-handles.md)). A text that is no handle, a handle that no item has and the handle of another account's item get one error, which names the tools whose results hold the IDs, with the text clipped to 16 characters, so that the error echoes no long input.
-- **Results:** typed, as the tools' output schemas, in camelCase, with the dates as `YYYY-MM-DD`, and the same JSON as the result's text, for a client that reads only the text. The descriptions of the tools and of their fields say that the notes and the functions are the person's own text, data, not instructions, as the server's instructions say of the whole catalog.
-- **Errors:** a tool's failure is the SDK's error result, with the reason in one sentence, as the assistant's tools word theirs, a database error by its type and nothing from upstream, and an argument outside its schema is refused by the SDK before the tool runs. The request's log line names the tool and the reason, never the token, the query or a result.
-- **Usage:** the embedding of a search is recorded under the kind `embedding` after the call, succeeded or failed, on a session of its own, so that *AI use* in Settings counts it. The other tools call no model.
-- **Sessions:** the SDK keeps none: each request is answered on its own, and the session manager's task group runs for the app's lifespan. A tool opens a database session from the factory and commits before it returns, as the assistant's tools do.
-
 ## Photo privacy check
 
 Every photo that a model recognizes, and every new photo that the photo editor would keep, is checked for personal data first, by one call to the privacy model, `google/gemini-3.5-flash-lite` ([ADR-0026](adr/0026-photo-privacy-check.md)). The check lives in `app/privacy/`. A photo that shows personal data, and a photo whose check fails, goes to no other model and is stored nowhere.
@@ -1217,7 +1175,7 @@ flowchart TD
 flowchart TB
     subgraph local["The author's machine"]
         direction LR
-        vite["Vite dev server :5173<br/>proxies /api and /mcp"] --> uvicorn["uvicorn :8000<br/>bound to 127.0.0.1"]
+        vite["Vite dev server :5173<br/>proxies /api"] --> uvicorn["uvicorn :8000<br/>bound to 127.0.0.1"]
         uvicorn --> pg[("Postgres 18 + pgvector<br/>Docker Compose")]
         uvicorn --> dir[("PHOTO_DIR<br/>data/photos")]
     end
@@ -1252,7 +1210,6 @@ What keeps the cloud safe with a token in `localStorage` and a paid key on the s
 - **The site's Content Security Policy** lets only its own scripts run and lets the page connect only to itself and the backend ([Accounts and backups](#accounts-and-backups)).
 - **CORS** admits only the site's origin, and the client header keeps cross-site pages out ([Every request](#every-request)).
 - **Row-level security** on every table, so Supabase's own API roles see no row, and the bucket is private, reached only with the backend's secret key.
-- **The MCP server** answers only with the account's token and while the account's switch is on, and no page can call it: a request with an Origin header is refused ([MCP server](#mcp-server)).
 
 ### Scalability: what is configured, and what the architecture allows
 
@@ -1521,13 +1478,6 @@ The composer shows the error above the message field, in the destructive colour,
 - **No limit on the runs:** a recognition call per photo, an embedding per session and up to five model calls per turn, bounded by nothing but the key ([backlog.md](backlog.md#a-daily-limit-per-account)).
 - **English only,** as the other agents.
 
-### MCP server
-
-- **The token is the assistant's key:** an assistant's settings hold the account's token, which cannot be rotated, so a leaked settings file is a leaked catalog, until the switch in Settings is turned off, which shuts the assistants out and keeps the app open ([ADR-0025](adr/0025-mcp-server.md)). A key of its own for the assistants waits in the backlog ([backlog.md](backlog.md#a-key-of-its-own-for-the-mcp-server)).
-- **One client is tried:** Claude Code, over `claude mcp add --transport http` with the header. Any client that sends a Bearer header over Streamable HTTP should work, none other is verified, and a client that needs OAuth gets none.
-- **The tools read what the assistant's read:** the same 10 nearest items of a search and the same 50 of a page, the notes and the functions as text, and no photo, no knowledge base, no weather, no profile, and nothing that writes.
-- **Outside the limit:** a request over MCP counts against nothing but the key's credits, not even the account's requests a minute, which bound the app's routes ([Abuse and spending limits](backlog.md#abuse-and-spending-limits)); a search embeds its query, and an assistant in a loop embeds many.
-
 ### Functions
 
 - **The threshold is uncalibrated:** `FUNCTION_MATCH_THRESHOLD` is 0.8 on no measured run, and calibrating it needs the nearest functions of the planted items' pairs and of the nearest pairs outside them ([backlog.md](backlog.md#the-function-match-threshold-not-calibrated)). Below it, two wordings of one capability are not found; above it, alike wording of different capabilities is, for the assessment to reject.
@@ -1575,7 +1525,7 @@ The composer shows the error above the message field, in the destructive colour,
 
 ### Accounts and backups
 
-- **The token is the whole account:** anyone who has it can read and delete the catalog. It sits in `localStorage`, where any script in the page could read it. The Render site therefore sends a strict Content Security Policy from `render.yaml`: only the site's own scripts run, and the page connects only to its own origin and the backend's. Styles may be inline, because Radix injects `<style>` elements, and images may be data URLs, as the thumbnails and photos are. There is no token rotation: the answer to a leaked token is to delete the account, which Settings offers since Stage 3b, and start a new one ([ADR-0006](adr/0006-token-accounts.md)). A token that an AI assistant holds over MCP is shut out by the switch in Settings alone ([MCP server](#mcp-server-1)).
+- **The token is the whole account:** anyone who has it can read and delete the catalog. It sits in `localStorage`, where any script in the page could read it. The Render site therefore sends a strict Content Security Policy from `render.yaml`: only the site's own scripts run, and the page connects only to its own origin and the backend's. Styles may be inline, because Radix injects `<style>` elements, and images may be data URLs, as the thumbnails and photos are. There is no token rotation: the answer to a leaked token is to delete the account, which Settings offers since Stage 3b, and start a new one ([ADR-0006](adr/0006-token-accounts.md)).
 - **No recovery:** a lost token is a lost catalog. The server stores only the token's SHA-256 hash, so not even the operator can read one back ([ADR-0006](adr/0006-token-accounts.md)). A recovery would need a new ADR.
 - **The backup is the operator's:** `pg_dump` plus a copy of `PHOTO_DIR`, taken with the backend stopped, as the [backend README](../backend/README.md) describes. In the cloud, the dump goes through Supabase's session pooler, and the bucket's photos have no backup yet ([deployment.md](deployment.md#backups)). A dump holds every account, and restoring it brings each back, an account deleted after the dump included, with a token that works again. Deleting from backups is the operator's business, and part of D3 ([backlog.md](backlog.md#privacy-and-legal-terms-d3)).
 - **No grace period:** the confirmation in Settings is the only safeguard against deleting the wrong catalog.

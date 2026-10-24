@@ -20,7 +20,7 @@ OTHER_ACCOUNT = uuid.UUID(int=2)
 SESSION_ID = uuid.UUID(int=3)
 
 # Every route whose request calls a model. The saves of the items and the needs of the trials,
-# whose background tasks embed, and the MCP server, whose searches embed, stay outside.
+# whose background tasks embed, stay outside.
 LIMITED_ROUTES = {
     ("POST", "/api/recognize"),
     ("POST", "/api/photos/check"),
