@@ -35,7 +35,6 @@ docker build -t minifull-backend .      # the image for Render; development runs
 - **LangChain,** for the embeddings, the knowledge base and the assistant: `langchain-core`, `langchain-openrouter` for the chat model, `langchain-postgres` for the knowledge-base store, `langchain-text-splitters` for chunking, and `langchain` for the agent, which brings `langgraph` along as the agent's runtime. `pgvector` gives SQLAlchemy the `Vector` column type.
   - The `openrouter` SDK under `langchain-openrouter` pins pydantic below 2.13, so pydantic stays on 2.12 until the SDK allows a newer one.
 - **LangSmith,** through `langsmith`, which `langchain-core` brings along and the app declares, because it imports it: the traces of the assistant's runs and the turns of the decluttering and Before you buy sessions, when `LANGSMITH_API_KEY` is set ([ADR-0015](../docs/adr/0015-langsmith-tracing.md)). Its client sends with `requests`, from a thread of its own.
-- **MCP Python SDK,** `mcp`, for the MCP server at `/mcp`: `MCPServer` with the tools, its Streamable HTTP app, whose transport security is off, and its client in the tests ([ADR-0025](../docs/adr/0025-mcp-server.md)).
 - **Tests:** pytest, with respx mocking httpx. testcontainers starts a throwaway Postgres, and anyio's plugin runs the async tests.
 - **Lint and format:** Ruff, configured in `pyproject.toml`
 
