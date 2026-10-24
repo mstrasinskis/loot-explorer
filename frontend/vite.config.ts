@@ -15,8 +15,6 @@ export default defineConfig({
     allowedHosts: true,
     proxy: {
       '/api': 'http://127.0.0.1:8000',
-      // The MCP server, at the address that Settings shows
-      '/mcp': 'http://127.0.0.1:8000',
     },
   },
 });
