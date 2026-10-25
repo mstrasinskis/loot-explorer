@@ -196,6 +196,28 @@ It creates an account, uploads the 8 seed photos to the bucket, embeds the items
 - **The Free plan pauses a project** after a week without database activity. The health check never queries the database, so Render's checks do not keep the project awake. The periodic job of the photo deletions reads the queue every five minutes, and whether Supabase counts that as activity has not been checked. While it is paused, every request that needs the database fails, until the author restores the project in Supabase's dashboard. The Pro plan never pauses.
 - **The pooler bounds the connections** to about 15 on the smallest compute. The backend's pool opens at most 15, and a deploy's pre-deploy command a few more for a moment. A second backend instance would need a larger compute.
 
+### Recreating the database
+
+The migrations start from one that creates the whole schema, so a database that an older migration made, whose revision Alembic no longer knows, is recreated rather than migrated, and its accounts are lost: there are no data migrations ([backlog.md](backlog.md#data-that-no-longer-fits-the-model)). Take a [backup](#backups) first if the data matters.
+
+1. **The tables.** In the SQL editor, drop every table of `public`, Alembic's included. The `vector` extension stays:
+
+   ```sql
+   do $$
+   declare t text;
+   begin
+     for t in select tablename from pg_tables where schemaname = 'public' loop
+       execute format('drop table %I cascade', t);
+     end loop;
+   end $$;
+   ```
+
+2. **The photos.** Under Storage, empty the bucket `loot`. The queue of photo deletions went with the tables, so nothing else removes the old accounts' folders.
+3. **The deploy.** Deploy `loot-explorer-api`. Its pre-deploy command creates the schema and ingests the knowledge base, for under $0.001.
+4. **A seed catalog,** if wanted, as [above](#a-seed-catalog-in-the-cloud).
+
+Supabase's backups older than the reset keep the old data until they expire.
+
 ### Backups
 
 The Free plan takes no backups, and the Pro plan keeps daily database backups for 7 days. Either way, a backup of the database is a dump through the session pooler. The dump holds every account, and restoring it brings each back, an account deleted after the dump included, with a token that works again ([architecture.md](architecture.md#accounts-and-backups)). Keep it outside the repository.

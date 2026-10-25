@@ -153,6 +153,15 @@ A test fails while a model has no migration.
 
 Every table has row-level security enabled, with no policy, so a migration that creates a table enables it too, and another test fails for a table without it. The backend owns the tables and bypasses it. The lock is for Supabase's Data API in the cloud ([ADR-0013](../docs/adr/0013-render-and-supabase.md)).
 
+The migrations start from one that creates the whole schema. A database that an older migration made, whose revision Alembic no longer knows, is recreated rather than migrated, with its photos, and its accounts are lost. Then run the ingestion and, if wanted, the seed, both below:
+
+```bash
+docker compose down --volumes
+docker compose up -d --wait
+rm -rf data/photos
+uv run alembic upgrade head
+```
+
 The seed catalog in [seed/](seed/) holds 66 synthetic items, 8 of them with photos, and the notes about their owner. This command loads it into a new account, embeds its items for search, for about $0.0002, and prints the account's token to stdout and nothing else there. Without an OpenRouter key, or when the request fails, the items stay without embeddings, and stderr says so. Each run creates another account. The variable keeps the token out of the terminal and the shell history.
 
 ```bash

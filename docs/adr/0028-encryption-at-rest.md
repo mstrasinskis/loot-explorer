@@ -42,7 +42,7 @@
   - **The measures and the thresholds do not change:** the cosine similarity, with the ties broken by the name.
   - **pgvector stays for the knowledge base,** whose hybrid search `langchain-postgres` runs.
 - **The queries over the content move to Python:** the filters and the order of `list_items`, the groups and sums of `summarize_items`, and every other reader that filtered or sorted by a field that is now sealed. A catalog has hundreds of rows, and reading it whole is cheap.
-- **No data is migrated.** The server has no tokens, so it cannot seal the rows that exist. The migration queues each account's photo folder in `photo_deletions`, then deletes every account with its rows. The periodic job empties the store ([ADR-0027](0027-periodic-jobs.md)). The seed makes the demo account again, sealed.
+- **No data is migrated.** The server has no tokens, so it cannot seal the rows that exist. One migration replaces the old ones and creates the sealed schema, and a database that exists is recreated, with its photos ([deployment.md](../deployment.md#recreating-the-database)). The seed makes the demo account again, sealed.
 
 ## Consequences
 
@@ -57,7 +57,7 @@
   - **The periodic deletion of photos** needs no content and keeps running.
   - **psql and Supabase's table editor** show ciphertext. Looking into an account's data needs its token.
 - **A lost token loses the data for good.** No one could recover a token before; now no one can read its data either.
-- **The backups taken before the migration** keep the old plaintext until they expire.
+- **The backups taken before the database was recreated** keep the old plaintext until they expire.
 - **Each search reads the account's vectors from the database,** 1 KB per item, or for decluttering 1 KB per function: at 1,000 items with three functions each, 1 MB for a search by the item and 3 MB for decluttering. That traffic counts against the database plan's egress. A larger catalog may want the sealed vectors cached in the process.
 - **The schema is smaller:** two tables fewer, and the item's fields in one column, which a new field joins without a migration.
 - **The API, `openapi.json` and the frontend do not change.**
