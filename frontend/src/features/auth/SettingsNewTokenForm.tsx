@@ -2,7 +2,7 @@ import type React from 'react';
 import { useState } from 'react';
 import { CheckboxField } from '../../components/fields/CheckboxField';
 import { Button } from '../../components/ui/button';
-import TokenField from '../account/TokenField';
+import TokenField from './TokenField';
 
 type SettingsNewTokenFormProps = {
   token: string;

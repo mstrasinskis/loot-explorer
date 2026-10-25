@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import type React from 'react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { closeCatalog } from '../../api/authState';
+import { closeCatalog } from './authState';
 import { ApiRequestError, userMessage } from '../../api/errors';
 import LoadError from '../../components/app/LoadError';
 import { TextField } from '../../components/fields/TextField';
@@ -16,14 +16,14 @@ import {
   readPasskeyOptions,
   registerPasskey,
   usePasskeys,
-} from '../passkeys/passkeysApi';
+} from './passkeysApi';
 import {
   createPasskey,
   getAssertion,
   isCeremonyCancelled,
   isCeremonyRefusal,
   isPasskeySupported,
-} from '../passkeys/webauthn';
+} from './webauthn';
 
 // The API's limit of a passkey's name.
 const MAX_LABEL_LENGTH = 40;

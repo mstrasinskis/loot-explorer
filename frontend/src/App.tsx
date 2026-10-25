@@ -11,7 +11,7 @@ import DeclutteringSessionPage from './pages/DeclutteringSessionPage';
 import BeforeYouBuyPage from './pages/BeforeYouBuyPage';
 import BeforeYouBuySessionPage from './pages/BeforeYouBuySessionPage';
 import CapturePreview from './features/capture/CapturePreview';
-import AccountGate from './features/account/AccountGate';
+import AccountGate from './features/auth/AccountGate';
 import { queryClient } from './api/queryClient';
 
 function App() {

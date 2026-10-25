@@ -1,13 +1,13 @@
 import type React from 'react';
 import { useState } from 'react';
-import { storeNewAccount, storeSignIn } from '../../api/authState';
+import { storeNewAccount, storeSignIn } from './authState';
 import { ApiRequestError, userMessage } from '../../api/errors';
 import { TextField } from '../../components/fields/TextField';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { useUserStore } from '../../store';
-import { readSignInOptions, signInWithPasskey } from '../passkeys/passkeysApi';
-import { getAssertion, isCeremonyCancelled, isPasskeySupported } from '../passkeys/webauthn';
+import { readSignInOptions, signInWithPasskey } from './passkeysApi';
+import { getAssertion, isCeremonyCancelled, isPasskeySupported } from './webauthn';
 import { type CreateAccountResponse, createAccount } from './accountApi';
 import StartLayout from './StartLayout';
 import TokenSignInForm from './TokenSignInForm';

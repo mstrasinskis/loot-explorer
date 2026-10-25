@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useState } from 'react';
-import { storeAccountToken } from '../../api/authState';
+import { storeAccountToken } from './authState';
 import { userMessage } from '../../api/errors';
 import { Button } from '../../components/ui/button';
 import { isWellFormedToken, readAccount } from './accountApi';

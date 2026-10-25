@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { closeCatalog } from '../../api/authState';
+import { closeCatalog } from './authState';
 import { apiRequest } from '../../api/client';
 import type { components } from '../../api/schema.gen';
 import { useUserStore } from '../../store';
-import { endCurrentSignIn } from '../passkeys/passkeysApi';
+import { endCurrentSignIn } from './passkeysApi';
 
 export type AccountResponse = components['schemas']['AccountResponse'];
 export type CreateAccountResponse = components['schemas']['CreateAccountResponse'];

@@ -422,13 +422,12 @@ flowchart TB
         beforeYouBuySession["/before-you-buy/sessions/:id — a thing and its session"]
     end
     subgraph features["src/features/*"]
-        account["account/<br/>start screen, token, sign-up password,<br/>Sign in with a passkey"]
-        passkeysF["passkeys/<br/>WebAuthn with PRF, the passkeys and sign-ins API"]
+        authF["auth/<br/>start screen, token, sign-up password, Sign in with a passkey,<br/>WebAuthn with PRF, the passkeys and sign-ins API,<br/>the Account and Passkeys sections of Settings"]
         assistantF["assistant/<br/>AssistantChat, AssistantMessage"]
         captureF["capture/<br/>CaptureButton, CapturePreview"]
         catalogF["catalog/<br/>Catalog, CatalogTile, catalogView"]
         inventory["inventory/<br/>ItemDialog, ItemDetail, ItemEditDialog,<br/>PhotoEditDialog with the privacy check"]
-        settingsF["settings/<br/>account, New token, passkeys, the notes about you,<br/>AI statistics, the refresh of the functions"]
+        settingsF["settings/<br/>the page, the notes about you,<br/>AI statistics, the refresh of the functions"]
         declutteringF["decluttering/<br/>Decluttering, StartProgress, DeclutteringTarget, DeclutteringTrials,<br/>DeclutteringSessions, DeclutteringSession, DeclutteringTurnCard,<br/>TrialCards, TrialCard, TrialEnd"]
         beforeYouBuyF["beforeYouBuy/<br/>useBeforeYouBuyCamera, BeforeYouBuy, BeforeYouBuySession"]
         dictation["dictation/<br/>useDictation, DictationControls,<br/>in the Composer of the three chats"]
@@ -442,7 +441,7 @@ flowchart TB
         types["api/schema.gen.ts<br/>generated from backend/openapi.json"]
     end
     gate --> routes
-    gate --> account
+    gate --> authF
     home --> assistantF & declutteringF
     item & catalogItem --> inventory
     catalog --> catalogF
@@ -454,8 +453,8 @@ flowchart TB
     assistantF & declutteringF & beforeYouBuyF --> dictation
     assistantF & captureF & catalogF & inventory & settingsF & declutteringF & beforeYouBuyF --> queries --> store --> client
     store --> pictureStore
-    account & settingsF --> passkeysF
-    account & dictation & passkeysF --> client
+    settingsF --> authF
+    authF & dictation --> client
     client --> zustand
     client -.-> types
     client --> backend(["Backend API"])
