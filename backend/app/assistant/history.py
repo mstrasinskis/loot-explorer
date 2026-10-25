@@ -1,11 +1,13 @@
 """The assistant's conversation: the account's last exchanges, each the person's message and the
 answer as the run returned it, stored once the run has answered. A request replays them to the
 model as its history, the chat shows them after a reload, and the exchanges beyond the last ten
-go as new ones come, so the server never holds a long conversation."""
+go as new ones come, so the server never holds a long conversation. The message and the answer
+are sealed by the account's key in their row (ADR-0028)."""
 
 import re
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -15,38 +17,54 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import models
 from app.assistant.schemas import AssistantResponse
+from app.crypto import Key, place, seal_json, unseal_json
 
 # How many exchanges the server keeps and a request replays: 20 messages, the cap of a request
 # when the browser sent the conversation.
 MAX_EXCHANGES = 10
 
-# What JSON can escape and Postgres cannot store: a NUL character and a lone surrogate, which a
-# model's text can hold (app/responses.py)
+# What a model's text can hold and the stored answer does not: a NUL character, and a lone
+# surrogate, which the JSON of the conversation's response could not write (app/responses.py)
 _UNSTORABLE = re.compile("[\x00\ud800-\udfff]")
 
 
-async def read_history(
-    session: AsyncSession, account_id: uuid.UUID
-) -> list[models.AssistantMessage]:
+@dataclass
+class Exchange:
+    """A stored exchange, opened."""
+
+    id: uuid.UUID
+    text: str
+    answer: AssistantResponse
+
+
+def _open(key: Key, row: models.AssistantMessage) -> Exchange:
+    """Raises SealError."""
+    text = unseal_json(key, row.text, place("assistant_messages", "text", row.id))
+    answer = unseal_json(key, row.answer, place("assistant_messages", "answer", row.id))
+    return Exchange(row.id, text, AssistantResponse.model_validate(answer))
+
+
+async def read_history(session: AsyncSession, key: Key, account_id: uuid.UUID) -> list[Exchange]:
     """The account's stored exchanges, oldest first."""
     rows = await session.scalars(
         select(models.AssistantMessage)
         .where(models.AssistantMessage.account_id == account_id)
         .order_by(models.AssistantMessage.created_at, models.AssistantMessage.id)
     )
-    return list(rows)
+    return [_open(key, row) for row in rows]
 
 
 async def find_message(
-    session: AsyncSession, account_id: uuid.UUID, message_id: uuid.UUID
-) -> models.AssistantMessage | None:
+    session: AsyncSession, key: Key, account_id: uuid.UUID, message_id: uuid.UUID
+) -> Exchange | None:
     """The account's exchange with the message's ID, or None."""
-    return await session.get(models.AssistantMessage, (account_id, message_id))
+    row = await session.get(models.AssistantMessage, (account_id, message_id))
+    return None if row is None else _open(key, row)
 
 
 def storable_json(value: Any) -> Any:
-    """`value`, a JSON value, with every character that Postgres cannot store replaced by U+FFFD
-    in its strings, keys included."""
+    """`value`, a JSON value, with every character of `_UNSTORABLE` replaced by U+FFFD in its
+    strings, keys included."""
     if isinstance(value, str):
         return _UNSTORABLE.sub("\ufffd", value)
     if isinstance(value, list):
@@ -61,35 +79,40 @@ def answer_text(answer: AssistantResponse) -> str:
     return answer.reply if answer.question is None else f"{answer.reply}\n\n{answer.question}"
 
 
-def history_messages(stored: Sequence[models.AssistantMessage]) -> list[BaseMessage]:
+def history_messages(stored: Sequence[Exchange]) -> list[BaseMessage]:
     """The exchanges as the agent's history, text only: the person's message, then the answer as
     the chat shows it, so that the model knows what the person's next message answers. The tool
     calls and results of the earlier runs are not replayed."""
     messages: list[BaseMessage] = []
     for row in stored:
         messages.append(HumanMessage(row.text))
-        messages.append(AIMessage(answer_text(AssistantResponse.model_validate(row.answer))))
+        messages.append(AIMessage(answer_text(row.answer)))
     return messages
 
 
 async def append_message(
     session: AsyncSession,
+    key: Key,
     account_id: uuid.UUID,
     message_id: uuid.UUID,
     text: str,
     answer: AssistantResponse,
     now: datetime,
-) -> models.AssistantMessage:
+) -> None:
     """Store the exchange, and delete the account's exchanges beyond the last MAX_EXCHANGES. The
-    caller commits. A second exchange with the ID fails on the primary key. The answer is stored
-    as its JSON, with what Postgres cannot store replaced by U+FFFD: the stream sent it as it
-    was."""
+    caller commits. A second exchange with the ID fails on the primary key. The message and the
+    answer are stored as their JSON, with the characters of `_UNSTORABLE` replaced by U+FFFD:
+    the stream sent the answer as it was."""
     row = models.AssistantMessage(
         account_id=account_id,
         id=message_id,
         created_at=now,
-        text=text,
-        answer=storable_json(answer.model_dump(mode="json")),
+        text=seal_json(key, storable_json(text), place("assistant_messages", "text", message_id)),
+        answer=seal_json(
+            key,
+            storable_json(answer.model_dump(mode="json")),
+            place("assistant_messages", "answer", message_id),
+        ),
     )
     session.add(row)
     await session.flush()
@@ -105,7 +128,6 @@ async def append_message(
             models.AssistantMessage.id.not_in(kept),
         )
     )
-    return row
 
 
 async def clear_history(session: AsyncSession, account_id: uuid.UUID) -> None:

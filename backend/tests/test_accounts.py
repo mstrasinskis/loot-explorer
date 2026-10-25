@@ -174,13 +174,19 @@ async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, t
             verdict="none", why="Nothing covers it.", covered=[], uncovered=[], doubt=None
         )
         target = Target(item_id=uuid.UUID(item_id), replacements=[], assessment=assessment)
-        stored = await create_session(session, account_id, target, now)
+        stored = await create_session(session, account.key, account_id, target, now)
         await start_trial(
             session, account.key, account_id, uuid.UUID(item_id), 7, "", now, stored.id
         )
-        session.add(new_session(account_id, THING, None, [uuid.UUID(item_id)], now))
+        session.add(new_session(account.key, account_id, THING, None, [uuid.UUID(item_id)], now))
         await append_message(
-            session, account_id, uuid.uuid4(), "What do I own?", plain_answer("One thing."), now
+            session,
+            account.key,
+            account_id,
+            uuid.uuid4(),
+            "What do I own?",
+            plain_answer("One thing."),
+            now,
         )
         await session.commit()
 

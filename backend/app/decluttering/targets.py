@@ -53,7 +53,7 @@ async def read_shortlist(
     a trial and the settled ones are no candidates, and the items in a trial replace nothing.
     The caller ends the transaction."""
     items, profile_notes = await read_catalog(session, key, account_id)
-    trials = await active_trials(session, account_id)
+    trials = await active_trials(session, key, account_id)
     in_trials = {trial.item_id for trial in trials}
     by_id = {item.id: item for item in items}
     if item_ids is not None:

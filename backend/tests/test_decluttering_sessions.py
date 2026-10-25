@@ -29,6 +29,7 @@ from app.assistant.schemas import MAX_MESSAGE_LENGTH
 from app.catalog.fields import MAX_NOTES_PER_ITEM
 from app.catalog.handles import handle
 from app.config import Settings
+from app.crypto import place, seal_json, unseal_json
 from app.decluttering.agent import MODEL_CALL_LIMIT, OPENING, get_decluttering_model
 from app.decluttering.assessment import OUTPUT_SCHEMA_NAME
 from app.decluttering.prompts import SESSION_RULES
@@ -38,9 +39,10 @@ from app.decluttering.sessions import (
     SKIP_DAYS,
     close_session,
     create_session,
+    open_messages,
     settled_items,
 )
-from app.decluttering.trials import end_trial, start_trial
+from app.decluttering.trials import end_trial, open_substitutes, start_trial
 from app.llm.tracing import Tracing
 from app.main import create_app
 from app.models import DeclutteringSession, Note, Trial, UsageRecord
@@ -257,14 +259,14 @@ async def billed_calls(db_connection: AsyncConnection) -> list[tuple[Any, ...]]:
     return [tuple(row) for row in result]
 
 
-async def session_rows(db_connection: AsyncConnection) -> list[tuple[str, int]]:
-    """Each session's status and its number of turns."""
-    rows = await db_connection.execute(
-        select(DeclutteringSession.status, DeclutteringSession.messages).order_by(
-            DeclutteringSession.created_at
+async def session_rows(db_connection: AsyncConnection, token: str) -> list[tuple[str, int]]:
+    """Each session's status and its number of turns, all in the account of `token`."""
+    account = await keyed_account(db_connection, token)
+    async with joined_session(db_connection) as session:
+        rows = await session.scalars(
+            select(DeclutteringSession).order_by(DeclutteringSession.created_at)
         )
-    )
-    return [(status, len(messages)) for status, messages in rows]
+        return [(row.status, len(open_messages(account.key, row))) for row in rows]
 
 
 def log_fields(caplog: pytest.LogCaptureFixture, path: str) -> dict[str, Any]:
@@ -526,7 +528,15 @@ async def test_a_chosen_item_is_the_target_whatever_its_replacements_and_its_ope
     assert events[1]["session"]["id"] == body["id"]
     assert events[1]["session"]["usage"] is None
     assert (len(route.calls), len(model.calls)) == (1, 1)
-    assert await session_rows(db_connection) == [("open", 1)]
+    assert await session_rows(db_connection, token) == [("open", 1)]
+    # The row holds the target and the turn only sealed.
+    row = (
+        await db_connection.execute(
+            select(DeclutteringSession.target, DeclutteringSession.messages)
+        )
+    ).one()
+    assert b"airports" not in row.target
+    assert b"work trips" not in row.messages
 
 
 async def test_a_start_among_chosen_items_picks_the_target_among_them(
@@ -623,7 +633,7 @@ async def test_a_chosen_item_that_is_not_the_account_s_fails_the_run(
         },
     ]
     assert model.calls == []
-    assert await session_rows(db_connection) == []
+    assert await session_rows(db_connection, token) == []
 
 
 async def test_a_catalog_without_a_replacement_opens_nothing_and_calls_nobody(
@@ -648,7 +658,7 @@ async def test_a_catalog_without_a_replacement_opens_nothing_and_calls_nobody(
     ]
     assert model.calls == []
     assert await billed_calls(db_connection) == []
-    assert await session_rows(db_connection) == []
+    assert await session_rows(db_connection, token) == []
     fields = log_fields(caplog, PATH)
     assert (fields["item_count"], fields["candidate_count"]) == (2, 0)
     assert "verdict" not in fields
@@ -677,7 +687,7 @@ async def test_an_assessment_that_recommends_nothing_opens_nothing(
     ]
     assert model.calls == []
     assert await billed_calls(db_connection) == [("decluttering", CHAT_MODEL, 2270, None)]
-    assert await session_rows(db_connection) == []
+    assert await session_rows(db_connection, token) == []
 
 
 @pytest.mark.parametrize(
@@ -725,7 +735,7 @@ async def test_a_failed_assessment_ends_the_start_with_its_code_and_records_the_
     assert await billed_calls(db_connection) == [
         ("decluttering", CHAT_MODEL, 2270, "invalid_model_output")
     ]
-    assert await session_rows(db_connection) == []
+    assert await session_rows(db_connection, token) == []
 
 
 # The outcomes
@@ -796,7 +806,7 @@ async def test_the_settled_items_are_those_discussed_kept_skipped_lately_or_trie
     # Before the items were created, so that an edit came after the decision
     before = now - timedelta(days=1)
     async with joined_session(db_connection) as session:
-        await create_session(session, account_id, target(ids["discussed"]), now)
+        await create_session(session, account.key, account_id, target(ids["discussed"]), now)
         for name, outcome, at in [
             ("kept", "keep", now),
             ("kept, then edited", "keep", before),
@@ -804,7 +814,7 @@ async def test_the_settled_items_are_those_discussed_kept_skipped_lately_or_trie
             ("skipped long ago", "skip", now - timedelta(days=SKIP_DAYS + 1)),
             ("closed without a decision", None, now),
         ]:
-            stored = await create_session(session, account_id, target(ids[name]), at)
+            stored = await create_session(session, account.key, account_id, target(ids[name]), at)
             close_session(stored, outcome, at)  # type: ignore[arg-type]
         for name, at in [("tried", now), ("tried, then edited", before)]:
             trial = await start_trial(session, account.key, account_id, ids[name], 7, "", at)
@@ -888,10 +898,13 @@ async def test_the_tools_write_the_notes_and_the_trial_and_the_turn_reports_them
     [embedding_call] = embeddings_route.calls[embedded_before:]
     assert "The backpack stands in for it on weekends." in embedding_call.request.content.decode()
     # The trial names the session
-    row = await db_connection.execute(
-        select(Trial.session_id, Trial.substitutes).where(Trial.id == uuid.UUID(trial_id))
-    )
-    assert row.one() == (uuid.UUID(session_id), "Olive roll-top backpack")
+    account = await keyed_account(db_connection, token)
+    async with joined_session(db_connection) as session:
+        trial = await session.get_one(Trial, uuid.UUID(trial_id))
+        assert (trial.session_id, open_substitutes(account.key, trial)) == (
+            uuid.UUID(session_id),
+            "Olive roll-top backpack",
+        )
     response = await api.get("/api/decluttering/trials", headers=bearer(token))
     assert [listed["id"] for listed in response.json()["trials"]] == [trial_id]
     # The model saw each tool's result
@@ -913,7 +926,7 @@ async def test_the_tools_write_the_notes_and_the_trial_and_the_turn_reports_them
             }
         },
     ]
-    assert await session_rows(db_connection) == [("open", 2)]
+    assert await session_rows(db_connection, token) == [("open", 2)]
     assert await billed_calls(db_connection) == [
         ("decluttering", CHAT_MODEL, 2270, None),
         *[("decluttering", CHAT_MODEL, 120, None)] * 3,
@@ -1142,9 +1155,13 @@ async def test_an_exchange_stored_without_its_usage_reads_with_none(
     token = await create_account(api)
     await fill_catalog(api, token)
     session_id = await open_session(api, token, outbound, use_model)
-    [message] = (await db_connection.execute(select(DeclutteringSession.messages))).scalar_one()
+    account = await keyed_account(db_connection, token)
+    where = place("decluttering_sessions", "messages", uuid.UUID(session_id))
+    sealed = (await db_connection.execute(select(DeclutteringSession.messages))).scalar_one()
+    [message] = unseal_json(account.key, sealed, where)
     del message["usage"]
-    await db_connection.execute(update(DeclutteringSession).values(messages=[message]))
+    messages = seal_json(account.key, [message], where)
+    await db_connection.execute(update(DeclutteringSession).values(messages=messages))
 
     response = await api.get(f"{PATH}/{session_id}", headers=bearer(token))
 
@@ -1176,7 +1193,7 @@ async def test_the_history_holds_the_last_ten_turns(
         f"Message {number}" for number in range(1, MAX_REPLAYED_TURNS + 1)
     ] + ["The last message"]
     assert json.loads(messages[2].text)["reply"] == "Turn 1"
-    assert await session_rows(db_connection) == [("open", MAX_REPLAYED_TURNS + 2)]
+    assert await session_rows(db_connection, token) == [("open", MAX_REPLAYED_TURNS + 2)]
 
 
 @pytest.mark.parametrize(
@@ -1371,7 +1388,7 @@ async def test_a_failed_opening_turn_leaves_no_session_and_records_what_it_bille
         ("decluttering", CHAT_MODEL, 2270, code),
         *[("decluttering", CHAT_MODEL, 120, code)] * billed_count,
     ]
-    assert await session_rows(db_connection) == []
+    assert await session_rows(db_connection, token) == []
     assert (await api.get(PATH, headers=bearer(token))).json() == {"sessions": []}
 
 
@@ -1395,7 +1412,7 @@ async def test_a_failed_later_turn_leaves_the_session_as_it_was_and_the_notes_it
 
     assert response.status_code == 504
     assert response.json()["error"]["code"] == "provider_timeout"
-    assert await session_rows(db_connection) == [("open", 1)]
+    assert await session_rows(db_connection, token) == [("open", 1)]
     assert stored_notes(await api.get("/api/profile", headers=bearer(token))) == [
         note("I never take two bags.", "decluttering")
     ]
@@ -1446,7 +1463,7 @@ async def test_a_client_that_leaves_during_the_opening_turn_leaves_no_session(
 
     assert model.cancelled_calls == 1
     assert [event["type"] for event in events] == ["step", "step", "step"]
-    assert await session_rows(db_connection) == []
+    assert await session_rows(db_connection, token) == []
     assert await billed_calls(db_connection) == [("decluttering", CHAT_MODEL, 2270, None)]
     fields = log_fields(caplog, PATH)
     assert (fields["status"], fields["cancelled"], fields["verdict"]) == (200, True, "tentative")
@@ -1533,7 +1550,7 @@ async def test_deleting_the_item_takes_its_sessions(
 
     assert (await api.delete(f"/api/items/{duffel}", headers=bearer(token))).status_code == 204
 
-    assert await session_rows(db_connection) == []
+    assert await session_rows(db_connection, token) == []
     assert (await api.get(PATH, headers=bearer(token))).json() == {"sessions": []}
 
 
@@ -1546,7 +1563,9 @@ async def test_a_deleted_session_leaves_its_trial_without_a_session(
     account_id = account.id
     now = datetime.now(UTC)
     async with joined_session(db_connection) as session:
-        stored = await create_session(session, account_id, target(uuid.UUID(duffel)), now)
+        stored = await create_session(
+            session, account.key, account_id, target(uuid.UUID(duffel)), now
+        )
         trial = await start_trial(
             session, account.key, account_id, uuid.UUID(duffel), 7, "", now, stored.id
         )

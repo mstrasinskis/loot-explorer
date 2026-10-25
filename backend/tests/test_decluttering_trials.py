@@ -153,6 +153,11 @@ async def test_the_list_holds_the_active_trials_with_their_items_the_one_that_en
     assert before <= first["startedAt"] <= now_ms()
     assert (second["id"], second["itemId"], second["itemThumbnail"]) == (duffel_trial, duffel, None)
     assert (second["endsOn"], second["substitutes"]) == (day(14), "the backpack")
+    # The row holds the substitutes only sealed.
+    sealed = await db_connection.scalar(
+        select(Trial.substitutes).where(Trial.id == uuid.UUID(duffel_trial))
+    )
+    assert sealed is not None and b"backpack" not in sealed
     # Another account sees none of them.
     assert await listed_ids(api, await create_account(api)) == []
 

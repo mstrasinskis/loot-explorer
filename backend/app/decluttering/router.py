@@ -52,6 +52,7 @@ from app.decluttering.sessions import (
     find_open_session,
     find_session,
     list_sessions,
+    open_messages,
     run_session_turn,
     session_response,
     summary_response,
@@ -63,6 +64,7 @@ from app.decluttering.trials import (
     extend_trial,
     find_active_trial,
     list_active_trials,
+    open_substitutes,
     record_need,
 )
 from app.dependencies import (
@@ -107,8 +109,8 @@ TURN_ERRORS = (
 @dataclass
 class StartRun:
     """A start's run, as its end needs it: what the assessment billed, with the code of a failed
-    call, the trace of the opening turn, the session the run opened, which has no turn until the
-    opening turn is stored, and the error code of a start that failed."""
+    call, the trace of the opening turn, the session the run opened, until its opening turn is
+    stored, and the error code of a start that failed."""
 
     assessment: list[Billed] = field(default_factory=list)
     trace: Trace = field(default_factory=Trace)
@@ -134,7 +136,7 @@ async def start_run(record_usage: UsageRecorder, session: SessionDep) -> AsyncIt
     try:
         yield run
     finally:
-        if run.stored is not None and not run.stored.messages:
+        if run.stored is not None:
             # The opening turn failed, or the client left during it: a session without its
             # turn is nothing to show. A trial that the turn started stays, without its session.
             await session.delete(run.stored)
@@ -176,7 +178,7 @@ async def _turn(
     log: dict[str, object] = request.state.log_fields
     log["model"] = settings.chat_model
     # The turns before this one
-    log["turn_count"] = len(stored.messages)
+    log["turn_count"] = len(open_messages(key, stored))
     now = datetime.now(UTC)
     try:
         outcome = await run_session_turn(
@@ -209,7 +211,7 @@ async def _turn(
     log["saved_note_count"] = len(turn.saved_notes)
     log["started_trial_count"] = len(turn.trials)
     usage = sum_usage(trace, settings.chat_model)
-    append_turn(stored, text, turn, usage, now)
+    append_turn(key, stored, text, turn, usage, now)
     await session.commit()
     # After the response, so that a slow or failed embedding never holds up the turn
     for item_id, item_text in outcome.to_embed.items():
@@ -297,7 +299,7 @@ async def start_decluttering_session(
             if found is not None:
                 await session.commit()
                 log["reopened"] = True
-                result = DeclutteringSessionResult(**dict(session_response(found)), usage=None)
+                result = DeclutteringSessionResult(**dict(session_response(key, found)), usage=None)
                 yield ascii_event(DeclutteringSessionEvent(type="session", session=result))
                 return
         # Ends the read's transaction, so that none is open during the model call (ADR-0007).
@@ -338,7 +340,7 @@ async def start_decluttering_session(
             return
         log["verdict"] = target.assessment.verdict
         yield ascii_event(DeclutteringStepEvent(type="step", step="opening"))
-        stored = await create_session(session, account.id, target, now)
+        stored = await create_session(session, key, account.id, target, now)
         await session.commit()
         run.stored = stored
         await _turn(
@@ -356,8 +358,9 @@ async def start_decluttering_session(
             record_usage=None,
             background_tasks=background_tasks,
         )
+        run.stored = None
         result = DeclutteringSessionResult(
-            **dict(session_response(stored)), usage=run.usage(settings.chat_model)
+            **dict(session_response(key, stored)), usage=run.usage(settings.chat_model)
         )
         yield ascii_event(DeclutteringSessionEvent(type="session", session=result))
     except ApiError as error:
@@ -384,12 +387,12 @@ async def start_decluttering_session(
     dependencies=[Depends(require_client_header)],
 )
 async def list_decluttering_sessions(
-    account: CurrentAccount, session: SessionDep
+    account: CurrentAccount, key: AccountKey, session: SessionDep
 ) -> DeclutteringSessionList:
     """The account's sessions without their turns, the open ones first, the last updated at
     the top of each part."""
     stored = await list_sessions(session, account.id)
-    return DeclutteringSessionList(sessions=[summary_response(found) for found in stored])
+    return DeclutteringSessionList(sessions=[summary_response(key, found) for found in stored])
 
 
 @router.get(
@@ -399,11 +402,11 @@ async def list_decluttering_sessions(
     dependencies=[Depends(require_client_header)],
 )
 async def read_decluttering_session(
-    session_id: SessionId, account: CurrentAccount, session: SessionDep
+    session_id: SessionId, account: CurrentAccount, key: AccountKey, session: SessionDep
 ) -> DeclutteringSession:
     """The session with its turns, the opening turn first. A session that is not the
     account's gets 404."""
-    return session_response(await _session(session, account.id, session_id))
+    return session_response(key, await _session(session, account.id, session_id))
 
 
 @router.post(
@@ -491,7 +494,7 @@ def _trial(key: Key, trial: models.Trial, item: models.Item) -> Trial:
         item_thumbnail=None if thumbnail is None else thumbnail_data_url(thumbnail),
         started_at=unix_ms(trial.started_at),
         ends_on=trial.ends_on,
-        substitutes=trial.substitutes,
+        substitutes=open_substitutes(key, trial),
     )
 
 

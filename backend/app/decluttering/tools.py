@@ -260,6 +260,6 @@ class CatalogWriter:
                 self.now,
                 self.session_id,
             )
-            started = StartedTrial(trial.id, trial.item_id, trial.ends_on, trial.substitutes)
+            started = StartedTrial(trial.id, trial.item_id, trial.ends_on, substitutes)
             await session.commit()
         return started

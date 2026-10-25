@@ -30,6 +30,7 @@ from app.before_you_buy.sessions import (
     find_session,
     find_similar,
     new_session,
+    open_messages,
     run_session_turn,
     session_response,
 )
@@ -176,7 +177,7 @@ async def _turn(
     log: dict[str, object] = request.state.log_fields
     log["model"] = settings.chat_model
     # The turns before this one
-    log["turn_count"] = len(stored.messages)
+    log["turn_count"] = len(open_messages(context.key, stored))
     trace = context.trace
     now = datetime.now(UTC)
     try:
@@ -207,7 +208,7 @@ async def _turn(
     log["dropped_item_ids"] = result.dropped_item_ids
     log["dropped_chunk_ids"] = result.dropped_chunk_ids
     usage = sum_usage(trace, settings.chat_model)
-    append_turn(stored, text, turn, usage, now)
+    append_turn(context.key, stored, text, turn, usage, now)
     session.add(stored)
     await session.commit()
     return turn, usage
@@ -274,7 +275,7 @@ async def start_before_you_buy_session(
         error.usage = sum_usage(trace, settings.chat_model)
         raise
     log["similar_count"] = len(similar_ids)
-    stored = new_session(account.id, thing, thumbnail, similar_ids, datetime.now(UTC))
+    stored = new_session(key, account.id, thing, thumbnail, similar_ids, datetime.now(UTC))
     context = ToolContext(
         open_session, account.id, key, embeddings, trace, store, WeatherClient(http_client)
     )
@@ -289,7 +290,7 @@ async def start_before_you_buy_session(
         tracing=tracing,
         record_usage=record_usage,
     )
-    return BeforeYouBuySessionResult(**dict(session_response(stored)), usage=usage)
+    return BeforeYouBuySessionResult(**dict(session_response(key, stored)), usage=usage)
 
 
 @router.get(
@@ -299,11 +300,11 @@ async def start_before_you_buy_session(
     dependencies=[Depends(require_client_header)],
 )
 async def read_before_you_buy_session(
-    session_id: SessionId, account: CurrentAccount, session: SessionDep
+    session_id: SessionId, account: CurrentAccount, key: AccountKey, session: SessionDep
 ) -> BeforeYouBuySession:
     """The session with its turns, the opening turn first. A session that is not the account's
     gets 404."""
-    return session_response(await _session(session, account.id, session_id))
+    return session_response(key, await _session(session, account.id, session_id))
 
 
 @router.post(

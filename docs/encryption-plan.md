@@ -67,11 +67,15 @@ Done.
 
 ## Step 4: the sessions, the trials and the conversation sealed
 
-- **`decluttering_sessions`:** the target and the turns.
-- **`trials`:** the substitutes.
-- **`before_you_buy_sessions`:** the thing, the thumbnail and the turns.
-- **`assistant_messages`:** the person's message and the answer.
-- **The readers and writers** of these columns open and seal them, and nothing else changes.
+Done.
+
+- **`decluttering_sessions`:** the target and the turns, sealed as JSON under the session's row. The item, the status, the outcome and the times stay open.
+- **`trials`:** the substitutes, sealed under the trial's row. The item, the session, the dates and the outcome stay open.
+- **`before_you_buy_sessions`:** the thing and the turns, sealed as JSON, and the thumbnail, sealed in place, under the session's row. The IDs of the items near the thing, the status, the outcome and the times stay open.
+- **`assistant_messages`:** the person's message and the answer, sealed as JSON under the exchange's row. `storable_json()` still replaces a NUL character or a lone surrogate with U+FFFD, because the conversation's `GET` could not write them.
+- **The readers and writers** of these columns open and seal them, with the key that the routes hand them: `open_target()` and `open_messages()` of the decluttering sessions, `open_substitutes()` of the trials, `open_thing()` and `open_messages()` of Before you buy, and `Exchange`, an exchange opened, of the conversation. Nothing else changes, and the API is the same.
+- **The baseline migration** has these columns as bytes.
+- **The tests** kept their expectations, read the rows through the same openers, and check that each table's rows hold none of the text they seal.
 
 ## Step 5: the photos sealed
 

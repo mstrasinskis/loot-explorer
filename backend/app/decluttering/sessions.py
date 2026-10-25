@@ -1,12 +1,14 @@
 """The decluttering sessions: a session's row with its turns, as the API returns them,
 a turn's run: the agent on the session's target, with the catalog as it is now, its tools
-writing the catalog, and the turn to store after, and the items that the outcomes settle.
-Every query filters by the account."""
+writing the catalog, and the turn to store after, and the items that the outcomes settle. The
+target and the turns are sealed by the account's key in the session's row (ADR-0028). Every
+query filters by the account."""
 
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
@@ -17,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import models
 from app.assistant.tools import Trace
 from app.config import Settings
-from app.crypto import Key
+from app.crypto import Key, place, seal_json, unseal_json
 from app.db import SessionFactory
 from app.decluttering.agent import Catalog, run_turn, turn_message
 from app.decluttering.catalog import read_catalog
@@ -40,19 +42,38 @@ MAX_REPLAYED_TURNS = 10
 SKIP_DAYS = 30
 
 
+def _place(column: str, session_id: uuid.UUID) -> bytes:
+    return place("decluttering_sessions", column, session_id)
+
+
+def open_target(key: Key, stored: models.DeclutteringSession) -> Target:
+    """Raises SealError."""
+    return Target.model_validate(unseal_json(key, stored.target, _place("target", stored.id)))
+
+
+def _messages(key: Key, stored: models.DeclutteringSession) -> list[dict[str, Any]]:
+    return unseal_json(key, stored.messages, _place("messages", stored.id))
+
+
+def open_messages(key: Key, stored: models.DeclutteringSession) -> list[DeclutteringMessage]:
+    """The session's turns, in their order. Raises SealError."""
+    return [DeclutteringMessage.model_validate(message) for message in _messages(key, stored)]
+
+
 async def create_session(
-    session: AsyncSession, account_id: uuid.UUID, target: Target, now: datetime
+    session: AsyncSession, key: Key, account_id: uuid.UUID, target: Target, now: datetime
 ) -> models.DeclutteringSession:
     """A new open session on `target`, without turns. The caller commits."""
+    session_id = uuid.uuid4()
     stored = models.DeclutteringSession(
-        id=uuid.uuid4(),
+        id=session_id,
         account_id=account_id,
         item_id=target.item_id,
         created_at=now,
         updated_at=now,
         status="open",
-        target=target.model_dump(mode="json"),
-        messages=[],
+        target=seal_json(key, target.model_dump(mode="json"), _place("target", session_id)),
+        messages=seal_json(key, [], _place("messages", session_id)),
         outcome=None,
     )
     session.add(stored)
@@ -155,19 +176,19 @@ async def find_session(
 
 
 def history(
-    stored: models.DeclutteringSession, handles: Mapping[uuid.UUID, str]
+    key: Key, stored: models.DeclutteringSession, handles: Mapping[uuid.UUID, str]
 ) -> list[BaseMessage]:
     """The session's last turns as the agent's history: the person's text, then the turn, with
     the items by their handles, `handles`."""
     messages: list[BaseMessage] = []
-    for stored_message in stored.messages[-MAX_REPLAYED_TURNS:]:
-        message = DeclutteringMessage.model_validate(stored_message)
+    for message in open_messages(key, stored)[-MAX_REPLAYED_TURNS:]:
         messages.append(HumanMessage(message.text))
         messages.append(turn_message(message.turn, handles))
     return messages
 
 
 def append_turn(
+    key: Key,
     stored: models.DeclutteringSession,
     text: str,
     turn: DeclutteringTurn,
@@ -176,8 +197,8 @@ def append_turn(
 ) -> None:
     """Add the exchange to the session, with what the turn billed. The caller commits."""
     message = DeclutteringMessage(text=text, turn=turn, usage=usage)
-    # A new list, because the ORM does not see a change inside the stored one.
-    stored.messages = [*stored.messages, message.model_dump(mode="json")]
+    messages = [*_messages(key, stored), message.model_dump(mode="json")]
+    stored.messages = seal_json(key, messages, _place("messages", stored.id))
     stored.updated_at = now
 
 
@@ -192,21 +213,20 @@ def close_session(
         stored.updated_at = now
 
 
-def summary_response(stored: models.DeclutteringSession) -> DeclutteringSessionSummary:
+def summary_response(key: Key, stored: models.DeclutteringSession) -> DeclutteringSessionSummary:
     return DeclutteringSessionSummary(
         id=stored.id,
         status=stored.status,  # type: ignore[arg-type]  # the column holds the Literal's values
         created_at=unix_ms(stored.created_at),
         updated_at=unix_ms(stored.updated_at),
-        target=Target.model_validate(stored.target),
+        target=open_target(key, stored),
         outcome=stored.outcome,  # type: ignore[arg-type]  # the column holds the Literal's values
     )
 
 
-def session_response(stored: models.DeclutteringSession) -> DeclutteringSession:
+def session_response(key: Key, stored: models.DeclutteringSession) -> DeclutteringSession:
     return DeclutteringSession(
-        **summary_response(stored).model_dump(),
-        messages=[DeclutteringMessage.model_validate(message) for message in stored.messages],
+        **summary_response(key, stored).model_dump(), messages=open_messages(key, stored)
     )
 
 
@@ -243,9 +263,9 @@ async def run_session_turn(
     The read's transaction ends before the model call (ADR-0007). Raises ApiError as
     `run_turn()` does.
     """
-    target = Target.model_validate(stored.target)
+    target = open_target(key, stored)
     items, profile_notes = await read_catalog(session, key, stored.account_id)
-    trials = await active_trials(session, stored.account_id)
+    trials = await active_trials(session, key, stored.account_id)
     await session.commit()
     writer = CatalogWriter(open_session, stored.account_id, key, stored.id, embedding_model, now)
     catalog = Catalog(items, profile_notes, trials)
@@ -255,7 +275,7 @@ async def run_session_turn(
         target,
         catalog,
         now.date(),
-        [*history(stored, catalog.handles), HumanMessage(text)],
+        [*history(key, stored, catalog.handles), HumanMessage(text)],
         writer,
         trace,
         tracer=tracer,

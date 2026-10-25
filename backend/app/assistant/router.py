@@ -11,9 +11,9 @@ from fastapi.sse import EventSourceResponse
 from langchain_core.messages import HumanMessage
 from sqlalchemy.exc import SQLAlchemyError
 
-from app import models
 from app.assistant.agent import Answer, stream_assistant
 from app.assistant.history import (
+    Exchange,
     append_message,
     clear_history,
     find_message,
@@ -144,12 +144,12 @@ async def send_message(
     # The conversation so far, read and committed before the run, so that no transaction is open
     # during it (ADR-0007). A message answered already is one whose answer was lost on its way:
     # its stored answer goes back, and nothing runs.
-    answered = await find_message(session, account.id, body.id)
-    history = [] if answered is not None else await read_history(session, account.id)
+    answered = await find_message(session, key, account.id, body.id)
+    history = [] if answered is not None else await read_history(session, key, account.id)
     await session.commit()
     if answered is not None:
         log["repeated"] = True
-        yield ascii_event(_answer_event(AssistantResponse.model_validate(answered.answer)))
+        yield ascii_event(_answer_event(answered.answer))
         return
     log["history_count"] = len(history)
     trace = run.trace
@@ -228,7 +228,9 @@ async def send_message(
     # exchange that cannot be stored only adds its error to the log line, as a usage record
     # does: the run is paid for, and the answer still goes out.
     try:
-        await append_message(session, account.id, body.id, body.text, response, datetime.now(UTC))
+        await append_message(
+            session, key, account.id, body.id, body.text, response, datetime.now(UTC)
+        )
         await session.commit()
     except SQLAlchemyError as error:
         await session.rollback()
@@ -245,10 +247,8 @@ def _log_run(log: dict[str, object], trace: Trace) -> None:
     log["tool_call_count"] = len(trace.calls)
 
 
-def _message(stored: models.AssistantMessage) -> AssistantMessage:
-    return AssistantMessage(
-        id=stored.id, text=stored.text, answer=AssistantResponse.model_validate(stored.answer)
-    )
+def _message(stored: Exchange) -> AssistantMessage:
+    return AssistantMessage(id=stored.id, text=stored.text, answer=stored.answer)
 
 
 @router.get(
@@ -256,11 +256,13 @@ def _message(stored: models.AssistantMessage) -> AssistantMessage:
     responses=error_responses("unauthorized", "forbidden"),
     dependencies=[Depends(require_client_header)],
 )
-async def read_conversation(account: CurrentAccount, session: SessionDep) -> AssistantConversation:
+async def read_conversation(
+    account: CurrentAccount, key: AccountKey, session: SessionDep
+) -> AssistantConversation:
     """The conversation so far: the account's last ten exchanges, oldest first, each the person's
     message with the answer as the run returned it. The chat shows them after a reload, and a
     message sent now follows them."""
-    stored = await read_history(session, account.id)
+    stored = await read_history(session, key, account.id)
     return AssistantConversation(messages=[_message(row) for row in stored])
 
 

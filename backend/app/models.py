@@ -2,7 +2,6 @@
 
 import uuid
 from datetime import date, datetime
-from typing import Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -171,10 +170,12 @@ class DeclutteringSession(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # `open` or `closed`
     status: Mapped[str]
-    # The target as app/decluttering/schemas.py's Target renders it to JSON
-    target: Mapped[dict[str, Any]] = mapped_column(JSONB)
-    # The turns as DeclutteringMessage renders them to JSON, in their order
-    messages: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    # The target as app/decluttering/schemas.py's Target renders it to JSON, sealed by the account
+    # key
+    target: Mapped[bytes]
+    # The turns as DeclutteringMessage renders them to JSON, in their order, sealed by the account
+    # key
+    messages: Mapped[bytes]
     # What the person decided when closing the session: `keep` or `skip`, or NULL for a session
     # closed without a decision, or still open
     outcome: Mapped[str | None]
@@ -213,8 +214,8 @@ class Trial(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # The last day of the trial
     ends_on: Mapped[date]
-    # What stands in for the item, in the person's words, or empty
-    substitutes: Mapped[str]
+    # What stands in for the item, in the person's words, or empty, sealed by the account key
+    substitutes: Mapped[bytes]
     # `keep` or `part` once the trial has ended, and when
     outcome: Mapped[str | None]
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -238,15 +239,18 @@ class BeforeYouBuySession(Base):
     status: Mapped[str]
     # `skip` or `buy` once the session is closed
     outcome: Mapped[str | None]
-    # The thing as app/before_you_buy/thing.py's BeforeYouBuyThing renders it to JSON
-    thing: Mapped[dict[str, Any]] = mapped_column(JSONB)
-    # The JPEG thumbnail of the thing's crop, or none for a thing from the chat
+    # The thing as app/before_you_buy/thing.py's BeforeYouBuyThing renders it to JSON, sealed by
+    # the account key
+    thing: Mapped[bytes]
+    # The JPEG thumbnail of the thing's crop, sealed by the account key, or none for a thing from
+    # the chat
     thumbnail: Mapped[bytes | None]
     # The IDs of the items nearest to the thing, nearest first, as strings, which the start found
     # and every turn's prompt lists
     similar_ids: Mapped[list[str]] = mapped_column(JSONB)
-    # The turns as BeforeYouBuyMessage renders them to JSON, in their order
-    messages: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    # The turns as BeforeYouBuyMessage renders them to JSON, in their order, sealed by the account
+    # key
+    messages: Mapped[bytes]
 
 
 class AssistantMessage(Base):
@@ -263,10 +267,11 @@ class AssistantMessage(Base):
     )
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    # The person's message
-    text: Mapped[str]
-    # The answer as app/assistant/schemas.py's AssistantResponse renders it to JSON
-    answer: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # The person's message as a JSON string, sealed by the account key
+    text: Mapped[bytes]
+    # The answer as app/assistant/schemas.py's AssistantResponse renders it to JSON, sealed by the
+    # account key
+    answer: Mapped[bytes]
 
 
 class UsageRecord(Base):

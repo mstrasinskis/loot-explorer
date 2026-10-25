@@ -1,6 +1,7 @@
 """The trials of decluttering: the person lives without an item until a day, with the
 substitutes they named, and ends the trial with an outcome. An item has one active trial at
-most, and stays in the catalog whatever the outcome. Every query filters by the account."""
+most, and stays in the catalog whatever the outcome. The substitutes are sealed by the
+account's key in the trial's row (ADR-0028). Every query filters by the account."""
 
 import uuid
 from datetime import date, datetime, timedelta
@@ -13,7 +14,7 @@ from app.catalog.fields import MAX_NOTES_PER_ITEM
 from app.catalog.notes import append_note
 from app.catalog.schemas import NoteInput
 from app.catalog.service import find_item
-from app.crypto import Key
+from app.crypto import Key, place, seal, unseal
 from app.decluttering.rendering import ActiveTrial
 from app.decluttering.schemas import NEED_NOTE_PREFIX
 from app.errors import FieldError
@@ -46,6 +47,15 @@ def _active(account_id: uuid.UUID) -> tuple[object, ...]:
 _ITEM_OF_TRIAL = and_(Item.account_id == Trial.account_id, Item.id == Trial.item_id)
 
 
+def _substitutes_place(trial_id: uuid.UUID) -> bytes:
+    return place("trials", "substitutes", trial_id)
+
+
+def open_substitutes(key: Key, trial: Trial) -> str:
+    """The substitutes that `start_trial()` sealed. Raises SealError."""
+    return unseal(key, trial.substitutes, _substitutes_place(trial.id)).decode()
+
+
 async def start_trial(
     session: AsyncSession,
     key: Key,
@@ -72,14 +82,15 @@ async def start_trial(
     )
     if running is not None:
         raise TrialProblem(f"{item.name} is in a trial already.")
+    trial_id = uuid.uuid4()
     trial = Trial(
-        id=uuid.uuid4(),
+        id=trial_id,
         account_id=account_id,
         item_id=item_id,
         session_id=session_id,
         started_at=now,
         ends_on=now.date() + timedelta(days=days),
-        substitutes=substitutes,
+        substitutes=seal(key, substitutes.encode(), _substitutes_place(trial_id)),
         outcome=None,
         ended_at=None,
     )
@@ -101,10 +112,12 @@ async def list_active_trials(
     return [(trial, item) for trial, item in rows.tuples()]
 
 
-async def active_trials(session: AsyncSession, account_id: uuid.UUID) -> list[ActiveTrial]:
+async def active_trials(
+    session: AsyncSession, key: Key, account_id: uuid.UUID
+) -> list[ActiveTrial]:
     """The active trials as the prompts read them."""
     return [
-        ActiveTrial(trial.item_id, trial.ends_on, trial.substitutes)
+        ActiveTrial(trial.item_id, trial.ends_on, open_substitutes(key, trial))
         for trial, _item in await list_active_trials(session, account_id)
     ]
 
