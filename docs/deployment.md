@@ -2,7 +2,7 @@
 
 This runbook takes the author from empty Render and Supabase accounts to Minifull in the cloud: the frontend and the backend on Render, the database and the photos in Supabase ([ADR-0013](adr/0013-render-and-supabase.md)). Local development does not change ([Local development](#local-development)).
 
-**What was checked, and what was not:** the image, the migrations over TLS, the pre-deploy command, the seed in the image and the backup commands ran locally against throwaway Postgres 17 and 18 containers, and the Supabase photo store runs in the tests against a fake of the Storage API. The sign-up password and the Content Security Policy were checked too, with the image and the built site in a browser. On 2026-09-29 and 2026-09-30 the author ran it against real Render and Supabase accounts, through every check below, and the steps that did not hold were corrected. The backups have not run against Supabase yet.
+**What was checked, and what was not:** the image, the migrations over TLS, the pre-deploy command, the seed in the image and the backup commands ran locally against throwaway Postgres 17 and 18 containers, and the Supabase photo store runs in the tests against a fake of the Storage API. The sign-up password and the Content Security Policy were checked too, with the image and the built site in a browser. On 2026-09-29 and 2026-09-30 the author ran it against real Render and Supabase accounts, through every check below, and the steps that did not hold were corrected. The backups have not run against Supabase yet, and the passkey check has not run in the cloud.
 
 ## What runs where
 
@@ -96,13 +96,14 @@ The Blueprint gives both services public URLs on `onrender.com`. Only a request 
    | `SUPABASE_URL` | `loot-explorer-api` | `https://<project ref>.supabase.co` |
    | `SUPABASE_SECRET_KEY` | `loot-explorer-api` | The secret key named `render` |
    | `CORS_ALLOWED_ORIGINS` | `loot-explorer-api` | The site's origin: `https://loot-explorer.onrender.com` |
+   | `PASSKEY_RP_ID` | `loot-explorer-api` | The site's host, without a scheme: `loot-explorer.onrender.com` |
    | `VITE_API_BASE_URL` | `loot-explorer` | The backend's URL: `https://loot-explorer-api.onrender.com` |
 
-   `CORS_ALLOWED_ORIGINS` and `VITE_API_BASE_URL` are each the other service's URL, without a trailing slash. A Blueprint cannot pass one service's URL to another, so they are typed by hand. `VITE_API_BASE_URL` is bundled into the public site, which is fine for a URL and never for a secret.
+   `CORS_ALLOWED_ORIGINS` and `VITE_API_BASE_URL` are each the other service's URL, without a trailing slash. A Blueprint cannot pass one service's URL to another, so they are typed by hand. `VITE_API_BASE_URL` is bundled into the public site, which is fine for a URL and never for a secret. `PASSKEY_RP_ID` is the site's host alone, the origin of `CORS_ALLOWED_ORIGINS` without `https://`: every passkey belongs to it, and a passkey made for one host works on no other ([ADR-0030](adr/0030-passkey-sign-in.md)).
 3. **Apply.** Render creates both services and deploys them.
    - `loot-explorer-api` builds the image, runs the pre-deploy command, and starts. It takes traffic once `/api/health` answers. The first ingestion embeds the library for under $0.001.
    - `loot-explorer` runs `npm ci --include=dev && npm run build` in `frontend/` on Node 24, and publishes `frontend/dist`. Every path that is not a file serves `index.html`. Every response carries the headers of `render.yaml`, the Content Security Policy among them.
-4. **The URLs.** Each service's page shows its URL. If a name was taken, Render adds a suffix to it. Then correct the two values: `CORS_ALLOWED_ORIGINS` on `loot-explorer-api` and `VITE_API_BASE_URL` on `loot-explorer`, under each service's Environment. Deploy both again. The site must be rebuilt, because the URL is bundled into it.
+4. **The URLs.** Each service's page shows its URL. If a name was taken, Render adds a suffix to it. Then correct the three values: `CORS_ALLOWED_ORIGINS` and `PASSKEY_RP_ID` on `loot-explorer-api` and `VITE_API_BASE_URL` on `loot-explorer`, under each service's Environment. Deploy both again. The site must be rebuilt, because the URL is bundled into it.
    - The backend's URL is in `render.yaml` too, in the `connect-src` of the site's Content Security Policy. Correct it there as well, and push it to `main` before the site's new deploy: the push syncs the Blueprint, which gives the site the new header. The [policy check](#checks) shows whether it did. Until then, the browser blocks every request to the backend, the start screen says it can't reach the Minifull server, and the browser's console names `connect-src`.
 5. **A failed deploy.** The deploy's log says why. The previous version keeps running, and on the first deploy there is none. The likely causes:
    - `Embedding failed, so the ingestion stopped: OPENROUTER_API_KEY is not set.` The key is missing on `loot-explorer-api`.
@@ -167,8 +168,9 @@ After the first deploy, in this order. Together they spend about three cents of 
 
    It prints `[]`, although the bucket holds the photos.
 7. **The knowledge base.** Ask the assistant **"How do I wash my wool sweater?"** The answer has a **Source** line from the library, which shows that the ingestion ran.
-8. **Deletion.** In Settings, delete the catalog. The start screen comes back, and the folder is gone from the bucket.
-9. **The logs.** Open the Logs of `loot-explorer-api`. Each request has one JSON line, with no token, no account ID, no photo and no sign-up password ([backend README](../backend/README.md#logs)). Render's own health checks fill the log with `GET /api/health` lines, so search it: `invalid_signup_password` finds the refusals of steps 2 and 6, and `loot_` finds nothing.
+8. **A passkey.** In Settings, under *Passkeys*, give the device's passkey a name and choose **Add a passkey**; the device asks for its unlock, possibly twice. The passkey shows in the list. Choose **Sign out**, then **Sign in with a passkey** on the start screen: the catalog opens without the token. A device or a browser without the PRF extension adds none, and says that its passkeys can't open a catalog.
+9. **Deletion.** In Settings, delete the catalog. The start screen comes back, and the folder is gone from the bucket.
+10. **The logs.** Open the Logs of `loot-explorer-api`. Each request has one JSON line, with no token, no account ID, no photo and no sign-up password ([backend README](../backend/README.md#logs)). Render's own health checks fill the log with `GET /api/health` lines, so search it: `invalid_signup_password` finds the refusals of steps 2 and 6, and `loot_` finds nothing.
 
 ## A seed catalog in the cloud
 
@@ -184,6 +186,7 @@ It creates an account, uploads the 8 seed photos to the bucket, embeds the items
 
 - **Deploys are manual,** because `autoDeployTrigger` is `off` for both services. After a push to `main`, choose **Manual Deploy**, then **Deploy latest commit**, in the page of each service that the push changed: `loot-explorer-api` for `backend/`, and `loot-explorer` for `frontend/`. When both changed, deploy `loot-explorer-api` first, because the new site may call what only the new backend has.
   - A push that changes `render.yaml` syncs the Blueprint, which can deploy the services whose settings changed, at that commit. So push such a change when `main` is ready to go live, and look at the services' Events before deploying them again.
+- **The passkeys' domain:** `PASSKEY_RP_ID` binds every passkey of the cloud to `loot-explorer.onrender.com`, which `render.yaml` marks `sync: false`, so a Blueprint made before it asks for nothing: enter it under the Environment of `loot-explorer-api` before the deploy that brings passkeys, or the default, `localhost`, makes the browser refuse every passkey. A move to another domain, a renamed site or a custom one, orphans every passkey: change `PASSKEY_RP_ID` with `CORS_ALLOWED_ORIGINS`, and each account signs in with its token and adds its passkeys again ([ADR-0030](adr/0030-passkey-sign-in.md)).
 - **Settings:** each service's Environment holds its variables. A change needs a deploy, and a change to `VITE_API_BASE_URL` a rebuild of the site and the same origin in the policy's `connect-src` in `render.yaml`. The cloud sets no `LANGSMITH_*` variable, so it traces nothing ([ADR-0015](adr/0015-langsmith-tracing.md)).
 - **Logs:** each service's Logs. The backend's lines are the JSON lines that the [backend README](../backend/README.md#logs) describes, with the request ID of the `X-Request-ID` header. A `photo deletions` warning that comes back at every run, every five minutes, means that the store refuses the deletions, and the queued photos wait until it accepts them ([Photo deletions](architecture.md#photo-deletions)).
 - **Memory:** in the local check, the container ran in about 115 MB at rest, before any model call. If the service's metrics near 512 MB, set `plan: 1c-2g` in `render.yaml` and push.
@@ -192,7 +195,7 @@ It creates an account, uploads the 8 seed photos to the bucket, embeds the items
   - **Supabase secret key:** create a new secret key, set `SUPABASE_SECRET_KEY`, deploy, then delete the old key under Settings, API Keys.
   - **Database password:** reset it in Supabase's database settings, set `POSTGRES_PASSWORD`, and deploy. Until the deploy, new connections fail.
   - **Sign-up password:** set a new `SIGNUP_PASSWORD`, such as one from `openssl rand -base64 24`, and deploy. From then on, only the new one creates accounts. Every account made with the old one keeps working, because the password opens only sign-up.
-  - **An account token** cannot be rotated. The answer to a leaked token is to delete the catalog in Settings and start a new one ([ADR-0006](adr/0006-token-accounts.md)).
+  - **An account token** is replaced by the person who holds the catalog, with **New token** in Settings: the new token seals the same account key, so no data changes, the old one stops at once, and the passkeys and the sign-ins stay ([ADR-0030](adr/0030-passkey-sign-in.md)). The operator cannot replace one, because only the account's credentials open its key.
 - **The Free plan pauses a project** after a week without database activity. The health check never queries the database, so Render's checks do not keep the project awake. The periodic job of the photo deletions reads the queue every five minutes, and whether Supabase counts that as activity has not been checked. While it is paused, every request that needs the database fails, until the author restores the project in Supabase's dashboard. The Pro plan never pauses.
 - **The pooler bounds the connections** to about 15 on the smallest compute. The backend's pool opens at most 15, and a deploy's pre-deploy command a few more for a moment. A second backend instance would need a larger compute.
 
@@ -220,13 +223,13 @@ A backup or a dump of the old schema holds its data unsealed. Supabase's own exp
 
 ### What psql shows
 
-The account's content is sealed by a key that only its token opens ([ADR-0028](adr/0028-encryption-at-rest.md)), so `psql`, the SQL editor and the table editor show it as `bytea`, a version byte, a nonce and the ciphertext:
+The account's content is sealed by a key that only its credentials open, its token or its passkeys ([ADR-0028](adr/0028-encryption-at-rest.md), [ADR-0030](adr/0030-passkey-sign-in.md)), so `psql`, the SQL editor and the table editor show it as `bytea`, a version byte, a nonce and the ciphertext:
 
-- **Sealed:** `items.payload`, `thumbnail`, `embedding` and `function_embeddings`; `notes.text`; `trials.substitutes`; `decluttering_sessions.target` and `messages`; `before_you_buy_sessions.thing`, `thumbnail` and `messages`; `assistant_messages.text` and `answer`; and `accounts.wrapped_key`, the account's key sealed by its token's.
-- **Readable:** the IDs, the numbers and the times, the links between rows, the statuses and the outcomes, the days of the trials, the photos' names and types, `items.embedding_model`, the notes' sources and positions, `usage_records`, `photo_deletions` and `knowledge_chunks`.
+- **Sealed:** `items.payload`, `thumbnail`, `embedding` and `function_embeddings`; `notes.text`; `trials.substitutes`; `decluttering_sessions.target` and `messages`; `before_you_buy_sessions.thing`, `thumbnail` and `messages`; `assistant_messages.text` and `answer`; `accounts.wrapped_key`, the account's key sealed by its token's; and `passkeys.wrapped_key` and `sign_ins.wrapped_key`, the same key sealed by each passkey's and each sign-in's.
+- **Readable:** the IDs, the numbers and the times, the links between rows, the statuses and the outcomes, the days of the trials, the photos' names and types, `items.embedding_model`, the notes' sources and positions, `usage_records`, `photo_deletions` and `knowledge_chunks`; the passkeys' credential IDs, public keys, sign counts, labels and times, the hashes and times of the sign-ins, and `passkey_challenges`.
 - **The bucket** shows every object as `application/octet-stream`, which no preview opens.
 
-Looking into an account's items takes its token, in the app. Nothing on the server, the operator included, reads a catalog without it, and a lost token loses its catalog for good.
+Looking into an account's items takes its token or a passkey, in the app. Nothing on the server, the operator included, reads a catalog without them, and a lost token loses its catalog for good, unless the account has a passkey.
 
 ### Embedding an account again
 

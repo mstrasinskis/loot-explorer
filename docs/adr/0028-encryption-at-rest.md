@@ -1,4 +1,4 @@
-# ADR-0028: The account's data is sealed at rest with a key that only its token opens
+# ADR-0028: The account's data is sealed at rest with a key that only its credentials open
 
 **Status:** Accepted · 2026-10-25
 
@@ -19,10 +19,10 @@
 
 ## Decision
 
-- **Two keys per account:**
+- **The account key and its wrappings:**
   - **The token key:** HKDF-SHA256 of the token, with the account's ID as the salt and `minifull token key v1` as the info, 256 bits. It is derived for each request and never stored.
-  - **The account key:** 256 random bits, made with the account. It is stored only sealed by the token key, in `accounts.wrapped_key`. A new token for the account would seal the same 32 bytes again, and no data would change.
-- **The request unwraps the account key** in `current_account`, from the token it already looks up. The key lives in the request's memory and in the closures of its background tasks. No log line, error, response or stored row holds it.
+  - **The account key:** 256 random bits, made with the account. It is stored only sealed: by the token key, in `accounts.wrapped_key`, and by the key of each passkey and of each sign-in, in their own rows ([ADR-0030](0030-passkey-sign-in.md)). A new token seals the same 32 bytes again, and no data changes.
+- **The request unwraps the account key** in `account_key`, from the credential that `current_credential` already looks up: the token, or a sign-in that a passkey opened. The key lives in the request's memory and in the closures of its background tasks. No log line, error, response or stored row holds it.
 - **A sealed value** is AES-256-GCM: a version byte, a random 96-bit nonce, the ciphertext and the 128-bit tag. Its associated data name the table, the column and the row, so a value moved to another row or column does not open. An account's values open only with its own key. The format is WebCrypto's, so a browser could open it with the same keys.
 - **What is sealed:**
   - **`items`:** one `payload`, which holds the fields of the item, its functions with their sources, and the hash of the text that the refresh of the functions read; the thumbnail; `embedding`, the item's embedding with the hash of the text it was made from; and `function_embeddings`, the embedding of each function, by the function's text.
@@ -48,15 +48,15 @@
 
 - **A breach of the database, its backups or the bucket, without a token, reads no item, note, function, vector, session, trial's substitutes, conversation, thumbnail or photo.** It still reads how many items each account has and when they changed, which have photos, the tree of the containers, the days and outcomes of the trials, the statuses of the sessions, and what the models cost.
 - **What it does not protect against:**
-  - **A leaked token** opens its account, as before.
+  - **A leaked token** opens its account, as before, until it is replaced ([ADR-0030](0030-passkey-sign-in.md)).
   - **A compromised server or deploy** sees the plaintext of the requests it serves.
   - **The providers** get the plaintext they got before: OpenRouter, and LangSmith when its key is set.
-- **Nothing reads an account's data without its token,** the operator included:
+- **Nothing reads an account's data without its credentials,** its token or a passkey, the operator included:
   - **`app.search.backfill`** embeds one account, whose token it reads from stdin. A scheduled backfill over every account is no longer possible.
   - **A change of the embedding model** reaches an account through the backfill with its token, or through the account's next saves.
   - **The periodic deletion of photos** needs no content and keeps running.
   - **psql and Supabase's table editor** show ciphertext. Looking into an account's data needs its token.
-- **A lost token loses the data for good.** No one could recover a token before; now no one can read its data either.
+- **A lost token loses the data for good,** unless the account has a passkey ([ADR-0030](0030-passkey-sign-in.md)). No one can recover a token, and no one else can read the data.
 - **The backups taken before the database was recreated** keep the old plaintext until they expire.
 - **Each search reads the account's vectors from the database,** 1 KB per item, or for decluttering 1 KB per function: at 1,000 items with three functions each, 1 MB for a search by the item and 3 MB for decluttering. That traffic counts against the database plan's egress. A larger catalog may want the sealed vectors cached in the process.
 - **The schema is smaller:** two tables fewer, and the item's fields in one column, which a new field joins without a migration.

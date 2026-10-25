@@ -2,7 +2,7 @@
 
 Minifull is a personal inventory. You photograph your belongings, AI recognizes them, and you review and save them. An assistant then answers questions about your things and gives care advice, the app tracks what each thing costs you per use, decluttering finds the things that other things could replace and lets you try living without one, and Before you buy talks a purchase over before you make it.
 
-It is a React SPA over a FastAPI backend, with Postgres, where each account's data is sealed by a key that only its token opens, three LangChain agents on one chat model through OpenRouter, a RAG knowledge base over pgvector, and a cloud deployment on Render and Supabase. This page is the overview; each section links to the document with the details.
+It is a React SPA over a FastAPI backend, with Postgres, where each account's data is sealed by a key that only its credentials open, its token or a passkey, three LangChain agents on one chat model through OpenRouter, a RAG knowledge base over pgvector, and a cloud deployment on Render and Supabase. This page is the overview; each section links to the document with the details.
 
 ## Demo
 
@@ -34,14 +34,14 @@ The frontend is a Render Static Site, the backend a Render Web Service in Frankf
 | Before you buy | A photo of a thing you may buy, set beside what you own like it, and a third agent that kindly tries to talk you out of it, until you give a good reason | [Before you buy](docs/architecture.md#before-you-buy) |
 | Dictation | A microphone in the three chats; the transcription joins the draft for you to edit, and nothing stores the recording or the text | [Dictation](docs/architecture.md#dictation) |
 | Usage accounting | Every billed model call writes a record; each answer shows its price, and Settings the totals | [Models](docs/architecture.md#models) |
-| Token accounts | An anonymous token is the whole account, with no name or email, and the only key to its data; deleting the catalog deletes everything it owns | [ADR-0006](docs/adr/0006-token-accounts.md) |
+| Token accounts and passkeys | An anonymous token is the whole account, with no name or email; a passkey signs in beside it, and the two are the only keys to its data; the token can be replaced, and deleting the catalog deletes everything it owns | [ADR-0006](docs/adr/0006-token-accounts.md), [ADR-0030](docs/adr/0030-passkey-sign-in.md) |
 
 ## Architecture at a glance
 
 ```mermaid
 flowchart LR
     person(["The person"]) --> spa["React SPA<br/>frontend/"]
-    spa -- "our API only,<br/>a Bearer token" --> api["FastAPI backend<br/>backend/<br/>the three agents, every model call"]
+    spa -- "our API only,<br/>a Bearer token or sign-in" --> api["FastAPI backend<br/>backend/<br/>the three agents, every model call"]
     api --> db[("Postgres<br/>the catalog, the sessions,<br/>the conversation, sealed")]
     api --> photos[("Photo store, sealed<br/>files, or a Supabase bucket")]
     api -- "one key" --> openrouter["OpenRouter<br/>four models"]
@@ -51,8 +51,8 @@ flowchart LR
 Three rules hold the design together:
 
 - **The keys stay on the backend.** Every model call, every query and every photo goes through it, and the browser never contacts OpenRouter, the database or the photo store ([ADR-0002](docs/adr/0002-recognition-on-backend.md), [ADR-0007](docs/adr/0007-postgres-pgvector.md)).
-- **The browser calls only our API** and keeps only the token, the settings and the pictures it has shown, until they change or the catalog closes there ([ADR-0029](docs/adr/0029-pictures-on-the-device.md)). The catalog, the sessions and the assistant's conversation live in Postgres, sealed, so the backend keeps nothing in a process between requests.
-- **Every query is scoped to the token's account,** and the agents' tools are bound to it, so no model can name another account ([ADR-0006](docs/adr/0006-token-accounts.md)).
+- **The browser calls only our API** and keeps only the token or a passkey's sign-in, the settings and the pictures it has shown, until they change or the catalog closes there ([ADR-0029](docs/adr/0029-pictures-on-the-device.md)). The catalog, the sessions and the assistant's conversation live in Postgres, sealed, so the backend keeps nothing in a process between requests.
+- **Every query is scoped to the request's account,** and the agents' tools are bound to it, so no model can name another account ([ADR-0006](docs/adr/0006-token-accounts.md)).
 
 In the cloud, [render.yaml](render.yaml) deploys the static site and the backend's Docker image on Render, and Supabase holds Postgres and a private photo bucket ([Cloud deployment](docs/architecture.md#cloud-deployment)). [docs/architecture.md](docs/architecture.md) is the full account: the components and their modules, the data, the API, the request flows, the search and RAG, the three agents, the cloud, the error scenarios and the known limits.
 
@@ -107,7 +107,7 @@ In the browser, the app asks for the microphone for dictation and for the locati
 
 ```mermaid
 flowchart LR
-    client(["Any client:<br/>the app or a script"]) --> guards["The guards: a body limit, CORS,<br/>the client header, the token,<br/>20 model requests a minute"]
+    client(["Any client:<br/>the app or a script"]) --> guards["The guards: a body limit, CORS,<br/>the client header, the token or sign-in,<br/>20 model requests a minute"]
     guards --> routes["The routes: strict bodies,<br/>uploads by their magic bytes"]
     routes --> check{"The privacy check<br/>of every photo"}
     check -- "personal data,<br/>or no clear answer" --> refused["Refused,<br/>stored nowhere"]
@@ -119,8 +119,8 @@ flowchart LR
 ```
 
 - **The secrets live only in the backend's environment:** the OpenRouter, Supabase and LangSmith keys and the database password. The frontend's bundle holds none, and a scan before every commit looks for them.
-- **A token is stored as its hash,** redacted from the logs and never put in a URL. Every query filters by the account, composite foreign keys keep a row from pointing into another account, and row-level security shuts out Supabase's own API.
-- **An account's content is sealed at rest** with AES-256-GCM under a key of its own, which the database holds only sealed by a key derived from the token: the items, the notes, the sessions, the conversation, the vectors and the photos. A copy of the database or the bucket reads as noise without the token, to the operator too, and a lost token loses the catalog for good ([ADR-0028](docs/adr/0028-encryption-at-rest.md)).
+- **A token or a sign-in is stored as its hash,** redacted from the logs and never put in a URL. Every query filters by the account, composite foreign keys keep a row from pointing into another account, and row-level security shuts out Supabase's own API.
+- **An account's content is sealed at rest** with AES-256-GCM under a key of its own, which the database holds only sealed by keys derived from its credentials, the token and each passkey: the items, the notes, the sessions, the conversation, the vectors and the photos. A copy of the database or the bucket reads as noise without them, to the operator too, and a lost token loses the catalog for good, unless the account has a passkey ([ADR-0028](docs/adr/0028-encryption-at-rest.md), [ADR-0030](docs/adr/0030-passkey-sign-in.md)).
 - **The cloud's sign-up is closed** by a password that Render generates ([ADR-0014](docs/adr/0014-signup-password.md)).
 - **The privacy check fails closed.** Its answer is a decision and the kinds of personal data found, with no field to copy text into, and a photo it turns away, or one it could not decide on, goes to no other model. The browser re-encodes each photo, which drops EXIF and GPS ([ADR-0026](docs/adr/0026-photo-privacy-check.md)).
 - **Model output is untrusted:** strict JSON schemas, replies as tool calls, a grounding check against what the tools returned, tool arguments validated by the server, call limits per run, and a cap on the tokens of every answer.
@@ -199,7 +199,7 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 
 - **The chat keeps its last ten exchanges** on the server, and no more.
 - **The catalog page reads the whole catalog in one response,** with no pages, and searches it by words in the browser; a search by meaning is the assistant's.
-- **The token is the whole account,** with no recovery and no rotation: the answer to a leaked token is to delete the catalog and start a new one.
+- **The token is the whole account,** and so is a passkey's sign-in while it lasts. A passkey recovers a lost token and *New token* replaces a leaked one, but without a passkey a lost token loses the catalog, and no real device has checked the passkeys yet ([backlog](docs/backlog.md#passkeys-on-real-devices)).
 - **Nothing measures the agents' judgment.** The smoke checks show that each feature works, not that an answer, a decluttering target or a purchase talk is good, and the chat and embedding models are provisional ([D6](docs/backlog.md#provisional-chat-model-d6), [D4](docs/backlog.md#provisional-embedding-model-d4)).
 - **The privacy check rests on synthetic photos.** Failing closed, it can turn away a clean photo, it can miss small text in a crowded scene, and every photo reaches Google through OpenRouter.
 - **Spending is bounded by pace, not by amount:** 20 model requests a minute per account, and only the key's credit limit caps the total ([backlog](docs/backlog.md#abuse-and-spending-limits)).
