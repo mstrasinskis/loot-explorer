@@ -284,6 +284,15 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ## Operations
 
+### The catalog's pictures, loaded once per device
+
+- **Why:** `GET /api/items` carries every item's thumbnail as a data URL, about 14 KB in base64 and some 90% of the response: 1.5 MB at 100 items and 15 MB at 1,000, measured on crops of the scenes in `demo-stuff/` at 1,024 pixels. `useAllItems()` keeps React Query's defaults, so the chat, the catalog page, a card and Before you buy fetch the whole list again on each mount and each return to the tab. At 1,000 items and 20 fetches a day, that is about 9 GB a month out of Postgres, beyond the 5 GB of egress of Supabase's Free plan, and as much through Render. Opening the sealed thumbnails costs the server about 2 ms per 1,000: the volume is the cost.
+- **Where to start:**
+  - the list without the thumbnails, and each tile's thumbnail loaded as it scrolls into view, by the item's ID and its edit time, so that the browser keeps it until the item changes; the thumbnails may stay in `items.thumbnail` or become objects beside the photos in the store;
+  - a `staleTime` for the list, which the item mutations already invalidate, with the writes of the assistant's `update_item` invalidating it too;
+  - the full photo, which only a card and the photo editor fetch, about 90 KB at 1,024 pixels, kept the same way: `GET /api/items/{id}/photo` answers `private, no-store` today.
+- **Opened in the browser, later:** the store's objects are sealed in WebCrypto's format ([ADR-0028](adr/0028-encryption-at-rest.md)), so the browser could cache the ciphertext and open it with the account key, unwrapped from the token as the server unwraps it. The cache on disk would then hold no image, and the pictures could come from the bucket without passing through Render. It needs the account's ID and wrapped key in the browser, the Supabase host in the CSP, links that stay the same from one request to the next, which a private bucket's signed links do not, a path for the directory store, and a revision of ADR-0028 and of the rule that the frontend calls only our API. Over the lazy and cached loading, it saves no bytes, only the hop through Render.
+
 ### Data that no longer fits the model
 
 - **Why:** there are no data migrations for now. A schema migration carries what a new column needs, and rows that a change leaves outside the model, such as items holding a value that left a list, are deleted, or the database recreated, in the author's environments, which hold seed and demo data. An account with such a row fails `GET /api/items`.
