@@ -123,8 +123,8 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 - **Blocks:** nothing. A screen or a state that no board draws is built from the guide's components alone, and its board then draws what the app shows.
 - **What:** these screens and states of the app are not drawn yet, in either theme:
-  - the start screen, with the sign-up password and the new catalog's token shown once, *Sign in with a passkey* and *Your sign-in expired*
-  - Settings' *Passkeys*, with the list, *Add a passkey* and *Sign out everywhere*, and *New token* with its confirmation and the new token shown once
+  - the start screen, with the sign-up password, the step *Your new catalog* with *Create with a passkey* and *Create with a token instead*, the new catalog's token shown once, *Sign in with a passkey* and *Your sign-in expired*
+  - Settings' *Passkeys*, with the list, *Add a passkey*, the last passkey's rule and *Sign out everywhere*, and *Account* on a catalog without a token, with *Make a backup token*, and with one, *New token* and *Remove the token*, each with its confirmation and the token shown once
   - the item's editor and the photo's editor
   - the capture before its photo, while it analyses, after a failure and when it found nothing
   - the decluttering page before the first session, while a start is pending, when nothing stands out and after a failure, the list of sessions, and the session on one item with its replacements and the assessment, open, in a trial and closed; the canvas drew the groups of the earlier decluttering ([style-guide.md](style-guide.md#decluttering))
@@ -285,12 +285,12 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### Passkeys on real devices
 
-- **Why:** passkey sign-in ([ADR-0030](adr/0030-passkey-sign-in.md)) rests on tests with a fake authenticator, and nothing has run it with a real authenticator or browser:
+- **Why:** passkey sign-in ([ADR-0030](adr/0030-passkey-sign-in.md)), the creation of a catalog with a passkey and the confirmation of a change of the keys ([ADR-0031](adr/0031-passkeys-first.md)) rest on tests with a fake authenticator and on one Playwright spec with Chromium's virtual authenticator, and nothing has run them with a real authenticator or browser:
   - **PRF on the author's devices and browsers.** As the vendors' tables stood in 2026-09: iCloud Keychain from iOS 18.4 and macOS 15, in Safari 18, Chrome 132 and Firefox 139 and later; Google Password Manager on Android, in Chrome and in Firefox 149 and later; Windows Hello from the update of 2026-02 of Windows 11 24H2 and 25H2, in Chrome and Edge 147 and Firefox 148 and later, where Chrome and Edge 146 give it at a sign-in alone. Third-party password managers differ: 1Password gives it, Dashlane and NordPass none, and Bitwarden not on every platform.
   - **The sign-in by QR code from a phone,** which gives PRF by the same tables, with iOS 18.4 or later on the phone.
   - **An export between password managers.** The Credential Exchange Format carries a passkey's PRF secret, `hmacCredentials` under `fido2Extensions`, which the importing manager must use as it is. Which managers carry it over in practice is unchecked; a passkey imported without it signs, but its PRF bytes open no seal, and its sign-in gets 401.
-- **The domain:** the cloud's passkeys belong to `loot-explorer.onrender.com`, its `PASSKEY_RP_ID`, and a move to a Minifull or custom domain orphans every one of them. The token recovers from that: a sign-in with it, and a new passkey from Settings ([deployment.md](deployment.md#operations)).
-- **Where to start:** in the cloud, from each of the author's devices: add a passkey in Settings, sign out, sign in with it, then sign in on another device through the synced passkey and through the QR code. A browser without PRF must add no passkey and say so.
+- **The domain:** the cloud's passkeys belong to `loot-explorer.onrender.com`, its `PASSKEY_RP_ID`, and a move to a Minifull or custom domain orphans every one of them. The token recovers from that: a sign-in with it, and a new passkey from Settings, so a catalog without a token makes a backup token first ([deployment.md](deployment.md#operations)).
+- **Where to start:** in the cloud, from each of the author's devices: create a catalog with a passkey, make a backup token, confirming with the passkey, sign out, sign in with the passkey, then sign in on another device through the synced passkey and through the QR code, and add a passkey from a passkey sign-in, three prompts. A browser without PRF must make no passkey and say so. The cloud deploy of the creation and the confirmation waits for this check on at least one real device.
 - **Locally, before a deploy:** `npm run dev-https` serves the dev server over HTTPS under the Mac's `.local` name, with a certificate of mkcert, so that a phone on the same network adds and uses passkeys against the local backend, with the name as its `PASSKEY_RP_ID` ([frontend README](../frontend/README.md#https-on-the-local-network)). Nothing has run it from a real phone yet: the HTTPS server, its proxy and the backend's settings were checked from the Mac, and the ceremonies with the fake authenticator.
 
 ## Operations
