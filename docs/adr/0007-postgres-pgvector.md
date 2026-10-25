@@ -1,6 +1,6 @@
 # ADR-0007: Postgres with pgvector for the catalog and search
 
-**Status:** Accepted · 2026-09-23 · Updated 2026-10-03
+**Status:** Accepted · 2026-09-23 · Updated 2026-10-25
 
 ## Context
 
@@ -28,10 +28,9 @@ pgvector only makes sense if the whole catalog lives in Postgres. A SQLite catal
   - The backend uses async SQLAlchemy 2.x with the asyncpg driver, and Alembic migrations.
   - The knowledge base's `PGVectorStore` from `langchain-postgres` builds on the same `AsyncEngine`, so the catalog and the knowledge base share one connection pool.
 - **Embeddings:**
-  - The item embeddings live in their own table next to `items`, with one row per item. Each row stores the account ID and references its item with `ON DELETE CASCADE`.
-  - The column is `vector(n)`, where n is the dimension of the embedding model ([D4](../backlog.md#provisional-embedding-model-d4)).
-  - Search is exact, with no approximate index. At personal-catalog scale, a scan filtered by account is fast, and it misses nothing.
-  - Our own query searches the item embeddings, and our own code writes them ([ADR-0012](0012-own-catalog-search-and-embeddings.md)). The knowledge base uses `PGVectorStore` over our own Alembic-managed table.
+  - The item embeddings and the vectors of the functions are sealed in the item's row by the account's key, so pgvector cannot read them: our own code writes them, and opens and compares them in numpy ([ADR-0012](0012-own-catalog-search-and-embeddings.md), [ADR-0028](0028-encryption-at-rest.md)).
+  - pgvector serves the knowledge base, whose column is `vector(n)`, where n is the dimension of the embedding model ([D4](../backlog.md#provisional-embedding-model-d4)). It uses `PGVectorStore` over our own Alembic-managed table.
+  - Search is exact, with no approximate index. At personal-catalog scale, comparing every vector of an account is fast, and it misses nothing.
 - **Photos:**
   - Photos stay outside the database, behind the `PhotoStore` interface: files on the author's machine, objects in a private Supabase Storage bucket in the cloud ([ADR-0013](0013-render-and-supabase.md)).
   - Thumbnails live in the item row, because items carry them inline.
@@ -46,16 +45,16 @@ pgvector only makes sense if the whole catalog lives in Postgres. A SQLite catal
 - **Docker is required** to run and test the backend.
   - A copy of `backend/` still runs on its own ([ADR-0001](0001-monorepo-layout.md)), on a machine with Docker.
   - Tests need no `.env`, because testcontainers creates its own credentials.
-- **Filters and ranking share one query:** the account filter and the vector ranking are one SQL statement, and deleting an item deletes its embedding.
+- **Deleting an item deletes its vectors,** which its row holds.
 - **Items and their embeddings are written in separate transactions:** a background task embeds an item after it commits, because the embedding call goes to an external API and must not run inside a database transaction. The template version and the text hash find missing and stale embeddings.
 - **`langchain-postgres` is young:**
   - Version 0.0.18 pins the Python `pgvector` package below 0.4.
   - It pulls in psycopg 3 next to asyncpg.
   - Its legacy `PGVector` class is deprecated, and many tutorials still show it.
-- **The dimension is fixed.** Changing the embedding model means a migration and re-embedding every item.
-- **Approximate indexes need care.** If one is added later:
+- **The knowledge base's dimension is fixed.** Changing the embedding model means a migration of its column and a new ingestion, and every account's items embedded again, through their saves or the backfill with each account's token.
+- **An approximate index could serve only the knowledge base,** whose vectors are open. If one is added later:
   - HNSW indexes at most 2,000 dimensions for `vector` and 4,000 for `halfvec`.
-  - pgvector applies filters after the index scan, so a per-account filter can return fewer results than requested. Iterative scans (`hnsw.iterative_scan`, pgvector 0.8 or later) are then needed.
+  - pgvector applies filters after the index scan, so the filter by the kind of a document can return fewer results than requested. Iterative scans (`hnsw.iterative_scan`, pgvector 0.8 or later) are then needed.
 - **Backups** use `pg_dump`, plus a copy of the photos: the directory on the author's machine, a download of the bucket in the cloud ([backlog](../backlog.md#backups-of-the-clouds-photos)).
 - **Async SQLAlchemy** does not lazy-load relationships, so queries must load what they need explicitly.
 - **A managed Postgres** is a new external service and needs its own ADR. ADR-0013 is the one for Supabase.

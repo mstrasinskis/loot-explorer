@@ -1,6 +1,6 @@
 # Security review
 
-The review of the whole app after the photo privacy check, run on 2026-10-20 on branches `security-review` and `account-deletion-order`, from `613feb9` to `9b4f565`. It covers the code and the behavior that the checks below exercised, on the author's machine, with synthetic data. It does not show that the app is secure: it lists what was checked, what was found and fixed, and what stays open or unverified.
+The review of the whole app after the photo privacy check, run on 2026-10-20 on branches `security-review` and `account-deletion-order`, from `613feb9` to `9b4f565`. It covers the code and the behavior that the checks below exercised, on the author's machine, with synthetic data. It does not show that the app is secure: it lists what was checked, what was found and fixed, and what stays open or unverified. The seal of the data at rest ([ADR-0028](adr/0028-encryption-at-rest.md)) came after it: its boundary, [A breach of the stores](#a-breach-of-the-stores), and its properties below rest on that change's tests, not on this review's checks.
 
 ## Scope and method
 
@@ -38,8 +38,11 @@ flowchart LR
     agents["three agents:<br/>tools bound to the account"]
   end
   subgraph stores["Stores"]
-    pg[("Postgres<br/>rows by account")]
-    photos[("Photo store<br/>a folder per account")]
+    pg[("Postgres<br/>rows by account,<br/>the content sealed")]
+    photos[("Photo store<br/>a folder per account,<br/>every photo sealed")]
+  end
+  subgraph copies["Untrusted: a copy of the stores"]
+    leak["the database password, a dump,<br/>a backup, the bucket's key"]
   end
   subgraph third["Third parties"]
     or["OpenRouter and<br/>the model providers"]
@@ -56,19 +59,35 @@ flowchart LR
   or -. "untrusted output" .-> routes
   agents -- "a place or a rounded location" --> om
   agents -. "traces" .-> ls
+  leak -. "ciphertext and<br/>the open columns" .-> pg
+  leak -.-> photos
 ```
 
 | Boundary | What crosses it | What guards it |
 |----------|-----------------|----------------|
 | Client to API | requests with a Bearer token | `BodyLimit` before anything reads the body; the client header; the token, stored as its SHA-256; 20 requests that call a model a minute per account; `StrictApiModel` bodies; uploads checked by their magic bytes; CORS with explicit origins and no credentials |
-| API to Postgres | every query | an `account_id` filter on every query, and composite foreign keys `(account_id, id)`, so that a row cannot point into another account; RLS with no policy against Supabase's Data API |
-| API to the photo store | photos under the account's folder | names made by the server; a private bucket whose key only the backend holds |
+| API to Postgres | every query | an `account_id` filter on every query, and composite foreign keys `(account_id, id)`, so that a row cannot point into another account; the account's content sealed by its key, with the value's table, column and row in the associated data; RLS with no policy against Supabase's Data API |
+| API to the photo store | photos under the account's folder | names made by the server; every photo sealed by the account's key under its path; a private bucket whose key only the backend holds |
+| A copy of the stores | the rows, a dump or a backup of the database, the bucket's objects | the content sealed by each account's key, which only its token unwraps, and the token stored only as its SHA-256; the open columns stay readable ([A breach of the stores](#a-breach-of-the-stores)) |
 | API to the models | photos, recordings, prompts | the privacy check before any other model sees a photo; a recording of a minute at most, counted from its audio; a cap on the tokens of every answer; only the server's key |
 | Models to the app | answers, tool calls | strict JSON schemas; parsers that repair or drop; handles grounded in what the tools returned; tool arguments validated by the server, never by the prompt; call limits |
 | Catalog text to the models | names, notes, functions, the text on photos | the prompts mark it as data; what injected text can make the tools do is bounded by the row above |
 | API to Open-Meteo | a place name, or a location rounded to two decimals | the place's length, since this review; nothing stores or logs either |
 | API to LangSmith | whole agent runs | off unless `LANGSMITH_API_KEY` is set, and the cloud sets none |
-| API to the logs | one line per request | `RedactTokens`; no bodies, no model output, the privacy check's decision and categories only |
+| API to the logs | one line per request | `RedactTokens`; no bodies, no model output, the privacy check's decision and categories only; a key whose repr hides its bytes |
+
+### A breach of the stores
+
+Whoever gets the database password, a dump, a backup or the bucket's secret key, without an account's token ([ADR-0028](adr/0028-encryption-at-rest.md)):
+
+- **Reads nothing of the content:** no item, note, function, vector, decluttering or Before you buy session, trial's substitutes, exchange with the assistant, thumbnail or photo. Each is AES-256-GCM under the account's key, which the database holds only sealed by a key derived from the token, and the token only as its SHA-256.
+- **Reads what stays open:** the accounts and when they were created; how many items each has, their numbers and when they changed; which have photos, with the photos' types; the tree of the containers and the links between notes; the sources and the positions of the notes; the days and the outcomes of the trials; the statuses and the outcomes of the sessions, and the items near a Before you buy thing; the model of the vectors; what each model call cost; the queue of the photo deletions; and the knowledge base, which all accounts share.
+- **Cannot move a value to open it elsewhere:** a value's associated data name its table, column and row, or its photo's path, so a value copied into another row, column or account does not open.
+- **Is not stopped by the seal when it has more:**
+  - **A leaked token** opens its account, as before.
+  - **A compromised server or deploy** sees the plaintext of the requests it serves, and the key of each.
+  - **The providers** get the plaintext they got before: OpenRouter, and LangSmith when its key is set.
+- **Costs the operator the same view:** psql and Supabase's table editor show ciphertext, and only the backfill, which takes an account's token on stdin, reads an account's content outside a request. A lost token loses its catalog for good.
 
 ## Findings fixed in this review
 
@@ -245,7 +264,6 @@ Fixed by the queue of SR-11. The number stays, because the backlog and the commi
   - The notes limit can be passed by concurrent appends.
   - A message sent again while its run is still going starts a second run.
   - A client that leaves does not stop the JSON routes that call a model, and the call is billed.
-  - Text with a NUL character from a model fails the JSONB write of a decluttering or Before you buy turn after the call is billed. The assistant's history replaces it.
 - **Consequence:** cost and lost turns of one's own account, not access to another's.
 - **Evidence:** code reading
 
@@ -281,6 +299,8 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | An account's items, photos, notes, functions, sessions, trials and exchanges are reached only with its token; another account's, a deleted and a missing object get the same 404 | `test_accounts_cannot_reach_each_others_items`, `test_another_account_gets_the_404_of_a_missing_item`, `test_another_account_sees_none_of_the_sessions`; composite foreign keys and their schema tests (`test_a_note_cannot_point_into_another_account` and its siblings) |
 | Every route but sign-up and the health check needs a valid token | `backend/tests/test_accounts.py`, which collects the routes from the app: `test_every_protected_route_rejects_a_request_without_a_valid_token` |
 | Deleting an account removes its rows from every table and its photos, and photos that the store failed to delete stay queued until a later run deletes them, while the other accounts keep theirs | `test_deleting_the_account_removes_its_records_and_files_and_rejects_its_token`, over every table with an `account_id`; `test_a_failed_photo_removal_leaves_the_photos_queued_for_the_next_run`; `test_photo_deletions.py` |
+| An account's content is stored only sealed: an item's fields, functions, thumbnail and vectors, a note's text, a trial's substitutes, the sessions' targets, things, thumbnails and turns, the assistant's exchanges, and the photos | `test_the_rows_hold_the_items_content_only_sealed`, `test_the_row_holds_the_vectors_sealed_and_none_of_the_texts`, `test_the_text_is_sealed_in_the_notes_row`, `test_the_rows_hold_the_exchange_only_sealed`, the row checks in `test_decluttering_trials.py`, `test_decluttering_sessions.py` and `test_before_you_buy_sessions.py`, `test_a_stored_photo_opens_only_with_its_accounts_key_under_its_name` |
+| A sealed value opens only with its account's key and in its own place; the account key unwraps only with its token and its account; a key's repr hides its bytes; a row whose key does not unwrap gets 401 | `backend/tests/test_crypto.py`, `test_new_account_gets_a_key_that_only_its_token_unwraps`, `test_a_key_that_does_not_unwrap_is_refused_as_an_invalid_token` |
 | A token is stored only as its hash, travels only in the Authorization header, and is redacted from the logs | `test_new_account_gets_a_token_that_the_database_holds_only_as_a_hash` and the `RedactTokens` tests |
 | A validation error carries no input value | `FieldError` in `backend/app/errors.py` has the field, the rule and a message, and no input; `test_database_url_with_a_password_is_rejected_without_echoing_it`, `test_signup_password_is_checked_without_echoing_it` |
 | The privacy check fails closed for every failure: a timeout, a provider error, a refusal, an answer outside the schema, an undecided or contradictory answer; a turned-away photo reaches no other model and replaces no stored photo | `backend/tests/test_privacy.py`, 61 tests, among them `test_a_turned_away_replacement_leaves_the_stored_photo` |

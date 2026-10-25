@@ -97,7 +97,7 @@ docker rm -f minifull-check-api minifull-check-db && docker network rm minifull-
 - `POST /api/accounts` creates an account and returns 201 with `{"token": "loot_…", "createdAt": …}`. The token is the account's only credential, and no other response holds it. The server stores only its hash, so a lost token cannot be recovered, and neither can its catalog. Times are Unix milliseconds.
   - With `SIGNUP_PASSWORD` set, the request's body must carry it, as `{"signupPassword": "…"}`. Without it, or with another, the answer is 403 `invalid_signup_password`, and nothing is created. Without the setting, the body can be left out, and a password in it is ignored.
 - `GET /api/accounts/me` returns the account's `createdAt` and `itemCount`.
-- `DELETE /api/accounts/me` returns 204. It deletes the account with its items, their notes, photos, embedding entries, usage records, decluttering sessions and trials and Before you buy sessions, and the token stops working at once: the next request gets 401 `unauthorized`.
+- `DELETE /api/accounts/me` returns 204. It deletes the account with its key, its items, their notes, photos and vectors, usage records, decluttering sessions and trials and Before you buy sessions, and the token stops working at once: the next request gets 401 `unauthorized`.
 - `GET /api/items` returns `{"items": [...]}`, the account's items ordered by ID. An item's `thumbnail` is a JPEG data URL, or `null` without a photo.
 - `GET /api/items/{id}` returns one item. A missing item gets 404 `not_found`, and so does another account's item.
 - `PUT /api/items/{id}` creates an item with 201, or replaces it with 200. The client generates the UUID. The server sets `creationTime` and `lastEditedTime`, and stores the fields as sent. An invalid item gets 400 `invalid_request`, with the problems in the error's `details`: among them a category, color or material outside the catalog's lists, no color, more than three or a repeated one, a negative price, upkeep, weight or dimension, a usage frequency that is not one of the app's options, and a `storedIn` that is not an item ID or is the item's own. A replace keeps the creation time. After the response, the server embeds the item for search, unless its name, category, description, tags, colors and material are unchanged. The embedding spends credits, and `GET /api/usage` counts it.
@@ -169,10 +169,16 @@ MINIFULL_TOKEN=$(uv run python -m app.seed)
 curl -H 'X-Requested-With: loot-explorer' -H "Authorization: Bearer $MINIFULL_TOKEN" http://127.0.0.1:8000/api/accounts/me
 ```
 
-After a failed embedding an item has no embedding, and after a change of `EMBEDDING_MODEL` or of the template in `app/search/template.py` a stale one. The backfill embeds these items, account by account. It spends credits, and prints counts, tokens and cost. The first failed request stops it with exit status 1. `--all` re-embeds every item.
+After a failed embedding an item has no embedding, or a function no vector, and after a change of `EMBEDDING_MODEL` or of the template in `app/search/template.py` a stale one. The backfill embeds these items of one account. Their vectors are sealed by the account's key, so it reads the account's token from stdin, at a prompt that does not echo it or from a pipe, never from its arguments, and reaches no other account. It spends credits, and prints counts, tokens and cost, never the token. The first failed request stops it with exit status 1. `--all` re-embeds every item of the account.
 
 ```bash
 uv run python -m app.search.backfill
+```
+
+With the token in `MINIFULL_TOKEN`, as the seed above leaves it:
+
+```bash
+printf '%s\n' "$MINIFULL_TOKEN" | uv run python -m app.search.backfill
 ```
 
 The knowledge base is the library in `knowledge/`, chunked and embedded into `knowledge_chunks`. The ingestion makes the table match the directory: it embeds and adds the chunks that the table lacks, then deletes the ones that no document produces any more. A second run therefore changes nothing and calls no model. Run it after a change to the library, to the chunker in `app/knowledge/chunking.py` or to `EMBEDDING_MODEL`. Embedding the whole library costs under $0.001. It prints counts, tokens and cost, and a failed request stops it with exit status 1, before it deletes anything.
@@ -181,7 +187,7 @@ The knowledge base is the library in `knowledge/`, chunked and embedded into `kn
 uv run python -m app.knowledge.ingest
 ```
 
-A backup is a database dump plus a copy of the photos. Stop the backend first, so that the two match. An item deleted between them would keep its row in the dump but lose its photo in the archive. A dump holds every account, and restoring it brings each back, an account deleted after the dump included, with a token that works again.
+A backup is a database dump plus a copy of the photos. Stop the backend first, so that the two match. An item deleted between them would keep its row in the dump but lose its photo in the archive. A dump holds every account, sealed as the database holds it, and restoring it brings each back, an account deleted after the dump included, with a token that works again.
 
 ```bash
 docker compose exec -T db pg_dump --username=loot_explorer --format=custom loot_explorer > loot-explorer.dump

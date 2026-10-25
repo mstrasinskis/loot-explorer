@@ -178,7 +178,7 @@ Optional, for a demonstration with the 66 synthetic items of `backend/seed/` and
 python -m app.seed
 ```
 
-It creates an account, uploads the 8 seed photos to the bucket, embeds the items for about $0.0002, and prints the account's token. It needs no sign-up password, because it creates the account through the service functions rather than the API. Choose **I have a token** on the start screen and paste it. Each run creates another account, and deleting the catalog in Settings removes it.
+It creates an account, uploads the 8 seed photos to the bucket, embeds the items for about $0.0002, and prints the account's token. The catalog is sealed by the account's key, which only that token opens, so keep the token for as long as the catalog matters: nothing reads it back. It needs no sign-up password, because it creates the account through the service functions rather than the API. Choose **I have a token** on the start screen and paste it. Each run creates another account, and deleting the catalog in Settings removes it.
 
 ## Operations
 
@@ -216,11 +216,31 @@ The migrations start from one that creates the whole schema, so a database that 
 3. **The deploy.** Deploy `loot-explorer-api`. Its pre-deploy command creates the schema and ingests the knowledge base, for under $0.001.
 4. **A seed catalog,** if wanted, as [above](#a-seed-catalog-in-the-cloud).
 
-Supabase's backups older than the reset keep the old data until they expire.
+A backup or a dump of the old schema holds its data unsealed. Supabase's own expire with their plan's retention, and a dump of the operator's is theirs to delete once it is no longer needed.
+
+### What psql shows
+
+The account's content is sealed by a key that only its token opens ([ADR-0028](adr/0028-encryption-at-rest.md)), so `psql`, the SQL editor and the table editor show it as `bytea`, a version byte, a nonce and the ciphertext:
+
+- **Sealed:** `items.payload`, `thumbnail`, `embedding` and `function_embeddings`; `notes.text`; `trials.substitutes`; `decluttering_sessions.target` and `messages`; `before_you_buy_sessions.thing`, `thumbnail` and `messages`; `assistant_messages.text` and `answer`; and `accounts.wrapped_key`, the account's key sealed by its token's.
+- **Readable:** the IDs, the numbers and the times, the links between rows, the statuses and the outcomes, the days of the trials, the photos' names and types, `items.embedding_model`, the notes' sources and positions, `usage_records`, `photo_deletions` and `knowledge_chunks`.
+- **The bucket** shows every object as `application/octet-stream`, which no preview opens.
+
+Looking into an account's items takes its token, in the app. Nothing on the server, the operator included, reads a catalog without it, and a lost token loses its catalog for good.
+
+### Embedding an account again
+
+The backfill embeds the items of one account whose embedding is missing or stale, and their functions without a current vector: after a background embedding failed, or after a change of `EMBEDDING_MODEL` or of the template. The vectors are sealed, so it needs the account's token and reaches no other account. An account whose token the operator does not have gets its new vectors through its own saves. Open the **Shell** of `loot-explorer-api` and run:
+
+```bash
+python -m app.search.backfill
+```
+
+It asks for the token at a prompt that does not echo it, and never takes it as an argument, so it stays out of the shell's history. `--all` embeds every item of the account again, which a change of the template needs. It spends credits, a fraction of a cent for a catalog of hundreds, and prints counts, tokens and cost, never the token or the account's ID.
 
 ### Backups
 
-The Free plan takes no backups, and the Pro plan keeps daily database backups for 7 days. Either way, a backup of the database is a dump through the session pooler. The dump holds every account, and restoring it brings each back, an account deleted after the dump included, with a token that works again ([architecture.md](architecture.md#accounts-and-backups)). Keep it outside the repository.
+The Free plan takes no backups, and the Pro plan keeps daily database backups for 7 days. Either way, a backup of the database is a dump through the session pooler. The dump holds every account, sealed as the database holds it: restoring it needs no key, and reading an account's content needs its token. Restoring it brings each account back, an account deleted after the dump included, with a token that works again and opens it ([architecture.md](architecture.md#accounts-and-backups)). Keep it outside the repository all the same, because the open columns, such as the counts and the times, are readable.
 
 `pg_dump` from the pinned image of `backend/compose.yaml` is version 18, which reads the older servers too. `--table='public.*'` takes the app's tables and nothing of Supabase's own schemas. `read` takes the password without echoing it, so it never appears on the command line or in the shell history:
 

@@ -46,7 +46,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 - **Decision for now:** `voyageai/voyage-4-lite` through OpenRouter, chosen on 2026-09-24 without an evaluation.
   - OpenRouter listed it at $0.02 per million input tokens. It was released in July 2026.
   - It supports 2048, 1024, 512 and 256 dimensions. OpenRouter lists no request parameters for it, so the model's default dimension applies.
-  - The Stage 4 spike confirmed a default of 1024 dimensions on 2026-09-25, so the columns are `vector(1024)`. Above 2,000 dimensions, an HNSW index would need `halfvec` ([ADR-0007](adr/0007-postgres-pgvector.md)).
+  - The Stage 4 spike confirmed a default of 1024 dimensions on 2026-09-25, so the knowledge base's column is `vector(1024)`, and the items' sealed vectors hold 1,024 values each ([ADR-0007](adr/0007-postgres-pgvector.md), [ADR-0028](adr/0028-encryption-at-rest.md)).
 - **Why it is debt:**
   - The choice was not measured.
   - It is not the most common default either. That default is `openai/text-embedding-3-small`, which costs the same, has 1536 dimensions and is older.
@@ -189,7 +189,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 ### Per-note vectors
 
 - **Why:** a note is found through its item's embedding ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)): the item's text renders the name, the category, the colors and one line per note, and the notes about the person are not embedded at all, because the prompts hold them whole. Two triggers would change that: notes about the person that no longer fit in a prompt, and items with so many notes that one note's signal drowns in the item's vector. Neither has fired: the seed's owner has a few dozen notes, and an item has 30 at most.
-- **Where to start:** a `note_embeddings` table beside `item_embeddings`, written by the same background task, and a search of the notes for the session prompt and the assistant. Nothing is planned until a trigger fires. The functions of an item have vectors of their own ([ADR-0022](adr/0022-item-functions.md)), on the pattern this entry describes.
+- **Where to start:** the notes' vectors sealed in the item's row beside its own and its functions', as `function_embeddings` holds those, written by the same background task, and a search of the notes for the session prompt and the assistant. Nothing is planned until a trigger fires. The functions of an item have vectors of their own ([ADR-0022](adr/0022-item-functions.md)), on the pattern this entry describes.
 
 ### Notifications when a trial ends
 
@@ -280,7 +280,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 ### The functions in the embedding template
 
 - **Why:** the item's embedding is made from its name, category, colors and notes, template version 3, and not from its functions, which have vectors of their own. In the template, the functions would give `search_catalog` and the duplicate check the capabilities too: "something to boil water" would find the kettle.
-- **Where to start:** version 4 of the template in `backend/app/search/template.py`, one line per function after the notes, the backfill over the catalog, and the duplicate threshold calibrated again ([its entry](#duplicate-threshold-not-calibrated-for-template-version-3), [architecture.md](architecture.md#item-embeddings)).
+- **Where to start:** version 4 of the template in `backend/app/search/template.py`, one line per function after the notes, the backfill of each account whose token the author holds, the other accounts' items embedded again by their saves, and the duplicate threshold calibrated again ([its entry](#duplicate-threshold-not-calibrated-for-template-version-3), [architecture.md](architecture.md#item-embeddings)).
 
 ## Operations
 
@@ -293,10 +293,16 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
   - the full photo, which only a card and the photo editor fetch, about 90 KB at 1,024 pixels, kept the same way: `GET /api/items/{id}/photo` answers `private, no-store` today.
 - **Opened in the browser, later:** the store's objects are sealed in WebCrypto's format ([ADR-0028](adr/0028-encryption-at-rest.md)), so the browser could cache the ciphertext and open it with the account key, unwrapped from the token as the server unwraps it. The cache on disk would then hold no image, and the pictures could come from the bucket without passing through Render. It needs the account's ID and wrapped key in the browser, the Supabase host in the CSP, links that stay the same from one request to the next, which a private bucket's signed links do not, a path for the directory store, and a revision of ADR-0028 and of the rule that the frontend calls only our API. Over the lazy and cached loading, it saves no bytes, only the hop through Render.
 
+### The searches' vectors, cached in the process
+
+- **Why:** the vectors are sealed, so no index in the database can serve them, and every search reads all of the account's vectors from Postgres and opens them: about 1 KB per item, so 1 MB at 1,000 items for a search by the item, and 3 MB for decluttering at three functions an item ([architecture.md](architecture.md#scalability-what-is-configured-and-what-the-architecture-allows)). Opening and comparing them takes milliseconds; the volume is the cost, in time on the wire and in the egress of Supabase's Free plan, which the catalog's pictures already press on ([their entry](#the-catalogs-pictures-loaded-once-per-device)). A personal catalog of a few hundred items is far from either.
+- **Trigger:** catalogs of thousands of items, or the database's egress near its cap.
+- **Where to start:** a cache in the process of the account's vectors by item, still sealed, so that a dump of the process's memory holds no more than the database does, checked by a version of the account's vectors that every write of a vector bumps in the same transaction, so that a search reads the version and only the vectors that changed. A second instance keeps a cache of its own, and the version keeps them right.
+
 ### Data that no longer fits the model
 
 - **Why:** there are no data migrations for now. A schema migration carries what a new column needs, and rows that a change leaves outside the model, such as items holding a value that left a list, are deleted, or the database recreated, in the author's environments, which hold seed and demo data. An account with such a row fails `GET /api/items`.
-- **Where to start:** once a catalog is worth keeping, a value leaving a list gets a data migration that rewrites the rows holding it, in the same commit. Embedding those items again is optional: only the writers compare the text hash, and `app/search/backfill.py` renews a stale entry.
+- **Where to start:** once a catalog is worth keeping, a value leaving a list gets a data migration that rewrites the rows holding it, in the same commit. Embedding those items again is optional: only the writers compare the text hash, and `app/search/backfill.py` renews a stale embedding, one account at a time with its token.
 
 ### Backups of the cloud's photos
 
@@ -325,7 +331,6 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
     - keep the DETAIL of a database error out of the log
   - **O-7:**
     - lock the session's row for a turn, or compare a version before its write
-    - store a session's turn through `storable_json()` of `backend/app/assistant/history.py`
     - check the notes limit under the item's row lock
   - **O-8:**
     - on the author's machine: a Host check in the backend, `allowedHosts` of Vite limited to the local names, and `SIGNUP_PASSWORD` set

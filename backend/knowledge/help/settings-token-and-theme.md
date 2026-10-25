@@ -7,7 +7,7 @@ tags: [help, settings, token, account, sign out, delete catalog, costs, theme]
 
 ## Your token
 
-A catalog has no email or password: a token is its only key. *Account* in Settings shows it hidden, with a button that shows it and one that copies it. A lost token cannot be recovered, so keep a copy somewhere safe. To open the catalog on another device, open the app there, choose *I have a token* and paste it.
+A catalog has no email or password: a token is its only key. *Account* in Settings shows it hidden, with a button that shows it and one that copies it. Your things, photos, notes and chats are stored locked with the token, so no one can read them without it, not even the server's owner. A lost token cannot be recovered, and the catalog is lost with it for good, so keep a copy somewhere safe. To open the catalog on another device, open the app there, choose *I have a token* and paste it.
 
 ## Starting a catalog
 

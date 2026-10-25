@@ -6,7 +6,7 @@ Minifull is checked in three layers. The tests, free and offline, run on every c
 
 | Layer | What runs | What it shows | Cost |
 |-------|-----------|---------------|------|
-| Backend tests | 1,157 tests in `backend/tests/`, with pytest, one file per feature, on a throwaway Postgres in Docker, every outbound request mocked and the models played by scripts | the API and its errors, the isolation of the accounts, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the migrations against the models, the seed | free |
+| Backend tests | 1,200 tests in `backend/tests/`, with pytest, one file per feature, on a throwaway Postgres in Docker, every outbound request mocked and the models played by scripts | the API and its errors, the isolation of the accounts, the seal of their data, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the migrations against the models, the seed | free |
 | Frontend checks | the type check, the lint, the build, and 67 Playwright tests in 7 specs in `frontend/tests/`, in Chromium, with the API mocked | the screens and their flows: the start screen and Settings, the chat, the capture review, the catalog page, the item dialog, dictation and the theme | free |
 | [Smoke checks](#smoke-checks) | 16 checks through the app's API on the real models, over the seed catalog, judged by loose rules | that each feature that calls a model still works after a change to a prompt, a model or the code, and nothing about quality | about $0.04 a run |
 | [Recognition eval](#recognition-eval) | a candidate model beside the configured one on two synthetic photos, two rounds each, with an HTML report | whether a candidate is worse than the configured model, judged by eye | about $0.08, plus the candidate's |
@@ -21,20 +21,21 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 
 | Area | Backend tests | Playwright | Smoke checks | Eval |
 |------|---------------|------------|--------------|------|
-| Accounts, the token and the guards of every request | 73: `accounts`, `signup_password`, `app`, `body_limit`, `request_limit`, `config` | `account-start` | | |
-| The catalog: items, photos, notes, handles, the notes about the person, photo deletions | 147: `items`, `photos`, `catalog_*`, `profile`, `photo_deletions`, `periodic`, `supabase_photos` | `item-dialog`, `account-start` | | |
+| Accounts, the token and the guards of every request | 75: `accounts`, `signup_password`, `app`, `body_limit`, `request_limit`, `config` | `account-start` | | |
+| The keys and the sealed values | 17: `crypto`, with the values that WebCrypto sealed; each area's file checks that its rows hold the content only sealed | | | |
+| The catalog: items, photos, notes, handles, the notes about the person, photo deletions | 151: `items`, `photos`, `catalog_*`, `profile`, `photo_deletions`, `periodic`, `supabase_photos` | `item-dialog`, `account-start` | | |
 | The catalog page: the grid, the search, the categories and the orders | | `catalog` | | |
 | The privacy check of photos | 61: `privacy` | `capture-recognition`, `item-dialog` | 1 | privacy |
 | Recognition | 93: `recognize`, `recognition_validation` | `capture-recognition` | 2 | recognition |
-| The catalog search, the embeddings and the duplicate check | 110: `search_*`, `embeddings` | `capture-recognition` | 1 | in git, vectors |
+| The catalog search, the sealed vectors, the embeddings and the duplicate check | 122: `search_*`, `embeddings` | `capture-recognition` | 1 | in git, vectors |
 | The knowledge base (RAG) | 36: `knowledge_*` | | 2, of the assistant's | in git |
-| The assistant | 161: `assistant_*`, `chat_model` | `assistant-chat` | 7 | in git |
+| The assistant | 162: `assistant_*`, `chat_model` | `assistant-chat` | 7 | in git |
 | Decluttering | 109: `decluttering_*` | | 1 | in git |
 | Before you buy | 36: `before_you_buy_*` | | 1 | |
 | The refresh of the functions | 11: `functions_refresh` | | 1 | |
 | Dictation | 65: `transcribe`, `audio_duration` | `dictation` | 2 | |
 | Usage records and tracing | 18: `usage`, `tracing` | `capture-recognition` | | |
-| The database, the API contract and the seed | 149: `db`, `openapi`, `seed`, `seed_data` | | | |
+| The database, the API contract and the seed | 148: `db`, `openapi`, `seed`, `seed_data` | | | |
 | The evals' own code | 96: `eval_*` | | | |
 | The theme | | `theme` | | |
 
@@ -45,6 +46,7 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 - **Decluttering and Before you buy in the browser.** No spec opens their pages, apart from the dictation in their composers.
 - **Other browsers, phones and real recordings.** The specs run Chromium, with a fake microphone that plays a tone.
 - **Prompt injection against a real model.** The tests check the server's bounds, with scripted turns, not what a model does with planted text ([security-review.md](security-review.md#open-findings)).
+- **The seal against a real breach.** The tests read the rows and the stored photos and find no plaintext, and open values that WebCrypto sealed. No one has read a dump of the cloud's database or its bucket to look.
 - **The cloud as deployed, and load.** Nothing runs against Render or Supabase but the runbook's checks ([deployment.md](deployment.md#checks)), and nothing loads the service.
 
 ## Running them
@@ -149,7 +151,7 @@ The vectors eval in `backend/evals/vectors/` measures what the searches lose whe
   - the replacements: the items with the same replacements, the matches of functions gained and lost, the planted replacements found, and the equivalent threshold over every pair of two items' functions;
   - by name, the queries whose first result changed, the recognitions whose candidates changed, and the planted replacements found or lost.
 - **Vectors:** the run saves the vectors with their texts beside the report, in a `.npz` file that git ignores. `--from` that file measures them again without a request, after a change to the measures, and refuses it when the seed or the cases have changed since.
-- **Results:** one run on `voyageai/voyage-4-lite` on 2026-10-25, in `results/2026-10-25-voyageai-voyage-4-lite.md`, for $0.00027. Its results decided the size of the stored vectors ([the encryption plan](encryption-plan.md#the-size-of-the-vectors)).
+- **Results:** one run on `voyageai/voyage-4-lite` on 2026-10-25, in `results/2026-10-25-voyageai-voyage-4-lite.md`, for $0.00027. Its results decided the size of the stored vectors ([ADR-0028](adr/0028-encryption-at-rest.md)).
   - The full vectors: a recall@5 of 93% and an MRR of 0.819 on the queries, a recall of 93% and a precision of 87% for the duplicate check at 0.85, and 7 of the 8 planted replacements. The search misses the backpack that replaces the duffel, whose nearest pair of functions lies at 0.75.
   - 1,024 dimensions as 16-bit floats changed nothing. As 8-bit integers they moved a cosine by 0.0012 at most: every search found the same items, the catalog's top 10 changed order in 4 of the 30 queries, and one match of functions was lost without changing a replacement.
   - 512 dimensions moved a cosine by up to 0.10. One query's first result changed, the duplicate check dropped one wrong candidate, the replacements of 13 of the 66 items changed, with 10 matches gained and 14 lost, and recall@5 fell to 92% and MRR to 0.799.
