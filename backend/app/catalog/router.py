@@ -21,6 +21,10 @@ router = APIRouter()
 
 ItemId = Annotated[uuid.UUID, Path(description="A UUID that the client generates")]
 
+# The browser's HTTP cache keeps no picture: the client keeps them in a store of its own, which
+# signing out empties (ADR-0029).
+PRIVATE_NO_STORE = {"Cache-Control": "private, no-store"}
+
 
 def _item(stored: OpenItem) -> Item:
     return Item.model_validate(stored, from_attributes=True)
@@ -159,6 +163,30 @@ async def save_photo(
 
 
 @router.get(
+    "/api/items/{id}/thumbnail",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "The thumbnail of the item's photo, a JPEG",
+            "content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}},
+        },
+        **error_responses("invalid_request", "unauthorized", "forbidden", "not_found"),
+    },
+    dependencies=[Depends(require_client_header)],
+)
+async def read_thumbnail(
+    id: ItemId, account: CurrentAccount, key: AccountKey, session: SessionDep
+) -> Response:
+    """The thumbnail of an item's photo, which the list of items leaves out. The client keeps it
+    under the item's `photoVersion`. An item without a photo gets the same 404 as a missing
+    item."""
+    thumbnail = await service.read_thumbnail(session, key, account.id, id)
+    if thumbnail is None:
+        raise ApiError("not_found", "No item with this ID has a photo.")
+    return Response(thumbnail, media_type="image/jpeg", headers=PRIVATE_NO_STORE)
+
+
+@router.get(
     "/api/items/{id}/photo",
     response_class=Response,
     responses={
@@ -177,9 +205,10 @@ async def read_photo(
     session: SessionDep,
     photos: PhotoStoreDep,
 ) -> Response:
-    """An item's photo. An item without a photo gets the same 404 as a missing item."""
+    """An item's photo. The client keeps it under the item's `photoVersion`. An item without a
+    photo gets the same 404 as a missing item."""
     photo = await service.read_photo(session, photos, key, account.id, id)
     if photo is None:
         raise ApiError("not_found", "No item with this ID has a photo.")
     data, mime_type = photo
-    return Response(data, media_type=mime_type, headers={"Cache-Control": "private, no-store"})
+    return Response(data, media_type=mime_type, headers=PRIVATE_NO_STORE)

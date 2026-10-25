@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { clearPictures } from '../item/itemPictures';
 import { useUserStore } from '../store';
 import { queryClient } from './queryClient';
 import type { components } from './schema.gen';
@@ -45,9 +46,12 @@ export const rejectAccountToken = (token: string): void => {
   if (useUserStore.getState().accountToken !== token) return;
   useAuthState.setState({ tokenRejected: true });
   queryClient.clear();
+  void clearPictures();
 };
 
+/** Close the catalog on this device: forget its token, and the data and pictures loaded. */
 export const signOut = (): void => {
   useUserStore.getState().setAccountToken(null);
   queryClient.clear();
+  void clearPictures();
 };

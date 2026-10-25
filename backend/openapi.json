@@ -2237,6 +2237,18 @@
             "title": "Notes",
             "type": "array"
           },
+          "photoVersion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Changes with each new photo, so that a client can keep the photo and its thumbnail under it, or null while the item has no photo",
+            "title": "Photoversion"
+          },
           "purchaseDate": {
             "description": "Unix milliseconds, or -1 when unknown",
             "maximum": 9007199254740991.0,
@@ -2255,18 +2267,6 @@
             "pattern": "^$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
             "title": "Storedin",
             "type": "string"
-          },
-          "thumbnail": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "A `data:image/jpeg;base64,\u2026` URL, or null while the item has no photo",
-            "title": "Thumbnail"
           }
         },
         "required": [
@@ -2284,7 +2284,7 @@
           "id",
           "creationTime",
           "lastEditedTime",
-          "thumbnail"
+          "photoVersion"
         ],
         "title": "Item",
         "type": "object"
@@ -2931,7 +2931,7 @@
             "title": "Itemname",
             "type": "string"
           },
-          "itemThumbnail": {
+          "itemPhotoVersion": {
             "anyOf": [
               {
                 "type": "string"
@@ -2940,8 +2940,8 @@
                 "type": "null"
               }
             ],
-            "description": "The item's thumbnail, a `data:image/jpeg;base64,\u2026` URL, or null",
-            "title": "Itemthumbnail"
+            "description": "The item's `photoVersion`, or null while it has no photo",
+            "title": "Itemphotoversion"
           },
           "startedAt": {
             "description": "Unix milliseconds",
@@ -2958,7 +2958,7 @@
           "id",
           "itemId",
           "itemName",
-          "itemThumbnail",
+          "itemPhotoVersion",
           "startedAt",
           "endsOn",
           "substitutes"
@@ -5892,7 +5892,7 @@
     },
     "/api/items/{id}/photo": {
       "get": {
-        "description": "An item's photo. An item without a photo gets the same 404 as a missing item.",
+        "description": "An item's photo. The client keeps it under the item's `photoVersion`. An item without a\nphoto gets the same 404 as a missing item.",
         "operationId": "read_photo",
         "parameters": [
           {
@@ -6109,6 +6109,103 @@
           }
         ],
         "summary": "Save Photo"
+      }
+    },
+    "/api/items/{id}/thumbnail": {
+      "get": {
+        "description": "The thumbnail of an item's photo, which the list of items leaves out. The client keeps it\nunder the item's `photoVersion`. An item without a photo gets the same 404 as a missing\nitem.",
+        "operationId": "read_thumbnail",
+        "parameters": [
+          {
+            "description": "A UUID that the client generates",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "A UUID that the client generates",
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The thumbnail of the item's photo, a JPEG"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Read Thumbnail"
       }
     },
     "/api/photos/check": {

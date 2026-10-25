@@ -15,7 +15,7 @@ The start screen offers *Create a new catalog* and *I have a token*. A new catal
 
 ## Account
 
-Under the token stand the day the catalog was created and how many things it holds. *Sign out* closes the catalog on this device, after a confirmation, and keeps it on the server: the token opens it again. *Delete catalog* deletes the catalog with all its things, photos and statistics, after a confirmation that names how many things go. This cannot be undone, and the token is dead from then on.
+Under the token stand the day the catalog was created and how many things it holds. *Sign out* closes the catalog on this device, after a confirmation, and keeps it on the server: the token opens it again. The photos of your things stay on a device once they have shown there, so that they load at once, and signing out or deleting the catalog removes them from it. *Delete catalog* deletes the catalog with all its things, photos and statistics, after a confirmation that names how many things go. This cannot be undone, and the token is dead from then on.
 
 ## AI use
 

@@ -5,7 +5,7 @@ import type { Item } from '../../item/itemTypes';
 import { type AddedItem, itemLocationState, routes } from '../../routes';
 import { useUserStore } from '../../store';
 import { formatAiCost } from '../../utils/aiUtils';
-import ItemThumbnail from '../inventory/ItemThumbnail';
+import StoredItemThumbnail from '../inventory/StoredItemThumbnail';
 import type { AssistantResponse, ToolCall } from './assistantApi';
 
 /** A tool call with a key of its own, because the API gives the calls none. */
@@ -55,9 +55,10 @@ const ItemCards: React.FC<ItemCardsProps> = ({ items, itemsById }) => {
             aria-current={id === openItemId ? 'true' : undefined}
             className="group flex flex-col gap-2 rounded-2xl"
           >
-            <ItemThumbnail
+            <StoredItemThumbnail
+              itemId={id}
               name={name}
-              photo={itemsById.get(id)?.thumbnail}
+              photoVersion={itemsById.get(id)?.photoVersion ?? null}
               alt=""
               className="aspect-square w-full rounded-2xl transition duration-150 group-hover:brightness-95 group-aria-[current=true]:outline-2 group-aria-[current=true]:outline-offset-2 group-aria-[current=true]:outline-primary"
             />

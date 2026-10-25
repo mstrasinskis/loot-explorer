@@ -50,10 +50,10 @@ type ItemDetailProps = {
  */
 const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
   const itemQuery = useItemById(itemId);
-  const photoQuery = useItemPhoto(itemId);
+  const item = itemQuery.data;
+  const photoQuery = useItemPhoto(itemId, item?.photoVersion);
   // The catalog, for the name of the container, which the chat under the item has loaded.
   const { data: catalog } = useAllItems();
-  const item = itemQuery.data;
   const itemPhoto = photoQuery.data;
   const { mutateAsync: saveItem } = useSaveItemWithPhoto();
   const { mutateAsync: deleteItem } = useDeleteItem();
@@ -273,7 +273,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
         open={isEditorOpen}
         onClose={() => setIsEditorOpen(false)}
         item={item}
-        onSave={(fields) => saveItem({ item: { ...item, ...fields }, photo: currentPhoto })}
+        onSave={(fields) =>
+          saveItem({ item: { ...item, ...fields }, photo: currentPhoto, storedPhoto: itemPhoto })
+        }
       />
 
       <PhotoEditDialog
@@ -282,7 +284,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
         photo={currentPhoto}
         itemName={item.name}
         onSave={async (photo) => {
-          await saveItem({ item, photo });
+          await saveItem({ item, photo, storedPhoto: itemPhoto });
         }}
       />
 

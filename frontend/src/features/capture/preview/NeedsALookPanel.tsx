@@ -1,13 +1,15 @@
 import React from 'react';
+import type { Item } from '../../../item/itemTypes';
 import ItemThumbnail from '../../inventory/ItemThumbnail';
-import type { PendingItem, SimilarExistingItem } from './types';
+import StoredItemThumbnail from '../../inventory/StoredItemThumbnail';
+import type { PendingItem } from './types';
 import { Button } from '../../../components/ui/button';
 
 export type FlaggedItem = {
   item: PendingItem;
   /** The item's place in the review, which numbers its test IDs as its row's. */
   index: number;
-  similarItems: SimilarExistingItem[];
+  similarItems: Item[];
 };
 
 type NeedsALookPanelProps = {
@@ -46,13 +48,14 @@ const NeedsALookPanel: React.FC<NeedsALookPanelProps> = ({ items, onSetKept }) =
               />
               {similarItems.map((similarItem, similarIndex) => (
                 <span
-                  key={similarItem.item.id}
+                  key={similarItem.id}
                   data-test-id={`capture-item-similar-row-${index + 1}-${similarIndex + 1}`}
                   className="flex"
                 >
-                  <ItemThumbnail
-                    name={similarItem.item.name}
-                    photo={similarItem.photo}
+                  <StoredItemThumbnail
+                    itemId={similarItem.id}
+                    name={similarItem.name}
+                    photoVersion={similarItem.photoVersion}
                     alt=""
                     className="size-16 rounded-2xl ring-2 ring-card"
                   />
@@ -64,13 +67,13 @@ const NeedsALookPanel: React.FC<NeedsALookPanelProps> = ({ items, onSetKept }) =
               <p className="text-sm text-muted-foreground wrap-anywhere">
                 Looks like your{' '}
                 {similarItems.map((similarItem, similarIndex) => (
-                  <React.Fragment key={similarItem.item.id}>
+                  <React.Fragment key={similarItem.id}>
                     {similarIndex > 0 && (similarIndex === similarItems.length - 1 ? ' or ' : ', ')}
                     <span
                       data-test-id={`capture-item-similar-name-${index + 1}-${similarIndex + 1}`}
                       className="text-foreground"
                     >
-                      {similarItem.item.name}
+                      {similarItem.name}
                     </span>
                   </React.Fragment>
                 ))}

@@ -12,6 +12,7 @@ import { itemLocationState, routes } from '../../routes';
 import { useUserStore } from '../../store';
 import { formatAiCost } from '../../utils/aiUtils';
 import ItemThumbnail from '../inventory/ItemThumbnail';
+import StoredItemThumbnail from '../inventory/StoredItemThumbnail';
 import {
   MAX_MESSAGE_LENGTH,
   type Outcome,
@@ -58,9 +59,10 @@ const Turn: React.FC<TurnProps> = ({ turn, costCents, itemsById }) => {
                 state={itemLocationState(itemIds)}
                 className="group flex flex-col gap-2 rounded-2xl"
               >
-                <ItemThumbnail
+                <StoredItemThumbnail
+                  itemId={item.id}
                   name={item.name}
-                  photo={item.thumbnail}
+                  photoVersion={item.photoVersion}
                   alt=""
                   className="aspect-square w-full rounded-2xl transition duration-150 group-hover:brightness-95"
                 />

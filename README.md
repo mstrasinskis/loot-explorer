@@ -51,7 +51,7 @@ flowchart LR
 Three rules hold the design together:
 
 - **The keys stay on the backend.** Every model call, every query and every photo goes through it, and the browser never contacts OpenRouter, the database or the photo store ([ADR-0002](docs/adr/0002-recognition-on-backend.md), [ADR-0007](docs/adr/0007-postgres-pgvector.md)).
-- **The browser calls only our API** and keeps only the token and the settings. The catalog, the sessions and the assistant's conversation live in Postgres, sealed, so the backend keeps nothing in a process between requests.
+- **The browser calls only our API** and keeps only the token, the settings and the pictures it has shown, until they change or the catalog closes there ([ADR-0029](docs/adr/0029-pictures-on-the-device.md)). The catalog, the sessions and the assistant's conversation live in Postgres, sealed, so the backend keeps nothing in a process between requests.
 - **Every query is scoped to the token's account,** and the agents' tools are bound to it, so no model can name another account ([ADR-0006](docs/adr/0006-token-accounts.md)).
 
 In the cloud, [render.yaml](render.yaml) deploys the static site and the backend's Docker image on Render, and Supabase holds Postgres and a private photo bucket ([Cloud deployment](docs/architecture.md#cloud-deployment)). [docs/architecture.md](docs/architecture.md) is the full account: the components and their modules, the data, the API, the request flows, the search and RAG, the three agents, the cloud, the error scenarios and the known limits.
@@ -133,8 +133,8 @@ flowchart LR
 
 | Layer | What runs | Cost |
 |-------|-----------|------|
-| Backend tests | 1,200 pytest tests on a throwaway Postgres in Docker, with every outbound request mocked | free |
-| Frontend checks | the type check, the lint, the build, and 67 Playwright tests in 7 specs, with the API mocked | free |
+| Backend tests | 1,201 pytest tests on a throwaway Postgres in Docker, with every outbound request mocked | free |
+| Frontend checks | the type check, the lint, the build, and 68 Playwright tests in 7 specs, with the API mocked | free |
 | Smoke checks | 16 checks through the app's API on the real models, to tell a working app from a broken one | about $0.04 a run |
 | Recognition eval | a candidate model beside the configured one on two synthetic photos, with an HTML report | about $0.08, plus the candidate's |
 | Privacy eval | the privacy check on eight synthetic photos with a known answer, 24 of 24 matched in three rounds | $0.013 |

@@ -1,7 +1,6 @@
 """The photo routes: the stored photo and its thumbnail, the files on disk, the upload checks,
 failures, and isolation between accounts."""
 
-import base64
 import errno
 import io
 import os
@@ -13,7 +12,7 @@ from pathlib import Path
 import httpx
 import pytest
 from PIL import ExifTags, Image
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from app.config import Settings
@@ -25,6 +24,7 @@ from tests.photos import (
     create_item,
     encode,
     get_photo,
+    get_thumbnail,
     jpeg,
     open_photo,
     open_photo_file,
@@ -34,7 +34,6 @@ from tests.vectors import KeyedAccount, keyed_account
 
 pytestmark = pytest.mark.anyio
 
-DATA_URL_PREFIX = "data:image/jpeg;base64,"
 MAX_UPLOAD_BYTES: int = Settings.model_fields["max_upload_bytes"].default
 
 
@@ -65,9 +64,10 @@ def photo_files(tmp_path: Path) -> list[Path]:
     return sorted(path for path in (tmp_path / "photos").rglob("*") if path.is_file())
 
 
-def decode_thumbnail(url: str) -> Image.Image:
-    assert url.startswith(DATA_URL_PREFIX)
-    return Image.open(io.BytesIO(base64.b64decode(url.removeprefix(DATA_URL_PREFIX))))
+async def thumbnail_image(api: httpx.AsyncClient, token: str, item_id: str) -> Image.Image:
+    response = await get_thumbnail(api, token, item_id)
+    assert response.status_code == 200
+    return Image.open(io.BytesIO(response.content))
 
 
 async def test_put_photo_stores_the_upload_and_a_thumbnail(
@@ -83,8 +83,13 @@ async def test_put_photo_stores_the_upload_and_a_thumbnail(
     assert response.status_code == 200
     item = response.json()
     # The photo changes no other field, lastEditedTime included.
-    assert item == created | {"thumbnail": item["thumbnail"]}
-    thumbnail = decode_thumbnail(item["thumbnail"])
+    assert created["photoVersion"] is None
+    assert item == created | {"photoVersion": item["photoVersion"]}
+    assert re.fullmatch(r"[0-9a-f]{32}", item["photoVersion"])
+    response = await get_thumbnail(api, token, item_id)
+    assert response.headers["Content-Type"] == "image/jpeg"
+    assert response.headers["Cache-Control"] == "private, no-store"
+    thumbnail = Image.open(io.BytesIO(response.content))
     assert (thumbnail.format, thumbnail.mode, thumbnail.size) == ("JPEG", "RGB", (256, 128))
     # The quantization tables show the quality.
     assert thumbnail.quantization == Image.open(io.BytesIO(jpeg(8, 8, quality=80))).quantization
@@ -99,6 +104,32 @@ async def test_put_photo_stores_the_upload_and_a_thumbnail(
     [file] = photo_files(tmp_path)
     assert upload not in file.read_bytes()
     assert open_photo_file(account, file) == upload
+
+
+async def test_only_the_thumbnails_route_reads_the_column_of_the_thumbnails(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    token = await create_account(api)
+    item_id, _ = await create_item(api, token)
+    await put_photo(api, token, item_id, jpeg(40, 30))
+    statements: list[str] = []
+
+    def record(**event_args: object) -> None:
+        statements.append(str(event_args["statement"]))
+
+    event.listen(db_connection.sync_connection, "before_cursor_execute", record, named=True)
+    try:
+        listed = await list_items(api, token)
+        read = await get_item(api, token, item_id)
+        statements_of_the_items = list(statements)
+        thumbnail = await get_thumbnail(api, token, item_id)
+    finally:
+        event.remove(db_connection.sync_connection, "before_cursor_execute", record)
+
+    assert listed == [read.json()]
+    assert thumbnail.status_code == 200
+    assert not any("thumbnail" in statement for statement in statements_of_the_items)
+    assert any("items.thumbnail" in statement for statement in statements)
 
 
 async def test_a_stored_photo_opens_only_with_its_accounts_key_under_its_name(
@@ -160,7 +191,7 @@ async def test_each_image_type_is_stored_as_uploaded_with_an_rgb_jpeg_thumbnail(
     response = await put_photo(api, token, item_id, upload)
 
     assert response.status_code == 200
-    thumbnail = decode_thumbnail(response.json()["thumbnail"])
+    thumbnail = await thumbnail_image(api, token, item_id)
     assert (thumbnail.format, thumbnail.mode, thumbnail.size) == ("JPEG", "RGB", (40, 30))
     photo = await get_photo(api, token, item_id)
     assert (photo.content, photo.headers["Content-Type"]) == (upload, mime_type)
@@ -183,9 +214,9 @@ async def test_the_thumbnail_fits_into_256_pixels_without_enlarging(
     token = await create_account(api)
     item_id, _ = await create_item(api, token)
 
-    response = await put_photo(api, token, item_id, jpeg(*size))
+    await put_photo(api, token, item_id, jpeg(*size))
 
-    assert decode_thumbnail(response.json()["thumbnail"]).size == thumbnail_size
+    assert (await thumbnail_image(api, token, item_id)).size == thumbnail_size
 
 
 async def test_the_thumbnail_is_upright_as_the_exif_orientation_says(
@@ -197,9 +228,9 @@ async def test_the_thumbnail_is_upright_as_the_exif_orientation_says(
     exif[ExifTags.Base.Orientation] = 6  # rotated 90° clockwise
     upload = jpeg(400, 200, exif=exif)
 
-    response = await put_photo(api, token, item_id, upload)
+    await put_photo(api, token, item_id, upload)
 
-    assert decode_thumbnail(response.json()["thumbnail"]).size == (128, 256)
+    assert (await thumbnail_image(api, token, item_id)).size == (128, 256)
     # The stored photo keeps its EXIF data.
     assert (await get_photo(api, token, item_id)).content == upload
 
@@ -211,7 +242,7 @@ async def test_an_image_at_the_pixel_limit_is_accepted(api: httpx.AsyncClient) -
     response = await put_photo(api, token, item_id, encode(Image.new("1", (5000, 5000)), "PNG"))
 
     assert response.status_code == 200
-    assert decode_thumbnail(response.json()["thumbnail"]).size == (256, 256)
+    assert (await thumbnail_image(api, token, item_id)).size == (256, 256)
 
 
 @pytest.mark.parametrize(
@@ -255,14 +286,14 @@ async def test_replacing_a_photo_leaves_only_the_new_file(
     token = await create_account(api)
     account = await keyed_account(db_connection, token)
     item_id, _ = await create_item(api, token)
-    assert (
-        await put_photo(api, token, item_id, encode(Image.new("RGB", (40, 30)), "PNG"))
-    ).is_success
+    first = await put_photo(api, token, item_id, encode(Image.new("RGB", (40, 30)), "PNG"))
+    assert first.is_success
     upload = jpeg(300, 900)
 
     response = await put_photo(api, token, item_id, upload)
 
-    assert decode_thumbnail(response.json()["thumbnail"]).size == (85, 256)
+    assert response.json()["photoVersion"] not in {None, first.json()["photoVersion"]}
+    assert (await thumbnail_image(api, token, item_id)).size == (85, 256)
     [file] = photo_files(tmp_path)
     assert (file.suffix, open_photo_file(account, file)) == (".jpg", upload)
     photo = await get_photo(api, token, item_id)
@@ -273,13 +304,15 @@ async def test_saving_an_item_again_keeps_its_photo(api: httpx.AsyncClient, tmp_
     token = await create_account(api)
     item_id, _ = await create_item(api, token)
     upload = jpeg(40, 30)
-    thumbnail = (await put_photo(api, token, item_id, upload)).json()["thumbnail"]
+    version = (await put_photo(api, token, item_id, upload)).json()["photoVersion"]
+    thumbnail = (await get_thumbnail(api, token, item_id)).content
     files = photo_files(tmp_path)
 
     response = await put_item(api, token, item_id, ITEM | {"name": "Beach bag"})
 
     assert response.status_code == 200
-    assert response.json()["thumbnail"] == thumbnail
+    assert response.json()["photoVersion"] == version
+    assert (await get_thumbnail(api, token, item_id)).content == thumbnail
     assert (await get_photo(api, token, item_id)).content == upload
     assert photo_files(tmp_path) == files
 
@@ -299,6 +332,7 @@ async def test_deleting_an_item_deletes_only_its_photo(
     assert response.status_code == 204
     assert [open_photo_file(account, file) for file in photo_files(tmp_path)] == [jpeg(30, 40)]
     assert (await get_photo(api, token, item_id)).status_code == 404
+    assert (await get_thumbnail(api, token, item_id)).status_code == 404
 
 
 async def test_a_missing_item_or_photo_gets_404(api: httpx.AsyncClient, tmp_path: Path) -> None:
@@ -308,10 +342,14 @@ async def test_a_missing_item_or_photo_gets_404(api: httpx.AsyncClient, tmp_path
     upload = await put_photo(api, token, new_id(), jpeg(40, 30))
     no_item = await get_photo(api, token, new_id())
     no_photo = await get_photo(api, token, item_id)
+    no_item_thumbnail = await get_thumbnail(api, token, new_id())
+    no_thumbnail = await get_thumbnail(api, token, item_id)
 
     assert (upload.status_code, upload.json()["error"]["code"]) == (404, "not_found")
     assert (no_item.status_code, no_item.json()["error"]["code"]) == (404, "not_found")
     assert (no_photo.status_code, no_photo.json()) == (404, no_item.json())
+    assert (no_item_thumbnail.status_code, no_thumbnail.status_code) == (404, 404)
+    assert no_thumbnail.json() == no_item_thumbnail.json() == no_item.json()
     assert photo_files(tmp_path) == []
 
 
@@ -326,10 +364,12 @@ async def test_another_account_gets_the_404_of_a_missing_item(
     files = photo_files(tmp_path)
 
     read = await get_photo(api, other, item_id)
+    read_thumbnail = await get_thumbnail(api, other, item_id)
     replace = await put_photo(api, other, item_id, jpeg(30, 40))
     delete = await api.delete(f"/api/items/{item_id}", headers=bearer(other))
 
     assert (read.status_code, read.json()) == (404, (await get_photo(api, other, new_id())).json())
+    assert (read_thumbnail.status_code, read_thumbnail.json()) == (404, read.json())
     missing = await put_photo(api, other, new_id(), jpeg(30, 40))
     assert (replace.status_code, replace.json()) == (404, missing.json())
     assert delete.status_code == 204

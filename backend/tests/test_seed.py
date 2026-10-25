@@ -79,7 +79,7 @@ async def test_seed_loads_into_a_new_account(
         {key: value for key, value in note.items() if key != "createdAt"}
         for note in profile["notes"]
     ] == SEED_PROFILE["notes"]
-    assert {item["id"] for item in items if item["thumbnail"] is not None} == {
+    assert {item["id"] for item in items if item["photoVersion"] is not None} == {
         path.stem for path in photos
     }
     for path in photos:

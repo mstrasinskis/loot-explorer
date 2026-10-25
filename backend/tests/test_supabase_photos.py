@@ -152,7 +152,7 @@ async def test_put_photo_uploads_the_photo_under_the_accounts_prefix(
     response = await put_photo(api, token, item_id, upload)
 
     assert response.status_code == 200
-    assert response.json() == created | {"thumbnail": response.json()["thumbnail"]}
+    assert response.json() == created | {"photoVersion": response.json()["photoVersion"]}
     [path] = storage.paths()
     assert OBJECT_PATH.fullmatch(path)
     assert {path.split("/")[0]} == await account_ids(db_connection)

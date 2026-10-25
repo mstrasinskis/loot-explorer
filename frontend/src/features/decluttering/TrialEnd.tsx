@@ -6,7 +6,7 @@ import LoadError from '../../components/app/LoadError';
 import { TextField } from '../../components/fields/TextField';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '../../components/ui/dialog';
-import ItemThumbnail from '../inventory/ItemThumbnail';
+import StoredItemThumbnail from '../inventory/StoredItemThumbnail';
 import { daysBetween, isoDay } from './dates';
 import {
   TRIAL_ENDED_MESSAGE,
@@ -120,9 +120,10 @@ const TrialEnd: React.FC<TrialEndProps> = ({ trialId, onClose }) => {
         {trial ? (
           <>
             <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-8 text-center">
-              <ItemThumbnail
+              <StoredItemThumbnail
+                itemId={trial.itemId}
                 name={trial.itemName}
-                photo={trial.itemThumbnail}
+                photoVersion={trial.itemPhotoVersion}
                 alt=""
                 className="size-28 rounded-3xl font-heading text-4xl"
               />

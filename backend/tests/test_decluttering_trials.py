@@ -132,6 +132,7 @@ async def test_the_list_holds_the_active_trials_with_their_items_the_one_that_en
     files = {"image": ("photo", photo.getvalue(), "image/jpeg")}
     response = await api.put(f"/api/items/{kettle}/photo", files=files, headers=bearer(token))
     assert response.status_code == 200
+    kettle_photo = response.json()["photoVersion"]
     before = now_ms()
     duffel_trial = await start(db_connection, account, duffel, days=14)
     kettle_trial = await start(db_connection, account, kettle, days=7, substitutes="")
@@ -144,14 +145,17 @@ async def test_the_list_holds_the_active_trials_with_their_items_the_one_that_en
         "id": kettle_trial,
         "itemId": kettle,
         "itemName": "Enamel stovetop kettle",
-        "itemThumbnail": first["itemThumbnail"],
+        "itemPhotoVersion": kettle_photo,
         "startedAt": first["startedAt"],
         "endsOn": day(7),
         "substitutes": "",
     }
-    assert first["itemThumbnail"].startswith("data:image/jpeg;base64,")
     assert before <= first["startedAt"] <= now_ms()
-    assert (second["id"], second["itemId"], second["itemThumbnail"]) == (duffel_trial, duffel, None)
+    assert (second["id"], second["itemId"], second["itemPhotoVersion"]) == (
+        duffel_trial,
+        duffel,
+        None,
+    )
     assert (second["endsOn"], second["substitutes"]) == (day(14), "the backpack")
     # The row holds the substitutes only sealed.
     sealed = await db_connection.scalar(

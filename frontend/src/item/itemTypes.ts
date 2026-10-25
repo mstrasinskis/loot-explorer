@@ -28,9 +28,10 @@ export interface ItemFields {
 /** What the app saves: the fields and the ID, which the client makes. */
 export type ItemToSave = ItemFields & { id: string };
 
-/** A stored item, as the API returns it: with the times and the thumbnail that the server set. */
+/** A stored item, as the API returns it: with the times and the photo's version that the server set. */
 export interface Item extends ItemToSave {
   creationTime: number;
   lastEditedTime: number;
-  thumbnail?: string;
+  /** Changes with each new photo, the key of its pictures on the device, or null for no photo. */
+  photoVersion: string | null;
 }

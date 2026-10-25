@@ -14,7 +14,8 @@ import {
 } from '../../components/ui/dropdown-menu';
 import { Input } from '../../components/ui/input';
 import { ITEM_CATEGORY_LABELS, type ItemCategory } from '../../item/itemCategory';
-import { useAllItems } from '../../item/itemQueries';
+import { useInView } from '../../hooks/useInView';
+import { useAllItems, useItemThumbnail } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
 import { cn } from '../../lib/utils';
 import { itemLocationState, routes } from '../../routes';
@@ -49,12 +50,16 @@ type CatalogTileProps = {
 /**
  * A thing's photo, a link to its card. Its name stands under the photo on the phone, and on the
  * desktop over the photo's foot while the pointer or the keyboard's focus is on it. A thing
- * without a photo shows its category's icon, and on the desktop its name, which nothing else tells.
+ * without a photo shows its category's icon, and on the desktop its name, which nothing else tells,
+ * and so does one whose photo fails to load. The photo loads once the tile comes near the window.
  */
 const CatalogTile: React.FC<CatalogTileProps> = ({ item, itemIds, isOpen, replace }) => {
   const Icon = CATEGORY_ICONS[item.category];
+  const [ref, inView] = useInView<HTMLLIElement>();
+  const thumbnail = useItemThumbnail(item.id, item.photoVersion, inView && !!item.photoVersion);
+  const showsIcon = item.photoVersion === null || thumbnail.isError;
   return (
-    <li>
+    <li ref={ref}>
       <Link
         data-test-id="catalog-tile"
         to={routes.catalogItem(item.id)}
@@ -63,8 +68,10 @@ const CatalogTile: React.FC<CatalogTileProps> = ({ item, itemIds, isOpen, replac
         aria-current={isOpen ? 'true' : undefined}
         className="group relative flex flex-col gap-2 rounded-2xl"
       >
-        {item.thumbnail ? (
-          <img src={item.thumbnail} alt="" className={cn(TILE_CLASS, 'object-cover')} />
+        {thumbnail.data ? (
+          <img src={thumbnail.data} alt="" className={cn(TILE_CLASS, 'object-cover')} />
+        ) : !showsIcon ? (
+          <span aria-hidden="true" className={cn(TILE_CLASS, 'bg-muted')} />
         ) : (
           <span
             aria-hidden="true"
@@ -83,7 +90,7 @@ const CatalogTile: React.FC<CatalogTileProps> = ({ item, itemIds, isOpen, replac
           data-test-id="catalog-tile-name"
           className={cn(
             'line-clamp-2 text-sm font-medium wrap-anywhere lg:pointer-events-none lg:absolute lg:inset-x-2 lg:bottom-2 lg:rounded-lg lg:bg-background lg:px-2 lg:py-1 lg:opacity-0 lg:transition-opacity lg:duration-150 lg:group-hover:opacity-100 lg:group-focus-visible:opacity-100',
-            !item.thumbnail && 'lg:sr-only',
+            showsIcon && 'lg:sr-only',
           )}
         >
           {item.name}

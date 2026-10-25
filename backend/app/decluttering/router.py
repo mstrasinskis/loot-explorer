@@ -16,10 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import models
 from app.assistant.tools import Billed, Trace, record_billed, sum_usage
-from app.catalog.content import open_content, open_thumbnail
+from app.catalog.content import open_content, photo_version
 from app.catalog.fields import MAX_NOTES_PER_ITEM
 from app.catalog.notes import NotesFull
-from app.catalog.schemas import thumbnail_data_url
 from app.catalog.service import mark_edited
 from app.crypto import Key
 from app.db import SessionDep, SessionmakerDep
@@ -486,12 +485,11 @@ async def close_decluttering_session(
 
 
 def _trial(key: Key, trial: models.Trial, item: models.Item) -> Trial:
-    thumbnail = open_thumbnail(key, item.id, item.thumbnail)
     return Trial(
         id=trial.id,
         item_id=item.id,
         item_name=open_content(key, item.id, item.payload).name,
-        item_thumbnail=None if thumbnail is None else thumbnail_data_url(thumbnail),
+        item_photo_version=photo_version(item.photo_file),
         started_at=unix_ms(trial.started_at),
         ends_on=trial.ends_on,
         substitutes=open_substitutes(key, trial),

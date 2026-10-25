@@ -10,9 +10,11 @@ type ErrorResponse = components['schemas']['ErrorResponse'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
 
 const TOKEN = makeToken();
-// A pixel, so that the kettle's tile has a photo
-const PIXEL =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+// A pixel, the kettle's photo and thumbnail
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64',
+);
 const ADDED = Date.UTC(2026, 9, 1);
 
 const kettle = makeApiItem('Electric kettle', {
@@ -21,7 +23,7 @@ const kettle = makeApiItem('Electric kettle', {
   creationTime: ADDED + 3,
   purchasePrice: 40,
   daysBetweenUses: 1,
-  thumbnail: PIXEL,
+  photoVersion: '9f2c4e1a7b3d5f6081a2b3c4d5e6f708',
 });
 const jacket = makeApiItem('Blue rain jacket', {
   category: 'clothing',
@@ -49,14 +51,16 @@ const notFound: ErrorResponse = {
   usage: null,
 };
 
-/** Serve `items` as the catalog, and each of them as an item without a photo. */
+/** Serve `items` as the catalog, and each of them with its pictures, a pixel, or a 404 for none. */
 const mockCatalog = async (page: Page, items: ApiItem[]) => {
   const catalog: ItemListResponse = { items };
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
   for (const item of items) {
     await page.route(`**/api/items/${item.id}`, (route) => route.fulfill({ json: item }));
-    await page.route(`**/api/items/${item.id}/photo`, (route) =>
-      route.fulfill({ status: 404, json: notFound }),
+    await page.route(new RegExp(`/api/items/${item.id}/(thumbnail|photo)$`), (route) =>
+      item.photoVersion === null
+        ? route.fulfill({ status: 404, json: notFound })
+        : route.fulfill({ contentType: 'image/png', body: PIXEL }),
     );
   }
 };
@@ -206,6 +210,35 @@ test('keeps a search typed beside an open thing once it closes', async ({ page }
   await expect(page).toHaveURL('/things?q=mug');
   await expect(page.getByTestId('catalog-search-input')).toHaveValue('mug');
   await expect(tileNames(page)).toHaveText(['Travel mug']);
+});
+
+test('downloads a thumbnail once per device, and lets it go on Sign out', async ({ page }) => {
+  await mockCatalog(page, [kettle, mug]);
+  // The reads of Settings, which Sign out does not wait for.
+  for (const path of ['accounts/me', 'usage', 'profile']) {
+    await page.route(`**/api/${path}`, (route) => route.fulfill({ status: 404, json: notFound }));
+  }
+  const downloads: string[] = [];
+  page.on('request', (request) => {
+    if (/\/(thumbnail|photo)$/.test(request.url())) downloads.push(request.url());
+  });
+  const picture = tile(page, 'Electric kettle').locator('img');
+
+  await page.goto('/things');
+  await expect(picture).toHaveAttribute('src', /^data:image\/png;base64,/);
+  // The mug has no photo, so nothing asks for its pictures.
+  expect(downloads).toEqual([expect.stringMatching(`/api/items/${kettle.id}/thumbnail$`)]);
+
+  await page.reload();
+  await expect(picture).toHaveAttribute('src', /^data:image\/png;base64,/);
+  expect(downloads).toHaveLength(1);
+
+  await page.goto('/settings');
+  await page.getByTestId('settings-sign-out-button').click();
+  await page.getByTestId('app-dialog-confirm-button').click();
+
+  await expect(page.getByTestId('account-create-button')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => caches.keys())).toEqual([]);
 });
 
 test('offers to add things to an empty catalog', async ({ page }) => {

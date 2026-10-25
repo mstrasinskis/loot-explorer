@@ -28,7 +28,7 @@ The review of the whole app after the photo privacy check, run on 2026-10-20 on 
 ```mermaid
 flowchart LR
   subgraph untrusted["Untrusted: anyone who reaches the API"]
-    browser["The app in a browser<br/>token in localStorage"]
+    browser["The app in a browser<br/>token in localStorage,<br/>pictures in Cache Storage"]
     direct["Any HTTP client"]
   end
   subgraph backend["The backend"]
@@ -241,6 +241,7 @@ These were found and confirmed, by code reading or by a check, and are not fixed
   - `PUT /api/items/{id}/photo` stores what it is sent, and the Before you buy session stores its crop's thumbnail unchecked. Both follow [ADR-0026](adr/0026-photo-privacy-check.md): the app's paths check, and a direct client is the account holder.
   - The server strips no metadata. Pillow drops EXIF from a thumbnail, but keeps a JPEG comment, which a check here confirmed. The app's canvas drops both before upload. A direct client's stored photo keeps all of it.
   - The photo as taken, with its EXIF and GPS, and the checked 1,024 px photo stay in the browser's history entry. Going back to the page runs the check and the recognition again, which costs a call each.
+  - The items' thumbnails and photos stay unsealed in the browser's Cache Storage while the catalog is open there, until they change or *Sign out*, the deletion of the catalog or a rejected token empties it ([ADR-0029](adr/0029-pictures-on-the-device.md)). Whoever has the device and its browser profile reads them, as they can read the token, which opens them all.
 - **Evidence:** code reading, and a Pillow check of a thumbnail
 
 ### O-5 · Fixed · Photos left behind by a failed item deletion or photo replacement
@@ -277,7 +278,7 @@ Fixed by the queue of SR-11. The number stays, because the backlog and the commi
 - **In the cloud:**
   - Sign-up opens if `SIGNUP_PASSWORD` is ever unset, and nothing limits the guesses at it.
   - `/docs` and `/openapi.json` are public.
-  - The API sends no HSTS, no Permissions-Policy, and no `Cache-Control: no-store` on JSON that holds the catalog and its thumbnails.
+  - The API sends no HSTS, no Permissions-Policy, and no `Cache-Control: no-store` on JSON that holds the catalog.
   - The database's certificate is not verified, [an entry of its own](backlog.md#verify-the-databases-certificate).
 - **Evidence:** code reading of `render.yaml`, `vite.config.ts` and `main.py`
 

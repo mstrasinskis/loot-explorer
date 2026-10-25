@@ -12,10 +12,12 @@ import {
   findDuplicates,
   getAllItems,
   getItemById,
-  getItemPhoto,
+  getItemPicture,
+  photoToUpload,
   saveItemWithPhoto,
   type UnsavedItem,
 } from './itemApi';
+import { keepPicture, type PictureKind, prunePictures } from './itemPictures';
 import type { ItemToSave } from './itemTypes';
 
 // The prefix of every item query key. Every catalog write invalidates it.
@@ -25,22 +27,62 @@ const itemQueryKeys = {
   all: [...ITEM_QUERY_KEY, 'all'] as const,
   byId: (itemId: string) => [...ITEM_QUERY_KEY, 'by-id', itemId] as const,
   duplicates: (items: UnsavedItem[]) => [...ITEM_QUERY_KEY, 'duplicates', items] as const,
-  // Outside `ITEM_QUERY_KEY`, so that saving an item's fields does not download its photo again.
-  // A photo upload updates this cache itself.
-  photo: (itemId: string) => ['item-photos', itemId] as const,
+  // Outside `ITEM_QUERY_KEY`, so that saving an item's fields does not load its pictures again.
+  // A new photo has a new version, and so new keys.
+  picture: (kind: PictureKind, itemId: string, photoVersion: string | null) =>
+    ['item-pictures', kind, itemId, photoVersion] as const,
 };
 
 /** Fetch every item query again, after a write outside the item API, such as a trial's note. */
 export const invalidateItems = (queryClient: QueryClient) =>
   queryClient.invalidateQueries({ queryKey: ITEM_QUERY_KEY });
 
-export const useAllItems = () => useQuery({ queryKey: itemQueryKeys.all, queryFn: getAllItems });
+/**
+ * The whole catalog, without its pictures. Every catalog write in this tab invalidates it, so it
+ * goes stale only for a change made on another device. Each load deletes the pictures on the
+ * device that no item shows any more.
+ */
+export const useAllItems = () =>
+  useQuery({
+    queryKey: itemQueryKeys.all,
+    queryFn: async () => {
+      const items = await getAllItems();
+      void prunePictures(items);
+      return items;
+    },
+    staleTime: 5 * 60_000,
+  });
 
 export const useItemById = (itemId: string) =>
   useQuery({ queryKey: itemQueryKeys.byId(itemId), queryFn: () => getItemById(itemId) });
 
-export const useItemPhoto = (itemId: string) =>
-  useQuery({ queryKey: itemQueryKeys.photo(itemId), queryFn: () => getItemPhoto(itemId) });
+// A version's picture never changes, so its query never goes stale. No version, no photo.
+const useItemPicture = (
+  kind: PictureKind,
+  itemId: string,
+  photoVersion: string | null | undefined,
+  enabled: boolean,
+) =>
+  useQuery({
+    queryKey: itemQueryKeys.picture(kind, itemId, photoVersion ?? null),
+    queryFn: () => (photoVersion ? getItemPicture(kind, itemId, photoVersion) : null),
+    enabled: enabled && photoVersion !== undefined,
+    staleTime: Infinity,
+  });
+
+/**
+ * The item's thumbnail as a data URL, from the device or the API, once `enabled`, such as when it
+ * scrolls into view, or null for an item without a photo.
+ */
+export const useItemThumbnail = (itemId: string, photoVersion: string | null, enabled: boolean) =>
+  useItemPicture('thumbnail', itemId, photoVersion, enabled);
+
+/**
+ * The item's full photo as a data URL, from the device or the API, or null for an item without
+ * one. It waits while the version is undefined, until the item has loaded.
+ */
+export const useItemPhoto = (itemId: string, photoVersion: string | null | undefined) =>
+  useItemPicture('photo', itemId, photoVersion, true);
 
 /**
  * The stored items that each of `items` may duplicate. An edit asks again, and the previous result
@@ -81,23 +123,27 @@ const useItemMutation = <TVariables = void>(
   });
 };
 
+type SaveItemVariables = {
+  item: ItemToSave;
+  /** The photo as a data URL, or empty to leave the stored one. */
+  photo: string;
+  /** A stored item's photo as `useItemPhoto()` loaded it, null for none; undefined for a new item. */
+  storedPhoto?: string | null;
+};
+
 export const useSaveItemWithPhoto = () => {
   const queryClient = useQueryClient();
 
-  return useItemMutation(async ({ item, photo }: { item: ItemToSave; photo: string }) => {
-    const photoKey = itemQueryKeys.photo(item.id);
-    // Only a stored item has its photo loaded, as a data URL or null.
-    const storedPhoto = queryClient.getQueryData<string | null>(photoKey);
+  return useItemMutation(async ({ item, photo, storedPhoto }: SaveItemVariables) => {
     // An unchanged photo is not uploaded again.
-    const isNewPhoto = photo.trim() !== '' && photo !== storedPhoto;
-    try {
-      await saveItemWithPhoto(item, isNewPhoto ? photo : '', storedPhoto !== undefined);
-    } catch (error) {
-      // The photo may have reached the server before the other request failed.
-      if (isNewPhoto) void queryClient.invalidateQueries({ queryKey: photoKey });
-      throw error;
+    const upload = photo === storedPhoto ? null : photoToUpload(photo);
+    const saved = await saveItemWithPhoto(item, upload, storedPhoto !== undefined);
+    // The device has the new photo already, so it is not downloaded again. The thumbnail is the
+    // server's.
+    if (upload !== null && saved.photoVersion !== null) {
+      queryClient.setQueryData(itemQueryKeys.picture('photo', item.id, saved.photoVersion), photo);
+      void keepPicture('photo', item.id, saved.photoVersion, upload);
     }
-    if (isNewPhoto) queryClient.setQueryData(photoKey, photo);
   });
 };
 

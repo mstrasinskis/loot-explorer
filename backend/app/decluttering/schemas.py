@@ -289,8 +289,8 @@ class Trial(ApiModel):
     id: uuid.UUID
     item_id: uuid.UUID
     item_name: str
-    item_thumbnail: str | None = Field(
-        description="The item's thumbnail, a `data:image/jpeg;base64,…` URL, or null"
+    item_photo_version: str | None = Field(
+        description="The item's `photoVersion`, or null while it has no photo"
     )
     started_at: int = Field(description="Unix milliseconds")
     ends_on: date = Field(description="The last day of the trial, YYYY-MM-DD")

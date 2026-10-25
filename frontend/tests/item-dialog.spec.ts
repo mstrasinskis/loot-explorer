@@ -56,7 +56,8 @@ type ItemRequest = { method: string; path: string; json: unknown };
 
 /**
  * Serve `item` as the server stores it, without a photo: reads get its current fields, a PUT
- * replaces them, and a DELETE removes it. Keep the writes in their order.
+ * replaces them, a photo's PUT gives it a new photo version, and a DELETE removes it. A read of the
+ * photo gets 404, because the app keeps the photo it uploaded. Keep the writes in their order.
  */
 const mockStoredItem = async (page: Page, item: ApiItem): Promise<ItemRequest[]> => {
   let stored: ApiItem | null = item;
@@ -83,13 +84,15 @@ const mockStoredItem = async (page: Page, item: ApiItem): Promise<ItemRequest[]>
       return route.fulfill({ status: 404, json: errorResponse('not_found') });
     }
     writes.push({ method: request.method(), path: new URL(request.url()).pathname, json: null });
+    if (stored !== null) stored = { ...stored, photoVersion: `version${writes.length}` };
     return route.fulfill({ json: stored ?? item });
   });
   return writes;
 };
 
 /** The fields of `item` that a PUT sends. */
-const toItemInput = ({ id, creationTime, lastEditedTime, thumbnail, ...input }: ApiItem) => input;
+const toItemInput = ({ id, creationTime, lastEditedTime, photoVersion, ...input }: ApiItem) =>
+  input;
 
 test.beforeEach(async ({ page }) => {
   await storeAccountToken(page, TOKEN);
