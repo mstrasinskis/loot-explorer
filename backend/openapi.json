@@ -11,17 +11,11 @@
           "itemCount": {
             "title": "Itemcount",
             "type": "integer"
-          },
-          "mcpEnabled": {
-            "description": "Whether the MCP server serves the account's catalog. Off for a new account.",
-            "title": "Mcpenabled",
-            "type": "boolean"
           }
         },
         "required": [
           "createdAt",
-          "itemCount",
-          "mcpEnabled"
+          "itemCount"
         ],
         "title": "AccountResponse",
         "type": "object"
@@ -3134,21 +3128,6 @@
         "title": "UnsavedItem",
         "type": "object"
       },
-      "UpdateAccountRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "mcpEnabled": {
-            "description": "Whether the MCP server serves the account's catalog to the AI assistants that send its token.",
-            "title": "Mcpenabled",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "mcpEnabled"
-        ],
-        "title": "UpdateAccountRequest",
-        "type": "object"
-      },
       "Usage": {
         "description": "What the provider billed for the request.",
         "properties": {
@@ -3479,88 +3458,6 @@
           }
         ],
         "summary": "Read Account"
-      },
-      "patch": {
-        "description": "Switch the MCP server for the account.\n\nOn, the server at `/mcp` serves the catalog to the AI assistants that send the account's\ntoken. Off, the default, it answers them 403 `forbidden`.",
-        "operationId": "update_account",
-        "parameters": [
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateAccountRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AccountResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          }
-        },
-        "security": [
-          {
-            "AccountToken": []
-          }
-        ],
-        "summary": "Update Account"
       }
     },
     "/api/assistant/messages": {

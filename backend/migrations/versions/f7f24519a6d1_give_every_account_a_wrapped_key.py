@@ -1,7 +1,7 @@
 """Give every account a wrapped key
 
 Revision ID: f7f24519a6d1
-Revises: 1bec2b6895c3
+Revises: 70f91cb51ffe
 Create Date: 2026-10-25 00:49:59.888256
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "f7f24519a6d1"
-down_revision: str | Sequence[str] | None = "1bec2b6895c3"
+down_revision: str | Sequence[str] | None = "70f91cb51ffe"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

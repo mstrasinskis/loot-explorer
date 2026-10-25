@@ -140,7 +140,7 @@ async def test_the_key_migration_deletes_every_account_and_queues_its_photos(
 
     def run(connection: Connection) -> tuple[int, list[Row[Any]]]:
         config = alembic_config(connection)
-        command.downgrade(config, "1bec2b6895c3")
+        command.downgrade(config, "70f91cb51ffe")
         connection.execute(
             text(
                 "INSERT INTO accounts (id, token_hash, created_at) VALUES "

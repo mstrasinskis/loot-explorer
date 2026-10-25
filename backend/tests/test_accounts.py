@@ -253,44 +253,7 @@ async def test_me_returns_the_account_that_the_token_belongs_to(api: httpx.Async
     response = await api.get("/api/accounts/me", headers=bearer(created["token"]))
 
     assert response.status_code == 200
-    assert response.json() == {
-        "createdAt": created["createdAt"],
-        "itemCount": 0,
-        "mcpEnabled": False,
-    }
-
-
-async def test_the_mcp_server_is_switched_on_per_account(api: httpx.AsyncClient) -> None:
-    token, other = await create_account(api), await create_account(api)
-
-    response = await api.patch("/api/accounts/me", json={"mcpEnabled": True}, headers=bearer(token))
-
-    assert response.status_code == 200
-    assert response.json()["mcpEnabled"] is True
-    assert (await api.get("/api/accounts/me", headers=bearer(token))).json()["mcpEnabled"] is True
-    assert (await api.get("/api/accounts/me", headers=bearer(other))).json()["mcpEnabled"] is False
-
-    response = await api.patch(
-        "/api/accounts/me", json={"mcpEnabled": False}, headers=bearer(token)
-    )
-
-    assert response.status_code == 200
-    assert response.json()["mcpEnabled"] is False
-
-
-@pytest.mark.parametrize(
-    "body", [{}, {"mcpEnabled": "yes"}, {"mcpEnabled": 1}, {"mcpEnabled": True, "itemCount": 1}]
-)
-async def test_an_invalid_account_update_is_rejected(
-    api: httpx.AsyncClient, body: dict[str, object]
-) -> None:
-    token = await create_account(api)
-
-    response = await api.patch("/api/accounts/me", json=body, headers=bearer(token))
-
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "invalid_request"
-    assert (await api.get("/api/accounts/me", headers=bearer(token))).json()["mcpEnabled"] is False
+    assert response.json() == {"createdAt": created["createdAt"], "itemCount": 0}
 
 
 async def test_deleting_the_account_removes_its_records_and_files_and_rejects_its_token(
@@ -470,16 +433,13 @@ def test_contract_shows_which_routes_need_a_token(make_settings: Callable[..., S
             assert "401" in operation["responses"], f"{method} {path}"
 
 
-def test_every_route_is_in_the_contract_or_the_mcp_server(
-    make_settings: Callable[..., Settings],
-) -> None:
-    """A route outside the contract would skip the checks of this module. The MCP server is the
-    one such route, with checks of its own in tests/test_mcp.py."""
+def test_every_route_is_in_the_contract(make_settings: Callable[..., Settings]) -> None:
+    """A route outside the contract would skip the checks of this module."""
     app = create_app(make_settings())
     documented = {path for _method, path in api_operations(app)}
     paths = {route.path for route in app.routes if isinstance(route, Route)}
 
-    assert paths - documented - FASTAPI_DOCS == {"/mcp"}
+    assert paths - documented - FASTAPI_DOCS == set()
 
 
 async def test_every_route_but_health_checks_the_client_header_before_the_token(

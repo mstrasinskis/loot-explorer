@@ -2,10 +2,7 @@
 the knowledge base, its advice and its help with the app, and the weather. `update_item` changes
 the fields of an item that the user asked to change, bound to the items that a tool returned in
 the request. Each records its call in the request's trace, and returns an explicit error result
-when it fails, so that the model can never mistake a failure for data.
-
-The readers of the catalog, `search_items()`, `list_items()` and `summarize_items()`, are the
-MCP server's too (app/mcp), over a `CatalogContext` of its own."""
+when it fails, so that the model can never mistake a failure for data."""
 
 import json
 import re
@@ -168,7 +165,7 @@ def sum_usage(trace: Trace, model: str) -> Usage | None:
 @dataclass
 class CatalogContext:
     """What the readers of the catalog are bound to: the request's account and trace, and the
-    embeddings client. The MCP server binds them too (app/mcp)."""
+    embeddings client."""
 
     sessionmaker: SessionFactory
     account_id: uuid.UUID

@@ -6,8 +6,8 @@ Minifull is checked in three layers. The tests, free and offline, run on every c
 
 | Layer | What runs | What it shows | Cost |
 |-------|-----------|---------------|------|
-| Backend tests | 1,194 tests in `backend/tests/`, with pytest, one file per feature, on a throwaway Postgres in Docker, every outbound request mocked and the models played by scripts | the API and its errors, the isolation of the accounts, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the migrations against the models, the seed | free |
-| Frontend checks | the type check, the lint, the build, and 68 Playwright tests in 7 specs in `frontend/tests/`, in Chromium, with the API mocked | the screens and their flows: the start screen and Settings, the chat, the capture review, the catalog page, the item dialog, dictation and the theme | free |
+| Backend tests | 1,157 tests in `backend/tests/`, with pytest, one file per feature, on a throwaway Postgres in Docker, every outbound request mocked and the models played by scripts | the API and its errors, the isolation of the accounts, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the migrations against the models, the seed | free |
+| Frontend checks | the type check, the lint, the build, and 67 Playwright tests in 7 specs in `frontend/tests/`, in Chromium, with the API mocked | the screens and their flows: the start screen and Settings, the chat, the capture review, the catalog page, the item dialog, dictation and the theme | free |
 | [Smoke checks](#smoke-checks) | 16 checks through the app's API on the real models, over the seed catalog, judged by loose rules | that each feature that calls a model still works after a change to a prompt, a model or the code, and nothing about quality | about $0.04 a run |
 | [Recognition eval](#recognition-eval) | a candidate model beside the configured one on two synthetic photos, two rounds each, with an HTML report | whether a candidate is worse than the configured model, judged by eye | about $0.08, plus the candidate's |
 | [Privacy eval](#privacy-eval) | the privacy check on eight synthetic photos with a known answer | the decisions that match, the false and the missed rejections, and the cost of a check | $0.013 for three rounds |
@@ -20,7 +20,7 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 
 | Area | Backend tests | Playwright | Smoke checks | Eval |
 |------|---------------|------------|--------------|------|
-| Accounts, the token and the guards of every request | 79: `accounts`, `signup_password`, `app`, `body_limit`, `request_limit`, `config` | `account-start` | | |
+| Accounts, the token and the guards of every request | 73: `accounts`, `signup_password`, `app`, `body_limit`, `request_limit`, `config` | `account-start` | | |
 | The catalog: items, photos, notes, handles, the notes about the person, photo deletions | 147: `items`, `photos`, `catalog_*`, `profile`, `photo_deletions`, `periodic`, `supabase_photos` | `item-dialog`, `account-start` | | |
 | The catalog page: the grid, the search, the categories and the orders | | `catalog` | | |
 | The privacy check of photos | 61: `privacy` | `capture-recognition`, `item-dialog` | 1 | privacy |
@@ -32,7 +32,6 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 | Before you buy | 36: `before_you_buy_*` | | 1 | |
 | The refresh of the functions | 11: `functions_refresh` | | 1 | |
 | Dictation | 65: `transcribe`, `audio_duration` | `dictation` | 2 | |
-| The MCP server | 31: `mcp` | | | |
 | Usage records and tracing | 18: `usage`, `tracing` | `capture-recognition` | | |
 | The database, the API contract and the seed | 149: `db`, `openapi`, `seed`, `seed_data` | | | |
 | The evals' own code | 88: `eval_*` | | | |

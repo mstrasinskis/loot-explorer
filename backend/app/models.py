@@ -39,9 +39,6 @@ class Account(Base):
     # The number of the item created last, from which `save_item()` counts on. A number is never
     # reused, so a deleted item's number stays free.
     last_item_number: Mapped[int] = mapped_column(default=0, server_default="0")
-    # Whether the MCP server (app/mcp) serves the account's catalog. Off until Settings switches
-    # it on.
-    mcp_enabled: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
 
 
 class Item(Base):

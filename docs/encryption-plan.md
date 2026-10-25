@@ -12,9 +12,12 @@ The steps that build [ADR-0028](adr/0028-encryption-at-rest.md): every account's
 
 ## Step 0: the MCP server removed
 
-The MCP server is removed in a change of its own, on its own branch. It is one reader of the catalog fewer to convert. Step 1 does not need it, and step 2 starts after it is merged.
+Done: the MCP server was removed on a branch of its own, which this branch merged after step 1. It was one reader of the catalog fewer to convert.
 
 ## Step 1: the account key
+
+Done.
+
 
 - **`app/crypto.py`:**
   - The token key: HKDF-SHA256 of the token, the account's ID as the salt, `minifull token key v1` as the info.

@@ -9,7 +9,7 @@ The review of the whole app after the photo privacy check, run on 2026-10-20 on 
   - the agents' authority and the arguments of their tools
   - prompt injection through the catalog's text and the photos
   - the privacy check of photos
-  - the MCP server, the dictation and the uploads
+  - the dictation and the uploads
   - secrets, logs, traces and errors
 - **Out of scope:** the cloud itself. No request reached Render or Supabase, nothing ran against production, and nothing loaded the service. The cloud's settings are judged from `render.yaml` and the runbook, not observed.
 - **No paid calls.** No eval ran, and no model was called. The privacy model's accuracy below comes from the author's eval runs, `backend/evals/privacy/results/2026-10-21-google-gemini-3.5-flash-lite.json`, which this review only read.
@@ -29,12 +29,11 @@ The review of the whole app after the photo privacy check, run on 2026-10-20 on 
 flowchart LR
   subgraph untrusted["Untrusted: anyone who reaches the API"]
     browser["The app in a browser<br/>token in localStorage"]
-    mcpc["MCP client<br/>with the account's token"]
     direct["Any HTTP client"]
   end
   subgraph backend["The backend"]
     edge["BodyLimit, RequestLog, CORS"]
-    auth["client header, token,<br/>MCP switch, Origin"]
+    auth["client header, token"]
     routes["routes: validation,<br/>magic bytes, privacy check"]
     agents["three agents:<br/>tools bound to the account"]
   end
@@ -48,7 +47,6 @@ flowchart LR
     ls["LangSmith,<br/>off without a key"]
   end
   browser --> edge
-  mcpc --> edge
   direct --> edge
   edge --> auth --> routes --> agents
   routes --> pg
@@ -63,7 +61,6 @@ flowchart LR
 | Boundary | What crosses it | What guards it |
 |----------|-----------------|----------------|
 | Client to API | requests with a Bearer token | `BodyLimit` before anything reads the body; the client header; the token, stored as its SHA-256; 20 requests that call a model a minute per account; `StrictApiModel` bodies; uploads checked by their magic bytes; CORS with explicit origins and no credentials |
-| MCP client to `/mcp` | JSON-RPC with the account's token | a request with an `Origin` header refused; the token; the account's switch; five read-only tools |
 | API to Postgres | every query | an `account_id` filter on every query, and composite foreign keys `(account_id, id)`, so that a row cannot point into another account; RLS with no policy against Supabase's Data API |
 | API to the photo store | photos under the account's folder | names made by the server; a private bucket whose key only the backend holds |
 | API to the models | photos, recordings, prompts | the privacy check before any other model sees a photo; a recording of a minute at most, counted from its audio; a cap on the tokens of every answer; only the server's key |
@@ -88,25 +85,17 @@ Each fix has its own commits, with regression tests that fail without it.
 - **Fix:** `7afeb6f`. The tools refuse to write in the opening turn, whose history is only the app's opening line, and tell the model to ask first. The refusal is the server's, whatever the model is told.
 - **Test:** `test_the_opening_turn_writes_nothing_before_the_person_has_said_anything`. A scripted model plays the injected model: three writes, all refused, and no note or trial is stored.
 
-### SR-2 · Medium · The MCP SDK sent every outgoing URL to the log
+### SR-2 · Withdrawn
 
-- **Where:** `backend/app/mcp/server.py`, `build_server()`. `MCPServer.__init__` calls `logging.basicConfig()` at INFO, which adds a root handler, because uvicorn's logging configuration leaves root without one.
-- **Scenario:** with the server running under uvicorn, httpx's INFO lines reached the log, with each request's URL:
-  - the forecast's coordinates, and the place names sent to Open-Meteo
-  - the photo store's object paths, which hold the account ID
-  - every app log line, twice
-- **Consequence:** the location and the account IDs in the server's logs, against [ADR-0018](adr/0018-open-meteo-weather.md) and the logging rule in `backend/AGENTS.md`.
-- **Fix:** `b747cdd`. `build_server()` restores the root logger's handlers and level after the SDK sets them.
-- **Test:** `test_building_the_server_leaves_the_root_logger_as_it_was`
-- **Reproduction before the fix:** build the app under uvicorn's logging configuration, then make one httpx request, and the request line with its query is printed.
+The finding was in a component that the app no longer has. The number stays, so that the later findings keep theirs.
 
 ### SR-3 · Medium · Bodies of any size before the token check
 
 - **Where:** `backend/app/main.py`. FastAPI reads and parses a request's body before the dependencies run. A JSON body is held in memory, and a multipart form is spooled to temporary files. The upload's 8 MiB bound was checked only later, in `read_image()`, after the token.
-- **Scenario:** a client without a token sends a body of gigabytes to `/api/accounts`, `/api/recognize` or `/mcp`, with a Content-Length or chunked without one.
+- **Scenario:** a client without a token sends a body of gigabytes to `/api/accounts` or `/api/recognize`, with a Content-Length or chunked without one.
 - **Consequence:** the server's memory or disk is exhausted by anyone who reaches it.
-- **Fix:** `5ae3151`. The ASGI middleware `BodyLimit` refuses a body over the largest upload plus 64 KiB with 413 `request_too_large`. It refuses by the declared length, or once that much has arrived, before any route or the MCP app reads the body.
-- **Test:** `backend/tests/test_body_limit.py`, with four cases: a body declared too large, one at the limit, a chunked multipart body, and `/mcp`
+- **Fix:** `5ae3151`. The ASGI middleware `BodyLimit` refuses a body over the largest upload plus 64 KiB with 413 `request_too_large`. It refuses by the declared length, or once that much has arrived, before any route reads the body.
+- **Test:** `backend/tests/test_body_limit.py`, with three cases: a body declared too large, one at the limit, and a chunked multipart body
 
 ### SR-4 · Medium · Nothing bounded an account's pace, a recording's length or an answer's tokens
 
@@ -154,10 +143,9 @@ Each fix has its own commits, with regression tests that fail without it.
 - **Fix:** `e9a0f8d`. The token comes first, as on every other route that needs a key.
 - **Test:** `test_without_a_key_a_request_without_a_token_is_still_unauthorized`
 
-### SR-9 · Info · The MCP server's instructions overstated its check
+### SR-9 · Withdrawn
 
-- **Where:** `backend/app/mcp/server.py`, `INSTRUCTIONS`, which said that an ID no tool returned is refused. The server is stateless: it takes any of the account's handles and refuses one that no item has.
-- **Fix:** `4ed5f8c`. The words are now right. The same commit tests that GET and DELETE need the token too.
+The finding was in a component that the app no longer has. The number stays, so that the later findings keep theirs.
 
 ### SR-10 · Info · The deletion test missed two tables
 
@@ -195,7 +183,7 @@ These were found and confirmed, by code reading or by a check, and are not fixed
 - **Facts:**
   - The limit of SR-4 bounds an account's pace, not its spending: 20 requests a minute are 28,800 a day.
   - The cap on an answer bounds a call's output, not its input, which grows with the catalog in a session's prompt.
-  - The saves of the items and the needs of the trials, whose background tasks embed, and the MCP server, whose searches embed, count against no limit.
+  - The saves of the items and the needs of the trials, whose background tasks embed, count against no limit.
   - The count lives in the process. A restart forgets it, and a second instance would keep a count of its own.
 - **Mitigation now:** the cloud's sign-up password, which goes only to people the author trusts with the credits, and the credit limit of the cloud's own key. The gate [Abuse and spending limits](backlog.md#abuse-and-spending-limits) blocks an open sign-up, and [A daily limit per account](backlog.md#a-daily-limit-per-account) holds the design of a daily count.
 - **Evidence:** code reading, and the tests of SR-4
@@ -225,7 +213,6 @@ These were found and confirmed, by code reading or by a check, and are not fixed
   - The text comes from the person's own catalog: their typing, recognition that they review before saving, and the refresh.
   - Every write is shown in the chat as a step.
   - No tool deletes.
-  - The MCP server only reads.
 - **Evidence:** code reading, and this review called no model. No check runs an injection case: the assistant checks' one is in git, `git show 09f6256:backend/evals/assistant/cases.json`.
 
 ### O-4 · Low · Photos and the privacy check: what remains
@@ -244,7 +231,7 @@ Fixed by the queue of SR-11. The number stays, because the backlog and the commi
 ### O-6 · Low · Model and client text in the logs and at third parties
 
 - **Facts:**
-  - The log fields `dropped_item_ids` and `mcp_error` hold model output or client text: dropped handles, and up to 16 characters of a bad handle.
+  - The log field `dropped_item_ids` holds model output: the handles that the grounding dropped.
   - An unhandled database error's traceback can quote the asyncpg DETAIL with an account ID.
   - `upstream_error_message()` passes OpenRouter's error text into an error's `message`, which the frontend never shows.
   - A place of up to 100 characters still reaches Open-Meteo, whatever it says.
@@ -267,14 +254,13 @@ Fixed by the queue of SR-11. The number stays, because the backlog and the commi
 - **On the author's machine:**
   - Vite answers any Host (`allowedHosts: true` in `frontend/vite.config.ts`), and the backend checks none.
   - Sign-up is open without `SIGNUP_PASSWORD`.
-  - So a web page that rebinds its DNS to 127.0.0.1 could create an account through the dev server's proxy and spend the author's key. `/mcp` is safe, because it refuses any request with an Origin.
+  - So a web page that rebinds its DNS to 127.0.0.1 could create an account through the dev server's proxy and spend the author's key.
   - **Not verified in a browser.**
 - **In the cloud:**
   - Sign-up opens if `SIGNUP_PASSWORD` is ever unset, and nothing limits the guesses at it.
   - `/docs` and `/openapi.json` are public.
   - The API sends no HSTS, no Permissions-Policy, and no `Cache-Control: no-store` on JSON that holds the catalog and its thumbnails.
   - The database's certificate is not verified, [an entry of its own](backlog.md#verify-the-databases-certificate).
-  - The MCP server shares the account's token, [an entry of its own](backlog.md#a-key-of-its-own-for-the-mcp-server).
 - **Evidence:** code reading of `render.yaml`, `vite.config.ts` and `main.py`
 
 ### O-9 · Low · Accepted · The demo credentials in the repository
@@ -292,8 +278,8 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 
 | Property | Evidence |
 |----------|----------|
-| An account's items, photos, notes, functions, sessions, trials and exchanges are reached only with its token; another account's, a deleted and a missing object get the same 404 | `test_accounts_cannot_reach_each_others_items`, `test_another_account_gets_the_404_of_a_missing_item`, `test_another_account_sees_none_of_the_sessions`, `test_the_tools_read_only_the_accounts_own_items`; composite foreign keys and their schema tests (`test_a_note_cannot_point_into_another_account` and its siblings) |
-| Every route but sign-up and the health check needs a valid token; `/mcp` needs it on every method | `backend/tests/test_accounts.py`, which collects the routes from the app; `test_a_request_without_a_valid_token_gets_401`, `test_the_other_methods_of_the_transport_need_the_token_too` |
+| An account's items, photos, notes, functions, sessions, trials and exchanges are reached only with its token; another account's, a deleted and a missing object get the same 404 | `test_accounts_cannot_reach_each_others_items`, `test_another_account_gets_the_404_of_a_missing_item`, `test_another_account_sees_none_of_the_sessions`; composite foreign keys and their schema tests (`test_a_note_cannot_point_into_another_account` and its siblings) |
+| Every route but sign-up and the health check needs a valid token | `backend/tests/test_accounts.py`, which collects the routes from the app: `test_every_protected_route_rejects_a_request_without_a_valid_token` |
 | Deleting an account removes its rows from every table and its photos, and photos that the store failed to delete stay queued until a later run deletes them, while the other accounts keep theirs | `test_deleting_the_account_removes_its_records_and_files_and_rejects_its_token`, over every table with an `account_id`; `test_a_failed_photo_removal_leaves_the_photos_queued_for_the_next_run`; `test_photo_deletions.py` |
 | A token is stored only as its hash, travels only in the Authorization header, and is redacted from the logs | `test_new_account_gets_a_token_that_the_database_holds_only_as_a_hash` and the `RedactTokens` tests |
 | A validation error carries no input value | `FieldError` in `backend/app/errors.py` has the field, the rule and a message, and no input; `test_database_url_with_a_password_is_rejected_without_echoing_it`, `test_signup_password_is_checked_without_echoing_it` |
@@ -302,9 +288,8 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | An account's requests that call a model are bounded to 20 a minute, on every route that calls one, and a refused request reaches no model | `backend/tests/test_request_limit.py`, which also checks that the contract documents 429 on those routes alone |
 | A recording longer than 65 seconds, by the audio that it holds, reaches no model, whatever its header states | `test_recording_longer_than_the_limit_is_rejected_before_the_call`, `backend/tests/test_audio_duration.py` |
 | Every chat completion caps its answer's tokens | the request-body tests of the recognition, the privacy check, the functions, the assessment and the chat model |
-| The tools validate their arguments on the server: unknown, miscopied and foreign handles, bad values, days outside 1 to 365, full note lists, a second trial, a write in the opening turn | `test_update_item_refuses_a_bad_value_and_writes_nothing`, `test_update_item_needs_a_handle_that_a_tool_returned_this_turn`, `test_a_refused_tool_call_writes_nothing_and_tells_the_model_why` (11 cases), `test_a_bad_handle_is_refused_with_the_same_error` |
+| The tools validate their arguments on the server: unknown, miscopied and foreign handles, bad values, days outside 1 to 365, full note lists, a second trial, a write in the opening turn | `test_update_item_refuses_a_bad_value_and_writes_nothing`, `test_update_item_needs_a_handle_that_a_tool_returned_this_turn`, `test_a_refused_tool_call_writes_nothing_and_tells_the_model_why` (11 cases) |
 | A cited handle that no tool returned is dropped from an answer | `test_invented_and_miscopied_ids_are_dropped`, `test_the_item_to_open_stands_only_when_a_tool_returned_it_and_is_cited` |
-| The MCP tools only read, and a request with an Origin header is refused before the token | `test_a_client_connects_and_lists_the_read_only_tools`, `test_a_request_with_an_origin_header_is_refused_before_the_token_check` |
 | Uploads are typed by their bytes, not their name or declared type, and bounded before any route reads them | `detect_image_type()`, `detect_audio_format()` and their tests; `test_body_limit.py` |
 | The server fetches no URL that a client or a model supplies: its outbound hosts are OpenRouter, Open-Meteo, Supabase and LangSmith | code reading of every `httpx` call; the Before you buy photo is a data URL decoded locally |
 | CORS lists its origins and allows no credentials, and the token never travels in a cookie | `CORSMiddleware` in `backend/app/main.py`, without `allow_credentials`; `test_preflight_from_allowed_origin_succeeds`, `test_preflight_from_other_origin_is_rejected` |
@@ -352,7 +337,7 @@ Every step runs on the author's machine with synthetic data. Steps 1 to 3 need n
 The tests, on a throwaway Postgres:
 
 ```bash
-cd backend && uv run pytest -v tests/test_items.py::test_accounts_cannot_reach_each_others_items tests/test_photos.py::test_another_account_gets_the_404_of_a_missing_item tests/test_mcp.py::test_the_tools_read_only_the_accounts_own_items
+cd backend && uv run pytest -v tests/test_items.py::test_accounts_cannot_reach_each_others_items tests/test_photos.py::test_another_account_gets_the_404_of_a_missing_item
 ```
 
 Live, against the local backend (`uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000`). The tokens stay in shell variables and are never printed:

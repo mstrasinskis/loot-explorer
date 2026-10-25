@@ -36,7 +36,6 @@ from app.functions.router import router as functions_router
 from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import build_tracing
-from app.mcp.server import MCP_PATH, McpApp
 from app.periodic import PeriodicJob, running
 from app.privacy.router import router as privacy_router
 from app.privacy.schemas import PrivacyCategory
@@ -261,7 +260,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if settings is None:
         settings = get_settings()
     _configure_logging()
-    mcp_app = McpApp()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -306,11 +304,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         ),
                     )
                 ]
-                # The task group in which the MCP server answers its requests
-                async with (
-                    running(jobs if settings.periodic_jobs else []),
-                    mcp_app.run(),
-                ):
+                async with running(jobs if settings.periodic_jobs else []):
                     yield
         finally:
             await engine.dispose()
@@ -345,7 +339,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_allowed_origins,
-        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "X-Requested-With"],
         expose_headers=[REQUEST_ID_HEADER],
     )
@@ -362,6 +356,4 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(search_router)
     app.include_router(usage_router)
     app.include_router(before_you_buy_router)
-    # The MCP server, outside the API contract: its own checks, no client header (ADR-0025)
-    app.add_route(MCP_PATH, mcp_app, methods=["GET", "POST", "DELETE"])
     return app

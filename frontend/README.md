@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-The dev server runs on http://localhost:5173 and proxies `/api` and `/mcp` to the Minifull backend at http://127.0.0.1:8000.
+The dev server runs on http://localhost:5173 and proxies `/api` to the Minifull backend at http://127.0.0.1:8000.
 
 To call a backend on another origin, copy `.env.example` to `.env` and set `VITE_API_BASE_URL`. The backend must list the app's origin in `CORS_ALLOWED_ORIGINS`. Every `VITE_` value ends up in the public bundle, so never put a secret there.
 
