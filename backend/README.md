@@ -259,6 +259,20 @@ uv run python -m evals.privacy.run --max-cost-usd 0.25
 
 [testing.md](../docs/testing.md#privacy-eval) describes it and reads the run.
 
+## Vectors eval
+
+The vectors eval measures what the searches lose when the stored vectors shrink, to fewer dimensions or fewer bits per value. It uses the key in `.env` and spends credits, a fraction of a cent.
+
+```bash
+uv run python -m evals.vectors.run --max-cost-usd 0.05
+```
+
+- It embeds the seed's items and functions, the catalog queries of `evals/vectors/cases.json` and its recognitions of the two recognition photos, in five requests, and makes no further request once the spend reaches `--max-cost-usd`.
+- The app's catalog search, duplicate check and search for replacements then run over nine formats of the stored vectors: 1,024, 512 or 256 dimensions, as 32-bit floats, 16-bit floats or 8-bit integers.
+- The report goes to `evals/vectors/results/<date>-<model>.md`, and the vectors to a `.npz` file beside it, which git ignores. `--from evals/vectors/results/<file>.npz` measures them again without a request. The eval never overwrites a report.
+
+[testing.md](../docs/testing.md#vectors-eval) describes the cases and the measures.
+
 ## Tests and checks
 
 ```bash

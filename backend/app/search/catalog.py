@@ -1,11 +1,12 @@
 """The catalog search: the account's items nearest to a query's embedding."""
 
 import uuid
+from collections.abc import Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crypto import Key
-from app.search.vectors import distance_key, read_account_vectors
+from app.search.vectors import AccountVectors, distance_key, read_account_vectors
 
 MAX_RESULTS = 10
 
@@ -20,7 +21,11 @@ async def search_catalog(
     channel: the search eval found that it changed no score, as docs/architecture.md records
     under "Catalog search".
     """
-    vectors = await read_account_vectors(session, key, account_id, model)
+    return rank_catalog(await read_account_vectors(session, key, account_id, model), embedding)
+
+
+def rank_catalog(vectors: AccountVectors, embedding: Sequence[float]) -> list[uuid.UUID]:
+    """The search of `search_catalog()` over vectors already opened. The vectors eval reads it."""
     distances = vectors.embedding_distances(embedding)
     rows = sorted(
         range(len(vectors.item_ids)),

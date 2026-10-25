@@ -19,3 +19,6 @@ htmlcov/
 
 # The recognition eval's HTML reports, rebuilt from metrics.json and the photos
 /evals/recognition/results/*/report*.html
+
+# The vectors eval's vectors, which `--from` measures again
+/evals/vectors/results/*.npz

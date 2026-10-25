@@ -1,6 +1,6 @@
 # Tests and evals
 
-Minifull is checked in three layers. The tests, free and offline, run on every change. The smoke checks send each feature that calls a model a request or two through the app's API, on the real models, to tell a working app from a broken one. Two evals measure the recognition model and the privacy model. [architecture.md](architecture.md) describes what the checks exercise, and the [security review](security-review.md#verified-properties) maps each security property to the tests that show it.
+Minifull is checked in three layers. The tests, free and offline, run on every change. The smoke checks send each feature that calls a model a request or two through the app's API, on the real models, to tell a working app from a broken one. Three evals measure the recognition model, the privacy model, and what smaller stored vectors would cost the searches. [architecture.md](architecture.md) describes what the checks exercise, and the [security review](security-review.md#verified-properties) maps each security property to the tests that show it.
 
 ## The layers
 
@@ -11,6 +11,7 @@ Minifull is checked in three layers. The tests, free and offline, run on every c
 | [Smoke checks](#smoke-checks) | 16 checks through the app's API on the real models, over the seed catalog, judged by loose rules | that each feature that calls a model still works after a change to a prompt, a model or the code, and nothing about quality | about $0.04 a run |
 | [Recognition eval](#recognition-eval) | a candidate model beside the configured one on two synthetic photos, two rounds each, with an HTML report | whether a candidate is worse than the configured model, judged by eye | about $0.08, plus the candidate's |
 | [Privacy eval](#privacy-eval) | the privacy check on eight synthetic photos with a known answer | the decisions that match, the false and the missed rejections, and the cost of a check | $0.013 for three rounds |
+| [Vectors eval](#vectors-eval) | the app's searches over nine formats of the stored vectors, on the seed, with labelled queries, recognitions and replacements | what each format changes against the vectors as stored now, its recall and precision, and the thresholds it would need | about $0.0003, estimated |
 
 Each finding that the security review fixed has a regression test that fails without its fix ([security-review.md](security-review.md#findings-fixed-in-this-review)).
 
@@ -25,7 +26,7 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 | The catalog page: the grid, the search, the categories and the orders | | `catalog` | | |
 | The privacy check of photos | 61: `privacy` | `capture-recognition`, `item-dialog` | 1 | privacy |
 | Recognition | 93: `recognize`, `recognition_validation` | `capture-recognition` | 2 | recognition |
-| The catalog search, the embeddings and the duplicate check | 110: `search_*`, `embeddings` | `capture-recognition` | 1 | in git |
+| The catalog search, the embeddings and the duplicate check | 110: `search_*`, `embeddings` | `capture-recognition` | 1 | in git, vectors |
 | The knowledge base (RAG) | 36: `knowledge_*` | | 2, of the assistant's | in git |
 | The assistant | 161: `assistant_*`, `chat_model` | `assistant-chat` | 7 | in git |
 | Decluttering | 109: `decluttering_*` | | 1 | in git |
@@ -34,7 +35,7 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 | Dictation | 65: `transcribe`, `audio_duration` | `dictation` | 2 | |
 | Usage records and tracing | 18: `usage`, `tracing` | `capture-recognition` | | |
 | The database, the API contract and the seed | 149: `db`, `openapi`, `seed`, `seed_data` | | | |
-| The evals' own code | 88: `eval_*` | | | |
+| The evals' own code | 96: `eval_*` | | | |
 | The theme | | `theme` | | |
 
 ## What nothing checks
@@ -71,6 +72,7 @@ npm run test:e2e
 |---------|-------------|------|-------|
 | `uv run python -m evals.smoke.run --max-cost-usd 0.30` | The smoke checks: sixteen checks through the app's API on the seed, a request or two per feature that calls a model, each judged by loose rules | $0.0365 on 2026-10-20 | Docker |
 | `uv run python -m evals.privacy.run --max-cost-usd 0.25` | The privacy check on five drawings with made-up personal data, a product's box and the two recognition photos: the decisions that matched, the false and missed rejections, and the cost per check; `--model` tries another model | $0.0128 for three rounds of its eight checks on 2026-10-21, $0.00053 a check | |
+| `uv run python -m evals.vectors.run --max-cost-usd 0.05` | Embeds the seed, the catalog queries and the recognitions, and measures the catalog search, the duplicate check and the replacements over nine formats of the stored vectors; `--from <file>.npz` measures saved vectors again without a request | about $0.0003, estimated from the model's price | |
 | `uv run python -m evals.recognition.run <model> --max-cost-usd 1` | Compares a candidate recognition model with the configured one on the two eval photos, and writes an HTML report to check by eye | about $0.08 for the configured model's two rounds, plus the candidate's | |
 
 [backend/README.md](../backend/README.md#smoke-checks) describes each command's options and output.
@@ -129,6 +131,26 @@ The privacy eval in `backend/evals/privacy/` runs the privacy check on photos wi
   - Its eight checks cost $0.00142, $0.00018 a check on average, from $0.00008 to $0.00025. The median latency was 5.2 s, and the slowest check took 14.6 s.
   - The smoke run of the same day paid the router $0.0034 to $0.0069 a check, 25 to 30 times what comparable checks of the eval paid, and up to a quarter of a recognition of the demo photo ([Smoke checks](#smoke-checks)): about as many tokens cost about 20 times more, so the router sent those checks to pricier models, and the parcel's label got 1,197 tokens of output for the eval's 38.
 - **Tests:** `tests/test_eval_privacy.py` tests the cases, the drawings, the resizing, the scoring, the cost cap and the run loop offline.
+
+## Vectors eval
+
+The vectors eval in `backend/evals/vectors/` measures what the searches lose when the stored vectors shrink, to fewer dimensions or fewer bits per value, against the vectors as the app stores them now, 1,024 32-bit floats. Every search opens all the vectors of the account ([ADR-0028](adr/0028-encryption-at-rest.md)), so their size is what a search reads.
+
+- **Cases:** `cases.json` holds three sets over the seed.
+  - The 30 catalog queries of the search eval, in four classes, each with the seed items it expects and those it accepts.
+  - 67 recognitions of the two photos of the recognition eval by `google/gemini-3.5-flash-lite`, each with its name, category, colors and notes, the notes the sentences of its description. 28 show a seed item, the search eval's duplicate pairs, and one more, whose match is unclear, stays out of the scores.
+  - The eight replacements planted for decluttering in the answer key of [backend/seed/README.md](../backend/seed/README.md#the-answer-key): the four targets', and the two pairs of traps both ways.
+- **Formats:** nine, 1,024, 512 or 256 dimensions, the first of the vector, which the model's Matryoshka training allows, as 32-bit floats, 16-bit floats, or 8-bit integers scaled to the vector's largest value, a scale that the cosine ignores. Only the stored side takes the format, the items' and the functions' vectors. A query and a recognition are cut to the format's dimensions, because the app never stores them.
+- **Run:** `run.py --max-cost-usd 0.05` embeds with `EMBEDDING_MODEL`, as the app does: the seed's 66 items and 196 functions as documents, the queries as queries and the recognitions as documents, in five requests, and makes no further request once the spend reaches the cap. The app's own functions then search over each format: `rank_catalog()` for each query, `find_candidates()` at `DUPLICATE_THRESHOLD` for each recognition, and `find_replacements()` at `FUNCTION_MATCH_THRESHOLD` for each seed item.
+- **Report:** `results/<date>-<model>.md`, per format:
+  - the size of a vector and of 1,000 items with the seed's three functions each, and how far the cosine similarities moved, mean and largest;
+  - the catalog search: the queries with the same first result, the overlap of the top 10 and the same top 10, against the stored format, and recall@5 and MRR against the expected items;
+  - the duplicate check: recall and precision against the labels, the recognitions with the same candidates, and the equivalent threshold, the nearest to 0.85 whose decisions over every recognition and item differ least from the stored format's, with the pairs that still differ;
+  - the replacements: the items with the same replacements, the matches of functions gained and lost, the planted replacements found, and the equivalent threshold over every pair of two items' functions;
+  - by name, the queries whose first result changed, the recognitions whose candidates changed, and the planted replacements found or lost.
+- **Vectors:** the run saves the vectors with their texts beside the report, in a `.npz` file that git ignores. `--from` that file measures them again without a request, after a change to the measures, and refuses it when the seed or the cases have changed since.
+- **Results:** none yet. The run is the author's, and its results decide the size of the stored vectors ([the encryption plan](encryption-plan.md#open-decision-the-size-of-the-vectors)).
+- **Tests:** `tests/test_eval_vectors.py` tests the cases, the formats, the equivalent threshold, the requests, the scores on vectors made to find every label, the saved vectors and the cost cap offline.
 
 ## Evals in git
 

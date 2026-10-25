@@ -137,6 +137,7 @@ flowchart LR
 | Smoke checks | 16 checks through the app's API on the real models, to tell a working app from a broken one | about $0.04 a run |
 | Recognition eval | a candidate model beside the configured one on two synthetic photos, with an HTML report | about $0.08, plus the candidate's |
 | Privacy eval | the privacy check on eight synthetic photos with a known answer, 24 of 24 matched in three rounds | $0.013 |
+| Vectors eval | the searches over nine formats of the stored vectors, on the seed, against the vectors as stored now | about $0.0003 |
 
 [docs/testing.md](docs/testing.md) maps each area to its tests, says what nothing checks yet, and lists the commands, the free ones and the ones that spend credits.
 

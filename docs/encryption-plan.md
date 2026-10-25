@@ -45,6 +45,12 @@ Done. The functions stay rows of `item_functions` until step 3 folds them into t
 - **`numpy`** became a direct dependency.
 - **The tests** of the searches kept their expectations, and `tests/test_search_vectors.py` tests the seal of the vectors: a round trip, vectors that open only with their key in their row, and a row that holds none of the functions' texts.
 
+## Open decision: the size of the vectors
+
+- **A search opens every vector of the account:** at 1,000 items with three functions each, 16 MB of 32-bit floats, though the catalog search, the duplicate check and Before you buy compare only the items' embeddings, 4 MB of them.
+- **The [vectors eval](testing.md#vectors-eval)** measures what fewer dimensions and fewer bits cost the searches on the seed. Its run is the author's.
+- **Its results decide:** the items' embeddings and the functions' in two columns, so that the searches by the item open only the first; the dimensions and the type of a stored vector; and the thresholds, if a format moves them.
+
 ## Step 3: the item sealed
 
 - **`items.payload`,** sealed: the name, the colors, the category, the purchase date, the price, the upkeep, the days between uses, whether it is a container, and the functions, each with its text, its source, its time and the hash of the text that the refresh read. The columns of those fields go, and `item_functions` with them.
