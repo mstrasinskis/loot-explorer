@@ -8,6 +8,7 @@ type AccountResponse = components['schemas']['AccountResponse'];
 type CreateAccountResponse = components['schemas']['CreateAccountResponse'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
+type PasskeyList = components['schemas']['PasskeyList'];
 type Profile = components['schemas']['Profile'];
 type UsageResponse = components['schemas']['UsageResponse'];
 
@@ -18,11 +19,12 @@ const UNAUTHORIZED: ErrorResponse = {
 };
 
 /**
- * Answer the reads of Settings, GET /api/accounts/me, /api/usage and /api/profile, for `token`,
- * and 401 for any other token. The profile holds one note.
+ * Answer the reads of Settings, GET /api/accounts/me, /api/usage, /api/profile and
+ * /api/passkeys, for `token`, and 401 for any other token. The profile holds one note, and the
+ * account no passkey.
  */
 const mockAccount = async (page: Page, token: string): Promise<void> => {
-  const account: AccountResponse = { createdAt: CREATED_AT, itemCount: 3 };
+  const account: AccountResponse = { createdAt: CREATED_AT, itemCount: 3, signedInBy: 'token' };
   const usage: UsageResponse = {
     requestCount: 0,
     totalTokens: 0,
@@ -37,13 +39,15 @@ const mockAccount = async (page: Page, token: string): Promise<void> => {
       { text: 'I cycle to work.', source: 'user', relatedItemId: null, createdAt: CREATED_AT },
     ],
   };
-  const answer = (route: Route, json: AccountResponse | UsageResponse | Profile) =>
+  const passkeys: PasskeyList = { passkeys: [] };
+  const answer = (route: Route, json: AccountResponse | UsageResponse | Profile | PasskeyList) =>
     route.request().headers().authorization === `Bearer ${token}`
       ? route.fulfill({ json })
       : route.fulfill({ status: 401, json: UNAUTHORIZED });
   await page.route('**/api/accounts/me', (route) => answer(route, account));
   await page.route('**/api/usage', (route) => answer(route, usage));
   await page.route('**/api/profile', (route) => answer(route, profile));
+  await page.route('**/api/passkeys', (route) => answer(route, passkeys));
 };
 
 const mockAccountCreation = async (page: Page, token: string): Promise<void> => {
@@ -252,7 +256,7 @@ test('saves the notes about the person from Settings', async ({ page }) => {
 test('brings back the start screen when the server rejects the stored token', async ({ page }) => {
   const token = makeToken();
   await storeAccountToken(page, token);
-  for (const url of ['**/api/accounts/me', '**/api/usage', '**/api/profile']) {
+  for (const url of ['**/api/accounts/me', '**/api/usage', '**/api/profile', '**/api/passkeys']) {
     await page.route(url, (route) => route.fulfill({ status: 401, json: UNAUTHORIZED }));
   }
 

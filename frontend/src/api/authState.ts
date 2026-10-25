@@ -20,7 +20,16 @@ export const useAuthState = create<AuthState>(() => ({ tokenRejected: false, new
 /** Store a token that the server accepted. */
 export const storeAccountToken = (token: string): void => {
   useAuthState.setState({ tokenRejected: false });
-  useUserStore.getState().setAccountToken(token);
+  useUserStore.getState().setAccountToken(token, false);
+};
+
+/**
+ * Store the secret of a sign-in that a passkey opened, which every request then carries as it
+ * would the token, until the sign-in expires or is ended.
+ */
+export const storeSignIn = (secret: string): void => {
+  useAuthState.setState({ tokenRejected: false });
+  useUserStore.getState().setAccountToken(secret, true);
 };
 
 /**
@@ -30,7 +39,7 @@ export const storeAccountToken = (token: string): void => {
 export const storeNewAccount = (account: CreateAccountResponse): void => {
   // The new account first, so the start screen never gives way to the catalog in between.
   useAuthState.setState({ tokenRejected: false, newAccount: account });
-  useUserStore.getState().setAccountToken(account.token);
+  useUserStore.getState().setAccountToken(account.token, false);
 };
 
 export const confirmNewAccountSaved = (): void => {
@@ -39,7 +48,7 @@ export const confirmNewAccountSaved = (): void => {
 
 /**
  * The server answered 401 to `token`. The start screen comes back and keeps the stored token in
- * its field.
+ * its field, or says that the passkey's sign-in expired.
  */
 export const rejectAccountToken = (token: string): void => {
   // A request sent before a sign-out or a new token must not reject the token stored since.
@@ -49,9 +58,13 @@ export const rejectAccountToken = (token: string): void => {
   void clearPictures();
 };
 
-/** Close the catalog on this device: forget its token, and the data and pictures loaded. */
-export const signOut = (): void => {
-  useUserStore.getState().setAccountToken(null);
+/**
+ * Close the catalog on this device: forget its token or sign-in, and the data and pictures
+ * loaded. `signOut()` in `features/account/accountApi.ts` ends a passkey's sign-in on the server
+ * first; this module sends no request, because `client.ts` imports it.
+ */
+export const closeCatalog = (): void => {
+  useUserStore.getState().setAccountToken(null, false);
   queryClient.clear();
   void clearPictures();
 };

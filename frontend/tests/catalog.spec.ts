@@ -215,7 +215,7 @@ test('keeps a search typed beside an open thing once it closes', async ({ page }
 test('downloads a thumbnail once per device, and lets it go on Sign out', async ({ page }) => {
   await mockCatalog(page, [kettle, mug]);
   // The reads of Settings, which Sign out does not wait for.
-  for (const path of ['accounts/me', 'usage', 'profile']) {
+  for (const path of ['accounts/me', 'usage', 'profile', 'passkeys']) {
     await page.route(`**/api/${path}`, (route) => route.fulfill({ status: 404, json: notFound }));
   }
   const downloads: string[] = [];
