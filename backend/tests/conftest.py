@@ -19,8 +19,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 from testcontainers.community.postgres import PostgresContainer
 
 from app.config import BACKEND_DIR, Settings
+from app.crypto import Key
 from app.db import create_engine, get_sessionmaker
-from app.dependencies import current_account, usage_recorder
+from app.dependencies import account_key, current_account, usage_recorder
 from app.errors import ErrorCode
 from app.main import create_app
 from app.models import Account, KnowledgeChunk
@@ -68,12 +69,13 @@ async def record_no_usage(kind: UsageKind, usage: Usage, error_code: ErrorCode |
 
 
 def without_accounts(app: FastAPI) -> FastAPI:
-    """Let requests in without a token, and record no usage, so that tests of the routes that
-    store nothing else need no database. tests/test_accounts.py tests the authentication itself,
-    and tests/test_usage.py the usage records."""
+    """Let requests in without a token, with a key of zeros, and record no usage, so that tests
+    of the routes that store nothing else need no database. tests/test_accounts.py tests the
+    authentication itself, and tests/test_usage.py the usage records."""
     app.dependency_overrides[current_account] = lambda: Account(
         id=uuid.UUID(int=1), token_hash=bytes(32), created_at=datetime(2026, 9, 23, tzinfo=UTC)
     )
+    app.dependency_overrides[account_key] = lambda: Key(bytes(32))
     app.dependency_overrides[usage_recorder] = lambda: record_no_usage
     return app
 

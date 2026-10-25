@@ -3,7 +3,7 @@ from functools import partial
 from fastapi import APIRouter, Depends, Request
 
 from app.db import SessionDep
-from app.dependencies import CurrentAccount, UsageRecorder, require_client_header
+from app.dependencies import AccountKey, CurrentAccount, UsageRecorder, require_client_header
 from app.errors import error_responses
 from app.llm.embeddings import EmbeddingsDep
 from app.request_limit import within_request_limit
@@ -31,6 +31,7 @@ async def check_duplicates(
     body: DuplicatesRequest,
     request: Request,
     account: CurrentAccount,
+    key: AccountKey,
     session: SessionDep,
     embeddings: EmbeddingsDep,
     record_usage: UsageRecorder,
@@ -45,7 +46,7 @@ async def check_duplicates(
     log["item_count"] = len(body.items)
     # The record comes after the queries, because a record that fails leaves the session unusable.
     candidates = await with_usage(
-        find_duplicates(session, account.id, body.items, embeddings),
+        find_duplicates(session, key, account.id, body.items, embeddings),
         partial(record_usage, "embedding"),
     )
     log["candidate_count"] = sum(map(len, candidates))

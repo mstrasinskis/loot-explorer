@@ -3,6 +3,7 @@ database, the fixture library in the knowledge-base store, a scripted chat model
 which holds its calls, and a chat completion with a tool call for the real client."""
 
 import json
+import os
 import uuid
 from collections.abc import Callable
 from functools import partial
@@ -20,13 +21,13 @@ from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app import seed
-from app.accounts.service import find_account
 from app.assistant.schemas import AssistantResponse, Location
 from app.assistant.tools import ToolContext, Trace
 from app.assistant.weather import WeatherClient
 from app.catalog.handles import handle
 from app.catalog.photos import DirectoryPhotoStore
 from app.config import Settings
+from app.crypto import KEY_BYTES, Key
 from app.knowledge import ingest
 from app.knowledge.chunking import chunk_library
 from app.knowledge.store import open_store
@@ -35,6 +36,7 @@ from app.schemas import Usage
 from tests.conftest import joined_session
 from tests.helpers import CHAT_MODEL, EMBEDDING_MODEL, USAGE
 from tests.knowledge import LIBRARY, SETTING, embed_with_fake_vectors
+from tests.vectors import KeyedAccount, keyed_account
 
 # Each seed item's number and handle by its ID, in an account that `load_seed()` filled: the
 # items are numbered in the seed's order, and the models name them by their handles.
@@ -56,19 +58,23 @@ EMBEDDING_USAGE_RECORD = Usage(
 )
 
 
-async def load_seed_account(db_connection: AsyncConnection, settings: Settings) -> uuid.UUID:
+async def load_seed_account(db_connection: AsyncConnection, settings: Settings) -> KeyedAccount:
     """The seed catalog in a new account, embedded by the mocked route of `embeddings_route`."""
     async with joined_session(db_connection) as session, httpx.AsyncClient() as http_client:
         embeddings = OpenRouterEmbeddings(http_client, settings)
         token = await seed.load_seed(session, DirectoryPhotoStore(settings.photo_dir), embeddings)
-        account = await find_account(session, token)
-    assert account is not None
-    return account.id
+        return await keyed_account(session, token)
+
+
+def stranger() -> KeyedAccount:
+    """An account that the database does not hold, with a key of its own, for a context whose
+    tools find nothing of the catalog."""
+    return KeyedAccount(uuid.uuid4(), Key(os.urandom(KEY_BYTES)))
 
 
 def make_context(
     db_connection: AsyncConnection,
-    account_id: uuid.UUID,
+    account: KeyedAccount,
     embeddings: OpenRouterEmbeddings,
     store: PGVectorStore | None = None,
     *,
@@ -79,7 +85,8 @@ def make_context(
     weather tool gets a client of its own, which respx mocks like any other."""
     return ToolContext(
         partial(joined_session, db_connection),
-        account_id,
+        account.id,
+        account.key,
         embeddings,
         Trace(),
         store,  # type: ignore[arg-type]  # only the knowledge-base search needs it

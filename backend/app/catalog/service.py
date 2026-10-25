@@ -12,9 +12,10 @@ from app.catalog.notes import replace_notes
 from app.catalog.photo_deletions import queue_photo_deletion
 from app.catalog.photos import PhotoStore, make_thumbnail
 from app.catalog.schemas import ItemInput
+from app.crypto import Key
 from app.models import Account, Item
 from app.schemas import unix_ms
-from app.search.index import delete_stale_entry
+from app.search.index import drop_stale_vectors
 
 # The fields of the item that are rows of other tables, not columns of its own
 _LISTS = {"notes", "functions"}
@@ -43,18 +44,19 @@ async def count_items(session: AsyncSession, account_id: uuid.UUID) -> int:
 
 async def save_item(
     session: AsyncSession,
+    key: Key,
     account_id: uuid.UUID,
     item_id: uuid.UUID,
     item: ItemInput,
     embedding_model: str,
 ) -> tuple[Item, bool, str | None]:
     """Create or replace an item with its notes and its functions. Return it, whether it was
-    created, and the text to embed, or None when its embedding entry is current.
+    created, and the text to embed, or None when its embedding is current.
 
     The server sets the times and, on creation, the item's number. A replace keeps the creation
-    time and the number, keeps the notes and the functions that the request repeats, and deletes
-    a stale entry, so a search never meets a vector of old text. A new function has no embedding
-    until `embed_functions()` in app/search/functions.py makes it.
+    time and the number, keeps the notes and the functions that the request repeats, and drops
+    the stale vectors with `key`, so a search never meets a vector of old text. A new function
+    has no embedding until `embed_functions()` in app/search/functions.py makes it.
     """
     now = datetime.now(UTC)
     fields = item.model_dump(mode="json", exclude=_LISTS)
@@ -100,7 +102,7 @@ async def save_item(
     await replace_notes(session, account_id, item_id, item.notes, now)
     await replace_functions(session, account_id, item_id, item.functions, now)
     await session.refresh(saved, ["notes", "functions"])
-    text = await delete_stale_entry(session, saved, embedding_model)
+    text = await drop_stale_vectors(session, key, saved, embedding_model)
     await session.commit()
     return saved, existing_number is None, text
 

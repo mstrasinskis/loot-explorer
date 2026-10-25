@@ -10,7 +10,6 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
-from app.accounts.service import create_account
 from app.catalog.notes import replace_notes
 from app.catalog.schemas import ItemInput, NoteInput
 from app.catalog.service import save_item
@@ -18,6 +17,7 @@ from app.models import Item, Note
 from tests.conftest import joined_session
 from tests.helpers import EMBEDDING_MODEL
 from tests.items import ITEM
+from tests.vectors import KeyedAccount, new_keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -37,10 +37,10 @@ def note(
     return NoteInput(text=text, source=source, related_item_id=related_item_id)  # type: ignore[arg-type]
 
 
-async def add_item(session: AsyncSession, account_id: uuid.UUID, name: str) -> uuid.UUID:
+async def add_item(session: AsyncSession, account: KeyedAccount, name: str) -> uuid.UUID:
     item_id = uuid.uuid4()
     item = ItemInput.model_validate(ITEM | {"name": name, "notes": []})
-    await save_item(session, account_id, item_id, item, EMBEDDING_MODEL)
+    await save_item(session, account.key, account.id, item_id, item, EMBEDDING_MODEL)
     return item_id
 
 
@@ -54,8 +54,8 @@ async def rows(session: AsyncSession, account_id: uuid.UUID) -> list[Note]:
 async def test_a_repeated_note_keeps_its_row_and_the_others_are_written_anew(
     session: AsyncSession,
 ) -> None:
-    account, _ = await create_account(session)
-    item_id = await add_item(session, account.id, "Canvas tote bag")
+    account = await new_keyed_account(session)
+    item_id = await add_item(session, account, "Canvas tote bag")
     await replace_notes(
         session, account.id, item_id, [note("Natural canvas tote"), note("Long handles")], NOW
     )
@@ -100,11 +100,11 @@ async def test_a_repeated_note_keeps_its_row_and_the_others_are_written_anew(
 async def test_the_same_text_with_another_related_item_is_another_note(
     session: AsyncSession,
 ) -> None:
-    account, _ = await create_account(session)
-    bike = await add_item(session, account.id, "Bike")
+    account = await new_keyed_account(session)
+    bike = await add_item(session, account, "Bike")
     pump, lock = (
-        await add_item(session, account.id, "Pump"),
-        await add_item(session, account.id, "Lock"),
+        await add_item(session, account, "Pump"),
+        await add_item(session, account, "Lock"),
     )
     await replace_notes(session, account.id, bike, [note("Goes with", "user", pump)], NOW)
     [first] = await rows(session, account.id)
@@ -123,8 +123,8 @@ async def test_the_same_text_with_another_related_item_is_another_note(
 
 
 async def test_the_persons_notes_and_an_items_are_replaced_apart(session: AsyncSession) -> None:
-    account, _ = await create_account(session)
-    item_id = await add_item(session, account.id, "Canvas tote bag")
+    account = await new_keyed_account(session)
+    item_id = await add_item(session, account, "Canvas tote bag")
     await replace_notes(session, account.id, None, [note("I swim on Mondays", "user")], NOW)
     await replace_notes(session, account.id, item_id, [note("Goes to the pool", "user")], NOW)
 
@@ -137,9 +137,9 @@ async def test_the_persons_notes_and_an_items_are_replaced_apart(session: AsyncS
 
 
 async def test_a_note_cannot_point_into_another_account(session: AsyncSession) -> None:
-    owner, other = (await create_account(session))[0], (await create_account(session))[0]
-    bike = await add_item(session, owner.id, "Bike")
-    others_pump = await add_item(session, other.id, "Pump")
+    owner, other = await new_keyed_account(session), await new_keyed_account(session)
+    bike = await add_item(session, owner, "Bike")
+    others_pump = await add_item(session, other, "Pump")
 
     with pytest.raises(IntegrityError):
         await replace_notes(session, owner.id, bike, [note("Goes with", "user", others_pump)], NOW)
@@ -148,10 +148,10 @@ async def test_a_note_cannot_point_into_another_account(session: AsyncSession) -
 async def test_deleting_an_item_deletes_its_notes_and_the_links_to_it(
     session: AsyncSession,
 ) -> None:
-    account, _ = await create_account(session)
+    account = await new_keyed_account(session)
     bike, pump = (
-        await add_item(session, account.id, "Bike"),
-        await add_item(session, account.id, "Pump"),
+        await add_item(session, account, "Bike"),
+        await add_item(session, account, "Pump"),
     )
     await replace_notes(session, account.id, pump, [note("A floor pump")], NOW)
     await replace_notes(

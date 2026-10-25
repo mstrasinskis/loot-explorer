@@ -3,14 +3,14 @@
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.crypto import Key
 from app.llm.embeddings import OpenRouterEmbeddings
-from app.models import ItemEmbedding
 from app.schemas import Usage
 from app.search.schemas import UnsavedItem
 from app.search.template import render
+from app.search.vectors import AccountVectors, read_account_vectors
 
 MAX_CANDIDATES = 3
 # The cosine similarity from which the check reports a stored item. The search eval calibrated it
@@ -23,6 +23,7 @@ THRESHOLD_TEMPLATE_VERSION = 3
 
 async def find_duplicates(
     session: AsyncSession,
+    key: Key,
     account_id: uuid.UUID,
     items: Sequence[UnsavedItem],
     embeddings: OpenRouterEmbeddings,
@@ -39,29 +40,23 @@ async def find_duplicates(
     vectors, usage = await embeddings.embed(
         [render(item, item.notes) for item in items], input_type="document"
     )
+    stored = await read_account_vectors(session, key, account_id, embeddings.model)
     threshold = DUPLICATE_THRESHOLD
-    candidates = []
-    for vector in vectors:
-        found = await find_candidates(session, account_id, vector, threshold)
-        candidates.append([item_id for item_id, _ in found])
+    candidates = [
+        [item_id for item_id, _ in find_candidates(stored, vector, threshold)] for vector in vectors
+    ]
     return candidates, usage
 
 
-async def find_candidates(
-    session: AsyncSession, account_id: uuid.UUID, vector: list[float], threshold: float
+def find_candidates(
+    stored: AccountVectors, vector: list[float], threshold: float
 ) -> list[tuple[uuid.UUID, float]]:
-    """Up to MAX_CANDIDATES of the account's items whose cosine similarity to `vector` reaches
+    """Up to MAX_CANDIDATES of the stored items whose cosine similarity to `vector` reaches
     `threshold`, best first, each with its similarity. The eval reads the similarities.
 
-    The query filters and orders by the cosine distance itself, and the similarity is computed
-    from it here, because `ORDER BY embedding <=> query` is the only form that a pgvector index
-    serves, should one ever be added. There is none today.
+    The comparison is the cosine distance's, as pgvector's was: a distance up to 1 - `threshold`.
     """
-    distance = ItemEmbedding.embedding.cosine_distance(vector)
-    rows = await session.execute(
-        select(ItemEmbedding.item_id, distance)
-        .where(ItemEmbedding.account_id == account_id, distance <= 1 - threshold)
-        .order_by(distance, ItemEmbedding.item_id)
-        .limit(MAX_CANDIDATES)
-    )
-    return [(item_id, 1 - value) for item_id, value in rows]
+    distances = stored.embedding_distances(vector)
+    rows = [row for row, distance in enumerate(distances) if distance <= 1 - threshold]
+    rows.sort(key=lambda row: (distances[row], stored.item_ids[row]))
+    return [(stored.item_ids[row], 1 - float(distances[row])) for row in rows[:MAX_CANDIDATES]]

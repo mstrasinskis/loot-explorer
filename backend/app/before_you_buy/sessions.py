@@ -26,6 +26,7 @@ from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.notes import read_notes
 from app.catalog.schemas import thumbnail_data_url
 from app.config import Settings
+from app.crypto import Key
 from app.decluttering.rendering import CatalogNote
 from app.errors import ErrorCode
 from app.llm.embeddings import OpenRouterEmbeddings
@@ -40,6 +41,7 @@ MAX_REPLAYED_TURNS = 10
 
 async def find_similar(
     session: AsyncSession,
+    key: Key,
     account_id: uuid.UUID,
     thing: BeforeYouBuyThing,
     embeddings: OpenRouterEmbeddings,
@@ -56,7 +58,7 @@ async def find_similar(
     vectors = await with_usage(
         embeddings.embed([render(thing, thing.notes)], input_type="document"), note
     )
-    return await nearest_items(session, account_id, vectors[0])
+    return await nearest_items(session, key, account_id, vectors[0], embeddings.model)
 
 
 def new_session(

@@ -145,10 +145,9 @@ async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID
 
 
 async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, token: str) -> None:
-    """Give the account a row in every table that holds an account's rows: an item with its note,
-    its function and its embedding entry, a photo, a note about the person, a usage record, a
-    decluttering session on the item, a trial, a Before you buy session and an exchange of the
-    assistant chat."""
+    """Give the account a row in every table that holds an account's rows: an item with its note
+    and its function, a photo, a note about the person, a usage record, a decluttering session on
+    the item, a trial, a Before you buy session and an exchange of the assistant chat."""
     item_id = new_id()
     with_function = ITEM | {"functions": [function("boils water", "user")]}
     assert (await put_item(api, token, item_id, with_function)).status_code == 201

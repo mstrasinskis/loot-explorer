@@ -19,6 +19,7 @@ from app.assistant.tools import Billed, Trace, record_billed, sum_usage
 from app.catalog.fields import MAX_NOTES_PER_ITEM
 from app.catalog.notes import NotesFull
 from app.catalog.schemas import thumbnail_data_url
+from app.crypto import Key
 from app.db import SessionDep, SessionmakerDep
 from app.decluttering.agent import OPENING, DeclutteringModelDep
 from app.decluttering.assessment import assess
@@ -63,6 +64,7 @@ from app.decluttering.trials import (
     record_need,
 )
 from app.dependencies import (
+    AccountKey,
     CurrentAccount,
     HttpClientDep,
     RecordUsage,
@@ -83,7 +85,7 @@ from app.llm.tracing import Tracing, TracingDep
 from app.request_limit import within_request_limit
 from app.responses import AsciiJSONResponse, ascii_event
 from app.schemas import Usage, unix_ms
-from app.search.index import delete_stale_entry, embed_item
+from app.search.index import drop_stale_vectors, embed_item
 
 router = APIRouter()
 
@@ -159,6 +161,7 @@ async def _turn(
     settings: SettingsDep,
     model: BaseChatModel,
     open_session: SessionmakerDep,
+    key: Key,
     embeddings: OpenRouterEmbeddings,
     tracing: Tracing | None,
     trace: Trace,
@@ -181,6 +184,7 @@ async def _turn(
             model=model,
             settings=settings,
             open_session=open_session,
+            key=key,
             embedding_model=embeddings.model,
             trace=trace,
             # The trace's ID is the request's, the one in X-Request-ID and the request log.
@@ -208,7 +212,7 @@ async def _turn(
     # After the response, so that a slow or failed embedding never holds up the turn
     for item_id, item_text in outcome.to_embed.items():
         background_tasks.add_task(
-            embed_item, embeddings, open_session, stored.account_id, item_id, item_text
+            embed_item, embeddings, open_session, key, stored.account_id, item_id, item_text
         )
     return turn, usage
 
@@ -230,6 +234,7 @@ async def start_decluttering_session(
     request: Request,
     background_tasks: BackgroundTasks,
     account: CurrentAccount,
+    key: AccountKey,
     session: SessionDep,
     open_session: SessionmakerDep,
     settings: SettingsDep,
@@ -278,6 +283,7 @@ async def start_decluttering_session(
         yield ascii_event(DeclutteringStepEvent(type="step", step="replacements"))
         candidates = await read_shortlist(
             session,
+            key,
             account.id,
             item_ids,
             model=embeddings.model,
@@ -341,6 +347,7 @@ async def start_decluttering_session(
             settings=settings,
             model=model,
             open_session=open_session,
+            key=key,
             embeddings=embeddings,
             tracing=tracing,
             trace=run.trace,
@@ -411,6 +418,7 @@ async def send_decluttering_message(
     request: Request,
     background_tasks: BackgroundTasks,
     account: CurrentAccount,
+    key: AccountKey,
     session: SessionDep,
     open_session: SessionmakerDep,
     settings: SettingsDep,
@@ -441,6 +449,7 @@ async def send_decluttering_message(
         settings=settings,
         model=model,
         open_session=open_session,
+        key=key,
         embeddings=embeddings,
         tracing=tracing,
         trace=Trace(),
@@ -514,6 +523,7 @@ async def record_trial_need(
     body: TrialNeed,
     background_tasks: BackgroundTasks,
     account: CurrentAccount,
+    key: AccountKey,
     session: SessionDep,
     open_session: SessionmakerDep,
     embeddings: EmbeddingsDep,
@@ -533,12 +543,14 @@ async def record_trial_need(
         raise invalid_request([problem]) from None
     await session.refresh(item, ["notes"])
     item.last_edited_time = unix_ms(now)
-    text = await delete_stale_entry(session, item, embeddings.model)
+    text = await drop_stale_vectors(session, key, item, embeddings.model)
     response = _trial(trial, item)
     await session.commit()
     # After the response, so that a slow or failed embedding never holds up the note
     if text is not None:
-        background_tasks.add_task(embed_item, embeddings, open_session, account.id, item.id, text)
+        background_tasks.add_task(
+            embed_item, embeddings, open_session, key, account.id, item.id, text
+        )
     return response
 
 

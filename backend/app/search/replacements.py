@@ -8,13 +8,12 @@ replacement carries the matches that found it.
 """
 
 import uuid
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+import numpy as np
 
-from app.models import ItemFunction
+from app.search.vectors import AccountVectors
 
 # The nearest functions of other items that one function of the item keeps, and the replacements
 # that the item keeps, those that cover the most of its functions first.
@@ -66,54 +65,55 @@ class Replacements:
         return [function for function in self.searched if function not in covered]
 
 
-async def find_replacements(
-    session: AsyncSession,
-    account_id: uuid.UUID,
+def find_replacements(
+    vectors: AccountVectors,
     item_id: uuid.UUID,
+    functions: Sequence[str],
     *,
-    model: str,
     threshold: float,
     excluded: Collection[uuid.UUID] = (),
 ) -> Replacements:
-    """The replacements of the item: for each of its functions with a vector of `model`, the
-    nearest functions of the account's other items with such a vector, up to
+    """The replacements of the item, whose functions are `functions`: for each of them with a
+    vector in `vectors`, the nearest functions of the account's other items, up to
     MAX_MATCHES_PER_FUNCTION whose cosine similarity reaches `threshold`, grouped by item, with
     the best match per function and item, and the items in `excluded`, such as those in a trial,
     left out. Up to MAX_REPLACEMENTS items.
 
-    The query filters and orders by the cosine distance itself, as the duplicate check does, and
-    the similarity is computed from it here.
+    One product of the item's vectors with every other function's gives all the similarities.
+    The comparison is the cosine distance's, as pgvector's was, and the ties go to the item's ID,
+    then to the function's place in its item's list.
     """
-    own = await session.scalars(
-        select(ItemFunction)
-        .where(ItemFunction.account_id == account_id, ItemFunction.item_id == item_id)
-        .order_by(ItemFunction.position)
-    )
-    searched: list[str] = []
-    unsearchable: list[str] = []
+    rows = vectors.function_rows.get(item_id, {})
+    searched = [text for text in functions if text in rows]
+    unsearchable = [text for text in functions if text not in rows]
     by_item: dict[uuid.UUID, dict[str, FunctionMatch]] = {}
-    for function in own:
-        if function.embedding is None or function.embedding_model != model:
-            unsearchable.append(function.text)
-            continue
-        searched.append(function.text)
-        distance = ItemFunction.embedding.cosine_distance(function.embedding)
-        rows = await session.execute(
-            select(ItemFunction.item_id, ItemFunction.text, distance)
-            .where(
-                ItemFunction.account_id == account_id,
-                ItemFunction.item_id != item_id,
-                ItemFunction.item_id.not_in(list(excluded)),
-                ItemFunction.embedding_model == model,
-                distance <= 1 - threshold,
-            )
-            .order_by(distance, ItemFunction.item_id, ItemFunction.position)
-            .limit(MAX_MATCHES_PER_FUNCTION)
+    if searched:
+        others = np.array(
+            [owner != item_id and owner not in excluded for owner in vectors.function_item_ids]
         )
-        for other_id, text, value in rows:
-            matches = by_item.setdefault(other_id, {})
-            # The nearest function of the item comes first, so the first match per function stays.
-            matches.setdefault(function.text, FunctionMatch(function.text, text, 1 - value))
+        similarities = np.clip(
+            vectors.functions[[rows[text] for text in searched]] @ vectors.functions.T, -1, 1
+        )
+        for text, row in zip(searched, similarities, strict=True):
+            distances = 1 - row
+            near = np.flatnonzero(others & (distances <= 1 - threshold)).tolist()
+            near.sort(
+                key=lambda column: (
+                    distances[column],
+                    vectors.function_item_ids[column],
+                    vectors.function_positions[column],
+                )
+            )
+            for column in near[:MAX_MATCHES_PER_FUNCTION]:
+                matches = by_item.setdefault(vectors.function_item_ids[column], {})
+                # The nearest function of the item comes first, so the first match per function
+                # stays.
+                matches.setdefault(
+                    text,
+                    FunctionMatch(
+                        text, vectors.function_texts[column], 1 - float(distances[column])
+                    ),
+                )
     replacements = [
         Replacement(other_id, sorted(matches.values(), key=lambda match: -match.similarity))
         for other_id, matches in by_item.items()

@@ -29,22 +29,25 @@ Done.
 - **The tests:** a round trip; a value that does not open under another key, another row's associated data, a changed byte or an unknown version; a wrapped key that opens with its token and with no other; a new account's key; and known answers of the derivation and the seal, which WebCrypto reproduces.
 - **`cryptography`** becomes a direct dependency.
 
-## Step 2: the functions and the vectors inside the item
+## Step 2: the vectors inside the item
+
+Done. The functions stay rows of `item_functions` until step 3 folds them into the payload, so this step changed the vectors alone.
 
 - **The schema:**
-  - `items.functions`, JSON for now, which step 3 folds into the payload: each function's text, source and time, and the hash of the text that the refresh read.
-  - `items.vectors`, sealed and deferred: the item's embedding, with the hash of its text and the template's version, and each function's embedding by the function's text.
-  - `items.embedding_model`, open, the model that made the vectors.
-  - `item_functions` and `item_embeddings` dropped.
-- **The writers:** `save_item()` drops the stale vectors in its own transaction; the background embedding and the refresh of the functions write under the item's row lock, after checking the text again, with the request's key in their closure.
-- **The searches,** in one module that reads an account's vectors, opens them and compares them in numpy, with the same measures, thresholds and ties: the catalog search, the duplicate check, the items near a Before you buy thing, and the replacements of decluttering, which become one product of two matrices instead of a query per function.
-- **`app.search.backfill`** embeds one account, whose token it reads from stdin, never from its arguments. The seed embeds its account with the key it made.
-- **`numpy`** becomes a direct dependency.
-- **The tests** of the searches keep their expectations: the same items found in the same order.
+  - `items.vectors`, sealed and deferred: the item's embedding, with the hash of its text and the template's version, and each function's embedding by the function's text, as 32-bit floats behind a JSON header.
+  - `items.embedding_model`, open, the model that made the vectors, so that the vectors of another model are stale without being opened.
+  - `item_embeddings` dropped, and the embedding and its model on `item_functions`.
+  - The migration deletes no account: the new columns stay null until a save, the backfill or the seed fills them.
+- **`app/search/vectors.py`:** the seal of an item's vectors under the account's key and the item's row, the state of an item that a writer reads under its row lock, and an account's vectors of one model, opened as matrices of unit rows.
+- **The writers:** `save_item()` drops the stale vectors in its own transaction; the background embeddings, the refresh of the functions, the backfill and the seed lock the item's row, fit its vectors to its text and its functions as they are then, and seal them back, with the request's key in their closure.
+- **The searches** read the account's vectors once and compare them in numpy, with the same measures, thresholds and ties: the catalog search, the duplicate check, the items near a Before you buy thing, and the replacements of decluttering, one product of two matrices instead of a query per function. A zero vector, whose cosine distance is NaN, sorts after every other, as it did in Postgres.
+- **`app.search.backfill`** embeds one account, whose token it reads from stdin, never from its arguments: at a prompt in a terminal, or the first line of a pipe. The seed embeds its account with the key it made.
+- **`numpy`** became a direct dependency.
+- **The tests** of the searches kept their expectations, and `tests/test_search_vectors.py` tests the seal of the vectors: a round trip, vectors that open only with their key in their row, and a row that holds none of the functions' texts.
 
 ## Step 3: the item sealed
 
-- **`items.payload`,** sealed: the name, the colors, the category, the purchase date, the price, the upkeep, the days between uses, whether it is a container, and the functions. The columns of those fields go.
+- **`items.payload`,** sealed: the name, the colors, the category, the purchase date, the price, the upkeep, the days between uses, whether it is a container, and the functions, each with its text, its source, its time and the hash of the text that the refresh read. The columns of those fields go, and `item_functions` with them.
 - **`items.thumbnail`** sealed in place.
 - **`notes.text`** sealed.
 - **The readers** open the payload once per row: the catalog's service, the assistant's tools, the decluttering run and its session, Before you buy, the usage statistics and the seed.
@@ -67,6 +70,8 @@ Done.
 ## Step 6: the documents
 
 - **[architecture.md](architecture.md):** the data, the keys, the searches in numpy, the diagrams of the tables, and the known limits.
+- **The docstring of `DELETE /api/accounts/me`,** which still names the embedding entries, with `openapi.json` and the frontend's types.
+- **[ADR-0022](adr/0022-item-functions.md) and the [backlog](backlog.md):** the functions' vectors inside the item, and the note embeddings beside the item's vectors instead of a table.
 - **[security-review.md](security-review.md):** the breach of the database as a trust boundary, what it reads and what it does not, and the open findings it changes.
 - **[deployment.md](deployment.md):** the backups, the backfill with a token, and what psql shows.
 - **[testing.md](testing.md):** the tests of the keys and of the searches.

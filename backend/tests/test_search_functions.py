@@ -11,11 +11,12 @@ import respx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.models import ItemFunction, UsageRecord
+from app.models import UsageRecord
 from tests.conftest import bearer, create_account
 from tests.helpers import EMBEDDING_USAGE, embed_each_text, embeddings_body, vector
 from tests.items import ITEM, function, new_id, put_item
 from tests.test_search_index import UPSTREAM_DOWN, answer, sent_texts, text_of
+from tests.vectors import function_vectors, keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -27,19 +28,8 @@ KETTLE = ITEM | {
 }
 
 
-async def functions(db_connection: AsyncConnection) -> list[dict[str, Any]]:
-    result = await db_connection.execute(
-        select(
-            ItemFunction.text,
-            ItemFunction.embedding,
-            ItemFunction.embedding_model,
-            ItemFunction.source_hash,
-        ).order_by(ItemFunction.position)
-    )
-    return [
-        dict(row) | {"embedding": None if row["embedding"] is None else row["embedding"].tolist()}
-        for row in result.mappings()
-    ]
+async def functions(db_connection: AsyncConnection, token: str) -> list[dict[str, Any]]:
+    return await function_vectors(db_connection, await keyed_account(db_connection, token))
 
 
 async def embedding_records(db_connection: AsyncConnection) -> list[tuple[Any, ...]]:
@@ -72,7 +62,7 @@ async def test_a_new_function_gets_its_embedding_after_the_item(
     assert response.status_code == 201
     assert sent_texts(embeddings_route) == [[text_of(KETTLE)], ["boils water", "keeps water hot"]]
     assert json.loads(embeddings_route.calls.last.request.content)["input_type"] == "document"
-    assert await functions(db_connection) == [
+    assert await functions(db_connection, token) == [
         {
             "text": "boils water",
             "embedding": vector(2),
@@ -100,7 +90,7 @@ async def test_a_save_embeds_only_the_functions_it_writes_anew(
 
     # The item's text has not changed, so only the new function is embedded.
     assert sent_texts(embeddings_route) == [["whistles"]]
-    assert [(row["text"], row["embedding"]) for row in await functions(db_connection)] == [
+    assert [(row["text"], row["embedding"]) for row in await functions(db_connection, token)] == [
         ("keeps water hot", vector(1)),
         ("whistles", vector(1)),
     ]
@@ -137,7 +127,7 @@ async def test_a_failed_embedding_leaves_the_functions_without_one_and_only_its_
 
     # The save stands, with its functions, which the next save or refresh embeds.
     assert response.status_code == 201
-    assert [(row["text"], row["embedding"]) for row in await functions(db_connection)] == [
+    assert [(row["text"], row["embedding"]) for row in await functions(db_connection, token)] == [
         ("boils water", None),
         ("keeps water hot", None),
     ]
@@ -163,7 +153,7 @@ async def test_a_function_deleted_during_its_embedding_gets_no_vector(
 
     await put_item(api, token, item_id, KETTLE)
 
-    assert [(row["text"], row["embedding"]) for row in await functions(db_connection)] == [
+    assert [(row["text"], row["embedding"]) for row in await functions(db_connection, token)] == [
         ("keeps water hot", vector(3))
     ]
 

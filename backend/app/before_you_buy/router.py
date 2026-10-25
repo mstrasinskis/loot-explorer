@@ -37,6 +37,7 @@ from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.photos import make_thumbnail
 from app.db import SessionDep, SessionmakerDep
 from app.dependencies import (
+    AccountKey,
     CurrentAccount,
     HttpClientDep,
     RecordUsage,
@@ -236,6 +237,7 @@ async def start_before_you_buy_session(
     body: BeforeYouBuySessionStart,
     request: Request,
     account: CurrentAccount,
+    key: AccountKey,
     session: SessionDep,
     open_session: SessionmakerDep,
     settings: SettingsDep,
@@ -266,7 +268,7 @@ async def start_before_you_buy_session(
     thumbnail = None if body.photo is None else await _thumbnail(body.photo)
     trace = Trace()
     try:
-        similar_ids = await find_similar(session, account.id, thing, embeddings, trace)
+        similar_ids = await find_similar(session, key, account.id, thing, embeddings, trace)
     except ApiError as error:
         await record_billed(record_usage, trace, error.code)
         error.usage = sum_usage(trace, settings.chat_model)
@@ -274,7 +276,7 @@ async def start_before_you_buy_session(
     log["similar_count"] = len(similar_ids)
     stored = new_session(account.id, thing, thumbnail, similar_ids, datetime.now(UTC))
     context = ToolContext(
-        open_session, account.id, embeddings, trace, store, WeatherClient(http_client)
+        open_session, account.id, key, embeddings, trace, store, WeatherClient(http_client)
     )
     _turn_result, usage = await _turn(
         request,
@@ -317,6 +319,7 @@ async def send_before_you_buy_message(
     body: BeforeYouBuyMessageInput,
     request: Request,
     account: CurrentAccount,
+    key: AccountKey,
     session: SessionDep,
     open_session: SessionmakerDep,
     settings: SettingsDep,
@@ -342,7 +345,7 @@ async def send_before_you_buy_message(
         )
         raise invalid_request([problem])
     context = ToolContext(
-        open_session, account.id, embeddings, Trace(), store, WeatherClient(http_client)
+        open_session, account.id, key, embeddings, Trace(), store, WeatherClient(http_client)
     )
     turn, usage = await _turn(
         request,

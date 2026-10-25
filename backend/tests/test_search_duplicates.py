@@ -15,13 +15,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.accounts.service import find_account
 from app.config import Settings
 from app.main import create_app
 from app.models import Account, UsageRecord
 from app.search import duplicates
 from app.search.duplicates import find_candidates
 from app.search.template import TEMPLATE_VERSION
+from app.search.vectors import read_account_vectors
 from tests.conftest import bearer, create_account, joined_session, without_accounts
 from tests.helpers import (
     CLIENT_HEADERS,
@@ -31,6 +31,7 @@ from tests.helpers import (
     embeddings_body,
 )
 from tests.items import ITEM, new_id, put_item
+from tests.vectors import keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -181,10 +182,10 @@ async def test_the_candidates_carry_their_similarities(
     beach = await add_item(api, token, "Beach tote")
     await add_item(api, token, "Desk lamp")
 
+    account = await keyed_account(db_connection, token)
     async with joined_session(db_connection) as session:
-        account = await find_account(session, token)
-        assert account is not None
-        found = await find_candidates(session, account.id, TOTE, 0.5)
+        stored = await read_account_vectors(session, account.key, account.id, EMBEDDING_MODEL)
+    found = find_candidates(stored, TOTE, 0.5)
 
     assert found == [
         (uuid.UUID(canvas), pytest.approx(0.9)),

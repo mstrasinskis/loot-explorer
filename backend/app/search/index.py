@@ -1,8 +1,9 @@
-"""The embedding entries of the catalog, kept current with the items' text.
+"""The items' embeddings, kept current with the items' text, inside their sealed vectors
+(app/search/vectors.py).
 
-A save deletes a stale entry and embeds the item in a background task. The backfill and the seed
+A save drops a stale embedding and embeds the item in a background task. The backfill and the seed
 embed whole accounts. Every writer compares the embedded text with the item's text under a row
-lock, so an entry never holds a vector of text that the item no longer has.
+lock, so an item never holds an embedding of text that it no longer has.
 """
 
 import json
@@ -10,25 +11,20 @@ import logging
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
 
-from sqlalchemy import delete, select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.commands import RequestCounts
+from app.crypto import Key
 from app.db import SessionFactory
 from app.errors import ApiError, ErrorCode
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST, OpenRouterEmbeddings
-from app.models import Item, ItemEmbedding, Note
+from app.models import Item
 from app.schemas import Usage
-from app.search.template import TEMPLATE_VERSION, render, text_hash
+from app.search.vectors import read_states, write_vectors
 from app.usage.service import record_usage, with_usage
 
 logger = logging.getLogger(__name__)
-
-# What render() reads from an item's row, besides its notes
-TEMPLATE_COLUMNS = (Item.name, Item.category, Item.colors)
 
 
 @dataclass
@@ -44,108 +40,62 @@ class EmbedCounts(RequestCounts):
     functions: int = 0
 
 
-async def delete_stale_entry(session: AsyncSession, item: Item, model: str) -> str | None:
-    """Delete the item's entry unless it is current, and return the text to embed, or None
-    for a current entry. The caller commits."""
-    text = render(item, [note.text for note in item.notes])
-    of_item = (ItemEmbedding.account_id == item.account_id, ItemEmbedding.item_id == item.id)
-    result = await session.execute(
-        select(ItemEmbedding.text_hash, ItemEmbedding.template_version, ItemEmbedding.model).where(
-            *of_item
-        )
-    )
-    entry = result.one_or_none()
-    if entry is None:
-        return text
-    if tuple(entry) == (text_hash(text), TEMPLATE_VERSION, model):
-        return None
-    await session.execute(delete(ItemEmbedding).where(*of_item))
-    return text
+async def drop_stale_vectors(session: AsyncSession, key: Key, item: Item, model: str) -> str | None:
+    """Drop the item's embedding unless it is current, and the embeddings of the functions it no
+    longer has, and return the text to embed, or None for a current embedding.
+
+    The item's row stays locked until the commit, so that a background task cannot write a vector
+    between the comparison and the write. The caller has written the item's notes and functions,
+    and commits.
+    """
+    [state] = await read_states(session, key, item.account_id, [item.id], model, lock=True)
+    dropped = state.vectors.fit_embedding(state.text)
+    dropped = state.vectors.fit_functions(state.functions) or dropped
+    if dropped or state.other_model:
+        await write_vectors(session, key, item.account_id, state, model)
+    return None if state.vectors.is_current(state.text) else state.text
 
 
-async def _note_texts(
-    session: AsyncSession, account_id: uuid.UUID, item_ids: Sequence[uuid.UUID] | None
-) -> dict[uuid.UUID, list[str]]:
-    """The texts of the items' notes in their order, by item: of the items with `item_ids`, or
-    of every item of the account for None."""
-    query = (
-        select(Note.item_id, Note.text)
-        .where(Note.account_id == account_id, Note.item_id.is_not(None))
-        .order_by(Note.item_id, Note.position)
-    )
-    if item_ids is not None:
-        query = query.where(Note.item_id.in_(item_ids))
-    texts: dict[uuid.UUID, list[str]] = {}
-    for item_id, text in await session.execute(query):
-        texts.setdefault(item_id, []).append(text)
-    return texts
-
-
-async def store_entries(
+async def store_embeddings(
     session: AsyncSession,
+    key: Key,
     account_id: uuid.UUID,
     model: str,
     embedded: Sequence[tuple[uuid.UUID, str, list[float]]],
 ) -> int:
-    """Upsert the entries of the (item ID, text, vector) triples whose item still has the text,
+    """Store the embeddings of the (item ID, text, vector) triples whose item still has the text,
     and return how many. The caller commits.
 
     The items stay locked until the commit, so a save cannot change one between the comparison
-    and the upsert.
+    and the write.
     """
-    item_ids = [item_id for item_id, _, _ in embedded]
-    locked = await session.execute(
-        select(Item.id, *TEMPLATE_COLUMNS)
-        .where(Item.account_id == account_id, Item.id.in_(item_ids))
-        .order_by(Item.id)
-        .with_for_update()
+    states = await read_states(
+        session, key, account_id, [item_id for item_id, _, _ in embedded], model, lock=True
     )
-    rows = locked.all()
-    # After the lock, so that a save cannot change the notes under the comparison
-    notes = await _note_texts(session, account_id, item_ids)
-    current = {row.id: text_hash(render(row, notes.get(row.id, []))) for row in rows}
-    created_at = datetime.now(UTC)
-    entries = []
+    by_id = {state.id: state for state in states}
+    stored = 0
     for item_id, text, vector in embedded:
-        digest = text_hash(text)
-        if current.get(item_id) == digest:
-            entries.append(
-                {
-                    "account_id": account_id,
-                    "item_id": item_id,
-                    "embedding": vector,
-                    "model": model,
-                    "template_version": TEMPLATE_VERSION,
-                    "text_hash": digest,
-                    "created_at": created_at,
-                }
-            )
-    if entries:
-        statement = insert(ItemEmbedding).values(entries)
-        replaced = {
-            column.name: statement.excluded[column.name]
-            for column in ItemEmbedding.__table__.columns
-            if not column.primary_key
-        }
-        await session.execute(
-            statement.on_conflict_do_update(
-                index_elements=[ItemEmbedding.account_id, ItemEmbedding.item_id], set_=replaced
-            )
-        )
-    return len(entries)
+        state = by_id.get(item_id)
+        if state is not None and state.text == text:
+            state.vectors.set_embedding(vector, text)
+            state.vectors.fit_functions(state.functions)
+            await write_vectors(session, key, account_id, state, model)
+            stored += 1
+    return stored
 
 
 async def embed_item(
     embeddings: OpenRouterEmbeddings,
     open_session: SessionFactory,
+    key: Key,
     account_id: uuid.UUID,
     item_id: uuid.UUID,
     text: str,
 ) -> None:
-    """A save's background task: embed the item's text, store the entry and record the usage.
+    """A save's background task: embed the item's text, store the embedding and record the usage.
 
-    A failure only logs its error code, and the backfill adds the entry later. The request's log
-    line is written by then, so this one is separate.
+    A failure only logs its error code, and the backfill adds the embedding later. The request's
+    log line is written by then, so this one is separate.
     """
     error_code: ErrorCode | None = None
     try:
@@ -157,8 +107,8 @@ async def embed_item(
         try:
             async with open_session() as session:
                 if vectors:
-                    await store_entries(
-                        session, account_id, embeddings.model, [(item_id, text, vectors[0])]
+                    await store_embeddings(
+                        session, key, account_id, embeddings.model, [(item_id, text, vectors[0])]
                     )
                 if usage is not None:
                     await record_usage(session, account_id, "embedding", usage, error_code)
@@ -173,37 +123,24 @@ async def embed_item(
 async def embed_account(
     session: AsyncSession,
     embeddings: OpenRouterEmbeddings,
+    key: Key,
     account_id: uuid.UUID,
     counts: EmbedCounts,
     *,
     everything: bool = False,
 ) -> None:
-    """Embed the account's items whose entry is missing or stale, or all of them, and record
+    """Embed the account's items whose embedding is missing or stale, or all of them, and record
     the usage of each request. It adds to `counts`, and commits after each request.
 
-    A failed request raises its ApiError, after recording what it billed. The entries of the
+    A failed request raises its ApiError, after recording what it billed. The embeddings of the
     earlier requests stay.
     """
-    rows = await session.execute(
-        select(
-            Item.id,
-            *TEMPLATE_COLUMNS,
-            ItemEmbedding.text_hash,
-            ItemEmbedding.template_version,
-            ItemEmbedding.model,
-        )
-        .outerjoin(ItemEmbedding)
-        .where(Item.account_id == account_id)
-        .order_by(Item.id)
-    )
-    notes = await _note_texts(session, account_id, None)
+    states = await read_states(session, key, account_id, None, embeddings.model, lock=False)
     pending: list[tuple[uuid.UUID, str]] = []
-    for row in rows:
+    for state in states:
         counts.items += 1
-        text = render(row, notes.get(row.id, []))
-        entry = (row.text_hash, row.template_version, row.model)
-        if everything or entry != (text_hash(text), TEMPLATE_VERSION, embeddings.model):
-            pending.append((row.id, text))
+        if everything or not state.vectors.is_current(state.text):
+            pending.append((state.id, state.text))
     counts.accounts += 1
     # No transaction stays open during the requests.
     await session.commit()
@@ -221,7 +158,7 @@ async def embed_account(
         embedded = [
             (item_id, text, vector) for (item_id, text), vector in zip(batch, vectors, strict=True)
         ]
-        stored = await store_entries(session, account_id, embeddings.model, embedded)
+        stored = await store_embeddings(session, key, account_id, embeddings.model, embedded)
         await session.commit()
         counts.embedded += stored
         counts.changed += len(batch) - stored

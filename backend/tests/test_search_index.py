@@ -1,4 +1,4 @@
-"""The items' embedding entries: what a save and its background task do to them."""
+"""The items' embeddings: what a save and its background task do to them."""
 
 import io
 import json
@@ -14,11 +14,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.catalog.schemas import ItemInput
-from app.models import ItemEmbedding, UsageRecord
+from app.models import UsageRecord
 from app.search.template import TEMPLATE_VERSION, render, text_hash
 from tests.conftest import bearer, create_account
 from tests.helpers import EMBEDDING_USAGE, embed_each_text, embeddings_body, vector
 from tests.items import ITEM, new_id, note, put_item
+from tests.vectors import item_embeddings, keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -39,9 +40,8 @@ def sent_texts(route: respx.Route) -> list[list[str]]:
     return [json.loads(call.request.content)["input"] for call in route.calls]
 
 
-async def entries(db_connection: AsyncConnection) -> list[dict[str, Any]]:
-    result = await db_connection.execute(select(ItemEmbedding.__table__))
-    return [dict(row) | {"embedding": row["embedding"].tolist()} for row in result.mappings()]
+async def entries(db_connection: AsyncConnection, token: str) -> list[dict[str, Any]]:
+    return await item_embeddings(db_connection, await keyed_account(db_connection, token))
 
 
 async def embedding_records(db_connection: AsyncConnection) -> list[tuple[Any, ...]]:
@@ -74,7 +74,7 @@ async def test_a_new_item_gets_its_entry(
         "input": [text_of(ITEM)],
         "input_type": "document",
     }
-    [entry] = await entries(db_connection)
+    [entry] = await entries(db_connection, token)
     assert str(entry["item_id"]) == item_id
     assert entry["embedding"] == vector(1)
     assert (entry["model"], entry["template_version"], entry["text_hash"]) == (
@@ -112,7 +112,7 @@ async def test_a_change_to_a_template_field_replaces_the_entry(
 
     assert response.status_code == 200
     assert sent_texts(embeddings_route) == [[text_of(ITEM)], [text_of(changed)]]
-    [entry] = await entries(db_connection)
+    [entry] = await entries(db_connection, token)
     assert entry["text_hash"] == text_hash(text_of(changed))
     assert entry["embedding"] == vector(2)
 
@@ -136,13 +136,13 @@ async def test_a_change_to_another_field_keeps_the_entry(
 ) -> None:
     token, item_id = await create_account(api), new_id()
     await put_item(api, token, item_id, ITEM)
-    before = await entries(db_connection)
+    before = await entries(db_connection, token)
 
     response = await put_item(api, token, item_id, ITEM | {field: value})
 
     assert response.status_code == 200
     assert embeddings_route.call_count == 1
-    assert await entries(db_connection) == before
+    assert await entries(db_connection, token) == before
 
 
 async def test_a_new_photo_keeps_the_entry(
@@ -150,7 +150,7 @@ async def test_a_new_photo_keeps_the_entry(
 ) -> None:
     token, item_id = await create_account(api), new_id()
     await put_item(api, token, item_id, ITEM)
-    before = await entries(db_connection)
+    before = await entries(db_connection, token)
     photo = io.BytesIO()
     Image.new("RGB", (40, 30), "teal").save(photo, "JPEG")
 
@@ -162,7 +162,7 @@ async def test_a_new_photo_keeps_the_entry(
 
     assert response.status_code == 200
     assert embeddings_route.call_count == 1
-    assert await entries(db_connection) == before
+    assert await entries(db_connection, token) == before
 
 
 async def test_a_failed_embedding_leaves_no_entry_and_only_its_code_in_the_log(
@@ -180,7 +180,7 @@ async def test_a_failed_embedding_leaves_no_entry_and_only_its_code_in_the_log(
 
     # The save stands, and its stale entry is gone.
     assert response.status_code == 200
-    assert await entries(db_connection) == []
+    assert await entries(db_connection, token) == []
     assert embedding_log_fields(caplog) == [{"embedding_error": "provider_error"}]
 
 
@@ -203,7 +203,7 @@ async def test_a_save_during_the_embedding_leaves_no_old_vector(
     await put_item(api, token, item_id, ITEM)
 
     assert sorted(sent_texts(embeddings_route)) == sorted([[text_of(ITEM)], [text_of(changed)]])
-    [entry] = await entries(db_connection)
+    [entry] = await entries(db_connection, token)
     assert entry["text_hash"] == text_hash(text_of(changed))
     assert entry["embedding"] == vector(2)
 
@@ -244,7 +244,7 @@ async def test_a_billed_failure_is_recorded_with_its_code(
         response = await put_item(api, token, new_id(), ITEM)
 
     assert response.status_code == 201
-    assert await entries(db_connection) == []
+    assert await entries(db_connection, token) == []
     assert await embedding_records(db_connection) == [("embedding", MODEL, 12, "provider_error")]
     assert embedding_log_fields(caplog) == [{"embedding_error": "provider_error"}]
 

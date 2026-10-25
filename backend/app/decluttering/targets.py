@@ -10,6 +10,7 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.crypto import Key
 from app.decluttering.assessment import choose_target, target_of
 from app.decluttering.catalog import read_catalog
 from app.decluttering.rendering import ActiveTrial, CatalogItem, CatalogNote
@@ -19,6 +20,7 @@ from app.decluttering.shortlist import Candidate, read_candidates, shortlist
 from app.decluttering.trials import active_trials
 from app.errors import FieldError, invalid_request
 from app.search.replacements import find_replacements
+from app.search.vectors import read_account_vectors
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,7 @@ class Candidates:
 
 async def read_shortlist(
     session: AsyncSession,
+    key: Key,
     account_id: uuid.UUID,
     item_ids: Sequence[uuid.UUID] | None,
     *,
@@ -59,22 +62,17 @@ async def read_shortlist(
             message = f"{len(unknown)} of the items are not in the catalog"
             problem = FieldError(field="body.itemIds", code="unknown_item", message=message)
             raise invalid_request([problem])
+    vectors = await read_account_vectors(session, key, account_id, model)
     if item_ids is not None and len(item_ids) == 1:
         item = by_id[item_ids[0]]
-        replacements = await find_replacements(
-            session, account_id, item.id, model=model, threshold=threshold, excluded=in_trials
+        replacements = find_replacements(
+            vectors, item.id, item.functions, threshold=threshold, excluded=in_trials
         )
         return Candidates(items, profile_notes, trials, [Candidate(item, replacements)], True)
     among = items if item_ids is None else [by_id[item_id] for item_id in item_ids]
     settled = await settled_items(session, account_id, now)
-    candidates = await read_candidates(
-        session,
-        account_id,
-        among,
-        model=model,
-        threshold=threshold,
-        in_trials=in_trials,
-        settled=settled,
+    candidates = read_candidates(
+        vectors, among, threshold=threshold, in_trials=in_trials, settled=settled
     )
     return Candidates(items, profile_notes, trials, shortlist(candidates), False)
 

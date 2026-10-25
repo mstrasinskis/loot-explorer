@@ -37,9 +37,10 @@ async def replace_functions(
 ) -> list[ItemFunction]:
     """Make the item's functions the given list, in its order, and return the rows written anew.
 
-    A function whose text is already there keeps its row, with its source, its creation time and
-    its embedding, so an edited text is a new function, written now, without an embedding, with
-    the source that the caller gives it. The functions that the list lacks are deleted. With
+    A function whose text is already there keeps its row, with its source and its creation time,
+    and its embedding in the item's vectors, so an edited text is a new function, written now,
+    without an embedding, with the source that the caller gives it. The functions that the list
+    lacks are deleted, and the caller drops their embeddings (app/search/vectors.py). With
     `source_hash`, the refresh's, every function that is not the person's gets it, the kept ones
     too, so that the next refresh sees the item's functions as current. The caller commits.
     """
@@ -61,8 +62,6 @@ async def replace_functions(
                 text=function.text,
                 source=function.source,
                 source_hash=None,
-                embedding=None,
-                embedding_model=None,
                 created_at=now,
             )
             added.append(row)

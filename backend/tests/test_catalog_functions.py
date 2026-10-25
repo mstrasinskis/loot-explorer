@@ -11,14 +11,14 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
-from app.accounts.service import create_account
 from app.catalog.functions import read_functions, replace_functions
 from app.catalog.schemas import FunctionInput, ItemInput
 from app.catalog.service import save_item
 from app.models import Item, ItemFunction
 from tests.conftest import joined_session
-from tests.helpers import EMBEDDING_MODEL, vector
+from tests.helpers import EMBEDDING_MODEL
 from tests.items import ITEM
+from tests.vectors import KeyedAccount, new_keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -37,10 +37,10 @@ def function(text: str, source: str = "recognition") -> FunctionInput:
     return FunctionInput(text=text, source=source)  # type: ignore[arg-type]
 
 
-async def add_item(session: AsyncSession, account_id: uuid.UUID, name: str) -> uuid.UUID:
+async def add_item(session: AsyncSession, account: KeyedAccount, name: str) -> uuid.UUID:
     item_id = uuid.uuid4()
     item = ItemInput.model_validate(ITEM | {"name": name})
-    await save_item(session, account_id, item_id, item, EMBEDDING_MODEL)
+    await save_item(session, account.key, account.id, item_id, item, EMBEDDING_MODEL)
     return item_id
 
 
@@ -56,8 +56,8 @@ async def rows(session: AsyncSession, account_id: uuid.UUID) -> list[ItemFunctio
 async def test_a_repeated_function_keeps_its_row_and_the_others_are_written_anew(
     session: AsyncSession,
 ) -> None:
-    account, _ = await create_account(session)
-    item_id = await add_item(session, account.id, "Canvas tote bag")
+    account = await new_keyed_account(session)
+    item_id = await add_item(session, account, "Canvas tote bag")
     await replace_functions(
         session,
         account.id,
@@ -66,9 +66,6 @@ async def test_a_repeated_function_keeps_its_row_and_the_others_are_written_anew
         NOW,
     )
     [carries, holds] = await rows(session, account.id)
-    # The laptop function has its embedding by now.
-    holds.embedding, holds.embedding_model = vector(1), EMBEDDING_MODEL
-    await session.flush()
 
     # The laptop function comes first now and claims another source, the groceries one is
     # edited, and one function is new.
@@ -91,7 +88,6 @@ async def test_a_repeated_function_keeps_its_row_and_the_others_are_written_anew
         NOW,
         0,
     )
-    assert (list(kept.embedding), kept.embedding_model) == (vector(1), EMBEDDING_MODEL)
     assert (edited.text, edited.source, edited.created_at, edited.position) == (
         "carries groceries home",
         "user",
@@ -104,15 +100,14 @@ async def test_a_repeated_function_keeps_its_row_and_the_others_are_written_anew
         LATER,
         2,
     )
-    assert (edited.embedding, edited.embedding_model, added.embedding) == (None, None, None)
     assert carries.id not in {kept.id, edited.id, added.id}
 
 
 async def test_the_refresh_stamps_its_hash_on_every_function_but_the_persons(
     session: AsyncSession,
 ) -> None:
-    account, _ = await create_account(session)
-    item_id = await add_item(session, account.id, "Kettle")
+    account = await new_keyed_account(session)
+    item_id = await add_item(session, account, "Kettle")
     await replace_functions(
         session,
         account.id,
@@ -146,8 +141,8 @@ async def test_the_refresh_stamps_its_hash_on_every_function_but_the_persons(
 async def test_a_save_without_a_hash_leaves_the_kept_hashes_as_they_are(
     session: AsyncSession,
 ) -> None:
-    account, _ = await create_account(session)
-    item_id = await add_item(session, account.id, "Kettle")
+    account = await new_keyed_account(session)
+    item_id = await add_item(session, account, "Kettle")
     await replace_functions(
         session, account.id, item_id, [function("boils water", "refresh")], NOW, source_hash=HASH
     )
@@ -167,10 +162,10 @@ async def test_a_save_without_a_hash_leaves_the_kept_hashes_as_they_are(
 
 
 async def test_the_functions_of_two_items_are_replaced_apart(session: AsyncSession) -> None:
-    account, _ = await create_account(session)
+    account = await new_keyed_account(session)
     kettle, pot = (
-        await add_item(session, account.id, "Kettle"),
-        await add_item(session, account.id, "Pot"),
+        await add_item(session, account, "Kettle"),
+        await add_item(session, account, "Pot"),
     )
     await replace_functions(session, account.id, kettle, [function("boils water")], NOW)
     await replace_functions(session, account.id, pot, [function("boils water")], NOW)
@@ -184,18 +179,18 @@ async def test_the_functions_of_two_items_are_replaced_apart(session: AsyncSessi
 
 
 async def test_a_function_cannot_point_into_another_account(session: AsyncSession) -> None:
-    owner, other = (await create_account(session))[0], (await create_account(session))[0]
-    others_kettle = await add_item(session, other.id, "Kettle")
+    owner, other = await new_keyed_account(session), await new_keyed_account(session)
+    others_kettle = await add_item(session, other, "Kettle")
 
     with pytest.raises(IntegrityError):
         await replace_functions(session, owner.id, others_kettle, [function("boils water")], NOW)
 
 
 async def test_deleting_an_item_deletes_its_functions(session: AsyncSession) -> None:
-    account, _ = await create_account(session)
+    account = await new_keyed_account(session)
     kettle, pot = (
-        await add_item(session, account.id, "Kettle"),
-        await add_item(session, account.id, "Pot"),
+        await add_item(session, account, "Kettle"),
+        await add_item(session, account, "Pot"),
     )
     await replace_functions(session, account.id, kettle, [function("boils water")], NOW)
     await replace_functions(session, account.id, pot, [function("cooks soup")], NOW)

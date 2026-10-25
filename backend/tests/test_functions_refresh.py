@@ -5,6 +5,7 @@ account scope."""
 
 import json
 import logging
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -12,7 +13,7 @@ import httpx
 import pytest
 import respx
 from fastapi.testclient import TestClient
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.catalog.fields import CATEGORY_LABELS
@@ -23,7 +24,7 @@ from app.functions.extraction import (
     OUTPUT_SCHEMA_NAME,
 )
 from app.main import create_app
-from app.models import ItemFunction, UsageRecord
+from app.models import UsageRecord
 from app.search.template import text_hash
 from tests.conftest import bearer, create_account, without_accounts
 from tests.helpers import (
@@ -34,6 +35,7 @@ from tests.helpers import (
     completion,
 )
 from tests.items import ITEM, function, get_item, new_id, note, put_item
+from tests.vectors import change_vectors, function_vectors, keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -134,20 +136,15 @@ async def functions_of(api: httpx.AsyncClient, token: str, item_id: str) -> list
 
 
 async def stored_functions(
-    db_connection: AsyncConnection, item_id: str
+    db_connection: AsyncConnection, token: str, item_id: str
 ) -> list[tuple[str, bytes | None, bool, str | None]]:
-    """The item's rows: the text, the hash, whether a vector is there, and the vector's model."""
-    rows = await db_connection.execute(
-        select(
-            ItemFunction.text,
-            ItemFunction.source_hash,
-            ItemFunction.embedding.is_not(None),
-            ItemFunction.embedding_model,
-        )
-        .where(ItemFunction.item_id == item_id)
-        .order_by(ItemFunction.position)
-    )
-    return [tuple(row) for row in rows]
+    """The item's functions: the text, the hash, whether a vector is there, and the vector's
+    model."""
+    account = await keyed_account(db_connection, token)
+    return [
+        (row["text"], row["source_hash"], row["embedding"] is not None, row["embedding_model"])
+        for row in await function_vectors(db_connection, account, uuid.UUID(item_id))
+    ]
 
 
 async def model_calls(db_connection: AsyncConnection) -> list[tuple[str, int, str | None]]:
@@ -219,7 +216,7 @@ async def test_a_run_asks_the_model_for_each_item_writes_its_functions_and_embed
     ]
     assert await functions_of(api, token, kettle_id) == [("boils water", "refresh")]
     digest = text_hash(TOTE_TEXT)
-    assert await stored_functions(db_connection, tote_id) == [
+    assert await stored_functions(db_connection, token, tote_id) == [
         ("carries groceries", digest, True, EMBEDDING_MODEL),
         ("holds a laptop", digest, True, EMBEDDING_MODEL),
     ]
@@ -273,7 +270,7 @@ async def test_the_run_keeps_the_functions_the_person_wrote_and_replaces_the_res
         ("holds a laptop", "refresh"),
     ]
     # The person's function carries no hash: it is theirs, not the model's reading.
-    rows = await stored_functions(db_connection, tote_id)
+    rows = await stored_functions(db_connection, token, tote_id)
     assert [(text, digest is None) for text, digest, _, _ in rows] == [
         ("holds keys", True),
         ("carries groceries", False),
@@ -312,9 +309,9 @@ async def test_an_item_edited_during_its_call_keeps_its_functions_until_the_next
         },
     ]
     assert await functions_of(api, token, kettle_id) == [("heats water", "recognition")]
-    assert [digest for _, digest, _, _ in await stored_functions(db_connection, kettle_id)] == [
-        None
-    ]
+    assert [
+        digest for _, digest, _, _ in await stored_functions(db_connection, token, kettle_id)
+    ] == [None]
     # The next run reads the edit.
     assert (await run(api, token))[1] == item_event(2, 2, kettle_id, KETTLE, "generated", 1)
     assert await functions_of(api, token, kettle_id) == [("boils water", "refresh")]
@@ -326,10 +323,9 @@ async def test_a_current_item_whose_functions_lack_a_vector_gets_them(
     token = await create_account(api)
     _, kettle_id = await fill_catalog(api, token)
     await run(api, token)
-    await db_connection.execute(
-        update(ItemFunction)
-        .where(ItemFunction.item_id == kettle_id)
-        .values(embedding=None, embedding_model=None)
+    account = await keyed_account(db_connection, token)
+    await change_vectors(
+        db_connection, account, uuid.UUID(kettle_id), lambda vectors: vectors.functions.clear()
     )
     embeddings_route.reset()
 
@@ -340,7 +336,7 @@ async def test_a_current_item_whose_functions_lack_a_vector_gets_them(
     assert [event["outcome"] for event in events[:2]] == ["current", "current"]
     assert not route.calls
     assert embedded_texts(embeddings_route) == [["boils water"]]
-    rows = await stored_functions(db_connection, kettle_id)
+    rows = await stored_functions(db_connection, token, kettle_id)
     assert [(text, vector, model) for text, _, vector, model in rows] == [
         ("boils water", True, EMBEDDING_MODEL)
     ]

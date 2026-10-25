@@ -2,29 +2,28 @@
 
 import uuid
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Item, ItemEmbedding
+from app.crypto import Key
+from app.search.vectors import distance_key, read_account_vectors
 
 MAX_RESULTS = 10
 
 
 async def search_catalog(
-    session: AsyncSession, account_id: uuid.UUID, embedding: list[float]
+    session: AsyncSession, key: Key, account_id: uuid.UUID, embedding: list[float], model: str
 ) -> list[uuid.UUID]:
-    """The account's items nearest to `embedding`, a query's, by cosine distance: at most
-    MAX_RESULTS, best first, with ties broken by name.
+    """The account's items nearest to `embedding`, a query's of `model`, by cosine distance: at
+    most MAX_RESULTS, best first, with ties broken by name.
 
-    An item without an embedding entry is missed until the backfill embeds it. There is no
-    full-text channel: the search eval found that it changed no score, as docs/architecture.md
-    records under "Catalog search".
+    An item without an embedding is missed until the backfill embeds it. There is no full-text
+    channel: the search eval found that it changed no score, as docs/architecture.md records
+    under "Catalog search".
     """
-    nearest = await session.scalars(
-        select(Item.id)
-        .join(ItemEmbedding)
-        .where(Item.account_id == account_id)
-        .order_by(ItemEmbedding.embedding.cosine_distance(embedding), Item.name, Item.id)
-        .limit(MAX_RESULTS)
+    vectors = await read_account_vectors(session, key, account_id, model)
+    distances = vectors.embedding_distances(embedding)
+    rows = sorted(
+        range(len(vectors.item_ids)),
+        key=lambda row: (distance_key(distances[row]), vectors.names[row], vectors.item_ids[row]),
     )
-    return list(nearest)
+    return [vectors.item_ids[row] for row in rows[:MAX_RESULTS]]

@@ -10,7 +10,6 @@ import httpx
 import pytest
 import respx
 from pydantic import ValidationError
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app import seed
@@ -18,10 +17,10 @@ from app.accounts.tokens import REDACTED_TOKEN, redact_tokens
 from app.catalog.photos import DirectoryPhotoStore
 from app.config import Settings
 from app.llm.embeddings import OpenRouterEmbeddings
-from app.models import ItemEmbedding, ItemFunction
 from tests.conftest import bearer, joined_session
 from tests.helpers import EMBEDDING_USAGE, embed_each_text
 from tests.items import list_items
+from tests.vectors import function_vectors, item_embeddings, keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -35,13 +34,16 @@ async def load_seed(db_connection: AsyncConnection, settings: Settings) -> str:
         return await seed.load_seed(session, DirectoryPhotoStore(settings.photo_dir), embeddings)
 
 
-async def entry_count(db_connection: AsyncConnection) -> int | None:
-    return await db_connection.scalar(select(func.count()).select_from(ItemEmbedding))
+async def embedded_count(db_connection: AsyncConnection, token: str) -> int:
+    """How many of the account's items have an embedding."""
+    return len(await item_embeddings(db_connection, await keyed_account(db_connection, token)))
 
 
-async def embedded_function_count(db_connection: AsyncConnection) -> int | None:
-    return await db_connection.scalar(
-        select(func.count()).select_from(ItemFunction).where(ItemFunction.embedding.is_not(None))
+async def embedded_function_count(db_connection: AsyncConnection, token: str) -> int:
+    """How many of the account's functions have an embedding."""
+    account = await keyed_account(db_connection, token)
+    return sum(
+        row["embedding"] is not None for row in await function_vectors(db_connection, account)
     )
 
 
@@ -102,8 +104,8 @@ async def test_seed_embeds_its_items_in_one_request_and_their_functions_per_item
     assert inputs[1:] == [
         [function["text"] for function in item["functions"]] for item in SEED_ITEMS
     ]
-    assert await entry_count(db_connection) == len(SEED_ITEMS)
-    assert await embedded_function_count(db_connection) == sum(
+    assert await embedded_count(db_connection, token) == len(SEED_ITEMS)
+    assert await embedded_function_count(db_connection, token) == sum(
         len(item["functions"]) for item in SEED_ITEMS
     )
     usage = (await api.get("/api/usage", headers=bearer(token))).json()
@@ -126,7 +128,7 @@ async def test_seed_without_a_key_leaves_the_embeddings_to_the_backfill(
     ]
     assert len(await list_items(api, token)) == len(SEED_ITEMS)
     assert embeddings_route.call_count == 0
-    assert await entry_count(db_connection) == 0
+    assert await embedded_count(db_connection, token) == 0
 
 
 def test_seed_items_are_checked_as_the_api_checks_a_request_body(

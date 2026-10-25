@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import models
 from app.assistant.tools import Trace
 from app.config import Settings
+from app.crypto import Key
 from app.db import SessionFactory
 from app.decluttering.agent import Catalog, run_turn, turn_message
 from app.decluttering.catalog import read_catalog
@@ -226,6 +227,7 @@ async def run_session_turn(
     model: BaseChatModel,
     settings: Settings,
     open_session: SessionFactory,
+    key: Key,
     embedding_model: str,
     trace: Trace,
     tracer: BaseCallbackHandler | None,
@@ -245,7 +247,7 @@ async def run_session_turn(
     items, profile_notes = await read_catalog(session, stored.account_id)
     trials = await active_trials(session, stored.account_id)
     await session.commit()
-    writer = CatalogWriter(open_session, stored.account_id, stored.id, embedding_model, now)
+    writer = CatalogWriter(open_session, stored.account_id, key, stored.id, embedding_model, now)
     catalog = Catalog(items, profile_notes, trials)
     turn = await run_turn(
         model,

@@ -10,7 +10,7 @@ from app.catalog.photo_deletions import delete_queued_photos
 from app.catalog.photos import PhotoStoreDep
 from app.catalog.schemas import Item, ItemInput, ItemListResponse
 from app.db import SessionDep, SessionmakerDep
-from app.dependencies import CurrentAccount, SettingsDep, require_client_header
+from app.dependencies import AccountKey, CurrentAccount, SettingsDep, require_client_header
 from app.errors import ApiError, FieldError, error_responses, invalid_request
 from app.llm.embeddings import EmbeddingsDep
 from app.search.functions import embed_functions
@@ -65,6 +65,7 @@ async def save_item(
     response: Response,
     background_tasks: BackgroundTasks,
     account: CurrentAccount,
+    key: AccountKey,
     session: SessionDep,
     open_session: SessionmakerDep,
     embeddings: EmbeddingsDep,
@@ -81,12 +82,14 @@ async def save_item(
     problems += await related_item_problems(session, account.id, item.notes, id)
     if problems:
         raise invalid_request(problems)
-    stored, created, text = await service.save_item(session, account.id, id, item, embeddings.model)
+    stored, created, text = await service.save_item(
+        session, key, account.id, id, item, embeddings.model
+    )
     # After the response, so that a slow or failed embedding never holds up the save
     if text is not None:
-        background_tasks.add_task(embed_item, embeddings, open_session, account.id, id, text)
+        background_tasks.add_task(embed_item, embeddings, open_session, key, account.id, id, text)
     if item.functions:
-        background_tasks.add_task(embed_functions, embeddings, open_session, account.id, id)
+        background_tasks.add_task(embed_functions, embeddings, open_session, key, account.id, id)
     if created:
         response.status_code = 201
     return _item(stored)

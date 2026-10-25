@@ -17,12 +17,13 @@ from app.catalog.fields import MAX_FUNCTIONS_PER_ITEM
 from app.catalog.functions import replace_functions
 from app.catalog.schemas import FunctionInput
 from app.config import Settings
+from app.crypto import Key
 from app.dependencies import RecordUsage
 from app.functions.extraction import extract_functions
 from app.functions.schemas import RefreshOutcome
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.models import Item
-from app.search.functions import embed_item_functions
+from app.search.functions import embed_item_functions, fit_function_vectors
 from app.search.template import render, text_hash
 from app.usage.service import with_usage
 
@@ -64,6 +65,7 @@ def _text(item: Item) -> str:
 
 async def refresh_functions(
     session: AsyncSession,
+    key: Key,
     account_id: uuid.UUID,
     *,
     client: httpx.AsyncClient,
@@ -137,7 +139,8 @@ async def refresh_functions(
                     datetime.now(UTC),
                     source_hash=digest,
                 )
+                await fit_function_vectors(session, key, account_id, item_id, embeddings.model)
                 count = len(functions)
         await session.commit()
-        await embed_item_functions(session, embeddings, account_id, item_id, record_embedding)
+        await embed_item_functions(session, embeddings, key, account_id, item_id, record_embedding)
         yield RefreshedItem(index, len(item_ids), item_id, item.name, outcome, count)

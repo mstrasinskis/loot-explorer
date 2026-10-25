@@ -20,11 +20,12 @@ from app.catalog.handles import handle, parse_handle
 from app.catalog.notes import NotesFull, append_note
 from app.catalog.schemas import NoteInput
 from app.catalog.service import find_item
+from app.crypto import Key
 from app.db import SessionFactory
 from app.decluttering.rendering import CatalogItem
 from app.decluttering.trials import MAX_TRIAL_DAYS, TrialProblem, start_trial
 from app.schemas import unix_ms
-from app.search.index import delete_stale_entry
+from app.search.index import drop_stale_vectors
 
 
 @dataclass(frozen=True)
@@ -231,6 +232,7 @@ class CatalogWriter:
 
     open_session: SessionFactory
     account_id: uuid.UUID
+    key: Key
     session_id: uuid.UUID
     embedding_model: str
     now: datetime
@@ -245,7 +247,7 @@ class CatalogWriter:
                 if item is not None:
                     await session.refresh(item, ["notes"])
                     item.last_edited_time = unix_ms(self.now)
-                    text = await delete_stale_entry(session, item, self.embedding_model)
+                    text = await drop_stale_vectors(session, self.key, item, self.embedding_model)
                     if text is not None:
                         self.to_embed[item_id] = text
             await session.commit()

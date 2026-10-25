@@ -16,7 +16,6 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 
 from app import seed
-from app.accounts.service import create_account
 from app.assistant.schemas import Location
 from app.assistant.tools import MAX_LISTED, Billed, ToolCall, ToolContext, build_tools
 from app.assistant.weather import FORECAST_URL, GEOCODING_URL, WeatherClient
@@ -30,8 +29,8 @@ from app.knowledge.chunking import chunk_library
 from app.knowledge.ingest import chunk_id
 from app.knowledge.store import open_store
 from app.llm.embeddings import OpenRouterEmbeddings
-from app.models import Item, ItemEmbedding
-from app.search.index import store_entries
+from app.models import Item
+from app.search.index import store_embeddings
 from app.search.template import render, text_hash
 from tests.assistant import (
     EMBEDDING_USAGE_RECORD,
@@ -40,11 +39,13 @@ from tests.assistant import (
     ingest_fixture_library,
     load_seed_account,
     make_context,
+    stranger,
 )
 from tests.conftest import joined_session
 from tests.helpers import EMBEDDING_MODEL, EMBEDDING_USAGE, direction, embeddings_body, vector
 from tests.items import ITEM, function
 from tests.knowledge import LIBRARY, SETTING, embed_with_fake_vectors
+from tests.vectors import KeyedAccount, new_keyed_account, stored_vectors
 from tests.weather import NO_PLACE, NOW, forecast_body, geocoding_body
 
 pytestmark = pytest.mark.anyio
@@ -106,7 +107,7 @@ async def seed_account(
     db_connection: AsyncConnection,
     make_settings: Callable[..., Settings],
     embeddings_route: respx.Route,
-) -> uuid.UUID:
+) -> KeyedAccount:
     """The seed catalog in a new account. Every item gets the same vector, so a search ranks
     them by name."""
     return await load_seed_account(db_connection, make_settings())
@@ -114,7 +115,7 @@ async def seed_account(
 
 @pytest.fixture
 def context(
-    db_connection: AsyncConnection, seed_account: uuid.UUID, embeddings: OpenRouterEmbeddings
+    db_connection: AsyncConnection, seed_account: KeyedAccount, embeddings: OpenRouterEmbeddings
 ) -> ToolContext:
     return make_context(db_connection, seed_account, embeddings)
 
@@ -141,18 +142,20 @@ def seed_ids_of(result: dict[str, Any]) -> list[str]:
 
 async def add(
     session: AsyncSession,
-    account_id: uuid.UUID,
+    account: KeyedAccount,
     name: str,
     embedding: list[float] | None = None,
     **fields: Any,
 ) -> uuid.UUID:
-    """Save ITEM with `name` and `fields`, and an entry with `embedding`."""
+    """Save ITEM with `name` and `fields`, and its embedding, `embedding`."""
     item_id = uuid.uuid4()
     item = ItemInput.model_validate(ITEM | {"name": name} | fields)
-    _, _, text = await save_item(session, account_id, item_id, item, EMBEDDING_MODEL)
+    _, _, text = await save_item(session, account.key, account.id, item_id, item, EMBEDDING_MODEL)
     if embedding is not None:
         assert text is not None
-        await store_entries(session, account_id, EMBEDDING_MODEL, [(item_id, text, embedding)])
+        await store_embeddings(
+            session, account.key, account.id, EMBEDDING_MODEL, [(item_id, text, embedding)]
+        )
         await session.commit()
     return item_id
 
@@ -163,19 +166,19 @@ async def test_search_catalog_returns_the_nearest_items_with_their_containers(
     embeddings: OpenRouterEmbeddings,
     embeddings_route: respx.Route,
 ) -> None:
-    account, _ = await create_account(session)
-    nightstand = await add(session, account.id, "Nightstand", direction(0, 1), isContainer=True)
+    account = await new_keyed_account(session)
+    nightstand = await add(session, account, "Nightstand", direction(0, 1), isContainer=True)
     kindle = await add(
         session,
-        account.id,
+        account,
         "Kindle",
         direction(1, 0),
         storedIn=str(nightstand),
         colors=["black", "gray"],
     )
-    await add(session, account.id, "Sun hat")  # without an entry
+    await add(session, account, "Sun hat")  # without an entry
     embeddings_route.respond(json=embeddings_body(direction(1, 0), usage=EMBEDDING_USAGE))
-    context = make_context(db_connection, account.id, embeddings)
+    context = make_context(db_connection, account, embeddings)
 
     result = await call(context, "search_catalog", query="my e-reader")
 
@@ -281,10 +284,10 @@ async def test_list_catalog_combines_values_with_or_and_filters_with_and(
 async def test_list_catalog_matches_any_of_an_items_colors(
     session: AsyncSession, db_connection: AsyncConnection, embeddings: OpenRouterEmbeddings
 ) -> None:
-    account, _ = await create_account(session)
-    scarf = await add(session, account.id, "Striped scarf", colors=["navy", "white"])
-    await add(session, account.id, "Sun hat")
-    context = make_context(db_connection, account.id, embeddings)
+    account = await new_keyed_account(session)
+    scarf = await add(session, account, "Striped scarf", colors=["navy", "white"])
+    await add(session, account, "Sun hat")
+    context = make_context(db_connection, account, embeddings)
 
     for colors in (["navy"], ["white"], ["red", "white"]):
         result = await call(context, "list_catalog", colors=colors)
@@ -412,7 +415,7 @@ async def knowledge_context(
 ) -> ToolContext:
     """A context on the fixture library, for an empty account."""
     store = await ingest_fixture_library(knowledge_engine, embeddings, embeddings_route)
-    return make_context(db_connection, uuid.uuid4(), embeddings, store)
+    return make_context(db_connection, stranger(), embeddings, store)
 
 
 async def test_search_knowledge_base_returns_the_chunks_that_match(
@@ -490,7 +493,7 @@ async def test_search_help_without_help_in_the_library_returns_no_chunks(
     advice = [chunk for chunk in chunk_library(LIBRARY, SETTING) if chunk.kind == "advice"]
     await ingest.ingest(knowledge_engine, embeddings, advice, ingest.IngestCounts())
     store = await open_store(knowledge_engine, embeddings)
-    context = make_context(db_connection, uuid.uuid4(), embeddings, store)
+    context = make_context(db_connection, stranger(), embeddings, store)
 
     result = await call(context, "search_help", question="How do I delete a thing?")
 
@@ -503,11 +506,11 @@ async def test_search_help_without_help_in_the_library_returns_no_chunks(
 async def test_the_tools_see_only_the_accounts_items(
     session: AsyncSession,
     db_connection: AsyncConnection,
-    seed_account: uuid.UUID,
+    seed_account: KeyedAccount,
     embeddings: OpenRouterEmbeddings,
 ) -> None:
-    other, _ = await create_account(session)
-    context = make_context(db_connection, other.id, embeddings)
+    other = await new_keyed_account(session)
+    context = make_context(db_connection, other, embeddings)
 
     listed = await call(context, "list_catalog")
     summary = await call(context, "summarize_catalog")
@@ -540,7 +543,7 @@ async def test_any_other_failure_is_an_error_result_without_its_message(
 
 
 def test_list_catalogs_description_names_every_category() -> None:
-    context = make_context(None, uuid.uuid4(), None)  # type: ignore[arg-type]  # never used
+    context = make_context(None, stranger(), None)  # type: ignore[arg-type]  # never used
     description = tools_of(context)["list_catalog"].description
 
     assert all(category in description for category in CATEGORIES)
@@ -568,9 +571,9 @@ async def kettle(
 ) -> tuple[ToolContext, uuid.UUID]:
     """A new account with one item, a kettle with a note, a function and an entry, listed in
     the context's trace, so that `update_item` accepts its handle, `handle(1)`."""
-    account, _ = await create_account(session)
-    item_id = await add(session, account.id, "Kettle", direction(0, 1), **KETTLE_FIELDS)
-    context = make_context(db_connection, account.id, embeddings)
+    account = await new_keyed_account(session)
+    item_id = await add(session, account, "Kettle", direction(0, 1), **KETTLE_FIELDS)
+    context = make_context(db_connection, account, embeddings)
     assert handles_of(await call(context, "list_catalog")) == [handle(1)]
     return context, item_id
 
@@ -646,9 +649,9 @@ async def test_update_item_changes_the_named_fields_and_keeps_the_rest(
     assert [(fn.text, fn.source) for fn in item.functions] == [("boils water", "recognition")]
     # The item was embedded again, from its new text
     assert embeddings_route.call_count == embedding_requests + 1
-    entry = await session.get(ItemEmbedding, (context.account_id, item_id))
-    assert entry is not None
-    assert entry.text_hash == text_hash(render(item, [note.text for note in item.notes]))
+    account = KeyedAccount(context.account_id, context.key)
+    vectors = (await stored_vectors(session, account))[item_id].vectors
+    assert vectors.text_hash == text_hash(render(item, [note.text for note in item.notes]))
 
 
 async def test_update_item_with_the_same_values_changes_nothing(
@@ -721,7 +724,7 @@ async def test_update_item_needs_a_handle_that_a_tool_returned_this_turn(
     embeddings: OpenRouterEmbeddings,
 ) -> None:
     listed, item_id = kettle
-    fresh = make_context(db_connection, listed.account_id, embeddings)
+    fresh = make_context(db_connection, KeyedAccount(listed.account_id, listed.key), embeddings)
     digits, letter = handle(1)[:-1], handle(1)[-1]
 
     unlisted = await call(fresh, "update_item", item=handle(1), name="Electric kettle")
@@ -746,7 +749,7 @@ async def test_update_item_reports_an_item_deleted_meanwhile(
 
 
 def test_update_items_description_names_every_category_color_and_frequency() -> None:
-    context = make_context(None, uuid.uuid4(), None)  # type: ignore[arg-type]  # never used
+    context = make_context(None, stranger(), None)  # type: ignore[arg-type]  # never used
     # The docstring wraps its lines, so a label of several words can break across two
     description = " ".join(tools_of(context)["update_item"].description.split())
 
@@ -757,7 +760,7 @@ def test_update_items_description_names_every_category_color_and_frequency() -> 
 
 @pytest.fixture
 def weather_context(
-    db_connection: AsyncConnection, seed_account: uuid.UUID, embeddings: OpenRouterEmbeddings
+    db_connection: AsyncConnection, seed_account: KeyedAccount, embeddings: OpenRouterEmbeddings
 ) -> ToolContext:
     """A context whose weather client's clock stands at NOW, the first day of the mocked
     forecast, and whose request holds no location."""
@@ -823,7 +826,7 @@ async def test_get_weather_at_a_named_place(
 
 async def test_get_weather_at_the_users_location_names_no_coordinate(
     db_connection: AsyncConnection,
-    seed_account: uuid.UUID,
+    seed_account: KeyedAccount,
     embeddings: OpenRouterEmbeddings,
     outbound: respx.MockRouter,
 ) -> None:

@@ -18,11 +18,13 @@ from app.decluttering.shortlist import (
 )
 from app.decluttering.trials import start_trial
 from app.search.replacements import FunctionMatch, Replacement, Replacements
+from app.search.vectors import read_account_vectors
 from tests.conftest import create_account, joined_session
 from tests.helpers import EMBEDDING_MODEL
 from tests.items import ITEM, function, new_id, put_item
 from tests.test_decluttering_trials import account_id_of
 from tests.test_search_replacements import THRESHOLD, embed_by_text
+from tests.vectors import keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -218,16 +220,12 @@ async def test_the_candidates_are_the_items_with_a_replacement_outside_the_trial
             start=1,
         )
     ]
+    account = await keyed_account(db_connection, token)
     async with joined_session(db_connection) as session:
-        candidates = await read_candidates(
-            session,
-            account_id,
-            items,
-            model=EMBEDDING_MODEL,
-            threshold=THRESHOLD,
-            in_trials={thermos},
-            settled={settled},
-        )
+        vectors = await read_account_vectors(session, account.key, account.id, EMBEDDING_MODEL)
+    candidates = read_candidates(
+        vectors, items, threshold=THRESHOLD, in_trials={thermos}, settled={settled}
+    )
     assert [(candidate.item.id, candidate.replacement_ids) for candidate in candidates] == [
         (electric, {stovetop, settled}),
         (stovetop, {electric, settled}),

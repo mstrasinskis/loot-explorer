@@ -27,10 +27,9 @@ from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from itertools import combinations
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.decluttering.rendering import CatalogItem
 from app.search.replacements import Replacements, find_replacements
+from app.search.vectors import AccountVectors
 
 # The candidates that the assessment judges in one call
 MAX_SHORTLIST = 5
@@ -78,25 +77,23 @@ def replacers_needed(replacements: Replacements) -> int:
     return 0
 
 
-async def read_candidates(
-    session: AsyncSession,
-    account_id: uuid.UUID,
+def read_candidates(
+    vectors: AccountVectors,
     items: Sequence[CatalogItem],
     *,
-    model: str,
     threshold: float,
     in_trials: Collection[uuid.UUID],
     settled: Collection[uuid.UUID],
 ) -> list[Candidate]:
     """The candidates among `items`, the catalog: every item that is in no trial, not settled, and
-    has a replacement outside the trials by the vectors of `model` at `threshold`, with its
+    has a replacement outside the trials by the account's `vectors` at `threshold`, with its
     replacements. One search per item with functions."""
     candidates = []
     for item in items:
         if not item.functions or item.id in in_trials or item.id in settled:
             continue
-        replacements = await find_replacements(
-            session, account_id, item.id, model=model, threshold=threshold, excluded=in_trials
+        replacements = find_replacements(
+            vectors, item.id, item.functions, threshold=threshold, excluded=in_trials
         )
         if replacements.searched and replacements.items:
             candidates.append(Candidate(item, replacements))

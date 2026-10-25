@@ -1,5 +1,6 @@
-"""The backfill: embedding the items whose entry is missing or stale."""
+"""The backfill: embedding the items of an account whose embedding is missing or stale."""
 
+import io
 import json
 import uuid
 from collections.abc import Callable
@@ -9,19 +10,34 @@ from typing import Any
 import httpx
 import pytest
 import respx
-from sqlalchemy import delete, select, update
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from app.accounts.tokens import new_token
 from app.catalog.schemas import ItemInput
 from app.config import Settings
 from app.llm.embeddings import OpenRouterEmbeddings
-from app.models import ItemEmbedding, ItemFunction, UsageRecord
+from app.models import UsageRecord
 from app.search import backfill, index
 from app.search.template import render, text_hash
+from app.search.vectors import ItemVectors
 from tests.conftest import bearer, create_account, joined_session
-from tests.helpers import EMBEDDING_USAGE, embed_each_text, embeddings_body, vector
+from tests.helpers import (
+    EMBEDDING_MODEL,
+    EMBEDDING_USAGE,
+    embed_each_text,
+    embeddings_body,
+    vector,
+)
 from tests.items import ITEM, new_id, put_item
+from tests.vectors import (
+    change_vectors,
+    drop_embedding,
+    function_vectors,
+    keyed_account,
+    stored_vectors,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -50,18 +66,29 @@ async def save_all(api: httpx.AsyncClient, token: str, items: dict[str, dict[str
         assert response.status_code == 201
 
 
-async def entries(db_connection: AsyncConnection) -> dict[str, bytes]:
-    """The text hash of each entry, by item ID."""
-    result = await db_connection.execute(select(ItemEmbedding.item_id, ItemEmbedding.text_hash))
-    return {str(item_id): digest for item_id, digest in result}
+async def entries(db_connection: AsyncConnection, token: str) -> dict[str, bytes | None]:
+    """The text hash of each embedding of the account's items, by item ID."""
+    account = await keyed_account(db_connection, token)
+    return {
+        str(item_id): stored.vectors.text_hash
+        for item_id, stored in (await stored_vectors(db_connection, account)).items()
+        if stored.vectors.embedding is not None
+    }
+
+
+async def drop_embeddings(db_connection: AsyncConnection, token: str) -> None:
+    """Drop the embeddings of the account's items, as failed embeddings leave them."""
+    account = await keyed_account(db_connection, token)
+    for item_id in await stored_vectors(db_connection, account):
+        await change_vectors(db_connection, account, item_id, drop_embedding)
 
 
 async def run_backfill(
-    db_connection: AsyncConnection, settings: Settings, *, everything: bool = False
+    db_connection: AsyncConnection, settings: Settings, token: str, *, everything: bool = False
 ) -> int:
     async with joined_session(db_connection) as session, httpx.AsyncClient() as http_client:
         embeddings = OpenRouterEmbeddings(http_client, settings)
-        return await backfill.backfill(session, embeddings, everything=everything)
+        return await backfill.backfill(session, embeddings, token, everything=everything)
 
 
 def summary(**counts: object) -> list[str]:
@@ -87,35 +114,46 @@ def summary(**counts: object) -> list[str]:
     ]
 
 
+def change_hash(vectors: ItemVectors) -> None:
+    vectors.text_hash = bytes(32)
+
+
+def change_template(vectors: ItemVectors) -> None:
+    vectors.template_version = 0
+
+
+def keep(vectors: ItemVectors) -> None:
+    pass
+
+
 @pytest.mark.parametrize(
-    ("column", "value"),
-    [("text_hash", bytes(32)), ("template_version", 0), ("model", "another/model")],
+    ("change", "model"),
+    [(change_hash, EMBEDDING_MODEL), (change_template, EMBEDDING_MODEL), (keep, "another/model")],
 )
-async def test_the_backfill_embeds_the_missing_and_stale_entries(
+async def test_the_backfill_embeds_the_missing_and_stale_embeddings(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
     embeddings_route: respx.Route,
     make_settings: Callable[..., Settings],
     capsys: pytest.CaptureFixture[str],
-    column: str,
-    value: object,
+    change: Callable[[ItemVectors], None],
+    model: str,
 ) -> None:
     token, items = await create_account(api), numbered(3)
     missing, stale, _ = items
     # The embedding of the first save fails.
     embeddings_route.mock(side_effect=[UPSTREAM_DOWN, WITH_USAGE, WITH_USAGE])
     await save_all(api, token, items)
-    await db_connection.execute(
-        update(ItemEmbedding).where(ItemEmbedding.item_id == stale).values({column: value})
-    )
+    account = await keyed_account(db_connection, token)
+    await change_vectors(db_connection, account, uuid.UUID(stale), change, model=model)
     embeddings_route.reset()
     embeddings_route.mock(side_effect=WITH_USAGE)
 
-    status = await run_backfill(db_connection, make_settings())
+    status = await run_backfill(db_connection, make_settings(), token)
 
     assert status == 0
     assert sent_texts(embeddings_route) == [[text_of(items[missing]), text_of(items[stale])]]
-    assert await entries(db_connection) == {
+    assert await entries(db_connection, token) == {
         item_id: text_hash(text_of(item)) for item_id, item in items.items()
     }
     assert capsys.readouterr().out.splitlines() == summary(
@@ -125,7 +163,7 @@ async def test_the_backfill_embeds_the_missing_and_stale_entries(
     assert (usage["requestCount"], usage["totalTokens"]) == (3, 36)
 
 
-async def test_all_re_embeds_the_current_entries(
+async def test_all_re_embeds_the_current_embeddings(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
     embeddings_route: respx.Route,
@@ -136,33 +174,56 @@ async def test_all_re_embeds_the_current_entries(
     await save_all(api, token, items)
     embeddings_route.reset()
 
-    status = await run_backfill(db_connection, make_settings(), everything=True)
+    status = await run_backfill(db_connection, make_settings(), token, everything=True)
 
     assert status == 0
     assert sent_texts(embeddings_route) == [[text_of(item) for item in items.values()]]
     assert capsys.readouterr().out.splitlines() == summary(items=2, embedded=2, requests=1)
 
 
-async def test_the_backfill_embeds_each_account_in_its_own_requests(
+async def test_the_backfill_embeds_only_the_account_of_its_token(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
     embeddings_route: respx.Route,
     make_settings: Callable[..., Settings],
 ) -> None:
-    tokens = [await create_account(api) for _ in range(2)]
-    for token in tokens:
+    mine, other = [await create_account(api) for _ in range(2)]
+    for token in (mine, other):
         await save_all(api, token, numbered(2))
-    await db_connection.execute(delete(ItemEmbedding))
+        await drop_embeddings(db_connection, token)
     embeddings_route.reset()
     embeddings_route.mock(side_effect=WITH_USAGE)
 
-    status = await run_backfill(db_connection, make_settings())
+    status = await run_backfill(db_connection, make_settings(), mine)
 
     assert status == 0
-    assert [len(texts) for texts in sent_texts(embeddings_route)] == [2, 2]
-    for token in tokens:
+    assert [len(texts) for texts in sent_texts(embeddings_route)] == [2]
+    assert (len(await entries(db_connection, mine)), await entries(db_connection, other)) == (2, {})
+    for token, requests in ((mine, 1), (other, 0)):
         usage = (await api.get("/api/usage", headers=bearer(token))).json()
-        assert (usage["requestCount"], usage["totalTokens"]) == (1, 12)
+        assert (usage["requestCount"], usage["totalTokens"]) == (requests, 12 * requests)
+
+
+@pytest.mark.parametrize("token", [new_token(), "not a token"], ids=["unknown", "malformed"])
+async def test_a_token_of_no_account_stops_the_backfill_before_any_request(
+    db_connection: AsyncConnection,
+    embeddings_route: respx.Route,
+    make_settings: Callable[..., Settings],
+    capsys: pytest.CaptureFixture[str],
+    token: str,
+) -> None:
+    status = await run_backfill(db_connection, make_settings(), token)
+
+    assert status == 1
+    assert not embeddings_route.calls
+    out, err = capsys.readouterr()
+    assert (out, err) == ("", "No account has this token, so the backfill did nothing.\n")
+
+
+def test_the_token_is_read_from_a_pipe(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("sys.stdin", io.StringIO("loot_token\n"))
+
+    assert backfill.read_token() == "loot_token"
 
 
 async def test_the_backfill_splits_an_account_into_requests(
@@ -175,14 +236,14 @@ async def test_the_backfill_splits_an_account_into_requests(
     monkeypatch.setattr(index, "MAX_TEXTS_PER_REQUEST", 2)
     token, items = await create_account(api), numbered(5)
     await save_all(api, token, items)
-    await db_connection.execute(delete(ItemEmbedding))
+    await drop_embeddings(db_connection, token)
     embeddings_route.reset()
 
-    await run_backfill(db_connection, make_settings())
+    await run_backfill(db_connection, make_settings(), token)
 
     texts = [text_of(item) for item in items.values()]
     assert sent_texts(embeddings_route) == [texts[0:2], texts[2:4], texts[4:5]]
-    assert len(await entries(db_connection)) == 5
+    assert len(await entries(db_connection, token)) == 5
 
 
 async def test_a_failed_request_stops_the_backfill_and_its_billed_usage_is_recorded(
@@ -196,13 +257,13 @@ async def test_a_failed_request_stops_the_backfill_and_its_billed_usage_is_recor
     monkeypatch.setattr(index, "MAX_TEXTS_PER_REQUEST", 2)
     token, items = await create_account(api), numbered(5)
     await save_all(api, token, items)
-    await db_connection.execute(delete(ItemEmbedding))
+    await drop_embeddings(db_connection, token)
     embeddings_route.reset()
     # The second request gets two vectors for its two texts, and a third for no text.
     three_vectors = embeddings_body(vector(1), vector(1), vector(1), usage=EMBEDDING_USAGE)
     embeddings_route.mock(side_effect=[WITH_USAGE, httpx.Response(200, json=three_vectors)])
 
-    status = await run_backfill(db_connection, make_settings())
+    status = await run_backfill(db_connection, make_settings(), token)
 
     assert status == 1
     out, err = capsys.readouterr()
@@ -210,12 +271,12 @@ async def test_a_failed_request_stops_the_backfill_and_its_billed_usage_is_recor
         "Embedding failed, so the backfill stopped: OpenRouter returned 3 embeddings for 2 texts.\n"
     )
     assert out.splitlines() == summary(items=5, embedded=2, requests=2, tokens=24, cost="0.000048")
-    assert set(await entries(db_connection)) == set(list(items)[0:2])
+    assert set(await entries(db_connection, token)) == set(list(items)[0:2])
     records = await db_connection.execute(select(UsageRecord.error_code).order_by(UsageRecord.id))
     assert records.scalars().all() == [None, "provider_error"]
 
 
-async def test_an_item_saved_during_its_request_keeps_the_entry_of_its_save(
+async def test_an_item_saved_during_its_request_keeps_the_embedding_of_its_save(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
     embeddings_route: respx.Route,
@@ -224,7 +285,7 @@ async def test_an_item_saved_during_its_request_keeps_the_entry_of_its_save(
 ) -> None:
     token, items = await create_account(api), numbered(2)
     await save_all(api, token, items)
-    await db_connection.execute(delete(ItemEmbedding))
+    await drop_embeddings(db_connection, token)
     changed_id = next(iter(items))
     changed = items[changed_id] | {"name": "Jute tote bag"}
     saves = [changed]
@@ -237,13 +298,13 @@ async def test_an_item_saved_during_its_request_keeps_the_entry_of_its_save(
 
     embeddings_route.mock(side_effect=save_during_the_backfill)
 
-    status = await run_backfill(db_connection, make_settings())
+    status = await run_backfill(db_connection, make_settings(), token)
 
     assert status == 0
     assert capsys.readouterr().out.splitlines() == summary(
         items=2, embedded=1, changed=1, requests=1
     )
-    assert (await entries(db_connection))[changed_id] == text_hash(text_of(changed))
+    assert (await entries(db_connection, token))[changed_id] == text_hash(text_of(changed))
 
 
 async def test_a_database_failure_prints_only_its_type(
@@ -253,16 +314,16 @@ async def test_a_database_failure_prints_only_its_type(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    await create_account(api)
+    token = await create_account(api)
     account_id = str(uuid.uuid4())
 
     async def fail(*args: object, **kwargs: object) -> None:
         detail = f"Key (account_id)=({account_id}) is not present in table accounts."
-        raise IntegrityError("INSERT INTO item_embeddings", {}, Exception(detail))
+        raise IntegrityError("UPDATE items", {}, Exception(detail))
 
     monkeypatch.setattr(backfill, "embed_account", fail)
 
-    status = await run_backfill(db_connection, make_settings())
+    status = await run_backfill(db_connection, make_settings(), token)
 
     assert status == 1
     out, err = capsys.readouterr()
@@ -288,29 +349,27 @@ async def test_the_backfill_embeds_the_functions_without_a_current_vector(
     for item_id, texts in functions.items():
         item = ITEM | {"functions": [{"text": text, "source": "user"} for text in texts]}
         assert (await put_item(api, token, item_id, item)).status_code == 201
-    await db_connection.execute(
-        update(ItemFunction).where(ItemFunction.item_id == missing).values(embedding=None)
+    account = await keyed_account(db_connection, token)
+    await change_vectors(
+        db_connection, account, uuid.UUID(missing), lambda vectors: vectors.functions.clear()
     )
-    await db_connection.execute(
-        update(ItemFunction)
-        .where(ItemFunction.item_id == stale)
-        .values(embedding_model="another/model")
-    )
+    # Vectors of another model are stale, the item's own embedding with its functions'.
+    await change_vectors(db_connection, account, uuid.UUID(stale), keep, model="another/model")
     embeddings_route.reset()
     embeddings_route.mock(side_effect=WITH_USAGE)
 
-    status = await run_backfill(db_connection, make_settings())
+    status = await run_backfill(db_connection, make_settings(), token)
 
     assert status == 0
-    # The items' entries are current, so only the functions go out, one request per item.
-    assert sent_texts(embeddings_route) == [functions[missing], functions[stale]]
-    models = await db_connection.execute(
-        select(ItemFunction.embedding_model, ItemFunction.embedding.is_not(None))
-    )
-    assert set(models) == {("voyageai/voyage-4-lite", True)}
+    # The stale item's text first, then the functions, one request per item.
+    assert sent_texts(embeddings_route) == [[text_of(ITEM)], functions[missing], functions[stale]]
+    assert {
+        (row["embedding_model"], row["embedding"] is not None)
+        for row in await function_vectors(db_connection, account)
+    } == {(EMBEDDING_MODEL, True)}
     assert capsys.readouterr().out.splitlines() == summary(
-        items=3, functions=3, requests=2, tokens=24, cost="0.000048"
+        items=3, embedded=1, functions=3, requests=3, tokens=36, cost="0.000072"
     )
     usage = (await api.get("/api/usage", headers=bearer(token))).json()
-    # The three saves embedded each item and its functions, then the backfill's two requests.
-    assert (usage["requestCount"], usage["totalTokens"]) == (8, 96)
+    # The three saves embedded each item and its functions, then the backfill's three requests.
+    assert (usage["requestCount"], usage["totalTokens"]) == (9, 108)

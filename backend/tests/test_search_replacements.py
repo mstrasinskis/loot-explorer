@@ -6,15 +6,17 @@ import uuid
 import httpx
 import pytest
 import respx
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.models import Item, ItemFunction
+from app.models import ItemFunction
 from app.search import replacements
 from app.search.replacements import Replacements, find_replacements
+from app.search.vectors import read_account_vectors
 from tests.conftest import create_account, joined_session
 from tests.helpers import EMBEDDING_MODEL, direction, embeddings_body, vector
 from tests.items import ITEM, function, new_id, put_item
+from tests.vectors import change_vectors, keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -51,19 +53,24 @@ async def save(api: httpx.AsyncClient, token: str, name: str, *functions: str) -
 
 
 async def find(
-    db_connection: AsyncConnection, item_id: uuid.UUID, excluded: frozenset[uuid.UUID] = frozenset()
+    db_connection: AsyncConnection,
+    token: str,
+    item_id: uuid.UUID,
+    excluded: frozenset[uuid.UUID] = frozenset(),
 ) -> Replacements:
-    account_id = await db_connection.scalar(select(Item.account_id).where(Item.id == item_id))
-    assert account_id is not None
+    """The replacements of the item among the account's items, as a decluttering run finds
+    them."""
+    account = await keyed_account(db_connection, token)
     async with joined_session(db_connection) as session:
-        return await find_replacements(
-            session,
-            account_id,
-            item_id,
-            model=EMBEDDING_MODEL,
-            threshold=THRESHOLD,
-            excluded=excluded,
-        )
+        vectors = await read_account_vectors(session, account.key, account.id, EMBEDDING_MODEL)
+    functions = await db_connection.scalars(
+        select(ItemFunction.text)
+        .where(ItemFunction.item_id == item_id)
+        .order_by(ItemFunction.position)
+    )
+    return find_replacements(
+        vectors, item_id, list(functions), threshold=THRESHOLD, excluded=excluded
+    )
 
 
 def found(result: Replacements) -> list[tuple[uuid.UUID, list[tuple[str, str, float]]]]:
@@ -91,7 +98,7 @@ async def test_finds_the_items_whose_functions_lie_near_the_items_own(
     await save(api, token, "Saucepan", "warms a pot of water")
     await save(api, token, "Toaster", "toasts bread")
 
-    result = await find(db_connection, kettle)
+    result = await find(db_connection, token, kettle)
 
     assert result.searched == ["boils water", "fills a hot-water bottle"]
     assert result.unsearchable == []
@@ -112,7 +119,7 @@ async def test_a_replacement_that_covers_more_functions_ranks_first(
     stovetop = await save(api, token, "Stovetop kettle", "heats water on a hob")
     urn = await save(api, token, "Hot-water urn", "keeps water hot", "fills a hot-water bottle")
 
-    result = await find(db_connection, kettle)
+    result = await find(db_connection, token, kettle)
 
     # The urn's matches come nearest first, so its covered functions do too.
     assert found(result) == [
@@ -137,8 +144,8 @@ async def test_the_item_itself_and_the_excluded_items_are_left_out(
     kettle = await save(api, token, "Electric kettle", "boils water", "heats water on a hob")
     stovetop = await save(api, token, "Stovetop kettle", "keeps water hot")
 
-    result = await find(db_connection, kettle)
-    without_stovetop = await find(db_connection, kettle, excluded=frozenset({stovetop}))
+    result = await find(db_connection, token, kettle)
+    without_stovetop = await find(db_connection, token, kettle, excluded=frozenset({stovetop}))
 
     assert found(result) == [
         (
@@ -161,7 +168,7 @@ async def test_only_the_accounts_items_are_searched(
     kettle = await save(api, token, "Electric kettle", "boils water")
     await save(api, other_token, "Electric kettle", "boils water")
 
-    result = await find(db_connection, kettle)
+    result = await find(db_connection, token, kettle)
 
     assert result.items == []
 
@@ -174,18 +181,18 @@ async def test_functions_without_a_current_vector_are_neither_searched_nor_found
     kettle = await save(api, token, "Electric kettle", "boils water", "fills a hot-water bottle")
     stovetop = await save(api, token, "Stovetop kettle", "heats water on a hob")
     thermos = await save(api, token, "Thermos", "keeps water hot")
-    await db_connection.execute(
-        update(ItemFunction)
-        .where(ItemFunction.item_id == kettle, ItemFunction.text == "fills a hot-water bottle")
-        .values(embedding=None, embedding_model=None)
+    account = await keyed_account(db_connection, token)
+    await change_vectors(
+        db_connection,
+        account,
+        kettle,
+        lambda vectors: vectors.functions.pop("fills a hot-water bottle"),
     )
-    await db_connection.execute(
-        update(ItemFunction)
-        .where(ItemFunction.item_id == stovetop)
-        .values(embedding_model="another/model")
+    await change_vectors(
+        db_connection, account, stovetop, lambda vectors: None, model="another/model"
     )
 
-    result = await find(db_connection, kettle)
+    result = await find(db_connection, token, kettle)
 
     assert result.searched == ["boils water"]
     assert result.unsearchable == ["fills a hot-water bottle"]
@@ -200,7 +207,7 @@ async def test_one_match_per_function_and_replacement(
     kettle = await save(api, token, "Electric kettle", "boils water")
     stovetop = await save(api, token, "Stovetop kettle", "keeps water hot", "heats water on a hob")
 
-    result = await find(db_connection, kettle)
+    result = await find(db_connection, token, kettle)
 
     # The nearest of the stovetop kettle's two functions, whatever their order.
     assert found(result) == [(stovetop, [("boils water", "heats water on a hob", 0.9)])]
@@ -223,7 +230,7 @@ async def test_each_function_keeps_its_nearest_matches_and_the_item_its_best_rep
     urn = await save(api, token, "Hot-water urn", "fills a hot-water bottle")
     topper = await save(api, token, "Bottle filler", "tops up a hot-water bottle")
 
-    result = await find(db_connection, kettle)
+    result = await find(db_connection, token, kettle)
 
     # The simmer pot, third nearest to "boils water", is dropped by the first limit, and the two
     # kettles, nearer than the urn and the filler, by the second.

@@ -37,6 +37,7 @@ from app.assistant.tools import ToolContext, Trace, record_billed, sum_usage
 from app.assistant.weather import WeatherClient
 from app.db import SessionDep, SessionmakerDep
 from app.dependencies import (
+    AccountKey,
     CurrentAccount,
     HttpClientDep,
     SettingsDep,
@@ -90,6 +91,7 @@ async def send_message(
     body: AssistantRequest,
     request: Request,
     account: CurrentAccount,
+    key: AccountKey,
     settings: SettingsDep,
     model: ChatModelDep,
     embeddings: EmbeddingsDep,
@@ -154,6 +156,7 @@ async def send_message(
     context = ToolContext(
         sessionmaker,
         account.id,
+        key,
         embeddings,
         trace,
         store,

@@ -34,6 +34,7 @@ from app.catalog.fields import CATEGORIES, COLORS, USAGE_FREQUENCIES
 from app.catalog.handles import handle, parse_handle
 from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item
+from app.crypto import Key
 from app.db import SessionFactory
 from app.dependencies import RecordUsage
 from app.errors import ApiError, ErrorCode
@@ -164,11 +165,12 @@ def sum_usage(trace: Trace, model: str) -> Usage | None:
 
 @dataclass
 class CatalogContext:
-    """What the readers of the catalog are bound to: the request's account and trace, and the
-    embeddings client."""
+    """What the readers of the catalog are bound to: the request's account, its key and its
+    trace, and the embeddings client."""
 
     sessionmaker: SessionFactory
     account_id: uuid.UUID
+    key: Key
     embeddings: OpenRouterEmbeddings
     trace: Trace
 
@@ -392,7 +394,9 @@ async def search_items(context: CatalogContext, query: str) -> tuple[dict[str, A
     and its container, with the summary of the call."""
     vector = await context.embed_query(query)
     async with context.sessionmaker() as session:
-        ids = await nearest_items(session, context.account_id, vector)
+        ids = await nearest_items(
+            session, context.key, context.account_id, vector, context.embeddings.model
+        )
         items = await load_items(session, context.account_id, ids)
         holder_ids = [uuid.UUID(item.stored_in) for item in items if item.stored_in]
         holders = {
@@ -617,17 +621,23 @@ async def _update(
         number, text = current.number, None
         if changed:
             # Out of the session's memory, so that the save's RETURNING row is read afresh:
-            # the loaded row would keep its old values, and the save would find its entry current.
+            # the loaded row would keep its old values, and the save would find its embedding
+            # current.
             session.expunge(current)
             _, _, text = await save_item(
-                session, context.account_id, item_id, after, context.embeddings.model
+                session, context.key, context.account_id, item_id, after, context.embeddings.model
             )
         else:
             await session.commit()
     if text is not None:
         # Now, as the save's background task would, so that the next search sees the change
         await embed_item(
-            context.embeddings, context.sessionmaker, context.account_id, item_id, text
+            context.embeddings,
+            context.sessionmaker,
+            context.key,
+            context.account_id,
+            item_id,
+            text,
         )
     updated = {"id": context.trace.add_item(item_id, number, after.name)} | becomes
     result = {"item": updated, "changed": changed}

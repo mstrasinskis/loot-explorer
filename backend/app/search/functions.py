@@ -1,11 +1,12 @@
 """The embeddings of the items' functions, one per function, by which the items that share a
-function are found (ADR-0022).
+function are found (ADR-0022). They live in the item's sealed vectors, under the function's text
+(app/search/vectors.py).
 
 A save writes a new function without an embedding and embeds it in a background task; the
 refresh of the functions embeds what it wrote in its own run, and the backfill and the seed
-embed what is left, item by item. A function's text never changes,
-so an embedding is current while its model is the configured one, and every writer locks the
-rows, so that a vector never lands on a function that a save deleted meanwhile.
+embed what is left, item by item. A function's text never changes, so an embedding is current
+while the item has the function and its vectors are of the configured model, and every writer
+locks the item's row, so that a vector never lands on a function that a save deleted meanwhile.
 """
 
 import json
@@ -13,15 +14,17 @@ import logging
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.commands import RequestCounts
+from app.crypto import Key
 from app.db import SessionFactory
 from app.errors import ApiError, ErrorCode
 from app.llm.embeddings import OpenRouterEmbeddings
-from app.models import Item, ItemFunction
+from app.models import Item
 from app.schemas import Usage
+from app.search.vectors import read_states, write_vectors
 from app.usage.service import record_usage, with_usage
 
 logger = logging.getLogger(__name__)
@@ -29,55 +32,49 @@ logger = logging.getLogger(__name__)
 RecordEmbedding = Callable[[Usage, ErrorCode | None], Awaitable[None]]
 
 
-async def stale_functions(
-    session: AsyncSession, account_id: uuid.UUID, item_id: uuid.UUID, model: str
-) -> list[ItemFunction]:
-    """The item's functions whose embedding is missing or of another model, in their order."""
-    rows = await session.scalars(
-        select(ItemFunction)
-        .where(
-            ItemFunction.account_id == account_id,
-            ItemFunction.item_id == item_id,
-            or_(ItemFunction.embedding.is_(None), ItemFunction.embedding_model != model),
-        )
-        .order_by(ItemFunction.position)
-    )
-    return list(rows)
+async def fit_function_vectors(
+    session: AsyncSession, key: Key, account_id: uuid.UUID, item_id: uuid.UUID, model: str
+) -> None:
+    """Drop the embeddings of the functions that the item no longer has, after a write of its
+    functions. The item's row stays locked until the caller commits."""
+    states = await read_states(session, key, account_id, [item_id], model, lock=True)
+    for state in states:
+        if state.vectors.fit_functions(state.functions) or state.other_model:
+            await write_vectors(session, key, account_id, state, model)
 
 
 async def store_function_embeddings(
     session: AsyncSession,
+    key: Key,
     account_id: uuid.UUID,
+    item_id: uuid.UUID,
     model: str,
-    embedded: Sequence[tuple[uuid.UUID, list[float]]],
+    embedded: Sequence[tuple[str, list[float]]],
 ) -> int:
-    """Set the embeddings of the (function ID, vector) pairs whose function is still there, and
-    return how many. The caller commits.
+    """Store the embeddings of the (function text, vector) pairs whose function the item still
+    has, and return how many. The caller commits.
 
-    The rows stay locked until the commit, so a save cannot delete one between the check and
-    the write.
+    The item stays locked until the commit, so a save cannot delete a function between the check
+    and the write.
     """
-    ids = [function_id for function_id, _ in embedded]
-    rows = await session.scalars(
-        select(ItemFunction)
-        .where(ItemFunction.account_id == account_id, ItemFunction.id.in_(ids))
-        .order_by(ItemFunction.id)
-        .with_for_update()
-    )
-    by_id = {row.id: row for row in rows}
+    states = await read_states(session, key, account_id, [item_id], model, lock=True)
+    if not states:
+        return 0
+    [state] = states
     stored = 0
-    for function_id, vector in embedded:
-        row = by_id.get(function_id)
-        if row is not None:
-            row.embedding, row.embedding_model = vector, model
+    for text, vector in embedded:
+        if text in state.functions:
+            state.vectors.set_function(text, vector)
             stored += 1
-    await session.flush()
+    state.vectors.fit_functions(state.functions)
+    await write_vectors(session, key, account_id, state, model)
     return stored
 
 
 async def embed_item_functions(
     session: AsyncSession,
     embeddings: OpenRouterEmbeddings,
+    key: Key,
     account_id: uuid.UUID,
     item_id: uuid.UUID,
     record: RecordEmbedding,
@@ -89,18 +86,22 @@ async def embed_item_functions(
     Raises ApiError, after recording what the failed request billed. The functions then wait
     for the next save or refresh.
     """
-    stale = await stale_functions(session, account_id, item_id, embeddings.model)
-    texts = [(row.id, row.text) for row in stale]
+    states = await read_states(session, key, account_id, [item_id], embeddings.model, lock=False)
+    texts = [
+        text for state in states for text in state.functions if text not in state.vectors.functions
+    ]
     await session.commit()
     if not texts:
         return 0
-    vectors = await with_usage(
-        embeddings.embed([text for _, text in texts], input_type="document"), record
+    vectors = await with_usage(embeddings.embed(texts, input_type="document"), record)
+    stored = await store_function_embeddings(
+        session,
+        key,
+        account_id,
+        item_id,
+        embeddings.model,
+        list(zip(texts, vectors, strict=True)),
     )
-    embedded = [
-        (function_id, vector) for (function_id, _), vector in zip(texts, vectors, strict=True)
-    ]
-    stored = await store_function_embeddings(session, account_id, embeddings.model, embedded)
     await session.commit()
     return stored
 
@@ -108,6 +109,7 @@ async def embed_item_functions(
 async def embed_account_functions(
     session: AsyncSession,
     embeddings: OpenRouterEmbeddings,
+    key: Key,
     account_id: uuid.UUID,
     counts: RequestCounts,
 ) -> int:
@@ -129,13 +131,16 @@ async def embed_account_functions(
 
     embedded = 0
     for item_id in list(item_ids):
-        embedded += await embed_item_functions(session, embeddings, account_id, item_id, record)
+        embedded += await embed_item_functions(
+            session, embeddings, key, account_id, item_id, record
+        )
     return embedded
 
 
 async def embed_functions(
     embeddings: OpenRouterEmbeddings,
     open_session: SessionFactory,
+    key: Key,
     account_id: uuid.UUID,
     item_id: uuid.UUID,
 ) -> None:
@@ -153,7 +158,7 @@ async def embed_functions(
 
     try:
         async with open_session() as session:
-            await embed_item_functions(session, embeddings, account_id, item_id, record)
+            await embed_item_functions(session, embeddings, key, account_id, item_id, record)
     except ApiError as error:
         fields["embedding_error"] = error.code
     except Exception as error:

@@ -20,6 +20,7 @@ from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item, save_photo
 from app.commands import open_command
 from app.config import BACKEND_DIR
+from app.crypto import unwrap_key
 from app.errors import ApiError
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.profile.schemas import ProfileInput
@@ -55,8 +56,9 @@ async def load_seed(
     items = read_seed_items()
     profile = read_seed_profile()
     account, token = await create_account(session)
+    key = unwrap_key(token, account.id, account.wrapped_key)
     for item_id, item in items:
-        await save_item(session, account.id, item_id, item, embeddings.model)
+        await save_item(session, key, account.id, item_id, item, embeddings.model)
     # After the items, because the notes link to them
     await replace_notes(session, account.id, None, profile.notes, datetime.now(UTC))
     await session.commit()
@@ -65,8 +67,8 @@ async def load_seed(
             session, photos, account.id, uuid.UUID(path.stem), path.read_bytes(), "image/jpeg"
         )
     try:
-        await embed_account(session, embeddings, account.id, EmbedCounts())
-        await embed_account_functions(session, embeddings, account.id, EmbedCounts())
+        await embed_account(session, embeddings, key, account.id, EmbedCounts())
+        await embed_account_functions(session, embeddings, key, account.id, EmbedCounts())
     except ApiError as error:
         print(f"The seed is not fully embedded: {error.message}", file=sys.stderr)
         print("`uv run python -m app.search.backfill` embeds the rest.", file=sys.stderr)

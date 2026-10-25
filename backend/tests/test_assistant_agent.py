@@ -50,6 +50,7 @@ from tests.assistant import (
     make_context,
     reply,
     scripted,
+    stranger,
     tool_calls,
 )
 from tests.conftest import TEST_API_KEY, joined_session
@@ -89,8 +90,8 @@ async def context(
     embeddings: OpenRouterEmbeddings,
     embeddings_route: respx.Route,
 ) -> ToolContext:
-    account_id = await load_seed_account(db_connection, make_settings())
-    return make_context(db_connection, account_id, embeddings)
+    account = await load_seed_account(db_connection, make_settings())
+    return make_context(db_connection, account, embeddings)
 
 
 async def ask(
@@ -333,7 +334,7 @@ async def test_a_cited_chunk_comes_through(
     embeddings_route: respx.Route,
 ) -> None:
     store = await ingest_fixture_library(knowledge_engine, embeddings, embeddings_route)
-    context = make_context(db_connection, uuid.uuid4(), embeddings, store)
+    context = make_context(db_connection, stranger(), embeddings, store)
     chunks = {chunk.section_path: chunk for chunk in chunk_library(LIBRARY, SETTING)}
     rack = chunk_id(chunks["Drying wool > Drying on a rack"], EMBEDDING_MODEL)
     model = scripted(
@@ -361,8 +362,8 @@ async def test_a_how_to_question_gets_the_help_and_changes_nothing(
     embeddings_route: respx.Route,
 ) -> None:
     store = await ingest_fixture_library(knowledge_engine, embeddings, embeddings_route)
-    account_id = await load_seed_account(db_connection, make_settings())
-    context = make_context(db_connection, account_id, embeddings, store)
+    account = await load_seed_account(db_connection, make_settings())
+    context = make_context(db_connection, account, embeddings, store)
     chunks = {chunk.section_path: chunk for chunk in chunk_library(LIBRARY, SETTING)}
     deleting = chunk_id(chunks["Deleting a thing"], EMBEDDING_MODEL)
     model = scripted(
@@ -372,7 +373,7 @@ async def test_a_how_to_question_gets_the_help_and_changes_nothing(
         ),
     )
     async with joined_session(db_connection) as session:
-        boots = await session.get(Item, (account_id, uuid.UUID(SHOES[0])))
+        boots = await session.get(Item, (account.id, uuid.UUID(SHOES[0])))
         assert boots is not None
         before = (boots.name, boots.purchase_price, boots.days_between_uses)
 
@@ -388,7 +389,7 @@ async def test_a_how_to_question_gets_the_help_and_changes_nothing(
     assert context.trace.chunks[deleting].kind == "help"
     assert (answer.item_ids, answer.open_item) == ([], None)
     async with joined_session(db_connection) as session:
-        boots = await session.get(Item, (account_id, uuid.UUID(SHOES[0])))
+        boots = await session.get(Item, (account.id, uuid.UUID(SHOES[0])))
         assert boots is not None
         assert (boots.name, boots.purchase_price, boots.days_between_uses) == before
 

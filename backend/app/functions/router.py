@@ -10,6 +10,7 @@ from fastapi.sse import EventSourceResponse
 
 from app.db import SessionDep
 from app.dependencies import (
+    AccountKey,
     CurrentAccount,
     HttpClientDep,
     SettingsDep,
@@ -71,6 +72,7 @@ def require_key(settings: SettingsDep) -> None:
 async def refresh_item_functions(
     request: Request,
     account: CurrentAccount,
+    key: AccountKey,
     session: SessionDep,
     settings: SettingsDep,
     http_client: HttpClientDep,
@@ -113,6 +115,7 @@ async def refresh_item_functions(
     try:
         steps = refresh_functions(
             session,
+            key,
             account.id,
             client=http_client,
             settings=settings,

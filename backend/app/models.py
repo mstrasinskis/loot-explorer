@@ -76,6 +76,11 @@ class Item(Base):
     thumbnail: Mapped[bytes | None]
     photo_file: Mapped[str | None]
     photo_type: Mapped[str | None]
+    # The item's embedding and its functions' embeddings, sealed by the account key, which only
+    # the searches read, so a read of items does not load them (app/search/vectors.py,
+    # ADR-0028), and the model that made them, or None for an item without any
+    vectors: Mapped[bytes | None] = mapped_column(deferred=True)
+    embedding_model: Mapped[str | None]
     # The item's notes in their order, loaded with the item, because an async session cannot
     # lazy-load. app/catalog/notes.py writes them with statements of its own.
     notes: Mapped[list["Note"]] = relationship(
@@ -130,13 +135,12 @@ class Note(Base):
 
 
 class ItemFunction(Base):
-    """One function of an item: a capability as a short phrase, such as `boils water`, with an
-    embedding of its own, by which the items that share a function are found (ADR-0022).
+    """One function of an item: a capability as a short phrase, such as `boils water`, by whose
+    embedding the items that share a function are found (ADR-0022). The embedding lives in the
+    item's vectors, under the function's text (app/search/vectors.py).
 
     The foreign key includes the account, so a function never points into another account, and
-    an item's deletion takes its functions. The embedding is made after the row, in a background
-    task or by the refresh, so it is null until then, and `embedding_model` says which model made
-    it: one of another model is stale.
+    an item's deletion takes its functions.
     """
 
     __tablename__ = "item_functions"
@@ -159,31 +163,6 @@ class ItemFunction(Base):
     # which the next refresh knows the item's functions are current. Null for a function that the
     # person wrote, or that the recognition read from the photo.
     source_hash: Mapped[bytes | None]
-    embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIMENSION))
-    embedding_model: Mapped[str | None]
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-
-
-class ItemEmbedding(Base):
-    """An item's embedding for catalog search and the duplicate check, with what it was made from.
-
-    The foreign key includes the account, so an entry never points into another account.
-    """
-
-    __tablename__ = "item_embeddings"
-    __table_args__ = (
-        ForeignKeyConstraint(
-            ["account_id", "item_id"], ["items.account_id", "items.id"], ondelete="CASCADE"
-        ),
-    )
-
-    account_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
-    item_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
-    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION))
-    model: Mapped[str]
-    template_version: Mapped[int]
-    # SHA-256 of the embedded text
-    text_hash: Mapped[bytes]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
