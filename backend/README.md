@@ -270,6 +270,7 @@ uv run python -m evals.vectors.run --max-cost-usd 0.05
 - It embeds the seed's items and functions, the catalog queries of `evals/vectors/cases.json` and its recognitions of the two recognition photos, in five requests, and makes no further request once the spend reaches `--max-cost-usd`.
 - The app's catalog search, duplicate check and search for replacements then run over nine formats of the stored vectors: 1,024, 512 or 256 dimensions, as 32-bit floats, 16-bit floats or 8-bit integers.
 - The report goes to `evals/vectors/results/<date>-<model>.md`, and the vectors to a `.npz` file beside it, which git ignores. `--from evals/vectors/results/<file>.npz` measures them again without a request. The eval never overwrites a report.
+- The run of 2026-10-25 on `voyageai/voyage-4-lite` is committed in `evals/vectors/results/`, for $0.00027.
 
 [testing.md](../docs/testing.md#vectors-eval) describes the cases and the measures.
 

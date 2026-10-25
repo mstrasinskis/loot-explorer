@@ -48,7 +48,7 @@ Done. The functions stay rows of `item_functions` until step 3 folds them into t
 ## Open decision: the size of the vectors
 
 - **A search opens every vector of the account:** at 1,000 items with three functions each, 16 MB of 32-bit floats, though the catalog search, the duplicate check and Before you buy compare only the items' embeddings, 4 MB of them.
-- **The [vectors eval](testing.md#vectors-eval)** measures what fewer dimensions and fewer bits cost the searches on the seed. Its run is the author's.
+- **The [vectors eval](testing.md#vectors-eval)** measures what fewer dimensions and fewer bits cost the searches on the seed. Its run found that 1,024 dimensions as 8-bit integers changed no search's items, at a quarter of the size, while 512 and 256 dimensions changed some first results, candidates and replacements.
 - **Its results decide:** the items' embeddings and the functions' in two columns, so that the searches by the item open only the first; the dimensions and the type of a stored vector; and the thresholds, if a format moves them.
 
 ## Step 3: the item sealed

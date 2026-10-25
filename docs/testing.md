@@ -11,7 +11,7 @@ Minifull is checked in three layers. The tests, free and offline, run on every c
 | [Smoke checks](#smoke-checks) | 16 checks through the app's API on the real models, over the seed catalog, judged by loose rules | that each feature that calls a model still works after a change to a prompt, a model or the code, and nothing about quality | about $0.04 a run |
 | [Recognition eval](#recognition-eval) | a candidate model beside the configured one on two synthetic photos, two rounds each, with an HTML report | whether a candidate is worse than the configured model, judged by eye | about $0.08, plus the candidate's |
 | [Privacy eval](#privacy-eval) | the privacy check on eight synthetic photos with a known answer | the decisions that match, the false and the missed rejections, and the cost of a check | $0.013 for three rounds |
-| [Vectors eval](#vectors-eval) | the app's searches over nine formats of the stored vectors, on the seed, with labelled queries, recognitions and replacements | what each format changes against the vectors as stored now, its recall and precision, and the thresholds it would need | about $0.0003, estimated |
+| [Vectors eval](#vectors-eval) | the app's searches over nine formats of the stored vectors, on the seed, with labelled queries, recognitions and replacements | what each format changes against the vectors as stored now, its recall and precision, and the thresholds it would need | $0.00027 a run |
 
 Each finding that the security review fixed has a regression test that fails without its fix ([security-review.md](security-review.md#findings-fixed-in-this-review)).
 
@@ -72,7 +72,7 @@ npm run test:e2e
 |---------|-------------|------|-------|
 | `uv run python -m evals.smoke.run --max-cost-usd 0.30` | The smoke checks: sixteen checks through the app's API on the seed, a request or two per feature that calls a model, each judged by loose rules | $0.0365 on 2026-10-20 | Docker |
 | `uv run python -m evals.privacy.run --max-cost-usd 0.25` | The privacy check on five drawings with made-up personal data, a product's box and the two recognition photos: the decisions that matched, the false and missed rejections, and the cost per check; `--model` tries another model | $0.0128 for three rounds of its eight checks on 2026-10-21, $0.00053 a check | |
-| `uv run python -m evals.vectors.run --max-cost-usd 0.05` | Embeds the seed, the catalog queries and the recognitions, and measures the catalog search, the duplicate check and the replacements over nine formats of the stored vectors; `--from <file>.npz` measures saved vectors again without a request | about $0.0003, estimated from the model's price | |
+| `uv run python -m evals.vectors.run --max-cost-usd 0.05` | Embeds the seed, the catalog queries and the recognitions, and measures the catalog search, the duplicate check and the replacements over nine formats of the stored vectors; `--from <file>.npz` measures saved vectors again without a request | $0.00027 on 2026-10-25 | |
 | `uv run python -m evals.recognition.run <model> --max-cost-usd 1` | Compares a candidate recognition model with the configured one on the two eval photos, and writes an HTML report to check by eye | about $0.08 for the configured model's two rounds, plus the candidate's | |
 
 [backend/README.md](../backend/README.md#smoke-checks) describes each command's options and output.
@@ -149,7 +149,12 @@ The vectors eval in `backend/evals/vectors/` measures what the searches lose whe
   - the replacements: the items with the same replacements, the matches of functions gained and lost, the planted replacements found, and the equivalent threshold over every pair of two items' functions;
   - by name, the queries whose first result changed, the recognitions whose candidates changed, and the planted replacements found or lost.
 - **Vectors:** the run saves the vectors with their texts beside the report, in a `.npz` file that git ignores. `--from` that file measures them again without a request, after a change to the measures, and refuses it when the seed or the cases have changed since.
-- **Results:** none yet. The run is the author's, and its results decide the size of the stored vectors ([the encryption plan](encryption-plan.md#open-decision-the-size-of-the-vectors)).
+- **Results:** one run on `voyageai/voyage-4-lite` on 2026-10-25, in `results/2026-10-25-voyageai-voyage-4-lite.md`, for $0.00027. Its results decide the size of the stored vectors ([the encryption plan](encryption-plan.md#open-decision-the-size-of-the-vectors)).
+  - The stored format: a recall@5 of 93% and an MRR of 0.819 on the queries, a recall of 93% and a precision of 87% for the duplicate check at 0.85, and 7 of the 8 planted replacements. The search misses the backpack that replaces the duffel, whose nearest pair of functions lies at 0.75.
+  - 1,024 dimensions as 16-bit floats changed nothing. As 8-bit integers they moved a cosine by 0.0012 at most: every search found the same items, the catalog's top 10 changed order in 4 of the 30 queries, and one match of functions was lost without changing a replacement.
+  - 512 dimensions moved a cosine by up to 0.10. One query's first result changed, the duplicate check dropped one wrong candidate, the replacements of 13 of the 66 items changed, with 10 matches gained and 14 lost, and recall@5 fell to 92% and MRR to 0.799.
+  - 256 dimensions moved a cosine by up to 0.21. Four first results changed, one of them for the better, recall@5 fell to 89%, the duplicate check gained two wrong candidates and would need a threshold of 0.864, and the replacements of 18 items changed.
+  - At 512 and 256 dimensions, the type changed nothing beyond what the dimensions did.
 - **Tests:** `tests/test_eval_vectors.py` tests the cases, the formats, the equivalent threshold, the requests, the scores on vectors made to find every label, the saved vectors and the cost cap offline.
 
 ## Evals in git
