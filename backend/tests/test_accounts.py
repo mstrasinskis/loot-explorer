@@ -27,25 +27,26 @@ from sqlalchemy import Table, event, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 from starlette.routing import Route
 
-from app.accounts.service import Credential
-from app.accounts.tokens import (
+from app.assistant.history import append_message
+from app.auth.accounts import Credential
+from app.auth.dependencies import account_key
+from app.auth.keys import unwrap_key
+from app.auth.tokens import (
     REDACTED_TOKEN,
     hash_token,
     is_well_formed,
     new_token,
     redact_tokens,
 )
-from app.assistant.history import append_message
 from app.before_you_buy.sessions import new_session
 from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.photo_deletions import delete_queued_photos
 from app.config import Settings
-from app.crypto import SealError, place, seal, unseal, unwrap_key
+from app.crypto import SealError, place, seal, unseal
 from app.db import Base
 from app.decluttering.schemas import Assessment, Target
 from app.decluttering.sessions import create_session
 from app.decluttering.trials import start_trial
-from app.dependencies import account_key
 from app.errors import ApiError
 from app.main import create_app
 from app.models import (

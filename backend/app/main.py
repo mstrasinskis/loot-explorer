@@ -19,9 +19,9 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.accounts.router import router as accounts_router
-from app.accounts.tokens import REDACT_TOKENS
 from app.assistant.router import router as assistant_router
+from app.auth.router import router as auth_router
+from app.auth.tokens import REDACT_TOKENS
 from app.before_you_buy.agent import build_before_you_buy_model
 from app.before_you_buy.router import router as before_you_buy_router
 from app.catalog import photo_deletions
@@ -36,7 +36,6 @@ from app.functions.router import router as functions_router
 from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import build_tracing
-from app.passkeys.router import router as passkeys_router
 from app.periodic import PeriodicJob, running
 from app.privacy.router import router as privacy_router
 from app.privacy.schemas import PrivacyCategory
@@ -345,8 +344,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         expose_headers=[REQUEST_ID_HEADER],
     )
     app.include_router(router)
-    app.include_router(accounts_router)
-    app.include_router(passkeys_router)
+    app.include_router(auth_router)
     app.include_router(assistant_router)
     app.include_router(catalog_router)
     app.include_router(profile_router)

@@ -13,7 +13,7 @@ import respx
 from sqlalchemy import delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.accounts.tokens import hash_token
+from app.auth.tokens import hash_token
 from app.models import Account, UsageRecord
 from app.schemas import unix_ms
 from tests.conftest import bearer, create_account

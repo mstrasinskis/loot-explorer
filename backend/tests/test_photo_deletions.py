@@ -15,7 +15,7 @@ from fastapi import FastAPI
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
-from app.accounts.tokens import hash_token
+from app.auth.tokens import hash_token
 from app.catalog.photo_deletions import delete_queued_photos, queue_photo_deletion
 from app.catalog.photos import DirectoryPhotoStore, get_photo_store
 from app.crypto import Key

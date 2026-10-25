@@ -17,9 +17,9 @@ import sys
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.accounts.service import find_account
+from app.auth.accounts import find_account
+from app.auth.keys import unwrap_key
 from app.commands import open_command, report_failure
-from app.crypto import unwrap_key
 from app.errors import ApiError
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.search.functions import embed_account_functions

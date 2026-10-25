@@ -35,15 +35,9 @@ from app.assistant.schemas import (
 )
 from app.assistant.tools import ToolContext, Trace, record_billed, sum_usage
 from app.assistant.weather import WeatherClient
+from app.auth.dependencies import AccountKey, CurrentAccount, require_client_header
 from app.db import SessionDep, SessionmakerDep
-from app.dependencies import (
-    AccountKey,
-    CurrentAccount,
-    HttpClientDep,
-    SettingsDep,
-    UsageRecorder,
-    require_client_header,
-)
+from app.dependencies import HttpClientDep, SettingsDep, UsageRecorder
 from app.errors import ApiError, ErrorCode, ErrorDetail, error_responses
 from app.knowledge.store import KnowledgeStoreDep
 from app.llm.chat import ChatModelDep

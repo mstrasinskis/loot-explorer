@@ -11,10 +11,11 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
-from app.accounts.service import create_account
-from app.accounts.tokens import hash_token
+from app.auth.accounts import create_account
+from app.auth.keys import unwrap_key
+from app.auth.tokens import hash_token
 from app.catalog.content import ItemContent, open_content
-from app.crypto import Key, unwrap_key
+from app.crypto import Key
 from app.models import Account, Item
 from app.search.vectors import ItemVectors, SealedVectors, open_vectors, quantize, seal_vectors
 from tests.helpers import EMBEDDING_MODEL

@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.accounts.tokens import is_well_formed
+from app.auth.tokens import is_well_formed
 from app.config import Settings
 from app.models import Account
 from tests.conftest import bearer

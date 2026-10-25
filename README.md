@@ -186,7 +186,7 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 | Decluttering | [backend/app/decluttering/](backend/app/decluttering/) |
 | Before you buy | [backend/app/before_you_buy/](backend/app/before_you_buy/) |
 | Recognition and the privacy check | [backend/app/recognition/](backend/app/recognition/), [backend/app/privacy/](backend/app/privacy/) |
-| Accounts and the guards of every request | [backend/app/accounts/](backend/app/accounts/), [backend/app/dependencies.py](backend/app/dependencies.py) |
+| Accounts, passkeys and the guards of every request | [backend/app/auth/](backend/app/auth/) |
 | The model clients | [backend/app/llm/](backend/app/llm/) |
 | The data model and the API contract | [backend/app/models.py](backend/app/models.py), [backend/migrations/](backend/migrations/), [backend/openapi.json](backend/openapi.json) |
 | The UI | [frontend/src/features/](frontend/src/features/) |

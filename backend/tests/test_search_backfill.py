@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.accounts.tokens import new_token
+from app.auth.tokens import new_token
 from app.catalog.schemas import ItemInput
 from app.config import Settings
 from app.llm.embeddings import OpenRouterEmbeddings

@@ -9,7 +9,7 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
-from app.dependencies import CurrentAccount
+from app.auth.dependencies import CurrentAccount
 from app.errors import ApiError
 
 WINDOW_SECONDS = 60

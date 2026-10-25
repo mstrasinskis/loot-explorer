@@ -10,8 +10,8 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 from webauthn.helpers import bytes_to_base64url
 
-from app.accounts.sign_ins import SIGN_IN_DAYS
-from app.accounts.tokens import is_well_formed
+from app.auth.sign_ins import SIGN_IN_DAYS
+from app.auth.tokens import is_well_formed
 from app.models import Passkey, PasskeyChallenge, SignIn
 from tests.conftest import bearer, create_account
 from tests.items import ITEM, new_id, put_item

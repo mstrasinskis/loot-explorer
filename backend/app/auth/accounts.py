@@ -11,10 +11,11 @@ from pydantic import SecretStr
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.accounts.sign_ins import find_sign_in
-from app.accounts.tokens import hash_token, is_well_formed, new_token
+from app.auth.keys import new_wrapped_key, rewrap_key
+from app.auth.sign_ins import find_sign_in
+from app.auth.tokens import hash_token, is_well_formed, new_token
 from app.catalog.photo_deletions import queue_photo_deletion
-from app.crypto import Key, new_wrapped_key, rewrap_key
+from app.crypto import Key
 from app.models import Account, SignIn
 
 

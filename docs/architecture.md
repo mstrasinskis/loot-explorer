@@ -289,7 +289,7 @@ erDiagram
 
 ### Keys and sealed values
 
-The content of an account's rows and its photos are sealed with a key that only the account's credentials open, its token, its passkeys and its sign-ins, in `app/crypto.py` ([ADR-0028](adr/0028-encryption-at-rest.md), [ADR-0030](adr/0030-passkey-sign-in.md)).
+The content of an account's rows and its photos are sealed with a key that only the account's credentials open, its token, its passkeys and its sign-ins, in `app/crypto.py` and `app/auth/keys.py` ([ADR-0028](adr/0028-encryption-at-rest.md), [ADR-0030](adr/0030-passkey-sign-in.md)).
 
 ```mermaid
 flowchart LR
@@ -325,11 +325,10 @@ flowchart LR
 flowchart TB
     subgraph http["HTTP layer"]
         main["main.py<br/>create_app(): CORS, error handlers,<br/>request log, lifespan"]
-        deps["dependencies.py<br/>client header, Bearer token or sign-in,<br/>the account key, usage recorder"]
+        deps["dependencies.py, auth/dependencies.py<br/>client header, Bearer token or sign-in,<br/>the account key, usage recorder"]
     end
     subgraph features["Feature packages, one router each"]
-        accounts["accounts/<br/>tokens, sign-ins, sign-up password,<br/>the token's replacement, deletion"]
-        passkeys["passkeys/<br/>adding a passkey, signing in,<br/>py_webauthn"]
+        auth["auth/<br/>accounts, tokens, sign-ins, sign-up password,<br/>passkeys over py_webauthn,<br/>the keys that the credentials derive"]
         privacy["privacy/<br/>the privacy check of a photo,<br/>POST /api/photos/check"]
         recognition["recognition/<br/>prompt, JSON schema, validation"]
         catalog["catalog/<br/>items, notes, their sealed content,<br/>validation, PhotoStore,<br/>the queue of photo deletions"]
@@ -346,7 +345,7 @@ flowchart TB
     subgraph infra["Infrastructure"]
         llm["llm/<br/>chat model, embeddings client,<br/>LangSmith tracing"]
         db["db.py + models.py<br/>SQLAlchemy async, Alembic migrations"]
-        crypto["crypto.py<br/>the keys, the sealed values"]
+        crypto["crypto.py<br/>the sealed values, the wrapped account key"]
         periodic["periodic.py<br/>the periodic jobs"]
     end
     main --> deps --> features
@@ -355,7 +354,6 @@ flowchart TB
     main -- "the lifespan runs the jobs" --> periodic
     periodic -- "the photo deletions" --> catalog
     profile -- "the notes module" --> catalog
-    passkeys -- "opens a sign-in" --> accounts
     catalog -- "background task after a save" --> search
     assistant --> search
     assistant --> knowledge
@@ -380,13 +378,12 @@ flowchart TB
     decluttering --> llm
     beforeYouBuy --> llm
     llm --> openrouter
-    accounts & passkeys & catalog & profile & search & knowledge & assistant & decluttering & beforeYouBuy & usage --> db
+    auth & catalog & profile & search & knowledge & assistant & decluttering & beforeYouBuy & usage --> db
 ```
 
 | Package | Responsibility |
 |---------|----------------|
-| `accounts/` | the token accounts: creation, with the sign-up password when one is set, the check of the token or a sign-in, the sign-ins, which a passkey opens and which end one or all at once, the token's replacement, and the deletion of an account with everything it owns |
-| `passkeys/` | the passkeys: the options and the challenges of their ceremonies, adding one, whose PRF bytes seal the account key once more, listing and removing them, and signing in with one, which opens a sign-in, each response verified by py_webauthn ([Passkey sign-in](#passkey-sign-in)) |
+| `auth/` | who a request is: the accounts, their creation, with the sign-up password when one is set, the check of the token or a sign-in on every route, the token's replacement, and the deletion of an account with everything it owns; the sign-ins, which a passkey opens and which end one or all at once; the passkeys: the options and the challenges of their ceremonies, adding one, whose PRF bytes seal the account key once more, listing and removing them, and signing in with one, each response verified by py_webauthn ([Passkey sign-in](#passkey-sign-in)); and the keys that each credential derives ([Keys and sealed values](#keys-and-sealed-values)) |
 | `privacy/` | the privacy check of a photo: one call to the privacy model with a strict JSON schema, a decision and the categories of personal data found, never a transcription, which both recognitions run first and `POST /api/photos/check` runs for the photo editor ([Photo privacy check](#photo-privacy-check)) |
 | `recognition/` | the two recognition prompts, the capture's and that of Before you buy, the strict JSON schema the model must fill, the call, and the validation that repairs or drops what comes back |
 | `catalog/` | the item API, the item rules, the item's sealed content, which every reader opens once per item, the thumbnails, `PhotoStore` with its two stores, each sealing the photos, and the queue of the photos to delete ([Photo deletions](#photo-deletions)) |

@@ -3,6 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Path, Request, Response
 
+from app.auth.dependencies import AccountKey, CurrentAccount, require_client_header
 from app.catalog import service
 from app.catalog.content import OpenItem
 from app.catalog.notes import related_item_problems
@@ -10,7 +11,7 @@ from app.catalog.photo_deletions import delete_queued_photos
 from app.catalog.photos import PhotoStoreDep
 from app.catalog.schemas import Item, ItemInput, ItemListResponse
 from app.db import SessionDep, SessionmakerDep
-from app.dependencies import AccountKey, CurrentAccount, SettingsDep, require_client_header
+from app.dependencies import SettingsDep
 from app.errors import ApiError, FieldError, error_responses, invalid_request
 from app.llm.embeddings import EmbeddingsDep
 from app.search.functions import embed_functions

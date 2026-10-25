@@ -42,17 +42,18 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from app.accounts.sign_ins import create_sign_in, delete_expired_sign_ins
-from app.config import Settings
-from app.crypto import Key, SealError, passkey_key, place, unwrap_with, wrap_key
-from app.errors import ApiError
-from app.models import Account, Passkey, PasskeyChallenge, SignIn
-from app.passkeys.schemas import (
+from app.auth.keys import passkey_key
+from app.auth.schemas import (
     PasskeyRegistrationOptions,
     RegisterPasskeyRequest,
     SignInOptions,
     SignInRequest,
 )
+from app.auth.sign_ins import create_sign_in, delete_expired_sign_ins
+from app.config import Settings
+from app.crypto import Key, SealError, place, unwrap_with, wrap_key
+from app.errors import ApiError
+from app.models import Account, Passkey, PasskeyChallenge, SignIn
 
 RP_NAME = "Minifull"
 # What the device's passkey picker shows for the account, which has no name of its own
