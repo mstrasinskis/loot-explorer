@@ -12,6 +12,12 @@ import { routes } from '../../routes';
 import { useUserStore } from '../../store';
 import { useAccount } from './accountApi';
 import {
+  confirmWithPasskey,
+  keyChangeMessage,
+  sendConfirmed,
+  withConfirmationNote,
+} from './confirmation';
+import {
   deletePasskey,
   endAllSignIns,
   readPasskeyOptions,
@@ -43,7 +49,7 @@ const addErrorMessage = (error: unknown): string | null => {
   if (isCeremonyRefusal(error, 'NotSupportedError')) return UNSUPPORTED_MESSAGE;
   // The creation's options exclude the account's passkeys, and the device holds one of them.
   if (isCeremonyRefusal(error, 'InvalidStateError')) return ALREADY_ADDED_MESSAGE;
-  return userMessage(error, ADD_FAILED_MESSAGE, { invalid_request: ADD_REFUSED_MESSAGE });
+  return keyChangeMessage(error, ADD_FAILED_MESSAGE, { invalid_request: ADD_REFUSED_MESSAGE });
 };
 
 /**
@@ -54,6 +60,8 @@ const SettingsPasskeysSection: React.FC = () => {
   const signedInWithPasskey = useUserStore((state) => state.signedInWithPasskey);
   const { data, error, isError, isFetching, refetch } = usePasskeys();
   const { data: account } = useAccount();
+  // The server's word once the account is in, and this device's until then.
+  const byPasskey = account ? account.signedInBy === 'passkey' : signedInWithPasskey;
   // The server refuses to remove the only key to a catalog.
   const isLastKey = account?.hasToken === false && data?.passkeys.length === 1;
   const { dialogNode, showAlert, showConfirm } = useAppDialog();
@@ -62,8 +70,10 @@ const SettingsPasskeysSection: React.FC = () => {
   const [isAdding, setIsAdding] = useState(false);
   const [addError, setAddError] = useState('');
   const [signInsEnded, setSignInsEnded] = useState(false);
+  // Null when the person dismissed the prompt of the confirmation that a passkey's sign-in needs.
   const { mutateAsync: removePasskey, isPending: isRemoving } = useMutation({
-    mutationFn: deletePasskey,
+    mutationFn: (id: string) =>
+      sendConfirmed(byPasskey, (confirmation) => deletePasskey(id, confirmation)),
     onSettled: () => refetch(),
   });
   const { mutateAsync: endSignIns, isPending: isEnding } = useMutation({
@@ -72,7 +82,8 @@ const SettingsPasskeysSection: React.FC = () => {
   const supported = isPasskeySupported();
 
   // Two prompts on some devices: the creation, then the sign-in with the new passkey, whose PRF
-  // output seals the catalog's key for it.
+  // output seals the catalog's key for it. A passkey's sign-in confirms the addition with a passkey
+  // of the catalog first, a third.
   const handleAdd = async (event: React.FormEvent) => {
     event.preventDefault();
     const name = label.trim();
@@ -81,6 +92,8 @@ const SettingsPasskeysSection: React.FC = () => {
     setSignInsEnded(false);
     setIsAdding(true);
     try {
+      const confirmation = byPasskey ? await confirmWithPasskey() : undefined;
+      if (confirmation === null) return;
       const options = await readPasskeyOptions();
       const { registration, credentialId } = await createPasskey(options.creation, options.prfSalt);
       const { assertion, prf } = await getAssertion(options.assertion, options.prfSalt, [
@@ -91,7 +104,7 @@ const SettingsPasskeysSection: React.FC = () => {
         setAddError(WITHOUT_PRF_MESSAGE);
         return;
       }
-      await registerPasskey({ label: name, registration, assertion, prf });
+      await registerPasskey({ label: name, registration, assertion, prf, confirmation });
       setLabel('');
       void refetch();
     } catch (addFailure) {
@@ -104,8 +117,10 @@ const SettingsPasskeysSection: React.FC = () => {
   const handleRemove = async (id: string) => {
     const confirmed = await showConfirm({
       title: 'Remove this passkey?',
-      message:
+      message: withConfirmationNote(
         "It won't open the catalog any more. Devices already signed in with it stay signed in until they sign out.",
+        byPasskey,
+      ),
       variant: 'danger',
       confirmLabel: 'Remove',
     });
@@ -117,7 +132,10 @@ const SettingsPasskeysSection: React.FC = () => {
       if (removeFailure instanceof ApiRequestError && removeFailure.code === 'not_found') return;
       void showAlert({
         title: 'Remove failed',
-        message: userMessage(removeFailure, 'The passkey could not be removed. Please try again.'),
+        message: keyChangeMessage(
+          removeFailure,
+          'The passkey could not be removed. Please try again.',
+        ),
         variant: 'danger',
       });
     }

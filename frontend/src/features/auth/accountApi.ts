@@ -3,7 +3,7 @@ import { closeCatalog } from './authState';
 import { apiRequest } from '../../api/client';
 import type { components } from '../../api/schema.gen';
 import { useUserStore } from '../../store';
-import { endCurrentSignIn } from './passkeysApi';
+import { type Confirmation, confirmedBody, endCurrentSignIn } from './passkeysApi';
 
 export type AccountResponse = components['schemas']['AccountResponse'];
 export type CreateAccountResponse = components['schemas']['CreateAccountResponse'];
@@ -65,21 +65,33 @@ export const readAccount = (token?: string): Promise<AccountResponse> =>
 
 export const useAccount = () => useQuery({ queryKey: ['account'], queryFn: () => readAccount() });
 
-/** Delete the account of the stored token, with everything it owns. The token dies with it. */
-export const deleteAccount = (): Promise<void> =>
-  apiRequest<void>('/api/accounts/me', { method: 'DELETE' });
+/**
+ * Delete the account, with everything it owns, and the confirmation that a passkey's sign-in
+ * needs. Its token, passkeys and sign-ins die with it.
+ */
+export const deleteAccount = (confirmation?: Confirmation): Promise<void> =>
+  apiRequest<void>('/api/accounts/me', { method: 'DELETE', json: confirmedBody(confirmation) });
 
 /**
  * Make the account's token: a backup token for a catalog without one, or a new one in place of the
  * one it has, which stops working at once, on every device. Only this response holds it; the
- * passkeys and the sign-ins stay.
+ * passkeys and the sign-ins stay. A passkey's sign-in sends a confirmation.
  */
-export const makeToken = (): Promise<TokenResponse> =>
-  apiRequest<TokenResponse>('/api/accounts/me/token', { method: 'POST' });
+export const makeToken = (confirmation?: Confirmation): Promise<TokenResponse> =>
+  apiRequest<TokenResponse>('/api/accounts/me/token', {
+    method: 'POST',
+    json: confirmedBody(confirmation),
+  });
 
-/** Remove the account's token, which a passkey's sign-in alone can do. The passkeys stay. */
-export const deleteToken = (): Promise<void> =>
-  apiRequest<void>('/api/accounts/me/token', { method: 'DELETE' });
+/**
+ * Remove the account's token, which a passkey's sign-in alone can do, with its confirmation. The
+ * passkeys stay.
+ */
+export const deleteToken = (confirmation?: Confirmation): Promise<void> =>
+  apiRequest<void>('/api/accounts/me/token', {
+    method: 'DELETE',
+    json: confirmedBody(confirmation),
+  });
 
 /**
  * Sign out on this device. A sign-in that a passkey opened is ended on the server first, as far as

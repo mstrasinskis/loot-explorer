@@ -3,7 +3,6 @@ import type React from 'react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { closeCatalog, storeAccountToken } from './authState';
-import { userMessage } from '../../api/errors';
 import LoadError from '../../components/app/LoadError';
 import { Button } from '../../components/ui/button';
 import { useAppDialog } from '../../hooks/useAppDialog';
@@ -11,6 +10,7 @@ import { routes } from '../../routes';
 import { useUserStore } from '../../store';
 import { things } from '../../utils/formatUtils';
 import { deleteAccount, deleteToken, makeToken, signOut, useAccount } from './accountApi';
+import { keyChangeMessage, sendConfirmed, withConfirmationNote } from './confirmation';
 import TokenField from './TokenField';
 import SettingsNewTokenForm from './SettingsNewTokenForm';
 
@@ -31,14 +31,16 @@ const SettingsAccountSection: React.FC = () => {
   // saved it.
   const [newToken, setNewToken] = useState<{ token: string; replaced: boolean } | null>(null);
   const { dialogNode, showAlert, showConfirm } = useAppDialog();
+  // Each change of the keys, from a passkey's sign-in, waits for a passkey's confirmation, and
+  // gives null when the person dismissed its prompt.
   const { mutateAsync: deleteCatalog, isPending: isDeleting } = useMutation({
-    mutationFn: deleteAccount,
+    mutationFn: () => sendConfirmed(byPasskey, deleteAccount),
   });
   const { mutateAsync: makeNewToken, isPending: isMakingToken } = useMutation({
-    mutationFn: makeToken,
+    mutationFn: () => sendConfirmed(byPasskey, makeToken),
   });
   const { mutateAsync: removeToken, isPending: isRemovingToken } = useMutation({
-    mutationFn: deleteToken,
+    mutationFn: () => sendConfirmed(byPasskey, deleteToken),
   });
   const navigate = useNavigate();
 
@@ -63,26 +65,30 @@ const SettingsAccountSection: React.FC = () => {
       hasToken
         ? {
             title: 'Replace the token?',
-            message:
+            message: withConfirmationNote(
               "The current token stops working on every device at once. Your passkeys and sign-ins stay. You'll need to save the new one.",
+              byPasskey,
+            ),
             variant: 'danger',
             confirmLabel: 'New token',
           }
         : {
             title: 'Make a backup token?',
-            message:
+            message: withConfirmationNote(
               "The token opens the catalog beside your passkeys, in any browser. You'll need to save it.",
+              byPasskey,
+            ),
             confirmLabel: 'Make a token',
           },
     );
     if (!confirmed) return;
-    let token: string;
+    let made: { token: string } | null;
     try {
-      ({ token } = await makeNewToken());
+      made = await makeNewToken();
     } catch (error) {
       void showAlert({
         title: hasToken ? 'New token failed' : 'Backup token failed',
-        message: userMessage(
+        message: keyChangeMessage(
           error,
           hasToken
             ? 'The token could not be replaced. Please try again.'
@@ -92,26 +98,30 @@ const SettingsAccountSection: React.FC = () => {
       });
       return;
     }
+    if (made === null) return;
     // This device carried the old token, which no longer works. The new one is stored at once,
     // so that closing the tab loses nothing.
-    if (!byPasskey) storeAccountToken(token);
-    setNewToken({ token, replaced: hasToken });
+    if (!byPasskey) storeAccountToken(made.token);
+    setNewToken({ token: made.token, replaced: hasToken });
   };
 
   const handleRemoveToken = async () => {
     const confirmed = await showConfirm({
       title: 'Remove the token?',
-      message: 'The token stops working. Your passkeys keep opening the catalog.',
+      message: withConfirmationNote(
+        'The token stops working. Your passkeys keep opening the catalog.',
+        byPasskey,
+      ),
       variant: 'danger',
       confirmLabel: 'Remove the token',
     });
     if (!confirmed) return;
     try {
-      await removeToken();
+      if ((await removeToken()) === null) return;
     } catch (error) {
       void showAlert({
         title: 'Remove failed',
-        message: userMessage(error, 'The token could not be removed. Please try again.'),
+        message: keyChangeMessage(error, 'The token could not be removed. Please try again.'),
         variant: 'danger',
       });
       return;
@@ -122,18 +132,21 @@ const SettingsAccountSection: React.FC = () => {
   const handleDelete = async () => {
     const confirmed = await showConfirm({
       title: 'Delete this catalog?',
-      message: `This permanently deletes the catalog with its ${things(account?.itemCount ?? 0)}, their photos and the AI statistics. ${hasToken ? 'The token and the passkeys stop' : 'The passkeys stop'} working at once.`,
+      message: withConfirmationNote(
+        `This permanently deletes the catalog with its ${things(account?.itemCount ?? 0)}, their photos and the AI statistics. ${hasToken ? 'The token and the passkeys stop' : 'The passkeys stop'} working at once.`,
+        byPasskey,
+      ),
       variant: 'danger',
       confirmLabel: 'Delete catalog',
     });
     if (!confirmed) return;
     try {
-      await deleteCatalog();
+      if ((await deleteCatalog()) === null) return;
     } catch (error) {
       console.error('Delete error:', error);
       void showAlert({
         title: 'Delete failed',
-        message: 'The catalog could not be deleted. Please try again.',
+        message: keyChangeMessage(error, 'The catalog could not be deleted. Please try again.'),
         variant: 'danger',
       });
       return;
