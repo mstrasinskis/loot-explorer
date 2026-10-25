@@ -66,8 +66,8 @@ The Blueprint gives both services public URLs on `onrender.com`. Only a request 
 6. **The bucket.** Under Storage, create a new bucket:
    - **Name:** `loot`. The Blueprint sets `SUPABASE_STORAGE_BUCKET=loot`.
    - **Public bucket:** off.
-   - **File size limit:** 8 MB or more. The dashboard counts a MB as 1024² bytes, so 8 MB is the API's own cap on an upload, 8 MiB, and the bucket never refuses a photo that the API accepted.
-   - **Allowed MIME types:** `image/jpeg, image/png, image/gif, image/webp`, the four types that the API accepts.
+   - **File size limit:** 9 MB or more. The dashboard counts a MB as 1024² bytes. The API's own cap on an upload is 8 MiB, and the bucket stores the photo sealed by its account's key, 29 bytes longer, so the bucket never refuses a photo that the API accepted.
+   - **Allowed MIME types:** `application/octet-stream`, the one type that the backend uploads: every object is a sealed photo, which no one can view without its account's token.
    - **Policies:** none. The backend's secret key bypasses them, and no other role gets access.
    - **S3:** in Storage's settings, turn **S3 protocol connection** off. It is on by default, the backend never uses it, and S3 access keys would be another way into the bucket.
 7. **The key and the URL.**
@@ -81,7 +81,7 @@ The Blueprint gives both services public URLs on `onrender.com`. Only a request 
      unset SUPABASE_SECRET_KEY
      ```
 
-     It prints the bucket, with `"public":false`, the size limit in bytes and the four types.
+     It prints the bucket, with `"public":false`, the size limit in bytes and the one type.
 
 ## Render
 
@@ -212,7 +212,7 @@ The migrations start from one that creates the whole schema, so a database that 
    end $$;
    ```
 
-2. **The photos.** Under Storage, empty the bucket `loot`. The queue of photo deletions went with the tables, so nothing else removes the old accounts' folders.
+2. **The photos.** Under Storage, empty the bucket `loot`. The queue of photo deletions went with the tables, so nothing else removes the old accounts' folders. Then check the bucket's settings against [its step](#supabase): a size limit of 9 MB and the one type `application/octet-stream`, which the sealed photos need.
 3. **The deploy.** Deploy `loot-explorer-api`. Its pre-deploy command creates the schema and ingests the knowledge base, for under $0.001.
 4. **A seed catalog,** if wanted, as [above](#a-seed-catalog-in-the-cloud).
 

@@ -79,8 +79,12 @@ Done.
 
 ## Step 5: the photos sealed
 
-- **The photo store seals the bytes it writes and opens the bytes it reads,** under the photo's file name, for both stores, the directory and Supabase Storage, which gets `application/octet-stream`.
-- **`GET /api/items/{id}/photo`** returns the opened photo with its stored type, as before.
+Done.
+
+- **The photo store seals the bytes it writes and opens the bytes it reads,** under the photo's path in the store, `photo_place()`, the account's ID and the file name, for both stores, the directory and Supabase Storage, which gets `application/octet-stream`. The name keeps the extension of the photo's type, and `items.photo_type` the type.
+- **`GET /api/items/{id}/photo`** returns the opened photo with its stored type, as before. The opening happens on the server: the cache of the pictures in the browser, which could open them there too, waits in the [backlog](backlog.md#the-catalogs-pictures-loaded-once-per-device).
+- **[deployment.md](deployment.md):** the bucket allows only `application/octet-stream` and takes 9 MB, because a sealed photo is 29 bytes longer than the API's cap of 8 MiB, and a recreated database checks those settings.
+- **The tests** kept their expectations, and open the files and the objects with the account's key: `tests/test_photos.py` checks that a stored photo holds no image and opens only with its account's key under its own name, and `tests/test_supabase_photos.py` that the bucket gets sealed bytes as `application/octet-stream`.
 
 ## Step 6: the documents
 
@@ -99,4 +103,4 @@ Done.
 - **Merging and pushing** the branch.
 - **The local database:** recreated, with its photos, as the [backend README](../backend/README.md#database) says, then the ingestion and `uv run python -m app.seed` for a new demo account.
 - **The paid runs:** the smoke checks, and the recognition and privacy evals if wanted.
-- **The cloud:** recreated, with the bucket emptied, before a manual deploy of the API, as [deployment.md](deployment.md#recreating-the-database) says, then a new seed. Supabase's backups older than the reset keep the plaintext until they expire.
+- **The cloud:** recreated, with the bucket emptied and its settings checked, before a manual deploy of the API, as [deployment.md](deployment.md#recreating-the-database) says, then a new seed. Supabase's backups older than the reset keep the plaintext until they expire.

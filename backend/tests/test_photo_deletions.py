@@ -18,9 +18,11 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 from app.accounts.tokens import hash_token
 from app.catalog.photo_deletions import delete_queued_photos, queue_photo_deletion
 from app.catalog.photos import DirectoryPhotoStore, get_photo_store
+from app.crypto import Key
 from app.models import Account, PhotoDeletion
 from tests.conftest import bearer, create_account, joined_session
-from tests.photos import create_item, get_photo, jpeg, put_photo
+from tests.photos import create_item, get_photo, jpeg, open_photo_file, put_photo
+from tests.vectors import keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -104,7 +106,7 @@ async def test_a_replaced_photo_stays_queued_while_the_store_fails(
     api: httpx.AsyncClient, db_connection: AsyncConnection, store: FailingDeletions, tmp_path: Path
 ) -> None:
     token = await create_account(api)
-    account_id = await account_id_of(db_connection, token)
+    account = await keyed_account(db_connection, token)
     item_id, _ = await create_item(api, token)
     assert (await put_photo(api, token, item_id, jpeg(40, 30))).status_code == 200
     [old_file] = photo_files(tmp_path)
@@ -114,12 +116,12 @@ async def test_a_replaced_photo_stays_queued_while_the_store_fails(
 
     assert (await get_photo(api, token, item_id)).content == new_photo
     assert old_file in photo_files(tmp_path)
-    assert await queued(db_connection) == [(account_id, old_file.name)]
+    assert await queued(db_connection) == [(account.id, old_file.name)]
 
     store.failing = False
     await delete_queued_photos(partial(joined_session, db_connection), store)
 
-    assert [file.read_bytes() for file in photo_files(tmp_path)] == [new_photo]
+    assert [open_photo_file(account, file) for file in photo_files(tmp_path)] == [new_photo]
     assert await queued(db_connection) == []
 
 
@@ -128,8 +130,9 @@ async def test_a_run_for_an_account_leaves_the_other_accounts_photos_queued(
 ) -> None:
     store = DirectoryPhotoStore(tmp_path / "photos")
     account_id, other_id = uuid.uuid4(), uuid.uuid4()
-    photo_file = await store.write(account_id, jpeg(4, 4), "image/jpeg")
-    other_file = await store.write(other_id, jpeg(4, 4), "image/jpeg")
+    key = Key(os.urandom(32))
+    photo_file = await store.write(key, account_id, jpeg(4, 4), "image/jpeg")
+    other_file = await store.write(key, other_id, jpeg(4, 4), "image/jpeg")
     async with joined_session(db_connection) as session:
         queue_photo_deletion(session, account_id, photo_file)
         queue_photo_deletion(session, other_id, None)

@@ -208,7 +208,7 @@ async def save_photo(
         return None
     thumbnail = await make_thumbnail(data)
     old_file = item.photo_file
-    new_file = await photos.write(account_id, data, mime_type)
+    new_file = await photos.write(key, account_id, data, mime_type)
     item.thumbnail = seal_thumbnail(key, item_id, thumbnail)
     item.photo_file, item.photo_type = new_file, mime_type
     if old_file is not None:
@@ -223,9 +223,14 @@ async def save_photo(
 
 
 async def read_photo(
-    session: AsyncSession, photos: PhotoStore, account_id: uuid.UUID, item_id: uuid.UUID
+    session: AsyncSession,
+    photos: PhotoStore,
+    key: Key,
+    account_id: uuid.UUID,
+    item_id: uuid.UUID,
 ) -> tuple[bytes, str] | None:
-    """An item's photo and its MIME type, or None when the item or its photo is missing."""
+    """An item's photo, opened with `key`, and its MIME type, or None when the item or its photo
+    is missing."""
     result = await session.execute(
         select(Item.photo_file, Item.photo_type).where(
             Item.account_id == account_id, Item.id == item_id
@@ -234,4 +239,4 @@ async def read_photo(
     row = result.one_or_none()
     if row is None or row.photo_file is None:
         return None
-    return await photos.read(account_id, row.photo_file), row.photo_type
+    return await photos.read(key, account_id, row.photo_file), row.photo_type

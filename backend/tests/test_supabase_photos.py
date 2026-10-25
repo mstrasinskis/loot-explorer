@@ -26,7 +26,8 @@ from app.main import create_app
 from app.models import Account, PhotoDeletion
 from tests.conftest import bearer, create_account, joined_session
 from tests.items import get_item
-from tests.photos import create_item, encode, get_photo, jpeg, put_photo
+from tests.photos import create_item, encode, get_photo, jpeg, open_photo, put_photo
+from tests.vectors import KeyedAccount, keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -130,6 +131,12 @@ def key_headers(request: httpx.Request) -> dict[str, str]:
     return {name: request.headers[name] for name in KEY_HEADERS}
 
 
+def opened(storage: FakeStorage, account: KeyedAccount, path: str) -> tuple[bytes, str]:
+    """The object at `path`, opened with the account's key, with its content type."""
+    content, content_type = storage.objects[path]
+    return open_photo(account, path.split("/")[1], content), content_type
+
+
 async def account_ids(db_connection: AsyncConnection) -> set[str]:
     return {str(account_id) for account_id in await db_connection.scalars(select(Account.id))}
 
@@ -138,6 +145,7 @@ async def test_put_photo_uploads_the_photo_under_the_accounts_prefix(
     api: httpx.AsyncClient, storage: FakeStorage, db_connection: AsyncConnection, tmp_path: Path
 ) -> None:
     token = await create_account(api)
+    account = await keyed_account(db_connection, token)
     item_id, created = await create_item(api, token)
     upload = jpeg(1000, 500)
 
@@ -148,11 +156,12 @@ async def test_put_photo_uploads_the_photo_under_the_accounts_prefix(
     [path] = storage.paths()
     assert OBJECT_PATH.fullmatch(path)
     assert {path.split("/")[0]} == await account_ids(db_connection)
-    assert storage.objects[path] == (upload, "image/jpeg")
+    assert upload not in storage.objects[path][0]
+    assert opened(storage, account, path) == (upload, "application/octet-stream")
     [request] = storage.requests
     assert (request.method, str(request.url)) == ("POST", f"{BUCKET_URL}/{path}")
     assert key_headers(request) == KEY_HEADERS
-    assert request.headers["Content-Type"] == "image/jpeg"
+    assert request.headers["Content-Type"] == "application/octet-stream"
     # No file: the store never touches PHOTO_DIR.
     assert not (tmp_path / "photos").exists()
 
@@ -176,9 +185,10 @@ async def test_get_photo_downloads_the_object(api: httpx.AsyncClient, storage: F
 
 
 async def test_replacing_a_photo_deletes_the_old_object_after_the_new_one_is_stored(
-    api: httpx.AsyncClient, storage: FakeStorage
+    api: httpx.AsyncClient, storage: FakeStorage, db_connection: AsyncConnection
 ) -> None:
     token = await create_account(api)
+    account = await keyed_account(db_connection, token)
     item_id, _ = await create_item(api, token)
     assert (await put_photo(api, token, item_id, jpeg(40, 30))).status_code == 200
     [old_path] = storage.paths()
@@ -190,7 +200,7 @@ async def test_replacing_a_photo_deletes_the_old_object_after_the_new_one_is_sto
     assert response.status_code == 200
     [new_path] = storage.paths()
     assert new_path != old_path
-    assert storage.objects[new_path] == (upload, "image/jpeg")
+    assert opened(storage, account, new_path) == (upload, "application/octet-stream")
     assert sent(storage) == [("POST", f"{BUCKET_URL}/{new_path}"), ("DELETE", BUCKET_URL)]
     deletion = storage.requests[1]
     assert json.loads(deletion.content) == {"prefixes": [old_path]}
@@ -199,9 +209,10 @@ async def test_replacing_a_photo_deletes_the_old_object_after_the_new_one_is_sto
 
 
 async def test_deleting_an_item_deletes_only_its_object(
-    api: httpx.AsyncClient, storage: FakeStorage
+    api: httpx.AsyncClient, storage: FakeStorage, db_connection: AsyncConnection
 ) -> None:
     token = await create_account(api)
+    account = await keyed_account(db_connection, token)
     item_id, _ = await create_item(api, token)
     other_id, _ = await create_item(api, token)
     assert (await put_photo(api, token, item_id, jpeg(40, 30))).status_code == 200
@@ -210,7 +221,7 @@ async def test_deleting_an_item_deletes_only_its_object(
     response = await api.delete(f"/api/items/{item_id}", headers=bearer(token))
 
     assert response.status_code == 204
-    assert [content for content, _ in storage.objects.values()] == [jpeg(30, 40)]
+    assert [opened(storage, account, path)[0] for path in storage.paths()] == [jpeg(30, 40)]
     assert (await get_photo(api, token, item_id)).status_code == 404
     assert (await get_photo(api, token, other_id)).content == jpeg(30, 40)
 
@@ -237,10 +248,10 @@ async def test_deleting_an_account_deletes_its_objects_page_by_page_and_no_other
     for _ in range(3):
         item_id, _ = await create_item(api, token)
         assert (await put_photo(api, token, item_id, jpeg(40, 30))).status_code == 200
+    mine = storage.paths()
     other_item, _ = await create_item(api, other_token)
     assert (await put_photo(api, other_token, other_item, jpeg(30, 40))).status_code == 200
-    [other_path] = [path for path in storage.paths() if storage.objects[path][0] == jpeg(30, 40)]
-    mine = [path for path in storage.paths() if path != other_path]
+    [other_path] = [path for path in storage.paths() if path not in mine]
     [account_id] = {path.split("/")[0] for path in mine}
     storage.requests.clear()
 

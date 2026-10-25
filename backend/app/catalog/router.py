@@ -171,10 +171,14 @@ async def save_photo(
     dependencies=[Depends(require_client_header)],
 )
 async def read_photo(
-    id: ItemId, account: CurrentAccount, session: SessionDep, photos: PhotoStoreDep
+    id: ItemId,
+    account: CurrentAccount,
+    key: AccountKey,
+    session: SessionDep,
+    photos: PhotoStoreDep,
 ) -> Response:
     """An item's photo. An item without a photo gets the same 404 as a missing item."""
-    photo = await service.read_photo(session, photos, account.id, id)
+    photo = await service.read_photo(session, photos, key, account.id, id)
     if photo is None:
         raise ApiError("not_found", "No item with this ID has a photo.")
     data, mime_type = photo

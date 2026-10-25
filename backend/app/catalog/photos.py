@@ -5,6 +5,10 @@ the client. `PhotoStore` is the interface. `DirectoryPhotoStore` keeps the photo
 `PHOTO_DIR`, for development and the tests, and `SupabasePhotoStore` as objects in a private
 bucket of Supabase Storage, for the cloud. `build_photo_store()` builds the one that `PHOTO_STORE`
 names. Pillow and the file access run in a worker thread, so they never block the event loop.
+
+A store seals each photo with the account's key under its path, and opens it as it reads it
+(ADR-0028), so the files and the objects hold no image, and the bucket gets every object as
+`application/octet-stream`. The name keeps the extension of the photo's type.
 """
 
 import io
@@ -21,6 +25,7 @@ from fastapi import Depends, Request
 from PIL import Image, ImageOps
 
 from app.config import Settings
+from app.crypto import Key, place, seal, unseal
 from app.errors import ApiError
 
 # Image.open() reads only the header, so the limit applies before any pixel is decoded. It also
@@ -80,11 +85,11 @@ class PhotoStore(Protocol):
     """Where the photos live. Every operation is on one account's photos, and a store never
     reaches another account's."""
 
-    async def write(self, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
-        """Store a photo under a new random name, and return the name."""
+    async def write(self, key: Key, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
+        """Store a photo, sealed with `key`, under a new random name, and return the name."""
 
-    async def read(self, account_id: uuid.UUID, name: str) -> bytes:
-        """The photo's bytes."""
+    async def read(self, key: Key, account_id: uuid.UUID, name: str) -> bytes:
+        """The photo's bytes, opened with `key`. Raises SealError."""
 
     async def delete(self, account_id: uuid.UUID, name: str) -> None:
         """Delete a photo. A missing one is no error."""
@@ -98,21 +103,27 @@ def new_name(mime_type: str) -> str:
     return f"{secrets.token_hex(16)}.{_EXTENSIONS[mime_type]}"
 
 
+def photo_place(account_id: uuid.UUID, name: str) -> bytes:
+    """Where a photo is sealed: its path in the store."""
+    return place("photos", "photo", f"{account_id}/{name}")
+
+
 class DirectoryPhotoStore:
     """The photos as files in `photo_dir/<account id>/`, for development and the tests."""
 
     def __init__(self, photo_dir: Path) -> None:
         self._photo_dir = photo_dir
 
-    async def write(self, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
+    async def write(self, key: Key, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
         directory = self._account_dir(account_id)
         name = new_name(mime_type)
-        await _in_thread(lambda: _write(directory, name, data))
+        sealed = seal(key, data, photo_place(account_id, name))
+        await _in_thread(lambda: _write(directory, name, sealed))
         return name
 
-    async def read(self, account_id: uuid.UUID, name: str) -> bytes:
+    async def read(self, key: Key, account_id: uuid.UUID, name: str) -> bytes:
         path = self._account_dir(account_id) / name
-        return await _in_thread(path.read_bytes)
+        return unseal(key, await _in_thread(path.read_bytes), photo_place(account_id, name))
 
     async def delete(self, account_id: uuid.UUID, name: str) -> None:
         path = self._account_dir(account_id) / name
@@ -166,20 +177,20 @@ class SupabasePhotoStore:
         self._bucket = bucket
         self._headers = {"apikey": secret_key, "Authorization": f"Bearer {secret_key}"}
 
-    async def write(self, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
+    async def write(self, key: Key, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
         name = new_name(mime_type)
         response = await self._client.post(
             self._object_url(account_id, name),
-            content=data,
-            headers={**self._headers, "Content-Type": mime_type},
+            content=seal(key, data, photo_place(account_id, name)),
+            headers={**self._headers, "Content-Type": "application/octet-stream"},
         )
         _check(response, "upload")
         return name
 
-    async def read(self, account_id: uuid.UUID, name: str) -> bytes:
+    async def read(self, key: Key, account_id: uuid.UUID, name: str) -> bytes:
         response = await self._client.get(self._object_url(account_id, name), headers=self._headers)
         _check(response, "download")
-        return response.content
+        return unseal(key, response.content, photo_place(account_id, name))
 
     async def delete(self, account_id: uuid.UUID, name: str) -> None:
         # The deletion of a list answers 200 with what it deleted, an empty list for a missing
