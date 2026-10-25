@@ -46,11 +46,14 @@ def account_key_place(account_id: uuid.UUID) -> bytes:
     return place("accounts", "wrapped_key", account_id)
 
 
+def new_account_key() -> Key:
+    """A new account key: 256 random bits, which only its wrappings will hold."""
+    return Key(os.urandom(KEY_BYTES))
+
+
 def new_wrapped_key(token: str, account_id: uuid.UUID) -> bytes:
     """A new account key, sealed by the token's key, as `accounts.wrapped_key` holds it."""
-    return wrap_key(
-        Key(os.urandom(KEY_BYTES)), token_key(token, account_id), account_key_place(account_id)
-    )
+    return wrap_key(new_account_key(), token_key(token, account_id), account_key_place(account_id))
 
 
 def rewrap_key(account_key: Key, token: str, account_id: uuid.UUID) -> bytes:

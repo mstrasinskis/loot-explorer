@@ -1,21 +1,29 @@
 """Passkeys and the sign-in: adding a passkey, signing in with it, the sign-ins of the devices,
-replacing the token, and what each refuses (ADR-0030)."""
+creating a catalog with a passkey, the backup token, and what each refuses (ADR-0030,
+ADR-0031)."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 from webauthn.helpers import bytes_to_base64url
 
 from app.auth.sign_ins import SIGN_IN_DAYS
 from app.auth.tokens import is_well_formed
-from app.models import Passkey, PasskeyChallenge, SignIn
+from app.models import Account, Passkey, PasskeyChallenge, SignIn
 from tests.conftest import bearer, create_account
 from tests.items import ITEM, new_id, put_item
-from tests.passkeys import FakeAuthenticator, add_passkey, sign_in_with
+from tests.passkeys import (
+    FakeAuthenticator,
+    add_passkey,
+    create_with_passkey,
+    creation_body,
+    creation_options,
+    sign_in_with,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -329,6 +337,203 @@ async def test_replacing_the_token_keeps_the_data_and_the_passkeys(api: httpx.As
     replaced = await api.post("/api/accounts/me/token", headers=bearer(new_token))
     assert replaced.status_code == 200
     assert await item_names(api, replaced.json()["token"]) == [ITEM["name"]]
+
+
+async def account_count(db_connection: AsyncConnection) -> int:
+    return await db_connection.scalar(select(func.count()).select_from(Account)) or 0
+
+
+async def test_a_catalog_created_with_a_passkey_has_no_token(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    before = now_ms()
+
+    created, authenticator = await create_with_passkey(api, label="This device")
+
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert set(body) == {"secret", "expiresAt", "createdAt"}
+    assert is_well_formed(body["secret"])
+    assert before <= body["createdAt"] <= now_ms()
+    secret = body["secret"]
+    # The account has no token, and the passkey's user handle is its ID.
+    [account] = (await db_connection.execute(select(Account))).all()
+    assert (account.token_hash, account.wrapped_key) == (None, None)
+    assert authenticator.user_handle == account.id.bytes
+    me = (await api.get("/api/accounts/me", headers=bearer(secret))).json()
+    assert (me["signedInBy"], me["hasToken"], me["itemCount"]) == ("passkey", False, 0)
+    # The sign-in opens the sealed catalog.
+    assert (await put_item(api, secret, new_id(), ITEM)).status_code == 201
+    assert await item_names(api, secret) == [ITEM["name"]]
+    listed = (await api.get("/api/passkeys", headers=bearer(secret))).json()
+    assert [entry["label"] for entry in listed["passkeys"]] == ["This device"]
+    # The passkey signs in again, as on another device.
+    signed_in = await sign_in_with(api, authenticator)
+    assert signed_in.status_code == 201
+    assert await item_names(api, signed_in.json()["secret"]) == [ITEM["name"]]
+    # An account created with a token has one.
+    me = (await api.get("/api/accounts/me", headers=bearer(await create_account(api)))).json()
+    assert (me["signedInBy"], me["hasToken"]) == ("token", True)
+
+
+async def test_a_creation_spends_only_its_own_challenges(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    token = await create_account(api)
+    invalid = "invalid_request"
+
+    # A registration's challenges, of an existing account, create nothing.
+    registration = (await api.post("/api/passkeys/options", headers=bearer(token))).json()
+    response = await api.post(
+        "/api/accounts/with-passkey", json=creation_body(FakeAuthenticator(), registration)
+    )
+    assert (response.status_code, response.json()["error"]["code"]) == (400, invalid)
+    # A creation's challenges add no passkey to an existing account.
+    creation = (await creation_options(api)).json()
+    response = await api.post(
+        "/api/passkeys", json=creation_body(FakeAuthenticator(), creation), headers=bearer(token)
+    )
+    assert (response.status_code, response.json()["error"]["code"]) == (400, invalid)
+    assert (await api.get("/api/passkeys", headers=bearer(token))).json() == {"passkeys": []}
+    # A user handle that is not the ID the options gave
+    creation = (await creation_options(api)).json()
+    forger = FakeAuthenticator()
+    registration_response = forger.register(creation["creation"])
+    forger.user_handle = uuid.uuid4().bytes
+    body = {
+        "label": "Phone",
+        "registration": registration_response,
+        "assertion": forger.assert_(creation["assertion"]),
+        "prf": forger.prf(creation["prfSalt"]),
+    }
+    response = await api.post("/api/accounts/with-passkey", json=body)
+    assert (response.status_code, response.json()["error"]["code"]) == (400, invalid)
+    # An assertion of another passkey than the one created
+    creation = (await creation_options(api)).json()
+    made, other = FakeAuthenticator(), FakeAuthenticator()
+    body = {
+        "label": "Phone",
+        "registration": made.register(creation["creation"]),
+        "assertion": other.assert_(creation["assertion"]),
+        "prf": made.prf(creation["prfSalt"]),
+    }
+    response = await api.post("/api/accounts/with-passkey", json=body)
+    assert (response.status_code, response.json()["error"]["code"]) == (400, invalid)
+    assert await account_count(db_connection) == 1
+
+    # A creation that verifies, once: a replay spends nothing, and the same passkey opens no
+    # second catalog.
+    creation = (await creation_options(api)).json()
+    authenticator = FakeAuthenticator()
+    body = creation_body(authenticator, creation)
+    assert (await api.post("/api/accounts/with-passkey", json=body)).status_code == 201
+    response = await api.post("/api/accounts/with-passkey", json=body)
+    assert (response.status_code, response.json()["error"]["code"]) == (400, invalid)
+    response, _ = await create_with_passkey(api, authenticator)
+    assert response.status_code == 400
+    assert response.json()["error"]["message"] == "This passkey is already added."
+    assert await account_count(db_connection) == 2
+
+
+async def test_a_backup_token_opens_a_catalog_created_with_a_passkey(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    created, authenticator = await create_with_passkey(api)
+    secret = created.json()["secret"]
+    assert (await put_item(api, secret, new_id(), ITEM)).status_code == 201
+
+    made = await api.post("/api/accounts/me/token", headers=bearer(secret))
+
+    assert made.status_code == 200, made.text
+    assert set(made.json()) == {"token"}
+    token = made.json()["token"]
+    assert is_well_formed(token)
+    assert await item_names(api, token) == [ITEM["name"]]
+    for credential in (token, secret):
+        me = (await api.get("/api/accounts/me", headers=bearer(credential))).json()
+        assert me["hasToken"] is True
+    [account] = (await db_connection.execute(select(Account))).all()
+    assert account.token_hash is not None and account.wrapped_key is not None
+    # The passkey still signs in, and a second token replaces the first.
+    assert (await sign_in_with(api, authenticator)).status_code == 201
+    replaced = await api.post("/api/accounts/me/token", headers=bearer(token))
+    assert replaced.status_code == 200
+    assert (await api.get("/api/accounts/me", headers=bearer(token))).status_code == 401
+    assert await item_names(api, replaced.json()["token"]) == [ITEM["name"]]
+
+
+async def test_the_token_is_removed_from_a_passkey_sign_in_alone(api: httpx.AsyncClient) -> None:
+    token = await create_account(api)
+    assert (await put_item(api, token, new_id(), ITEM)).status_code == 201
+    added, authenticator = await add_passkey(api, token)
+    assert added.status_code == 201
+    secret = (await sign_in_with(api, authenticator)).json()["secret"]
+
+    # The token cannot remove itself.
+    response = await api.delete("/api/accounts/me/token", headers=bearer(token))
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "invalid_request"
+    assert await item_names(api, token) == [ITEM["name"]]
+
+    response = await api.delete("/api/accounts/me/token", headers=bearer(secret))
+
+    assert response.status_code == 204
+    assert (await api.get("/api/accounts/me", headers=bearer(token))).status_code == 401
+    me = (await api.get("/api/accounts/me", headers=bearer(secret))).json()
+    assert (me["signedInBy"], me["hasToken"]) == ("passkey", False)
+    assert await item_names(api, secret) == [ITEM["name"]]
+    assert (await sign_in_with(api, authenticator)).status_code == 201
+    # Without a token, there is none to remove, and a new one can be made.
+    response = await api.delete("/api/accounts/me/token", headers=bearer(secret))
+    assert response.status_code == 400
+    assert (await api.post("/api/accounts/me/token", headers=bearer(secret))).status_code == 200
+
+
+async def test_the_token_stays_while_it_is_the_only_key(api: httpx.AsyncClient) -> None:
+    token = await create_account(api)
+    added, authenticator = await add_passkey(api, token)
+    secret = (await sign_in_with(api, authenticator)).json()["secret"]
+    # With a token, the last passkey can go; the sign-in it opened then keeps the token.
+    gone = await api.delete(f"/api/passkeys/{added.json()['id']}", headers=bearer(secret))
+    assert gone.status_code == 204
+
+    response = await api.delete("/api/accounts/me/token", headers=bearer(secret))
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "invalid_request"
+    assert (await api.get("/api/accounts/me", headers=bearer(token))).json()["hasToken"] is True
+
+
+async def test_the_last_passkey_of_a_catalog_without_a_token_stays(api: httpx.AsyncClient) -> None:
+    created, authenticator = await create_with_passkey(api)
+    secret = created.json()["secret"]
+    [first] = (await api.get("/api/passkeys", headers=bearer(secret))).json()["passkeys"]
+
+    response = await api.delete(f"/api/passkeys/{first['id']}", headers=bearer(secret))
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "invalid_request"
+    assert (await sign_in_with(api, authenticator)).status_code == 201
+    # With a second passkey, the first can go, and the second is then the last.
+    second, _ = await add_passkey(api, secret, label="Phone")
+    assert second.status_code == 201
+    second_id = second.json()["id"]
+    assert (
+        await api.delete(f"/api/passkeys/{first['id']}", headers=bearer(secret))
+    ).status_code == 204
+    assert (
+        await api.delete(f"/api/passkeys/{second_id}", headers=bearer(secret))
+    ).status_code == 400
+    # A passkey of no account still gets 404.
+    assert (
+        await api.delete(f"/api/passkeys/{uuid.uuid4()}", headers=bearer(secret))
+    ).status_code == 404
+    # With a backup token, the last passkey can go.
+    assert (await api.post("/api/accounts/me/token", headers=bearer(secret))).status_code == 200
+    assert (
+        await api.delete(f"/api/passkeys/{second_id}", headers=bearer(secret))
+    ).status_code == 204
+    assert (await api.get("/api/passkeys", headers=bearer(secret))).json() == {"passkeys": []}
 
 
 async def test_the_sign_in_routes_need_the_client_header(api: httpx.AsyncClient) -> None:

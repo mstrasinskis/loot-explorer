@@ -25,8 +25,9 @@ class CreateAccountRequest(StrictApiModel):
 
 class CreateAccountResponse(ApiModel):
     token: str = Field(
-        description="The account's credential, beside the passkeys that Settings adds. Only "
-        "the token's replacement answers with another, and a lost token cannot be recovered."
+        description="The account's token, which only this response holds, beside the passkeys "
+        "that Settings adds. Only `POST /api/accounts/me/token` answers with another, and a "
+        "lost token cannot be recovered."
     )
     created_at: int = Field(description="Unix milliseconds")
 
@@ -38,12 +39,17 @@ class AccountResponse(ApiModel):
         description="What the request's Bearer secret is: the account's token, or a sign-in "
         "that a passkey opened, which expires."
     )
+    has_token: bool = Field(
+        description="Whether the account has a token: the one it was created with, or the "
+        "backup token that Settings made. Without one, its passkeys alone open it."
+    )
 
 
 class TokenResponse(ApiModel):
     token: str = Field(
-        description="The account's new token, which only this response holds. The old one "
-        "stopped working, and the passkeys and the sign-ins stay."
+        description="The account's token, which only this response holds: its backup key, or "
+        "the new token in place of the one it had, which stopped working. The passkeys and "
+        "the sign-ins stay."
     )
 
 
@@ -99,6 +105,25 @@ class RegisterPasskeyRequest(StrictApiModel):
         description="`prf.results.first` of that `get()`, base64url: 32 bytes that only the "
         "passkey derives, which seal the account key for this passkey"
     )
+
+
+class CreateAccountWithPasskeyRequest(RegisterPasskeyRequest):
+    signup_password: str | None = Field(
+        default=None,
+        max_length=MAX_SIGNUP_PASSWORD_LENGTH,
+        description="The server's sign-up password, if it has one, as the options route took "
+        "it. A server without one ignores it.",
+    )
+
+
+class CreateAccountWithPasskeyResponse(ApiModel):
+    secret: str = Field(
+        description="The sign-in's secret of this device, in the token's format: the Bearer of "
+        "every request from it until it expires or is ended, as `POST /api/sign-ins` gives one. "
+        "The account has no token: `POST /api/accounts/me/token` makes a backup token."
+    )
+    expires_at: int = Field(description="Unix milliseconds")
+    created_at: int = Field(description="Unix milliseconds")
 
 
 class PasskeyResponse(ApiModel):

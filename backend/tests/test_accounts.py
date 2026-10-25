@@ -65,7 +65,7 @@ from tests.helpers import (
     privacy_check,
 )
 from tests.items import ITEM, function, new_id, note, put_item
-from tests.passkeys import FakeAuthenticator, add_passkey, sign_in_with
+from tests.passkeys import FakeAuthenticator, add_passkey, create_with_passkey, sign_in_with
 from tests.vectors import keyed_account
 
 pytestmark = pytest.mark.anyio
@@ -82,11 +82,13 @@ THING = BeforeYouBuyThing(
 HEALTH = ("GET", "/api/health")
 # The routes of FastAPI's own docs, outside the contract
 FASTAPI_DOCS = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
-# The routes that need no token: the health check, creating an account, and the sign-in by a
-# passkey, which names the account itself (ADR-0030)
+# The routes that need no token: the health check, creating an account, with a token or with a
+# passkey, and the sign-in by a passkey, which names the account itself (ADR-0030)
 PUBLIC_ROUTES = {
     HEALTH,
     ("POST", "/api/accounts"),
+    ("POST", "/api/accounts/with-passkey/options"),
+    ("POST", "/api/accounts/with-passkey"),
     ("POST", "/api/sign-ins/options"),
     ("POST", "/api/sign-ins"),
 }
@@ -156,10 +158,11 @@ async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID
 
 
 async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, token: str) -> None:
-    """Give the account a row in every table that holds an account's rows: an item with its note
-    and its function, a photo, a note about the person, a usage record, a decluttering session on
-    the item, a trial, a Before you buy session, an exchange of the assistant chat, a passkey, a
-    sign-in and the challenges of a registration not finished."""
+    """Give the account of `token`, or of a sign-in's secret, a row in every table that holds an
+    account's rows: an item with its note and its function, a photo, a note about the person, a
+    usage record, a decluttering session on the item, a trial, a Before you buy session, an
+    exchange of the assistant chat, a passkey, a sign-in and the challenges of a registration not
+    finished."""
     item_id = new_id()
     authenticator = FakeAuthenticator()
     assert (await add_passkey(api, token, authenticator))[0].status_code == 201
@@ -284,6 +287,7 @@ async def test_me_returns_the_account_that_the_token_belongs_to(api: httpx.Async
         "createdAt": created["createdAt"],
         "itemCount": 0,
         "signedInBy": "token",
+        "hasToken": True,
     }
 
 
@@ -315,6 +319,27 @@ async def test_deleting_the_account_removes_its_records_and_files_and_rejects_it
     assert response.json() == error("unauthorized", INVALID_TOKEN)
     response = await api.get("/api/accounts/me", headers=bearer(other_token))
     assert response.json()["itemCount"] == 1
+
+
+async def test_deleting_a_catalog_created_with_a_passkey_removes_its_rows(
+    api: httpx.AsyncClient, db_connection: AsyncConnection, tmp_path: Path
+) -> None:
+    created, _ = await create_with_passkey(api)
+    secret = created.json()["secret"]
+    other_token = await create_account(api)
+    await fill_account(api, db_connection, secret)
+    await fill_account(api, db_connection, other_token)
+    other_id = await account_id_of(db_connection, other_token)
+    assert len(photo_files(tmp_path)) == 2
+
+    response = await api.delete("/api/accounts/me", headers=bearer(secret))
+
+    assert response.status_code == 204
+    columns = [Account.id] + [table.c.account_id for table in account_tables()]
+    for column in columns:
+        assert set(await db_connection.scalars(select(column))) == {other_id}, column
+    assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]
+    assert (await api.get("/api/accounts/me", headers=bearer(secret))).status_code == 401
 
 
 async def test_deleting_an_account_without_photos_is_no_error(api: httpx.AsyncClient) -> None:

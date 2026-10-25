@@ -8,6 +8,11 @@
             "title": "Createdat",
             "type": "integer"
           },
+          "hasToken": {
+            "description": "Whether the account has a token: the one it was created with, or the backup token that Settings made. Without one, its passkeys alone open it.",
+            "title": "Hastoken",
+            "type": "boolean"
+          },
           "itemCount": {
             "title": "Itemcount",
             "type": "integer"
@@ -25,7 +30,8 @@
         "required": [
           "createdAt",
           "itemCount",
-          "signedInBy"
+          "signedInBy",
+          "hasToken"
         ],
         "title": "AccountResponse",
         "type": "object"
@@ -1073,7 +1079,7 @@
             "type": "integer"
           },
           "token": {
-            "description": "The account's credential, beside the passkeys that Settings adds. Only the token's replacement answers with another, and a lost token cannot be recovered.",
+            "description": "The account's token, which only this response holds, beside the passkeys that Settings adds. Only `POST /api/accounts/me/token` answers with another, and a lost token cannot be recovered.",
             "title": "Token",
             "type": "string"
           }
@@ -1083,6 +1089,81 @@
           "createdAt"
         ],
         "title": "CreateAccountResponse",
+        "type": "object"
+      },
+      "CreateAccountWithPasskeyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "assertion": {
+            "additionalProperties": true,
+            "description": "The `PublicKeyCredential` of the `get()` with the new passkey as JSON: `id`, `rawId`, `type` and `response` with `clientDataJSON`, `authenticatorData`, `signature` and `userHandle`",
+            "title": "Assertion",
+            "type": "object"
+          },
+          "label": {
+            "description": "What the person calls it, such as the device",
+            "maxLength": 40,
+            "title": "Label",
+            "type": "string"
+          },
+          "prf": {
+            "description": "`prf.results.first` of that `get()`, base64url: 32 bytes that only the passkey derives, which seal the account key for this passkey",
+            "title": "Prf",
+            "type": "string"
+          },
+          "registration": {
+            "additionalProperties": true,
+            "description": "The `PublicKeyCredential` of the creation as JSON: `id`, `rawId`, `type` and `response` with `clientDataJSON` and `attestationObject`",
+            "title": "Registration",
+            "type": "object"
+          },
+          "signupPassword": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The server's sign-up password, if it has one, as the options route took it. A server without one ignores it.",
+            "title": "Signuppassword"
+          }
+        },
+        "required": [
+          "label",
+          "registration",
+          "assertion",
+          "prf"
+        ],
+        "title": "CreateAccountWithPasskeyRequest",
+        "type": "object"
+      },
+      "CreateAccountWithPasskeyResponse": {
+        "properties": {
+          "createdAt": {
+            "description": "Unix milliseconds",
+            "title": "Createdat",
+            "type": "integer"
+          },
+          "expiresAt": {
+            "description": "Unix milliseconds",
+            "title": "Expiresat",
+            "type": "integer"
+          },
+          "secret": {
+            "description": "The sign-in's secret of this device, in the token's format: the Bearer of every request from it until it expires or is ended, as `POST /api/sign-ins` gives one. The account has no token: `POST /api/accounts/me/token` makes a backup token.",
+            "title": "Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "expiresAt",
+          "createdAt"
+        ],
+        "title": "CreateAccountWithPasskeyResponse",
         "type": "object"
       },
       "DeclutteringErrorEvent": {
@@ -3034,7 +3115,7 @@
       "TokenResponse": {
         "properties": {
           "token": {
-            "description": "The account's new token, which only this response holds. The old one stopped working, and the passkeys and the sign-ins stay.",
+            "description": "The account's token, which only this response holds: its backup key, or the new token in place of the one it had, which stopped working. The passkeys and the sign-ins stay.",
             "title": "Token",
             "type": "string"
           }
@@ -3471,7 +3552,7 @@
   "paths": {
     "/api/accounts": {
       "post": {
-        "description": "Create an account. It needs no token, and its response holds the new one.\n\nA server with a sign-up password creates an account only for a request that sends it, and\nanswers any other with 403 `invalid_signup_password`.",
+        "description": "Create an account with a token. It needs no token, and its response holds the new one.\n\nA server with a sign-up password creates an account only for a request that sends it, and\nanswers any other with 403 `invalid_signup_password`.",
         "operationId": "create_account",
         "parameters": [
           {
@@ -3665,9 +3746,74 @@
       }
     },
     "/api/accounts/me/token": {
+      "delete": {
+        "description": "Remove the account's token, so that its passkeys alone open the catalog. 400\n`invalid_request` when the request carries the token itself, which cannot remove itself, or\nwhen the account has no passkey, so that the token is its only key.",
+        "operationId": "delete_token",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Delete Token"
+      },
       "post": {
-        "description": "Replace the account's token with a new one, which seals the same account key, so no data\nchanges. Only this response holds it. The old token stops working at once, on every device,\nand the passkeys and the sign-ins stay: a leaked token is replaced, not the account.",
-        "operationId": "replace_token",
+        "description": "Make a token for the account, which seals the same account key, so no data changes: a\nbackup key for a catalog created with a passkey, or a new token in place of the one the\naccount had, which stops working at once, on every device. Only this response holds it. The\npasskeys and the sign-ins stay: a leaked token is replaced, not the account.",
+        "operationId": "make_token",
         "parameters": [
           {
             "description": "Must be `loot-explorer`. Requests without it get 403.",
@@ -3725,7 +3871,152 @@
             "AccountToken": []
           }
         ],
-        "summary": "Replace Token"
+        "summary": "Make Token"
+      }
+    },
+    "/api/accounts/with-passkey": {
+      "post": {
+        "description": "Create a catalog with a passkey, from the creation's response, the response of the `get()`\nwith it, the PRF bytes that the `get()` gave, which seal the new account key for this\npasskey, and the passkey's name. The account has no token: its passkeys open it, and\n`POST /api/accounts/me/token` makes a backup token. The response holds the sign-in's secret\nof this device, as `POST /api/sign-ins` does.\n\n400 `invalid_request` for a challenge that is unknown, spent, expired or another ceremony's,\na response that does not verify, a `get()` of another passkey, a user handle that is not the\nID the options gave, or a passkey already added to an account. A server with a sign-up\npassword needs it here too.",
+        "operationId": "create_account_with_passkey",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAccountWithPasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateAccountWithPasskeyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden, invalid_signup_password"
+          }
+        },
+        "summary": "Create Account With Passkey"
+      }
+    },
+    "/api/accounts/with-passkey/options": {
+      "post": {
+        "description": "The options of creating a catalog with a passkey, which needs no token: `creation` for\n`navigator.credentials.create()` with the PRF extension asked for, then `assertion` for a\n`get()` with the new passkey alone and `prf.eval.first` set to `prfSalt`, whose result\n`POST /api/accounts/with-passkey` takes. The user handle is the ID that the account will get.\nBoth challenges last five minutes.\n\nA server with a sign-up password gives the options only for a request that sends it, and\nanswers any other with 403 `invalid_signup_password`, so that no stranger starts a ceremony.",
+        "operationId": "account_creation_options",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateAccountRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyRegistrationOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden, invalid_signup_password"
+          }
+        },
+        "summary": "Account Creation Options"
       }
     },
     "/api/assistant/messages": {
@@ -6688,7 +6979,7 @@
     },
     "/api/passkeys/{passkey_id}": {
       "delete": {
-        "description": "Remove a passkey. The sign-ins it opened stay until they expire or are ended.",
+        "description": "Remove a passkey. The sign-ins it opened stay until they expire or are ended. 400\n`invalid_request` for the last passkey of an account without a token, the only key to the\ncatalog.",
         "operationId": "delete_passkey",
         "parameters": [
           {
@@ -6723,6 +7014,16 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
           },
           "401": {
             "content": {

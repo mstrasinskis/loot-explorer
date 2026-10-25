@@ -16,6 +16,8 @@ from app.auth.schemas import (
     AccountResponse,
     CreateAccountRequest,
     CreateAccountResponse,
+    CreateAccountWithPasskeyRequest,
+    CreateAccountWithPasskeyResponse,
     PasskeyList,
     PasskeyRegistrationOptions,
     PasskeyResponse,
@@ -29,6 +31,7 @@ from app.auth.sign_ins import delete_sign_in, delete_sign_ins
 from app.catalog.photo_deletions import delete_queued_photos
 from app.catalog.photos import PhotoStoreDep
 from app.catalog.service import count_items
+from app.config import Settings
 from app.db import SessionDep, SessionmakerDep
 from app.dependencies import SettingsDep
 from app.errors import ApiError, error_responses
@@ -36,6 +39,16 @@ from app.models import Passkey
 from app.schemas import unix_ms
 
 router = APIRouter()
+
+
+def _check_signup_password(settings: Settings, given: str | None) -> None:
+    """A server with a sign-up password creates an account only for a request that sends it, and
+    answers any other with 403 `invalid_signup_password`."""
+    if not accounts.signup_password_matches(settings.signup_password, given):
+        message = (
+            "Send the sign-up password." if given is None else "The sign-up password is wrong."
+        )
+        raise ApiError("invalid_signup_password", message)
 
 
 @router.post(
@@ -47,19 +60,66 @@ router = APIRouter()
 async def create_account(
     settings: SettingsDep, session: SessionDep, body: CreateAccountRequest | None = None
 ) -> CreateAccountResponse:
-    """Create an account. It needs no token, and its response holds the new one.
+    """Create an account with a token. It needs no token, and its response holds the new one.
 
     A server with a sign-up password creates an account only for a request that sends it, and
     answers any other with 403 `invalid_signup_password`.
     """
-    given = body.signup_password if body else None
-    if not accounts.signup_password_matches(settings.signup_password, given):
-        message = (
-            "Send the sign-up password." if given is None else "The sign-up password is wrong."
-        )
-        raise ApiError("invalid_signup_password", message)
+    _check_signup_password(settings, body.signup_password if body else None)
     account, token = await accounts.create_account(session)
     return CreateAccountResponse(token=token, created_at=unix_ms(account.created_at))
+
+
+@router.post(
+    "/api/accounts/with-passkey/options",
+    responses=error_responses("invalid_request", "forbidden", "invalid_signup_password"),
+    dependencies=[Depends(require_client_header)],
+)
+async def account_creation_options(
+    settings: SettingsDep, session: SessionDep, body: CreateAccountRequest | None = None
+) -> PasskeyRegistrationOptions:
+    """The options of creating a catalog with a passkey, which needs no token: `creation` for
+    `navigator.credentials.create()` with the PRF extension asked for, then `assertion` for a
+    `get()` with the new passkey alone and `prf.eval.first` set to `prfSalt`, whose result
+    `POST /api/accounts/with-passkey` takes. The user handle is the ID that the account will get.
+    Both challenges last five minutes.
+
+    A server with a sign-up password gives the options only for a request that sends it, and
+    answers any other with 403 `invalid_signup_password`, so that no stranger starts a ceremony.
+    """
+    _check_signup_password(settings, body.signup_password if body else None)
+    return await passkeys.creation_options(session, settings, datetime.now(UTC))
+
+
+@router.post(
+    "/api/accounts/with-passkey",
+    status_code=201,
+    responses=error_responses("invalid_request", "forbidden", "invalid_signup_password"),
+    dependencies=[Depends(require_client_header)],
+)
+async def create_account_with_passkey(
+    body: CreateAccountWithPasskeyRequest, settings: SettingsDep, session: SessionDep
+) -> CreateAccountWithPasskeyResponse:
+    """Create a catalog with a passkey, from the creation's response, the response of the `get()`
+    with it, the PRF bytes that the `get()` gave, which seal the new account key for this
+    passkey, and the passkey's name. The account has no token: its passkeys open it, and
+    `POST /api/accounts/me/token` makes a backup token. The response holds the sign-in's secret
+    of this device, as `POST /api/sign-ins` does.
+
+    400 `invalid_request` for a challenge that is unknown, spent, expired or another ceremony's,
+    a response that does not verify, a `get()` of another passkey, a user handle that is not the
+    ID the options gave, or a passkey already added to an account. A server with a sign-up
+    password needs it here too.
+    """
+    _check_signup_password(settings, body.signup_password)
+    account, sign_in, secret = await passkeys.create_with_passkey(
+        session, settings, body, datetime.now(UTC)
+    )
+    return CreateAccountWithPasskeyResponse(
+        secret=secret,
+        expires_at=unix_ms(sign_in.expires_at),
+        created_at=unix_ms(account.created_at),
+    )
 
 
 @router.get(
@@ -73,6 +133,7 @@ async def read_account(credential: CurrentCredential, session: SessionDep) -> Ac
         created_at=unix_ms(credential.account.created_at),
         item_count=await count_items(session, credential.account.id),
         signed_in_by="token" if credential.sign_in is None else "passkey",
+        has_token=credential.account.token_hash is not None,
     )
 
 
@@ -81,14 +142,34 @@ async def read_account(credential: CurrentCredential, session: SessionDep) -> Ac
     responses=error_responses("unauthorized", "forbidden"),
     dependencies=[Depends(require_client_header)],
 )
-async def replace_token(
+async def make_token(
     account: CurrentAccount, key: AccountKey, session: SessionDep
 ) -> TokenResponse:
-    """Replace the account's token with a new one, which seals the same account key, so no data
-    changes. Only this response holds it. The old token stops working at once, on every device,
-    and the passkeys and the sign-ins stay: a leaked token is replaced, not the account.
+    """Make a token for the account, which seals the same account key, so no data changes: a
+    backup key for a catalog created with a passkey, or a new token in place of the one the
+    account had, which stops working at once, on every device. Only this response holds it. The
+    passkeys and the sign-ins stay: a leaked token is replaced, not the account.
     """
-    return TokenResponse(token=await accounts.replace_token(session, account, key))
+    return TokenResponse(token=await accounts.make_token(session, account, key))
+
+
+@router.delete(
+    "/api/accounts/me/token",
+    status_code=204,
+    responses=error_responses("invalid_request", "unauthorized", "forbidden"),
+    dependencies=[Depends(require_client_header)],
+)
+async def delete_token(credential: CurrentCredential, session: SessionDep) -> None:
+    """Remove the account's token, so that its passkeys alone open the catalog. 400
+    `invalid_request` when the request carries the token itself, which cannot remove itself, or
+    when the account has no passkey, so that the token is its only key.
+    """
+    if credential.sign_in is None:
+        raise ApiError(
+            "invalid_request",
+            "The token cannot remove itself. Sign in with a passkey to remove it.",
+        )
+    await accounts.delete_token(session, credential.account)
 
 
 @router.delete(
@@ -176,14 +257,16 @@ async def list_passkeys(account: CurrentAccount, session: SessionDep) -> Passkey
 @router.delete(
     "/api/passkeys/{passkey_id}",
     status_code=204,
-    responses=error_responses("unauthorized", "forbidden", "not_found"),
+    responses=error_responses("invalid_request", "unauthorized", "forbidden", "not_found"),
     dependencies=[Depends(require_client_header)],
 )
 async def delete_passkey(
     passkey_id: uuid.UUID, account: CurrentAccount, session: SessionDep
 ) -> None:
-    """Remove a passkey. The sign-ins it opened stay until they expire or are ended."""
-    await passkeys.delete_passkey(session, account.id, passkey_id)
+    """Remove a passkey. The sign-ins it opened stay until they expire or are ended. 400
+    `invalid_request` for the last passkey of an account without a token, the only key to the
+    catalog."""
+    await passkeys.delete_passkey(session, account, passkey_id)
 
 
 @router.post(

@@ -1,17 +1,20 @@
-"""Passkeys and the sign-in (ADR-0030).
+"""Passkeys, the creation of a catalog with one, and the sign-in (ADR-0030, ADR-0031).
 
 A passkey signs challenges, which py_webauthn verifies against the public key that the server
 keeps, and the PRF extension gives the browser 32 bytes that only the passkey derives, from a
 salt that is the same for every passkey. Adding a passkey seals the account key by a key derived
-from those bytes, and a sign-in verifies the passkey's signature, unwraps the account key with
-the bytes, and opens a sign-in of the device. The bytes travel in the body of the two requests
-alone, and follow the token's rules: nothing stores or logs them.
+from those bytes, creating a catalog with one makes the account key and seals it so, with no
+token, and a sign-in verifies the passkey's signature, unwraps the account key with the bytes,
+and opens a sign-in of the device. The bytes travel in the body of the three requests alone, and
+follow the token's rules: nothing stores or logs them.
 """
 
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Literal
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from webauthn import (
@@ -42,7 +45,7 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from app.auth.keys import passkey_key
+from app.auth.keys import new_account_key, passkey_key
 from app.auth.schemas import (
     PasskeyRegistrationOptions,
     RegisterPasskeyRequest,
@@ -67,22 +70,47 @@ PRF_BYTES = 32
 
 PRF_SALT_B64 = bytes_to_base64url(PRF_SALT)
 
+# Which ceremony a challenge belongs to, so that no response spends another ceremony's: adding a
+# passkey to an account, creating an account with one, or signing in.
+ChallengePurpose = Literal["registration", "creation", "sign_in"]
+
+
+@dataclass(frozen=True)
+class _VerifiedPasskey:
+    """What a verified creation and the assertion with the new passkey give the passkey's row,
+    with the account's ID: the account's own, or the one that a creation's challenges named."""
+
+    account_id: uuid.UUID
+    credential_id: bytes
+    public_key: bytes
+    sign_count: int
+    prf: bytes
+
 
 def _wrapped_key_place(passkey_id: uuid.UUID) -> bytes:
     return place("passkeys", "wrapped_key", passkey_id)
 
 
 async def _new_challenge(
-    session: AsyncSession, account_id: uuid.UUID | None, now: datetime
+    session: AsyncSession,
+    purpose: ChallengePurpose,
+    now: datetime,
+    *,
+    account_id: uuid.UUID | None = None,
+    new_account_id: uuid.UUID | None = None,
 ) -> bytes:
-    """A challenge that the response must carry, stored until it is spent or expires. The
-    expired ones go with each new one, so the table holds no more than the open ceremonies."""
+    """A challenge that the response must carry, stored until it is spent or expires, bound to
+    its ceremony: a registration's to its account, a creation's to the ID that the new account
+    will get, a sign-in's to none. The expired ones go with each new one, so the table holds no
+    more than the open ceremonies."""
     await session.execute(delete(PasskeyChallenge).where(PasskeyChallenge.expires_at <= now))
     challenge = generate_challenge()
     session.add(
         PasskeyChallenge(
             challenge=challenge,
+            purpose=purpose,
             account_id=account_id,
+            new_account_id=new_account_id,
             expires_at=now + timedelta(seconds=CHALLENGE_SECONDS),
         )
     )
@@ -90,28 +118,47 @@ async def _new_challenge(
 
 
 async def _take_challenge(
-    session: AsyncSession, challenge: bytes, account_id: uuid.UUID | None, now: datetime
-) -> None:
-    """Spend the challenge that the response carries, of the account's registration or of a
-    sign-in, or refuse a response whose challenge is unknown, another account's, spent or
-    expired."""
-    spent = await session.execute(
-        delete(PasskeyChallenge)
-        .where(
-            PasskeyChallenge.challenge == challenge,
+    session: AsyncSession,
+    challenge: bytes,
+    purpose: ChallengePurpose,
+    now: datetime,
+    *,
+    account_id: uuid.UUID | None = None,
+    new_account_id: uuid.UUID | None = None,
+) -> uuid.UUID | None:
+    """Spend the challenge that the response carries, bound as `_new_challenge()` bound it, and
+    return the ID that a creation's challenge names. A challenge that is unknown, spent, expired,
+    of another ceremony or of another account is refused. A creation's second challenge must
+    name the ID that its first one did."""
+    bound = [
+        PasskeyChallenge.challenge == challenge,
+        PasskeyChallenge.purpose == purpose,
+        PasskeyChallenge.expires_at > now,
+    ]
+    if purpose == "creation":
+        bound.append(
+            PasskeyChallenge.new_account_id.is_not(None)
+            if new_account_id is None
+            else PasskeyChallenge.new_account_id == new_account_id
+        )
+    else:
+        bound.append(
             PasskeyChallenge.account_id.is_(None)
             if account_id is None
-            else PasskeyChallenge.account_id == account_id,
-            PasskeyChallenge.expires_at > now,
+            else PasskeyChallenge.account_id == account_id
         )
-        .returning(PasskeyChallenge.challenge)
-    )
-    if spent.first() is None:
+    spent = (
+        await session.execute(
+            delete(PasskeyChallenge).where(*bound).returning(PasskeyChallenge.new_account_id)
+        )
+    ).first()
+    if spent is None:
         raise ApiError(
             "invalid_request", "The challenge is unknown, spent or expired. Start again."
         )
     # The challenge is spent whatever the verification finds.
     await session.commit()
+    return spent[0]
 
 
 def _prf_bytes(prf: str) -> bytes:
@@ -124,31 +171,42 @@ def _prf_bytes(prf: str) -> bytes:
     return decoded
 
 
-async def registration_options(
-    session: AsyncSession, settings: Settings, account: Account, now: datetime
+async def _ceremony_options(
+    session: AsyncSession,
+    settings: Settings,
+    now: datetime,
+    purpose: ChallengePurpose,
+    user_id: uuid.UUID,
+    excluded: list[bytes],
+    *,
+    account_id: uuid.UUID | None = None,
+    new_account_id: uuid.UUID | None = None,
 ) -> PasskeyRegistrationOptions:
-    """The options of adding a passkey: the creation's, which exclude the account's passkeys so
-    that a device offers none it has, and the assertion's that follows it at once."""
-    existing = await session.scalars(
-        select(Passkey.credential_id).where(Passkey.account_id == account.id)
-    )
+    """The options of making a passkey, with a resident key and user verification required: the
+    creation's, and those of the assertion with the new passkey that follows it at once, because
+    a browser may evaluate no PRF at the creation and some authenticators give it only at an
+    assertion. The user handle is the account's ID."""
     creation = generate_registration_options(
         rp_id=settings.passkey_rp_id,
         rp_name=RP_NAME,
-        user_id=account.id.bytes,
+        user_id=user_id.bytes,
         user_name=USER_NAME,
         user_display_name=USER_NAME,
-        challenge=await _new_challenge(session, account.id, now),
+        challenge=await _new_challenge(
+            session, purpose, now, account_id=account_id, new_account_id=new_account_id
+        ),
         timeout=CHALLENGE_SECONDS * 1000,
         authenticator_selection=AuthenticatorSelectionCriteria(
             resident_key=ResidentKeyRequirement.REQUIRED,
             user_verification=UserVerificationRequirement.REQUIRED,
         ),
-        exclude_credentials=[PublicKeyCredentialDescriptor(id=id) for id in existing],
+        exclude_credentials=[PublicKeyCredentialDescriptor(id=id) for id in excluded],
     )
     assertion = generate_authentication_options(
         rp_id=settings.passkey_rp_id,
-        challenge=await _new_challenge(session, account.id, now),
+        challenge=await _new_challenge(
+            session, purpose, now, account_id=account_id, new_account_id=new_account_id
+        ),
         timeout=CHALLENGE_SECONDS * 1000,
         user_verification=UserVerificationRequirement.REQUIRED,
     )
@@ -160,17 +218,43 @@ async def registration_options(
     )
 
 
-async def register(
+async def registration_options(
+    session: AsyncSession, settings: Settings, account: Account, now: datetime
+) -> PasskeyRegistrationOptions:
+    """The options of adding a passkey to the account, which exclude its passkeys so that a
+    device offers none it has."""
+    existing = await session.scalars(
+        select(Passkey.credential_id).where(Passkey.account_id == account.id)
+    )
+    return await _ceremony_options(
+        session, settings, now, "registration", account.id, list(existing), account_id=account.id
+    )
+
+
+async def creation_options(
+    session: AsyncSession, settings: Settings, now: datetime
+) -> PasskeyRegistrationOptions:
+    """The options of creating a catalog with a passkey, for a request with no account: the ID
+    that the account will get is issued here, as the passkey's user handle, and bound to the two
+    challenges, from which the creation learns it."""
+    new_account_id = uuid.uuid4()
+    return await _ceremony_options(
+        session, settings, now, "creation", new_account_id, [], new_account_id=new_account_id
+    )
+
+
+async def _verify_new_passkey(
     session: AsyncSession,
     settings: Settings,
-    account: Account,
-    account_key: Key,
     body: RegisterPasskeyRequest,
+    purpose: ChallengePurpose,
     now: datetime,
-) -> Passkey:
-    """Add the passkey that the creation made, once its assertion with the PRF bytes verifies,
-    with the account key sealed by the key those bytes derive. A device that gives no PRF bytes
-    sends nothing here, so no passkey exists without them."""
+    *,
+    account_id: uuid.UUID | None = None,
+) -> _VerifiedPasskey:
+    """Verify the creation's response and the assertion with the new passkey, each against its
+    challenge, and check that the assertion is the new passkey's and the account's. Adding a
+    passkey names its account; a creation learns the ID from its first challenge."""
     try:
         registration = parse_registration_credential_json(body.registration)
         assertion = parse_authentication_credential_json(body.assertion)
@@ -179,7 +263,13 @@ async def register(
     prf = _prf_bytes(body.prf)
 
     client_data = parse_client_data_json(registration.response.client_data_json)
-    await _take_challenge(session, client_data.challenge, account.id, now)
+    named = await _take_challenge(
+        session, client_data.challenge, purpose, now, account_id=account_id
+    )
+    if purpose == "creation":
+        account_id = named
+    if account_id is None:
+        raise ApiError("invalid_request", "The challenge names no account.")
     try:
         verified = verify_registration_response(
             credential=registration,
@@ -194,7 +284,12 @@ async def register(
     if assertion.raw_id != verified.credential_id:
         raise ApiError("invalid_request", "The assertion is not the new passkey's.")
     client_data = parse_client_data_json(assertion.response.client_data_json)
-    await _take_challenge(session, client_data.challenge, account.id, now)
+    if purpose == "creation":
+        await _take_challenge(
+            session, client_data.challenge, purpose, now, new_account_id=account_id
+        )
+    else:
+        await _take_challenge(session, client_data.challenge, purpose, now, account_id=account_id)
     try:
         verified_assertion = verify_authentication_response(
             credential=assertion,
@@ -207,30 +302,82 @@ async def register(
         )
     except (InvalidAuthenticationResponse, WebAuthnException):
         raise ApiError("invalid_request", "The new passkey's assertion did not verify.") from None
-    if assertion.response.user_handle not in (None, account.id.bytes):
+    if assertion.response.user_handle not in (None, account_id.bytes):
         raise ApiError("invalid_request", "The assertion is not this account's.")
-
-    passkey_id = uuid.uuid4()
-    passkey = Passkey(
-        id=passkey_id,
-        account_id=account.id,
+    return _VerifiedPasskey(
+        account_id=account_id,
         credential_id=verified.credential_id,
         public_key=verified.credential_public_key,
         sign_count=verified_assertion.new_sign_count,
-        label=body.label,
+        prf=prf,
+    )
+
+
+def _new_passkey(
+    verified: _VerifiedPasskey, label: str, account_key: Key, now: datetime
+) -> Passkey:
+    """The passkey's row, with the account key sealed by the key that its PRF bytes derive."""
+    passkey_id = uuid.uuid4()
+    return Passkey(
+        id=passkey_id,
+        account_id=verified.account_id,
+        credential_id=verified.credential_id,
+        public_key=verified.public_key,
+        sign_count=verified.sign_count,
+        label=label,
         wrapped_key=wrap_key(
-            account_key, passkey_key(prf, account.id), _wrapped_key_place(passkey_id)
+            account_key,
+            passkey_key(verified.prf, verified.account_id),
+            _wrapped_key_place(passkey_id),
         ),
         created_at=now,
         last_used_at=None,
     )
-    session.add(passkey)
+
+
+async def _commit_new_passkey(session: AsyncSession) -> None:
     try:
         await session.commit()
     except IntegrityError:
         await session.rollback()
         raise ApiError("invalid_request", "This passkey is already added.") from None
+
+
+async def register(
+    session: AsyncSession,
+    settings: Settings,
+    account: Account,
+    account_key: Key,
+    body: RegisterPasskeyRequest,
+    now: datetime,
+) -> Passkey:
+    """Add the passkey that the creation made, once its assertion with the PRF bytes verifies,
+    with the account key sealed by the key those bytes derive. A device that gives no PRF bytes
+    sends nothing here, so no passkey exists without them."""
+    verified = await _verify_new_passkey(
+        session, settings, body, "registration", now, account_id=account.id
+    )
+    passkey = _new_passkey(verified, body.label, account_key, now)
+    session.add(passkey)
+    await _commit_new_passkey(session)
     return passkey
+
+
+async def create_with_passkey(
+    session: AsyncSession, settings: Settings, body: RegisterPasskeyRequest, now: datetime
+) -> tuple[Account, SignIn, str]:
+    """Create an account with the passkey that the creation made, under the ID that its
+    challenges named, and no token: a new account key, sealed by the passkey's key alone, and a
+    sign-in of the device, returned with its secret. The passkey's user handle is that ID, so a
+    sign-in tells the account from the handle as from any passkey's."""
+    verified = await _verify_new_passkey(session, settings, body, "creation", now)
+    account_key = new_account_key()
+    account = Account(id=verified.account_id, token_hash=None, wrapped_key=None, created_at=now)
+    passkey = _new_passkey(verified, body.label, account_key, now)
+    sign_in, secret = create_sign_in(session, account.id, account_key, now)
+    session.add_all([account, passkey])
+    await _commit_new_passkey(session)
+    return account, sign_in, secret
 
 
 async def list_passkeys(session: AsyncSession, account_id: uuid.UUID) -> list[Passkey]:
@@ -241,18 +388,32 @@ async def list_passkeys(session: AsyncSession, account_id: uuid.UUID) -> list[Pa
     return list(rows)
 
 
-async def delete_passkey(
-    session: AsyncSession, account_id: uuid.UUID, passkey_id: uuid.UUID
-) -> None:
+async def delete_passkey(session: AsyncSession, account: Account, passkey_id: uuid.UUID) -> None:
     """Remove a passkey of the account. The sign-ins it opened stay until they expire or are
-    ended."""
+    ended. The last passkey of an account without a token stays: it is the only key to the
+    catalog, and a backup token comes first."""
+    count = None
+    if account.token_hash is None:
+        # Under the account's row lock, so that two removals in parallel cannot leave none, and
+        # a removal of the token cannot cross one (app/auth/accounts.py locks it too).
+        await session.refresh(account, with_for_update=True)
+        count = await session.scalar(
+            select(func.count()).select_from(Passkey).where(Passkey.account_id == account.id)
+        )
     gone = await session.execute(
         delete(Passkey)
-        .where(Passkey.account_id == account_id, Passkey.id == passkey_id)
+        .where(Passkey.account_id == account.id, Passkey.id == passkey_id)
         .returning(Passkey.id)
     )
     if gone.first() is None:
+        await session.rollback()
         raise ApiError("not_found", "No such passkey in this account.")
+    if count == 1:
+        await session.rollback()
+        raise ApiError(
+            "invalid_request",
+            "This passkey is the only key to the catalog. Make a backup token before removing it.",
+        )
     await session.commit()
 
 
@@ -263,7 +424,7 @@ async def sign_in_options(
     the challenge names none."""
     request = generate_authentication_options(
         rp_id=settings.passkey_rp_id,
-        challenge=await _new_challenge(session, None, now),
+        challenge=await _new_challenge(session, "sign_in", now),
         timeout=CHALLENGE_SECONDS * 1000,
         user_verification=UserVerificationRequirement.REQUIRED,
     )
@@ -283,7 +444,7 @@ async def sign_in(
         raise ApiError("invalid_request", "The WebAuthn response is not well-formed.") from None
     prf = _prf_bytes(body.prf)
     client_data = parse_client_data_json(assertion.response.client_data_json)
-    await _take_challenge(session, client_data.challenge, None, now)
+    await _take_challenge(session, client_data.challenge, "sign_in", now)
 
     row = (
         await session.execute(

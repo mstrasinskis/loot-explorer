@@ -1,5 +1,5 @@
-"""Creating accounts, finding them by their credentials, replacing the token, and deleting
-them."""
+"""Creating accounts with a token, finding them by their credentials, making and removing the
+token, and deleting them."""
 
 import hashlib
 import hmac
@@ -16,7 +16,8 @@ from app.auth.sign_ins import find_sign_in
 from app.auth.tokens import hash_token, is_well_formed, new_token
 from app.catalog.photo_deletions import queue_photo_deletion
 from app.crypto import Key
-from app.models import Account, SignIn
+from app.errors import ApiError
+from app.models import Account, Passkey, SignIn
 
 
 @dataclass(frozen=True)
@@ -73,14 +74,37 @@ async def find_credential(session: AsyncSession, secret: str, now: datetime) -> 
     return None if found is None else Credential(found[1], found[0])
 
 
-async def replace_token(session: AsyncSession, account: Account, account_key: Key) -> str:
-    """Give the account a new token, which seals the same account key, and return it. The old
-    one stops working at once, and the passkeys and the sign-ins stay."""
+async def make_token(session: AsyncSession, account: Account, account_key: Key) -> str:
+    """Give the account a token, which seals the same account key, and return it: a backup key
+    for an account created with a passkey, or a new token in place of the one it had, which stops
+    working at once. The passkeys and the sign-ins stay."""
     token = new_token()
     account.token_hash = hash_token(token)
     account.wrapped_key = rewrap_key(account_key, token, account.id)
     await session.commit()
     return token
+
+
+async def delete_token(session: AsyncSession, account: Account) -> None:
+    """Take the account's token away, so that its passkeys alone open the catalog. An account
+    without a passkey keeps it: the token is its only key."""
+    # Under the account's row lock, so that a removal of the last passkey in parallel cannot
+    # leave the account without a key (app/auth/passkeys.py locks it too).
+    await session.refresh(account, with_for_update=True)
+    if account.token_hash is None:
+        await session.rollback()
+        raise ApiError("invalid_request", "The account has no token.")
+    has_passkey = await session.scalar(
+        select(Passkey.id).where(Passkey.account_id == account.id).limit(1)
+    )
+    if has_passkey is None:
+        await session.rollback()
+        raise ApiError(
+            "invalid_request", "The token is the only key to this catalog. Add a passkey first."
+        )
+    account.token_hash = None
+    account.wrapped_key = None
+    await session.commit()
 
 
 async def delete_account(session: AsyncSession, account_id: uuid.UUID) -> None:

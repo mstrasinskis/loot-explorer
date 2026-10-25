@@ -82,6 +82,9 @@ async def account_key(
     secret, account = credentials.credentials, credential.account
     try:
         if credential.sign_in is None:
+            if account.wrapped_key is None:
+                # The token's hash found the account, so its wrapping is there.
+                raise SealError("The account has no token.")
             return unwrap_key(secret, account.id, account.wrapped_key)
         return unwrap_sign_in_key(secret, credential.sign_in)
     except SealError:
