@@ -36,7 +36,7 @@ export interface paths {
         };
         /**
          * Read Account
-         * @description The account that the token belongs to.
+         * @description The account that the token or the sign-in belongs to.
          */
         get: operations["read_account"];
         put?: never;
@@ -48,6 +48,28 @@ export interface paths {
          *     The token stops working at once. There is no way back.
          */
         delete: operations["delete_account"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/me/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace Token
+         * @description Replace the account's token with a new one, which seals the same account key, so no data
+         *     changes. Only this response holds it. The old token stops working at once, on every device,
+         *     and the passkeys and the sign-ins stay: a leaked token is replaced, not the account.
+         */
+        post: operations["replace_token"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -632,6 +654,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Passkeys
+         * @description The account's passkeys, oldest first.
+         */
+        get: operations["list_passkeys"];
+        put?: never;
+        /**
+         * Register Passkey
+         * @description Add a passkey to the account, from the creation's response, the response of the `get()`
+         *     with it, and the PRF bytes that the `get()` gave, which seal the account key for this
+         *     passkey. A `get()` that gives no PRF bytes has nothing to send here: that device's passkeys
+         *     cannot open the catalog.
+         *
+         *     400 `invalid_request` for a challenge that is unknown, spent or expired, a response that
+         *     does not verify, a `get()` of another passkey, or a passkey already added.
+         */
+        post: operations["register_passkey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/passkeys/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Passkey Options
+         * @description The options of adding a passkey: `creation` for `navigator.credentials.create()` with the
+         *     PRF extension asked for, then `assertion` for a `get()` with the new passkey alone and
+         *     `prf.eval.first` set to `prfSalt`, whose result `POST /api/passkeys` takes. Both challenges
+         *     last five minutes.
+         */
+        post: operations["passkey_options"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/passkeys/{passkey_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Passkey
+         * @description Remove a passkey. The sign-ins it opened stay until they expire or are ended.
+         */
+        delete: operations["delete_passkey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/photos/check": {
         parameters: {
             query?: never;
@@ -708,6 +803,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign In
+         * @description Sign in with a passkey: open a sign-in of this device, whose secret the response holds and
+         *     every request then carries as the Bearer, until it expires or is ended. It needs no token.
+         *
+         *     401 `unauthorized` for a passkey the server does not know, a signature that does not verify
+         *     or PRF bytes that do not open the account key; 400 `invalid_request` for a challenge that is
+         *     unknown, spent or expired.
+         */
+        post: operations["sign_in"];
+        /**
+         * End Sign Ins
+         * @description End every sign-in of the account: sign out everywhere. The token and the passkeys stay.
+         */
+        delete: operations["end_sign_ins"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sign-ins/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End Sign In
+         * @description End the sign-in that the request carries: sign out on this device. A request that carries
+         *     the token ends nothing.
+         */
+        delete: operations["end_sign_in"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sign-ins/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign In Options
+         * @description The options of a sign-in by a passkey, for `navigator.credentials.get()` with
+         *     `prf.eval.first` set to `prfSalt`. It needs no token: the passkey names the account. The
+         *     challenge lasts five minutes.
+         */
+        post: operations["sign_in_options"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transcribe": {
         parameters: {
             query?: never;
@@ -765,6 +932,12 @@ export interface components {
             createdAt: number;
             /** Itemcount */
             itemCount: number;
+            /**
+             * Signedinby
+             * @description What the request's Bearer secret is: the account's token, or a sign-in that a passkey opened, which expires.
+             * @enum {string}
+             */
+            signedInBy: "token" | "passkey";
         };
         /**
          * Assessment
@@ -1995,6 +2168,50 @@ export interface components {
              */
             text: string;
         };
+        /** PasskeyList */
+        PasskeyList: {
+            /** Passkeys */
+            passkeys: components["schemas"]["PasskeyResponse"][];
+        };
+        /** PasskeyRegistrationOptions */
+        PasskeyRegistrationOptions: {
+            /**
+             * Assertion
+             * @description `PublicKeyCredentialRequestOptions` as JSON, for the `get()` with the new passkey that follows the creation at once, with a challenge of its own
+             */
+            assertion: {
+                [key: string]: unknown;
+            };
+            /**
+             * Creation
+             * @description `PublicKeyCredentialCreationOptions` as JSON, for `navigator.credentials.create()`, with a challenge that lasts five minutes
+             */
+            creation: {
+                [key: string]: unknown;
+            };
+            /**
+             * Prfsalt
+             * @description The input of the PRF extension, base64url, the same for every passkey: `prf.eval.first` of the `get()`
+             */
+            prfSalt: string;
+        };
+        /** PasskeyResponse */
+        PasskeyResponse: {
+            /**
+             * Createdat
+             * @description Unix milliseconds
+             */
+            createdAt: number;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Lastusedat
+             * @description Unix milliseconds of the last sign-in, or null
+             */
+            lastUsedAt: number | null;
+        };
         /**
          * PhotoCheckResponse
          * @description The check found no personal data on the photo.
@@ -2031,6 +2248,33 @@ export interface components {
             /** @description What the recognition billed. Null when the provider reported no usage */
             usage: components["schemas"]["Usage"] | null;
         };
+        /** RegisterPasskeyRequest */
+        RegisterPasskeyRequest: {
+            /**
+             * Assertion
+             * @description The `PublicKeyCredential` of the `get()` with the new passkey as JSON: `id`, `rawId`, `type` and `response` with `clientDataJSON`, `authenticatorData`, `signature` and `userHandle`
+             */
+            assertion: {
+                [key: string]: unknown;
+            };
+            /**
+             * Label
+             * @description What the person calls it, such as the device
+             */
+            label: string;
+            /**
+             * Prf
+             * @description `prf.results.first` of that `get()`, base64url: 32 bytes that only the passkey derives, which seal the account key for this passkey
+             */
+            prf: string;
+            /**
+             * Registration
+             * @description The `PublicKeyCredential` of the creation as JSON: `id`, `rawId`, `type` and `response` with `clientDataJSON` and `attestationObject`
+             */
+            registration: {
+                [key: string]: unknown;
+            };
+        };
         /**
          * Replacement
          * @description An item that could replace the target, as the search found it.
@@ -2064,6 +2308,49 @@ export interface components {
             relatedItemId: string | null;
             /** Text */
             text: string;
+        };
+        /** SignInOptions */
+        SignInOptions: {
+            /**
+             * Prfsalt
+             * @description The input of the PRF extension, base64url
+             */
+            prfSalt: string;
+            /**
+             * Request
+             * @description `PublicKeyCredentialRequestOptions` as JSON, for `navigator.credentials.get()` with any passkey of the site, with a challenge that lasts five minutes
+             */
+            request: {
+                [key: string]: unknown;
+            };
+        };
+        /** SignInRequest */
+        SignInRequest: {
+            /**
+             * Assertion
+             * @description The `PublicKeyCredential` of the `get()` as JSON, as in a registration
+             */
+            assertion: {
+                [key: string]: unknown;
+            };
+            /**
+             * Prf
+             * @description `prf.results.first` of the `get()`, base64url
+             */
+            prf: string;
+        };
+        /** SignInResponse */
+        SignInResponse: {
+            /**
+             * Expiresat
+             * @description Unix milliseconds
+             */
+            expiresAt: number;
+            /**
+             * Secret
+             * @description The sign-in's secret, in the token's format: the Bearer of every request from this device until it expires or is ended. No other response holds it.
+             */
+            secret: string;
         };
         /**
          * Source
@@ -2134,6 +2421,14 @@ export interface components {
              * @description The items that could replace it, those that cover the most of its functions first
              */
             replacements: components["schemas"]["Replacement"][];
+        };
+        /** TokenResponse */
+        TokenResponse: {
+            /**
+             * Token
+             * @description The account's new token, which only this response holds. The old one stopped working, and the passkeys and the sign-ins stay.
+             */
+            token: string;
         };
         /**
          * ToolCall
@@ -2454,6 +2749,47 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    replace_token: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
             };
             /** @description unauthorized */
             401: {
@@ -4237,6 +4573,192 @@ export interface operations {
             };
         };
     };
+    list_passkeys: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyList"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    register_passkey: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterPasskeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyResponse"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    passkey_options: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyRegistrationOptions"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_passkey: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                passkey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     check_photo_privacy: {
         parameters: {
             query?: never;
@@ -4557,6 +5079,170 @@ export interface operations {
             };
             /** @description provider_timeout */
             504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sign_in: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInResponse"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    end_sign_ins: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    end_sign_in: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sign_in_options: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInOptions"];
+                };
+            };
+            /** @description forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

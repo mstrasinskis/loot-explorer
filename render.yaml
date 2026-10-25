@@ -49,6 +49,10 @@ services:
       # The static site's origin, such as https://loot-explorer.onrender.com
       - key: CORS_ALLOWED_ORIGINS
         sync: false
+      # The static site's host, such as loot-explorer.onrender.com, to which the passkeys belong
+      # (docs/adr/0030-passkey-sign-in.md). A move to another domain orphans them.
+      - key: PASSKEY_RP_ID
+        sync: false
       # The password that creating an account asks for (docs/adr/0014-signup-password.md). Render
       # generates it once, so sign-up is never open, and the dashboard shows it.
       - key: SIGNUP_PASSWORD

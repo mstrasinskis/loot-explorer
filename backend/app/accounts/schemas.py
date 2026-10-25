@@ -1,5 +1,7 @@
 """The API models of the account routes."""
 
+from typing import Literal
+
 from pydantic import Field
 
 from app.config import MAX_SIGNUP_PASSWORD_LENGTH
@@ -26,3 +28,14 @@ class CreateAccountResponse(ApiModel):
 class AccountResponse(ApiModel):
     created_at: int = Field(description="Unix milliseconds")
     item_count: int
+    signed_in_by: Literal["token", "passkey"] = Field(
+        description="What the request's Bearer secret is: the account's token, or a sign-in "
+        "that a passkey opened, which expires."
+    )
+
+
+class TokenResponse(ApiModel):
+    token: str = Field(
+        description="The account's new token, which only this response holds. The old one "
+        "stopped working, and the passkeys and the sign-ins stay."
+    )

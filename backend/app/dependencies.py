@@ -1,13 +1,15 @@
 """Dependencies that the API's routers share."""
 
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Annotated
 
 import httpx
 from fastapi import Depends, Header, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.accounts.service import find_account
+from app.accounts.service import Credential, find_credential
+from app.accounts.sign_ins import unwrap_sign_in_key
 from app.config import Settings
 from app.crypto import Key, SealError, unwrap_key
 from app.db import SessionDep
@@ -54,23 +56,32 @@ def require_client_header(
         raise ApiError("forbidden", f"Send the X-Requested-With: {CLIENT_HEADER_VALUE} header.")
 
 
-async def current_account(
+async def current_credential(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_token)],
     session: SessionDep,
-) -> Account:
-    """The account whose token the request carries. Any other request gets 401.
+) -> Credential:
+    """The account whose token or sign-in the request carries, with the sign-in when it is one.
+    Any other request gets 401.
 
     Routes declare `require_client_header` in `dependencies`, which run first.
     """
     if credentials is None:
         raise ApiError("unauthorized", "Send the account token in an Authorization: Bearer header.")
-    account = await find_account(session, credentials.credentials)
-    if account is None:
+    credential = await find_credential(session, credentials.credentials, datetime.now(UTC))
+    if credential is None:
         raise ApiError("unauthorized", "The account token is not valid.")
     # Ends the lookup's transaction, so that a route can wait for a model without holding a
-    # database connection (ADR-0007). The account stays readable after the commit.
+    # database connection (ADR-0007). The rows stay readable after the commit.
     await session.commit()
-    return account
+    return credential
+
+
+CurrentCredential = Annotated[Credential, Depends(current_credential)]
+
+
+async def current_account(credential: CurrentCredential) -> Account:
+    """The account whose token or sign-in the request carries. Any other request gets 401."""
+    return credential.account
 
 
 CurrentAccount = Annotated[Account, Depends(current_account)]
@@ -78,16 +89,20 @@ CurrentAccount = Annotated[Account, Depends(current_account)]
 
 async def account_key(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_token)],
-    account: CurrentAccount,
+    credential: CurrentCredential,
 ) -> Key:
-    """The key that seals the account's data, which only its token unwraps (ADR-0028). It lives
-    in the request's memory, and in the closures of its background tasks, and nowhere else."""
+    """The key that seals the account's data, which only its credentials unwrap: the token from
+    `accounts.wrapped_key`, a sign-in's secret from its own row (ADR-0028, ADR-0030). It lives in
+    the request's memory, and in the closures of its background tasks, and nowhere else."""
     if credentials is None:
         raise ApiError("unauthorized", "Send the account token in an Authorization: Bearer header.")
+    secret, account = credentials.credentials, credential.account
     try:
-        return unwrap_key(credentials.credentials, account.id, account.wrapped_key)
+        if credential.sign_in is None:
+            return unwrap_key(secret, account.id, account.wrapped_key)
+        return unwrap_sign_in_key(secret, credential.sign_in)
     except SealError:
-        # Only a changed row can get here, since the token matched its hash.
+        # Only a changed row can get here, since the secret matched its hash.
         raise ApiError("unauthorized", "The account token is not valid.") from None
 
 

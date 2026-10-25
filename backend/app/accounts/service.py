@@ -1,18 +1,30 @@
-"""Creating accounts, finding them by token, and deleting them."""
+"""Creating accounts, finding them by their credentials, replacing the token, and deleting
+them."""
 
 import hashlib
 import hmac
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from pydantic import SecretStr
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.accounts.sign_ins import find_sign_in
 from app.accounts.tokens import hash_token, is_well_formed, new_token
 from app.catalog.photo_deletions import queue_photo_deletion
-from app.crypto import new_wrapped_key
-from app.models import Account
+from app.crypto import Key, new_wrapped_key, rewrap_key
+from app.models import Account, SignIn
+
+
+@dataclass(frozen=True)
+class Credential:
+    """What a request's Bearer secret turned out to be: the account's token, or a sign-in of
+    the account that a passkey opened (ADR-0030)."""
+
+    account: Account
+    sign_in: SignIn | None
 
 
 def signup_password_matches(signup_password: SecretStr | None, given: str | None) -> bool:
@@ -47,6 +59,27 @@ async def find_account(session: AsyncSession, token: str) -> Account | None:
     if not is_well_formed(token):
         return None
     return await session.scalar(select(Account).where(Account.token_hash == hash_token(token)))
+
+
+async def find_credential(session: AsyncSession, secret: str, now: datetime) -> Credential | None:
+    """The account that `secret` opens, by its token or by a sign-in that has not expired."""
+    account = await find_account(session, secret)
+    if account is not None:
+        return Credential(account, None)
+    if not is_well_formed(secret):
+        return None
+    found = await find_sign_in(session, secret, now)
+    return None if found is None else Credential(found[1], found[0])
+
+
+async def replace_token(session: AsyncSession, account: Account, account_key: Key) -> str:
+    """Give the account a new token, which seals the same account key, and return it. The old
+    one stops working at once, and the passkeys and the sign-ins stay."""
+    token = new_token()
+    account.token_hash = hash_token(token)
+    account.wrapped_key = rewrap_key(account_key, token, account.id)
+    await session.commit()
+    return token
 
 
 async def delete_account(session: AsyncSession, account_id: uuid.UUID) -> None:
