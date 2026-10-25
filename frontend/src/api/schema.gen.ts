@@ -43,7 +43,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Account
-         * @description Delete the account with its items, photos, embedding entries and usage records.
+         * @description Delete the account with its key, items, notes, photos, vectors, sessions and usage records.
          *
          *     The token stops working at once. There is no way back.
          */

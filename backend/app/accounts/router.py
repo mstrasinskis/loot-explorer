@@ -63,7 +63,7 @@ async def delete_account(
     background_tasks: BackgroundTasks,
     open_session: SessionmakerDep,
 ) -> None:
-    """Delete the account with its items, photos, embedding entries and usage records.
+    """Delete the account with its key, items, notes, photos, vectors, sessions and usage records.
 
     The token stops working at once. There is no way back.
     """

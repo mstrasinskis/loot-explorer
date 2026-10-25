@@ -3343,7 +3343,7 @@
     },
     "/api/accounts/me": {
       "delete": {
-        "description": "Delete the account with its items, photos, embedding entries and usage records.\n\nThe token stops working at once. There is no way back.",
+        "description": "Delete the account with its key, items, notes, photos, vectors, sessions and usage records.\n\nThe token stops working at once. There is no way back.",
         "operationId": "delete_account",
         "parameters": [
           {

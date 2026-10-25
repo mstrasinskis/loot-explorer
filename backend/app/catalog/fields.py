@@ -132,9 +132,10 @@ STORED_IN_PATTERN = r"^$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 
 
 def _check_storable(value: object) -> object:
-    """Reject text that Postgres cannot store: JSON can escape both a NUL character and an
-    unpaired surrogate. It runs before Pydantic's own string checks, so that each rule fails
-    with a code of its own, and leaves anything but a string to those checks."""
+    """Reject NUL characters, which no stored text needs, and unpaired surrogates, which UTF-8,
+    the encoding of a sealed text, cannot hold: JSON can escape both. It runs before Pydantic's
+    own string checks, so that each rule fails with a code of its own, and leaves anything but a
+    string to those checks."""
     if isinstance(value, str):
         if "\x00" in value:
             raise PydanticCustomError("nul_character", "Text must not contain NUL characters")
