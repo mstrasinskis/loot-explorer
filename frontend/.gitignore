@@ -21,3 +21,6 @@ test-results
 .env
 .env.*
 !.env.example
+
+# The certificate and key of `npm run dev-https`, made by mkcert
+.cert

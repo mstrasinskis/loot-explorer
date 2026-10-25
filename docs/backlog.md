@@ -291,6 +291,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
   - **An export between password managers.** The Credential Exchange Format carries a passkey's PRF secret, `hmacCredentials` under `fido2Extensions`, which the importing manager must use as it is. Which managers carry it over in practice is unchecked; a passkey imported without it signs, but its PRF bytes open no seal, and its sign-in gets 401.
 - **The domain:** the cloud's passkeys belong to `loot-explorer.onrender.com`, its `PASSKEY_RP_ID`, and a move to a Minifull or custom domain orphans every one of them. The token recovers from that: a sign-in with it, and a new passkey from Settings ([deployment.md](deployment.md#operations)).
 - **Where to start:** in the cloud, from each of the author's devices: add a passkey in Settings, sign out, sign in with it, then sign in on another device through the synced passkey and through the QR code. A browser without PRF must add no passkey and say so.
+- **Locally, before a deploy:** `npm run dev-https` serves the dev server over HTTPS under the Mac's `.local` name, with a certificate of mkcert, so that a phone on the same network adds and uses passkeys against the local backend, with the name as its `PASSKEY_RP_ID` ([frontend README](../frontend/README.md#https-on-the-local-network)). Nothing has run it from a real phone yet: the HTTPS server, its proxy and the backend's settings were checked from the Mac, and the ceremonies with the fake authenticator.
 
 ## Operations
 

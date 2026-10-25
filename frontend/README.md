@@ -23,12 +23,36 @@ On Render, the Blueprint `render.yaml` at the repository root builds the app wit
 |--------|---------|
 | `npm run dev` | Vite dev server |
 | `npm run dev-host` | The same, exposed on the local network, for testing the camera on a phone. It exposes the `/api` proxy too, so use it only on a trusted network. A browser records only in a secure context, so dictation does not work over it. |
+| `npm run dev-https` | The same over HTTPS, under the Mac's hostname, for passkeys, dictation and the location on a phone, which need a secure context. It exposes the `/api` proxy too, so use it only on a trusted network. [HTTPS on the local network](#https-on-the-local-network) has its setup. |
 | `npm run build` | Type check with `tsc -b`, then a production build into `dist/` |
 | `npm run lint` | Biome lint and format check |
 | `npm run format` | Apply Biome formatting |
 | `npm run api:types` | Regenerate `src/api/schema.gen.ts` from `../backend/openapi.json`. It needs the whole repository. |
 | `npm run test:e2e` | Playwright tests in Chromium |
 | `npm run preview` | Serve the production build |
+
+## HTTPS on the local network
+
+`npm run dev-https` serves the app over HTTPS on port 5173 of every interface, under the Mac's Bonjour name in lower case, such as `my-mac.local`, which `scutil --get LocalHostName` gives without `.local`. `DEV_HTTPS_HOST` names another host, such as one that the network's DNS resolves for a phone that cannot resolve `.local` names. Vite's banner prints the URL under the name; the URLs by IP address fail the certificate. A passkey made there belongs to that name.
+
+The setup, once:
+
+1. On the Mac, install [mkcert](https://github.com/FiloSottile/mkcert) and its root certificate authority, which Safari and Chrome then trust: `brew install mkcert`, then `mkcert -install`. Firefox needs `brew install nss` before it.
+2. Make the certificate of the name in `.cert/`, which git ignores. The server refuses to start without it and prints this command with the name:
+
+   ```bash
+   mkdir -p .cert && cd .cert && mkcert "$(scutil --get LocalHostName | tr '[:upper:]' '[:lower:]').local"
+   ```
+
+3. On the phone, trust mkcert's root. `mkcert -CAROOT` prints its folder. Send the phone `rootCA.pem` and nothing else: `rootCA-key.pem` makes certificates that the Mac and the phone trust, so it never leaves the Mac. On an iPhone, AirDrop the file, install the profile in Settings → General → VPN & Device Management, then turn on full trust for it in Settings → General → About → Certificate Trust Settings. On Android, install it as a CA certificate in the security settings, whose place differs between makers.
+4. Point the backend at the name: two lines of `backend/.env`, with the name in lower case and the port, then restart the backend ([backend README](../backend/README.md#https-on-the-local-network)).
+
+   ```
+   CORS_ALLOWED_ORIGINS=http://localhost:5173,https://my-mac.local:5173
+   PASSKEY_RP_ID=my-mac.local
+   ```
+
+Then run `npm run dev-https` and open `https://my-mac.local:5173` on the phone, on the same network, and on the Mac too: while `PASSKEY_RP_ID` names the Mac, the passkeys of `http://localhost:5173` stop working, because a browser refuses a relying party that is not the page's host. Removing the `PASSKEY_RP_ID` line brings them back. Nothing has added a passkey from a real phone this way yet ([backlog](../docs/backlog.md#passkeys-on-real-devices)).
 
 ## Data
 

@@ -70,6 +70,17 @@ uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --relo
 
 Bind the server only to `127.0.0.1`. Anyone who can reach it can create an account, unless `SIGNUP_PASSWORD` is set, and spend the OpenRouter credits, and no stage plans the limits of a public service.
 
+### HTTPS on the local network
+
+For passkeys on a phone, the frontend's `npm run dev-https` serves the app over HTTPS under the Mac's `.local` name ([frontend README](../frontend/README.md#https-on-the-local-network)). The backend stays as it is, on HTTP at `127.0.0.1:8000` behind the dev server's proxy, and `.env` names the HTTPS origin, with its port, and the name, both in lower case, as the browser writes them:
+
+```
+CORS_ALLOWED_ORIGINS=http://localhost:5173,https://my-mac.local:5173
+PASSKEY_RP_ID=my-mac.local
+```
+
+Restart the server after changing them. While `PASSKEY_RP_ID` names the Mac, the passkeys of `http://localhost:5173` stop working, and removing the line brings them back.
+
 ## Image
 
 `Dockerfile` builds the image that Render runs ([ADR-0013](../docs/adr/0013-render-and-supabase.md)). On `python:3.13-slim`, with uv, both pinned by digest, it installs the locked dependencies without the dev group, then copies `app/`, `migrations/`, `alembic.ini`, `knowledge/`, `seed/` and `predeploy.sh`. That script is Render's pre-deploy command, the migrations and then the ingestion, because Render runs the command without a shell. `.dockerignore` is an allowlist, so `.env`, `data/`, the tests and the evals never enter the build. The container runs as a user of its own, listens on every interface and on `PORT`, 10000 by default, and needs `PHOTO_STORE=supabase`, because its disk does not outlive a deploy. Local development does not use it: the server runs on the host, and only the database in Docker. [docs/deployment.md](../docs/deployment.md) is the runbook of the cloud deployment.

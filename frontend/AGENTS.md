@@ -9,6 +9,7 @@ Run these in `frontend/`.
 ```bash
 npm run dev            # Vite dev server on :5173
 npm run dev-host       # same, exposed on the local network (phone camera testing)
+npm run dev-https      # same over HTTPS under the Mac's hostname (passkeys and dictation on a phone)
 npm run build          # tsc -b + vite build
 npx tsc -b             # type check only
 npm run lint           # biome check .
@@ -22,7 +23,11 @@ npx --yes knip      # unused files, exports and dependencies, which Biome does n
 
 Use `npx tsc -b` for type checks. `npx tsc --noEmit` checks nothing here, because `tsconfig.json` is a solution file with `"files": []`.
 
-The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm run dev-host` exposes that proxy, and with it the backend's OpenRouter credits, to the local network. Use it only on a trusted network.
+The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm run dev-host` and `npm run dev-https` expose that proxy, and with it the backend's OpenRouter credits, to the local network. Use them only on a trusted network.
+
+`npm run dev-https` is the mode `https` of `vite.config.ts`: the dev server over HTTPS on the local network, under the Mac's `.local` name in lower case, or `DEV_HTTPS_HOST`, so that a phone gets the secure context that passkeys, dictation and the location need. It needs mkcert's certificate of that name in `.cert/`, which git ignores, and otherwise fails with the command that makes it. It keeps its port strictly, 5173 or `--port`'s, because the backend's passkey origin names the port. The backend stays on HTTP behind the proxy, with the HTTPS origin in `CORS_ALLOWED_ORIGINS` and the name as `PASSKEY_RP_ID` in its `.env`; [README.md](README.md#https-on-the-local-network) has the setup of the Mac, the phone and the backend. A passkey belongs to the name it was made under, apart from `localhost`'s and the cloud's.
+
+Without Touch ID, passkeys on `npm run dev` work with Chrome DevTools' WebAuthn panel: enable the virtual authenticator environment and add a `ctap2` authenticator on the `internal` transport with *Supports resident keys*, *Supports user verification* and *Supports hmac-secret*, which gives it the PRF extension.
 
 `VITE_API_BASE_URL` in `.env` points the app at a backend on another origin instead. See `.env.example`.
 
