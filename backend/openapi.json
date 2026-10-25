@@ -1073,7 +1073,7 @@
             "type": "integer"
           },
           "token": {
-            "description": "The account's only credential. No other response holds it, and a lost token cannot be recovered.",
+            "description": "The account's credential, beside the passkeys that Settings adds. Only the token's replacement answers with another, and a lost token cannot be recovered.",
             "title": "Token",
             "type": "string"
           }
