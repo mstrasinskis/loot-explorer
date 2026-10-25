@@ -6,14 +6,18 @@ import TokenField from './TokenField';
 
 type SettingsNewTokenFormProps = {
   token: string;
+  // Whether it took the place of a token, which then stopped working, rather than being the
+  // catalog's backup token.
+  replaced: boolean;
   // When the catalog was created, which names it for the password manager.
   createdAt: number;
   onDone: () => void;
 };
 
-/** The token that *New token* made, until the person says they saved it. */
+/** The token that *New token* or *Make a backup token* made, until the person says they saved it. */
 const SettingsNewTokenForm: React.FC<SettingsNewTokenFormProps> = ({
   token,
+  replaced,
   createdAt,
   onDone,
 }) => {
@@ -38,7 +42,11 @@ const SettingsNewTokenForm: React.FC<SettingsNewTokenFormProps> = ({
         value={token}
         autoComplete="new-password"
         name="password"
-        description="The old token no longer works. Save this one in a password manager or another safe place: a lost token can't be recovered."
+        description={
+          replaced
+            ? "The old token no longer works. Save this one in a password manager or another safe place: a lost token can't be recovered."
+            : "Save this token in a password manager or another safe place: a lost token can't be recovered."
+        }
         testIdPrefix="settings-new-token"
       />
       <CheckboxField

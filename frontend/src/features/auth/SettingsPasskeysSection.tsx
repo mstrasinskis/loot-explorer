@@ -10,6 +10,7 @@ import { Button } from '../../components/ui/button';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { routes } from '../../routes';
 import { useUserStore } from '../../store';
+import { useAccount } from './accountApi';
 import {
   deletePasskey,
   endAllSignIns,
@@ -52,6 +53,9 @@ const addErrorMessage = (error: unknown): string | null => {
 const SettingsPasskeysSection: React.FC = () => {
   const signedInWithPasskey = useUserStore((state) => state.signedInWithPasskey);
   const { data, error, isError, isFetching, refetch } = usePasskeys();
+  const { data: account } = useAccount();
+  // The server refuses to remove the only key to a catalog.
+  const isLastKey = account?.hasToken === false && data?.passkeys.length === 1;
   const { dialogNode, showAlert, showConfirm } = useAppDialog();
   const navigate = useNavigate();
   const [label, setLabel] = useState('');
@@ -122,8 +126,7 @@ const SettingsPasskeysSection: React.FC = () => {
   const handleSignOutEverywhere = async () => {
     const confirmed = await showConfirm({
       title: 'Sign out everywhere?',
-      message:
-        'Every device signed in with a passkey is signed out, this one too if it is. The token keeps working.',
+      message: `Every device signed in with a passkey is signed out, this one too if it is.${account?.hasToken ? ' The token keeps working.' : ''}`,
       variant: 'danger',
       confirmLabel: 'Sign out everywhere',
     });
@@ -151,8 +154,7 @@ const SettingsPasskeysSection: React.FC = () => {
   return (
     <div data-test-id="settings-passkeys-section" className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        A passkey signs you in with your device's unlock, without the token, and syncs through your
-        password manager.
+        A passkey signs you in with your device's unlock and syncs through your password manager.
       </p>
 
       {data ? (
@@ -187,7 +189,7 @@ const SettingsPasskeysSection: React.FC = () => {
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={isRemoving}
+                  disabled={isRemoving || isLastKey}
                   onClick={() => void handleRemove(passkey.id)}
                   aria-label={`Remove ${passkey.label}`}
                   data-test-id="settings-passkey-remove-button"
@@ -209,6 +211,11 @@ const SettingsPasskeysSection: React.FC = () => {
         <div role="status" className="h-5 w-56 animate-pulse rounded-full bg-muted">
           <span className="sr-only">Loading…</span>
         </div>
+      )}
+      {isLastKey && (
+        <p className="text-sm text-muted-foreground" data-test-id="settings-passkeys-last-key-note">
+          The only key to this catalog. Make a backup token before removing it.
+        </p>
       )}
 
       {supported ? (

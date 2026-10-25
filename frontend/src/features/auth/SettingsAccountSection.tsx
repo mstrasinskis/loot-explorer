@@ -10,7 +10,7 @@ import { useAppDialog } from '../../hooks/useAppDialog';
 import { routes } from '../../routes';
 import { useUserStore } from '../../store';
 import { things } from '../../utils/formatUtils';
-import { deleteAccount, replaceToken, signOut, useAccount } from './accountApi';
+import { deleteAccount, deleteToken, makeToken, signOut, useAccount } from './accountApi';
 import TokenField from './TokenField';
 import SettingsNewTokenForm from './SettingsNewTokenForm';
 
@@ -24,45 +24,70 @@ const SettingsAccountSection: React.FC = () => {
   // The server's word once the account is in, and this device's until then, so that a sign-in's
   // secret never shows as the token.
   const byPasskey = account ? account.signedInBy === 'passkey' : signedInWithPasskey;
-  // The token that *New token* made, shown until the person says they saved it.
-  const [newToken, setNewToken] = useState<string | null>(null);
+  // Whether the catalog has a token. A passkey's sign-in learns it from the account, and until
+  // then the section shows neither the note about the token nor its buttons.
+  const hasToken = account ? account.hasToken : !byPasskey;
+  // The token that *New token* or *Make a backup token* made, shown until the person says they
+  // saved it.
+  const [newToken, setNewToken] = useState<{ token: string; replaced: boolean } | null>(null);
   const { dialogNode, showAlert, showConfirm } = useAppDialog();
   const { mutateAsync: deleteCatalog, isPending: isDeleting } = useMutation({
     mutationFn: deleteAccount,
   });
-  const { mutateAsync: makeNewToken, isPending: isReplacing } = useMutation({
-    mutationFn: replaceToken,
+  const { mutateAsync: makeNewToken, isPending: isMakingToken } = useMutation({
+    mutationFn: makeToken,
+  });
+  const { mutateAsync: removeToken, isPending: isRemovingToken } = useMutation({
+    mutationFn: deleteToken,
   });
   const navigate = useNavigate();
 
   const handleSignOut = async () => {
     const confirmed = await showConfirm({
       title: 'Sign out?',
-      message: signedInWithPasskey
-        ? 'You can open the catalog again with a passkey or the token.'
-        : "This catalog can't be opened again without its token. Copy the token to a safe place first.",
+      message: !byPasskey
+        ? "This catalog can't be opened again without its token. Copy the token to a safe place first."
+        : hasToken
+          ? 'You can open the catalog again with a passkey or the token.'
+          : 'You can open the catalog again with a passkey.',
       variant: 'danger',
       confirmLabel: 'Sign out',
     });
     if (confirmed) await signOut();
   };
 
-  const handleNewToken = async () => {
-    const confirmed = await showConfirm({
-      title: 'Replace the token?',
-      message:
-        "The current token stops working on every device at once. Your passkeys and sign-ins stay. You'll need to save the new one.",
-      variant: 'danger',
-      confirmLabel: 'New token',
-    });
+  // *New token* replaces the token, and *Make a backup token* makes the first of a catalog that
+  // has none.
+  const handleMakeToken = async () => {
+    const confirmed = await showConfirm(
+      hasToken
+        ? {
+            title: 'Replace the token?',
+            message:
+              "The current token stops working on every device at once. Your passkeys and sign-ins stay. You'll need to save the new one.",
+            variant: 'danger',
+            confirmLabel: 'New token',
+          }
+        : {
+            title: 'Make a backup token?',
+            message:
+              "The token opens the catalog beside your passkeys, in any browser. You'll need to save it.",
+            confirmLabel: 'Make a token',
+          },
+    );
     if (!confirmed) return;
     let token: string;
     try {
       ({ token } = await makeNewToken());
     } catch (error) {
       void showAlert({
-        title: 'New token failed',
-        message: userMessage(error, 'The token could not be replaced. Please try again.'),
+        title: hasToken ? 'New token failed' : 'Backup token failed',
+        message: userMessage(
+          error,
+          hasToken
+            ? 'The token could not be replaced. Please try again.'
+            : 'The token could not be made. Please try again.',
+        ),
         variant: 'danger',
       });
       return;
@@ -70,13 +95,34 @@ const SettingsAccountSection: React.FC = () => {
     // This device carried the old token, which no longer works. The new one is stored at once,
     // so that closing the tab loses nothing.
     if (!byPasskey) storeAccountToken(token);
-    setNewToken(token);
+    setNewToken({ token, replaced: hasToken });
+  };
+
+  const handleRemoveToken = async () => {
+    const confirmed = await showConfirm({
+      title: 'Remove the token?',
+      message: 'The token stops working. Your passkeys keep opening the catalog.',
+      variant: 'danger',
+      confirmLabel: 'Remove the token',
+    });
+    if (!confirmed) return;
+    try {
+      await removeToken();
+    } catch (error) {
+      void showAlert({
+        title: 'Remove failed',
+        message: userMessage(error, 'The token could not be removed. Please try again.'),
+        variant: 'danger',
+      });
+      return;
+    }
+    void refetch();
   };
 
   const handleDelete = async () => {
     const confirmed = await showConfirm({
       title: 'Delete this catalog?',
-      message: `This permanently deletes the catalog with its ${things(account?.itemCount ?? 0)}, their photos and the AI statistics. The token stops working at once.`,
+      message: `This permanently deletes the catalog with its ${things(account?.itemCount ?? 0)}, their photos and the AI statistics. ${hasToken ? 'The token and the passkeys stop' : 'The passkeys stop'} working at once.`,
       variant: 'danger',
       confirmLabel: 'Delete catalog',
     });
@@ -103,15 +149,28 @@ const SettingsAccountSection: React.FC = () => {
     <div data-test-id="settings-account-section" className="flex flex-col gap-3">
       {newToken !== null && account ? (
         <SettingsNewTokenForm
-          token={newToken}
+          token={newToken.token}
+          replaced={newToken.replaced}
           createdAt={account.createdAt}
-          onDone={() => setNewToken(null)}
+          onDone={() => {
+            setNewToken(null);
+            // A backup token gives the catalog the token's state.
+            if (!newToken.replaced) void refetch();
+          }}
         />
       ) : byPasskey ? (
-        <p data-test-id="settings-account-passkey-note">
-          Signed in with a passkey. The token stays the key of last resort: it was shown when the
-          catalog was created, and <span className="font-medium">New token</span> makes another.
-        </p>
+        account &&
+        (account.hasToken ? (
+          <p data-test-id="settings-account-passkey-note">
+            Signed in with a passkey. The token stays the key of last resort: it was shown when it
+            was made, and <span className="font-medium">New token</span> makes another.
+          </p>
+        ) : (
+          <p data-test-id="settings-account-no-token-note">
+            A passkey opens this catalog. A backup token is a second key, for a browser without
+            passkeys and for the day the passkeys are lost.
+          </p>
+        ))
       ) : (
         <TokenField
           label="Token"
@@ -154,16 +213,43 @@ const SettingsAccountSection: React.FC = () => {
         >
           Sign out
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!account || isReplacing || newToken !== null}
-          onClick={() => void handleNewToken()}
-          data-test-id="settings-new-token-button"
-        >
-          New token
-        </Button>
+        {hasToken ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!account || isMakingToken || newToken !== null}
+            onClick={() => void handleMakeToken()}
+            data-test-id="settings-new-token-button"
+          >
+            New token
+          </Button>
+        ) : (
+          account && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isMakingToken || newToken !== null}
+              onClick={() => void handleMakeToken()}
+              data-test-id="settings-make-token-button"
+            >
+              Make a backup token
+            </Button>
+          )
+        )}
+        {byPasskey && account?.hasToken && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isRemovingToken || newToken !== null}
+            onClick={() => void handleRemoveToken()}
+            data-test-id="settings-remove-token-button"
+          >
+            Remove the token
+          </Button>
+        )}
         <Button
           type="button"
           variant="destructive"

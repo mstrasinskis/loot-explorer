@@ -193,7 +193,12 @@ test('says when the server cannot be reached', async ({ page }) => {
 test('shows the usage that the server recorded, with dictation and privacy checks apart', async ({
   page,
 }) => {
-  const account: AccountResponse = { createdAt: Date.now(), itemCount: 0, signedInBy: 'token' };
+  const account: AccountResponse = {
+    createdAt: Date.now(),
+    itemCount: 0,
+    signedInBy: 'token',
+    hasToken: true,
+  };
   const usage: UsageResponse = {
     requestCount: 4,
     totalTokens: 9080,
