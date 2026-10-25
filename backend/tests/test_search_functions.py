@@ -16,7 +16,7 @@ from tests.conftest import bearer, create_account
 from tests.helpers import EMBEDDING_USAGE, embed_each_text, embeddings_body, vector
 from tests.items import ITEM, function, new_id, put_item
 from tests.test_search_index import UPSTREAM_DOWN, answer, sent_texts, text_of
-from tests.vectors import function_vectors, keyed_account
+from tests.vectors import function_vectors, kept, keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -65,13 +65,13 @@ async def test_a_new_function_gets_its_embedding_after_the_item(
     assert await functions(db_connection, token) == [
         {
             "text": "boils water",
-            "embedding": vector(2),
+            "embedding": kept(vector(2)),
             "embedding_model": MODEL,
             "source_hash": None,
         },
         {
             "text": "keeps water hot",
-            "embedding": vector(3),
+            "embedding": kept(vector(3)),
             "embedding_model": MODEL,
             "source_hash": None,
         },
@@ -91,8 +91,8 @@ async def test_a_save_embeds_only_the_functions_it_writes_anew(
     # The item's text has not changed, so only the new function is embedded.
     assert sent_texts(embeddings_route) == [["whistles"]]
     assert [(row["text"], row["embedding"]) for row in await functions(db_connection, token)] == [
-        ("keeps water hot", vector(1)),
-        ("whistles", vector(1)),
+        ("keeps water hot", kept(vector(1))),
+        ("whistles", kept(vector(1))),
     ]
 
 
@@ -154,7 +154,7 @@ async def test_a_function_deleted_during_its_embedding_gets_no_vector(
     await put_item(api, token, item_id, KETTLE)
 
     assert [(row["text"], row["embedding"]) for row in await functions(db_connection, token)] == [
-        ("keeps water hot", vector(3))
+        ("keeps water hot", kept(vector(3)))
     ]
 
 

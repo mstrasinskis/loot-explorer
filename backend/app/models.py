@@ -76,10 +76,12 @@ class Item(Base):
     thumbnail: Mapped[bytes | None]
     photo_file: Mapped[str | None]
     photo_type: Mapped[str | None]
-    # The item's embedding and its functions' embeddings, sealed by the account key, which only
-    # the searches read, so a read of items does not load them (app/search/vectors.py,
-    # ADR-0028), and the model that made them, or None for an item without any
-    vectors: Mapped[bytes | None] = mapped_column(deferred=True)
+    # The item's embedding and its functions' embeddings, each sealed by the account key in a
+    # column of its own, which only the searches read, so a read of items does not load them
+    # (app/search/vectors.py, ADR-0028), and the model that made them, or None for an item
+    # without any
+    embedding: Mapped[bytes | None] = mapped_column(deferred=True)
+    function_embeddings: Mapped[bytes | None] = mapped_column(deferred=True)
     embedding_model: Mapped[str | None]
     # The item's notes in their order, loaded with the item, because an async session cannot
     # lazy-load. app/catalog/notes.py writes them with statements of its own.
@@ -137,7 +139,7 @@ class Note(Base):
 class ItemFunction(Base):
     """One function of an item: a capability as a short phrase, such as `boils water`, by whose
     embedding the items that share a function are found (ADR-0022). The embedding lives in the
-    item's vectors, under the function's text (app/search/vectors.py).
+    item's function embeddings, under the function's text (app/search/vectors.py).
 
     The foreign key includes the account, so a function never points into another account, and
     an item's deletion takes its functions.

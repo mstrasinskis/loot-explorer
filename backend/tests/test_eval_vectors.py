@@ -1,5 +1,5 @@
 """The vectors eval, offline: its cases, the formats, the equivalent threshold, and the run against
-a mocked OpenRouter whose vectors make the stored format find every label. The eval itself never
+a mocked OpenRouter whose vectors make the full vectors find every label. The eval itself never
 runs here, because it spends credits."""
 
 import json
@@ -96,7 +96,7 @@ def test_a_format_keeps_the_first_dimensions_at_its_precision() -> None:
     assert cosine(small, vector[:256]) > 0.999
     half = eval_run.Format(512, "float16").store(vector)
     assert cosine(half, vector[:512]) > 0.99999
-    assert eval_run.STORED.store(vector).tolist() == vector.astype(np.float32).tolist()
+    assert eval_run.FULL.store(vector).tolist() == vector.astype(np.float32).tolist()
     # A query is only cut.
     assert (
         eval_run.Format(256, "int8").cut(vector).tolist()
@@ -147,16 +147,16 @@ def test_the_eval_embeds_the_cases_and_reports_every_format(
     for fmt in eval_run.FORMATS:
         assert f"| {fmt.name} |" in report
     queries, recognitions = len(cases.queries), len(cases.recognitions)
-    # The stored format finds what the vectors were made to find.
-    stored = eval_run.STORED
-    catalog = report_row(report, "Catalog search", stored)
+    # The full vectors find what they were made to find.
+    full = eval_run.FULL
+    catalog = report_row(report, "Catalog search", full)
     assert catalog[1:4] == [f"{queries} of {queries}", "100%", f"{queries} of {queries}"]
     assert catalog[5] == "1.000"
-    duplicates = report_row(report, "Duplicate check", stored)
+    duplicates = report_row(report, "Duplicate check", full)
     assert duplicates[1:4] == ["100%", "100%", f"{recognitions} of {recognitions}"]
     assert duplicates[5] == "0"
     planted = len(cases.planted)
-    assert report_row(report, "Replacements", stored)[3] == f"{planted} of {planted}"
+    assert report_row(report, "Replacements", full)[3] == f"{planted} of {planted}"
     # The small formats keep what lies far from every threshold.
     assert report_row(report, "Replacements", eval_run.Format(256, "int8"))[3] == (
         f"{planted} of {planted}"

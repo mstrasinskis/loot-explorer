@@ -10,7 +10,7 @@ from app.llm.embeddings import OpenRouterEmbeddings
 from app.schemas import Usage
 from app.search.schemas import UnsavedItem
 from app.search.template import render
-from app.search.vectors import AccountVectors, read_account_vectors
+from app.search.vectors import AccountVectors, read_item_embeddings
 
 MAX_CANDIDATES = 3
 # The cosine similarity from which the check reports a stored item. The search eval calibrated it
@@ -40,7 +40,7 @@ async def find_duplicates(
     vectors, usage = await embeddings.embed(
         [render(item, item.notes) for item in items], input_type="document"
     )
-    stored = await read_account_vectors(session, key, account_id, embeddings.model)
+    stored = await read_item_embeddings(session, key, account_id, embeddings.model)
     threshold = DUPLICATE_THRESHOLD
     candidates = [
         [item_id for item_id, _ in find_candidates(stored, vector, threshold)] for vector in vectors

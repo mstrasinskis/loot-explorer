@@ -25,7 +25,7 @@
 - **The request unwraps the account key** in `current_account`, from the token it already looks up. The key lives in the request's memory and in the closures of its background tasks. No log line, error, response or stored row holds it.
 - **A sealed value** is AES-256-GCM: a version byte, a random 96-bit nonce, the ciphertext and the 128-bit tag. Its associated data name the table, the column and the row, so a value moved to another row or column does not open. An account's values open only with its own key. The format is WebCrypto's, so a browser could open it with the same keys.
 - **What is sealed:**
-  - **`items`:** one `payload`, which holds the fields of the item, its functions with their sources, and the hash of the text that the refresh of the functions read; the thumbnail; and `vectors`, the item's embedding with the hash of the text it was made from, and the embedding of each function, by the function's text.
+  - **`items`:** one `payload`, which holds the fields of the item, its functions with their sources, and the hash of the text that the refresh of the functions read; the thumbnail; `embedding`, the item's embedding with the hash of the text it was made from; and `function_embeddings`, the embedding of each function, by the function's text.
   - **`notes`:** the text.
   - **`trials`:** the substitutes.
   - **`decluttering_sessions`:** the target and the turns.
@@ -34,11 +34,12 @@
   - **The photos in the store,** under their file names.
 - **What stays open:** the IDs, the numbers and the times; the links between rows, such as the container of an item, the related item of a note, the items near a Before you buy thing and the session of a trial; the statuses and the outcomes; the days of a trial; the photo's file name and type; the model of an item's vectors, so that a stale vector shows; the sources and the positions of the notes; the usage records; the photo deletions; and the knowledge base, a library that all accounts share.
 - **The functions and the vectors are part of the item.** `item_functions` and `item_embeddings` go. A function is a text, a source and a time inside the payload, and nothing outside the item names it. The hashes inside the payload and the vectors are SHA-256, which the seal hides. They need no key of their own.
-- **The vectors are read only by the searches.** The ORM defers the column, so a read of items does not load it, and Postgres keeps a blob of that size outside the row.
+- **The vectors are read only by the searches,** each search the column it compares: the catalog search, the duplicate check and Before you buy the items' embeddings, and decluttering the functions'. The ORM defers both columns, so a read of items does not load them.
+- **A vector is kept as 8-bit integers,** scaled so that its largest value is 127, a quarter of the provider's 32-bit floats. The cosine ignores the scale, so nothing keeps it, and a query is compared at full precision. On the seed, the [vectors eval](../testing.md#vectors-eval) found that this changed no search's items, while fewer dimensions changed some.
 - **A vector never belongs to a text the item no longer has.** The save drops the stale vectors in its own transaction. The background task embeds what is missing, then writes under the item's row lock, after checking the text again.
 - **The searches run in numpy:**
   - **Every search reads its account's vectors at once,** opens them and compares them as one matrix: the catalog search, the duplicate check, the items near a Before you buy thing and the replacements of decluttering.
-  - **The measures and the thresholds do not change:** the cosine similarity of the same vectors, with the ties broken by the name.
+  - **The measures and the thresholds do not change:** the cosine similarity, with the ties broken by the name.
   - **pgvector stays for the knowledge base,** whose hybrid search `langchain-postgres` runs.
 - **The queries over the content move to Python:** the filters and the order of `list_items`, the groups and sums of `summarize_items`, and every other reader that filtered or sorted by a field that is now sealed. A catalog has hundreds of rows, and reading it whole is cheap.
 - **No data is migrated.** The server has no tokens, so it cannot seal the rows that exist. The migration queues each account's photo folder in `photo_deletions`, then deletes every account with its rows. The periodic job empties the store ([ADR-0027](0027-periodic-jobs.md)). The seed makes the demo account again, sealed.
@@ -57,7 +58,7 @@
   - **psql and Supabase's table editor** show ciphertext. Looking into an account's data needs its token.
 - **A lost token loses the data for good.** No one could recover a token before; now no one can read its data either.
 - **The backups taken before the migration** keep the old plaintext until they expire.
-- **Each search reads the account's vectors from the database,** about 4 KB per item and per function, and opens them in a few milliseconds at 500 items. A larger catalog may want the opened matrix cached in the process, or the vectors in float16.
+- **Each search reads the account's vectors from the database,** 1 KB per item, or for decluttering 1 KB per function: at 1,000 items with three functions each, 1 MB for a search by the item and 3 MB for decluttering. That traffic counts against the database plan's egress. A larger catalog may want the sealed vectors cached in the process.
 - **The schema is smaller:** two tables fewer, and the item's fields in one column, which a new field joins without a migration.
 - **The API, `openapi.json` and the frontend do not change.**
 - **`cryptography` and `numpy`, already in the lock through other packages, become direct dependencies.** No new external service.

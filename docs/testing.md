@@ -11,7 +11,7 @@ Minifull is checked in three layers. The tests, free and offline, run on every c
 | [Smoke checks](#smoke-checks) | 16 checks through the app's API on the real models, over the seed catalog, judged by loose rules | that each feature that calls a model still works after a change to a prompt, a model or the code, and nothing about quality | about $0.04 a run |
 | [Recognition eval](#recognition-eval) | a candidate model beside the configured one on two synthetic photos, two rounds each, with an HTML report | whether a candidate is worse than the configured model, judged by eye | about $0.08, plus the candidate's |
 | [Privacy eval](#privacy-eval) | the privacy check on eight synthetic photos with a known answer | the decisions that match, the false and the missed rejections, and the cost of a check | $0.013 for three rounds |
-| [Vectors eval](#vectors-eval) | the app's searches over nine formats of the stored vectors, on the seed, with labelled queries, recognitions and replacements | what each format changes against the vectors as stored now, its recall and precision, and the thresholds it would need | $0.00027 a run |
+| [Vectors eval](#vectors-eval) | the app's searches over nine formats of the stored vectors, on the seed, with labelled queries, recognitions and replacements | what each format changes against the full vectors, its recall and precision, and the thresholds it would need | $0.00027 a run |
 
 Each finding that the security review fixed has a regression test that fails without its fix ([security-review.md](security-review.md#findings-fixed-in-this-review)).
 
@@ -134,7 +134,7 @@ The privacy eval in `backend/evals/privacy/` runs the privacy check on photos wi
 
 ## Vectors eval
 
-The vectors eval in `backend/evals/vectors/` measures what the searches lose when the stored vectors shrink, to fewer dimensions or fewer bits per value, against the vectors as the app stores them now, 1,024 32-bit floats. Every search opens all the vectors of the account ([ADR-0028](adr/0028-encryption-at-rest.md)), so their size is what a search reads.
+The vectors eval in `backend/evals/vectors/` measures what the searches lose when the stored vectors shrink, to fewer dimensions or fewer bits per value, against the full vectors, 1,024 32-bit floats as the provider returns them. Every search opens all the account's vectors that it compares ([ADR-0028](adr/0028-encryption-at-rest.md)), so their size is what a search reads. The app keeps 1,024 8-bit integers, the format that the first run found to change no search's items.
 
 - **Cases:** `cases.json` holds three sets over the seed.
   - The 30 catalog queries of the search eval, in four classes, each with the seed items it expects and those it accepts.
@@ -144,13 +144,13 @@ The vectors eval in `backend/evals/vectors/` measures what the searches lose whe
 - **Run:** `run.py --max-cost-usd 0.05` embeds with `EMBEDDING_MODEL`, as the app does: the seed's 66 items and 196 functions as documents, the queries as queries and the recognitions as documents, in five requests, and makes no further request once the spend reaches the cap. The app's own functions then search over each format: `rank_catalog()` for each query, `find_candidates()` at `DUPLICATE_THRESHOLD` for each recognition, and `find_replacements()` at `FUNCTION_MATCH_THRESHOLD` for each seed item.
 - **Report:** `results/<date>-<model>.md`, per format:
   - the size of a vector and of 1,000 items with the seed's three functions each, and how far the cosine similarities moved, mean and largest;
-  - the catalog search: the queries with the same first result, the overlap of the top 10 and the same top 10, against the stored format, and recall@5 and MRR against the expected items;
-  - the duplicate check: recall and precision against the labels, the recognitions with the same candidates, and the equivalent threshold, the nearest to 0.85 whose decisions over every recognition and item differ least from the stored format's, with the pairs that still differ;
+  - the catalog search: the queries with the same first result, the overlap of the top 10 and the same top 10, against the full vectors, and recall@5 and MRR against the expected items;
+  - the duplicate check: recall and precision against the labels, the recognitions with the same candidates, and the equivalent threshold, the nearest to 0.85 whose decisions over every recognition and item differ least from the full vectors', with the pairs that still differ;
   - the replacements: the items with the same replacements, the matches of functions gained and lost, the planted replacements found, and the equivalent threshold over every pair of two items' functions;
   - by name, the queries whose first result changed, the recognitions whose candidates changed, and the planted replacements found or lost.
 - **Vectors:** the run saves the vectors with their texts beside the report, in a `.npz` file that git ignores. `--from` that file measures them again without a request, after a change to the measures, and refuses it when the seed or the cases have changed since.
-- **Results:** one run on `voyageai/voyage-4-lite` on 2026-10-25, in `results/2026-10-25-voyageai-voyage-4-lite.md`, for $0.00027. Its results decide the size of the stored vectors ([the encryption plan](encryption-plan.md#open-decision-the-size-of-the-vectors)).
-  - The stored format: a recall@5 of 93% and an MRR of 0.819 on the queries, a recall of 93% and a precision of 87% for the duplicate check at 0.85, and 7 of the 8 planted replacements. The search misses the backpack that replaces the duffel, whose nearest pair of functions lies at 0.75.
+- **Results:** one run on `voyageai/voyage-4-lite` on 2026-10-25, in `results/2026-10-25-voyageai-voyage-4-lite.md`, for $0.00027. Its results decided the size of the stored vectors ([the encryption plan](encryption-plan.md#the-size-of-the-vectors)).
+  - The full vectors: a recall@5 of 93% and an MRR of 0.819 on the queries, a recall of 93% and a precision of 87% for the duplicate check at 0.85, and 7 of the 8 planted replacements. The search misses the backpack that replaces the duffel, whose nearest pair of functions lies at 0.75.
   - 1,024 dimensions as 16-bit floats changed nothing. As 8-bit integers they moved a cosine by 0.0012 at most: every search found the same items, the catalog's top 10 changed order in 4 of the 30 queries, and one match of functions was lost without changing a replacement.
   - 512 dimensions moved a cosine by up to 0.10. One query's first result changed, the duplicate check dropped one wrong candidate, the replacements of 13 of the 66 items changed, with 10 matches gained and 14 lost, and recall@5 fell to 92% and MRR to 0.799.
   - 256 dimensions moved a cosine by up to 0.21. Four first results changed, one of them for the better, recall@5 fell to 89%, the duplicate check gained two wrong candidates and would need a threshold of 0.864, and the replacements of 18 items changed.

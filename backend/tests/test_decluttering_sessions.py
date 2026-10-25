@@ -61,6 +61,7 @@ from tests.items import ITEM, function, get_item, new_id, note, put_item
 from tests.test_decluttering_trials import account_id_of, today
 from tests.test_decluttering_trials import start as start_a_trial
 from tests.tracing import RecordingClient
+from tests.vectors import KEPT_SIMILARITY
 
 pytestmark = pytest.mark.anyio
 
@@ -314,7 +315,7 @@ async def test_a_start_finds_the_target_runs_the_opening_turn_and_keeps_the_sess
     created_at, updated_at = body.pop("createdAt"), body.pop("updatedAt")
     [replacement] = body["target"]["replacements"]
     [match] = replacement["matches"]
-    assert match.pop("similarity") == pytest.approx(0.9, abs=1e-4)
+    assert match.pop("similarity") == pytest.approx(0.9, abs=KEPT_SIMILARITY)
     assert body == {
         "status": "open",
         "target": {

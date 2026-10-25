@@ -19,7 +19,7 @@ from app.search.template import TEMPLATE_VERSION, render, text_hash
 from tests.conftest import bearer, create_account
 from tests.helpers import EMBEDDING_USAGE, embed_each_text, embeddings_body, vector
 from tests.items import ITEM, new_id, note, put_item
-from tests.vectors import item_embeddings, keyed_account
+from tests.vectors import item_embeddings, kept, keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -76,7 +76,7 @@ async def test_a_new_item_gets_its_entry(
     }
     [entry] = await entries(db_connection, token)
     assert str(entry["item_id"]) == item_id
-    assert entry["embedding"] == vector(1)
+    assert entry["embedding"] == kept(vector(1))
     assert (entry["model"], entry["template_version"], entry["text_hash"]) == (
         MODEL,
         TEMPLATE_VERSION,
@@ -114,7 +114,7 @@ async def test_a_change_to_a_template_field_replaces_the_entry(
     assert sent_texts(embeddings_route) == [[text_of(ITEM)], [text_of(changed)]]
     [entry] = await entries(db_connection, token)
     assert entry["text_hash"] == text_hash(text_of(changed))
-    assert entry["embedding"] == vector(2)
+    assert entry["embedding"] == kept(vector(2))
 
 
 @pytest.mark.parametrize(
@@ -205,7 +205,7 @@ async def test_a_save_during_the_embedding_leaves_no_old_vector(
     assert sorted(sent_texts(embeddings_route)) == sorted([[text_of(ITEM)], [text_of(changed)]])
     [entry] = await entries(db_connection, token)
     assert entry["text_hash"] == text_hash(text_of(changed))
-    assert entry["embedding"] == vector(2)
+    assert entry["embedding"] == kept(vector(2))
 
 
 async def test_an_embedding_records_its_usage(

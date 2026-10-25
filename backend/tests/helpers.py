@@ -176,8 +176,9 @@ def privacy_check(*categories: str, decision: str | None = None) -> respx.Route:
 
 
 def vector(marker: float, dimension: int = EMBEDDING_DIMENSION) -> list[float]:
-    """A vector that its first value tells apart."""
-    return [marker] + [0.0] * (dimension - 1)
+    """A vector that its first value tells apart, also as the item keeps it, scaled to its largest
+    value."""
+    return [marker, 1.0] + [0.0] * (dimension - 2)
 
 
 def direction(*values: float) -> list[float]:

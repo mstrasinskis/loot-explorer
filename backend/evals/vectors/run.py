@@ -1,5 +1,5 @@
 """The vectors eval: what the searches lose when the stored vectors shrink, to fewer dimensions or
-fewer bits per value, measured on the seed against the vectors as the app stores them now.
+fewer bits per value, measured on the seed against the full vectors, as the provider returns them.
 
 It calls OpenRouter and spends credits, so only the author starts it. Run it in backend/:
 
@@ -15,11 +15,14 @@ model's Matryoshka training allows, as 32-bit floats, 16-bit floats, or 8-bit in
 the vector's largest value. A query and a recognition are never stored, so they are only cut to
 the format's dimensions.
 
-The report compares each format with the vectors as stored now, 1024 32-bit floats, and with the
-labels of cases.json: the items that each query expects, the seed item that each recognition
-shows, and the replacements planted for decluttering in seed/README.md. It goes to
-results/<date>-<model>.md, and the vectors to a .npz file beside it, which git ignores, so that
-`--from` measures them again without a request.
+The report compares each format with the full vectors, 1024 32-bit floats, and with the labels of
+cases.json: the items that each query expects, the seed item that each recognition shows, and
+the replacements planted for decluttering in seed/README.md. It goes to results/<date>-<model>.md,
+and the vectors to a .npz file beside it, which git ignores, so that `--from` measures them again
+without a request.
+
+The app keeps 1024 8-bit integers, as `quantize()` of app/search/vectors.py makes them, which is
+the format 1024 int8 here.
 """
 
 import argparse
@@ -46,7 +49,7 @@ from app.search.catalog import MAX_RESULTS, rank_catalog
 from app.search.duplicates import DUPLICATE_THRESHOLD, find_candidates
 from app.search.replacements import find_replacements
 from app.search.template import render
-from app.search.vectors import AccountVectors, ItemVectors
+from app.search.vectors import AccountVectors, ItemVectors, quantize
 from app.seed import read_seed_items
 
 EVAL_DIR = Path(__file__).resolve().parent
@@ -81,14 +84,11 @@ class Format:
         if self.dtype == "float16":
             return cut.astype(np.float16).astype(np.float32)
         if self.dtype == "int8":
-            # One scale per vector, which the cosine ignores, so it would not be stored
-            largest = float(np.abs(cut).max())
-            scale = 127 / largest if largest else 0.0
-            return np.round(cut * scale).astype(np.int8).astype(np.float32)
+            return quantize(cut).astype(np.float32)
         return cut
 
 
-STORED = Format(EMBEDDING_DIMENSION, "float32")
+FULL = Format(EMBEDDING_DIMENSION, "float32")
 FORMATS = [
     Format(dimensions, dtype)
     for dimensions in (EMBEDDING_DIMENSION, 512, 256)
@@ -313,22 +313,22 @@ def reaches(similarities: np.ndarray, threshold: float) -> np.ndarray:
 
 
 def equivalent_threshold(
-    stored: np.ndarray, similarities: np.ndarray, threshold: float
+    full: np.ndarray, similarities: np.ndarray, threshold: float
 ) -> tuple[float, int]:
     """The threshold over `similarities` nearest to `threshold` whose decisions differ least from
-    those of `threshold` over `stored`, the same pairs' similarities as the vectors are stored
-    now, and the number of pairs whose decision still differs. It is `threshold` itself when the
-    format's similarities need no other."""
-    positive = reaches(stored, threshold)
+    those of `threshold` over `full`, the same pairs' similarities of the full vectors, and the
+    number of pairs whose decision still differs. It is `threshold` itself when the format's
+    similarities need no other."""
+    positive = reaches(full, threshold)
     order = np.argsort(-similarities, kind="stable")
     ranked = similarities[order]
-    # Accepting the k most similar pairs differs from the stored decisions on the positives left
-    # out and on the negatives let in.
+    # Accepting the k most similar pairs differs from the full vectors' decisions on the positives
+    # left out and on the negatives let in.
     hits = np.concatenate([[0], np.cumsum(positive[order])])
     accepted = np.arange(len(ranked) + 1)
     differ = (positive.sum() - hits) + (accepted - hits)
     # The thresholds that accept the k most similar pairs lie above the first pair left out and
-    # up to the last pair in; the nearest of them to the stored threshold
+    # up to the last pair in; the nearest of them to `threshold`
     highest = np.concatenate([[1.0], ranked])
     lowest = np.nextafter(np.concatenate([ranked, [-1.0]]), 1)
     thresholds = np.clip(threshold, lowest, np.maximum(lowest, highest))
@@ -357,7 +357,7 @@ class Scores:
     matches_lost: int
     planted_found: int
     function_threshold: tuple[float, int]
-    # How far the cosine similarities moved from the stored ones, mean and largest
+    # How far the cosine similarities moved from the full vectors', mean and largest
     item_drift: tuple[float, float]
     function_drift: tuple[float, float]
 
@@ -366,13 +366,13 @@ def _mean(values: Sequence[float]) -> float:
     return sum(values) / len(values) if values else math.nan
 
 
-def _drift(stored: np.ndarray, similarities: np.ndarray) -> tuple[float, float]:
-    moved = np.abs(similarities - stored)
+def _drift(full: np.ndarray, similarities: np.ndarray) -> tuple[float, float]:
+    moved = np.abs(similarities - full)
     return (float(moved.mean()), float(moved.max())) if moved.size else (math.nan, math.nan)
 
 
 def score(
-    cases: Cases, stored: Searches, found: Searches, fmt: Format, function_threshold: float
+    cases: Cases, full: Searches, found: Searches, fmt: Format, function_threshold: float
 ) -> Scores:
     recall, reciprocal = [], []
     for query, results in zip(cases.queries, found.catalog, strict=True):
@@ -393,52 +393,52 @@ def score(
     correct = sum(recognition.item in candidates for recognition, candidates in scored)
     return Scores(
         fmt=fmt,
-        same_first=sum(a[:1] == b[:1] for a, b in zip(stored.catalog, found.catalog, strict=True)),
+        same_first=sum(a[:1] == b[:1] for a, b in zip(full.catalog, found.catalog, strict=True)),
         top_overlap=_mean(
             [
                 len(set(a) & set(b)) / MAX_RESULTS
-                for a, b in zip(stored.catalog, found.catalog, strict=True)
+                for a, b in zip(full.catalog, found.catalog, strict=True)
             ]
         ),
-        same_top=sum(a == b for a, b in zip(stored.catalog, found.catalog, strict=True)),
+        same_top=sum(a == b for a, b in zip(full.catalog, found.catalog, strict=True)),
         recall_at_5=_mean(recall),
         mrr=_mean(reciprocal),
         duplicate_recall=_mean([float(r.item in candidates) for r, candidates in shown]),
         duplicate_precision=correct / len(reported) if reported else math.nan,
         same_candidates=sum(
-            set(a) == set(b) for a, b in zip(stored.duplicates, found.duplicates, strict=True)
+            set(a) == set(b) for a, b in zip(full.duplicates, found.duplicates, strict=True)
         ),
         duplicate_threshold=equivalent_threshold(
-            stored.recognition_similarities.ravel(),
+            full.recognition_similarities.ravel(),
             found.recognition_similarities.ravel(),
             DUPLICATE_THRESHOLD,
         ),
         same_replacements=sum(
-            set(stored.replacements[item_id]) == set(found.replacements[item_id])
-            for item_id in stored.replacements
+            set(full.replacements[item_id]) == set(found.replacements[item_id])
+            for item_id in full.replacements
         ),
-        matches_gained=len(found.matches - stored.matches),
-        matches_lost=len(stored.matches - found.matches),
+        matches_gained=len(found.matches - full.matches),
+        matches_lost=len(full.matches - found.matches),
         planted_found=sum(
             replacement in found.replacements[item_id] for item_id, replacement in cases.planted
         ),
         function_threshold=equivalent_threshold(
-            stored.function_similarities, found.function_similarities, function_threshold
+            full.function_similarities, found.function_similarities, function_threshold
         ),
         item_drift=_drift(
             np.concatenate(
-                [stored.query_similarities.ravel(), stored.recognition_similarities.ravel()]
+                [full.query_similarities.ravel(), full.recognition_similarities.ravel()]
             ),
             np.concatenate(
                 [found.query_similarities.ravel(), found.recognition_similarities.ravel()]
             ),
         ),
-        function_drift=_drift(stored.function_similarities, found.function_similarities),
+        function_drift=_drift(full.function_similarities, found.function_similarities),
     )
 
 
-def differences(cases: Cases, stored: Searches, found: Searches) -> list[str]:
-    """Where a format's searches differ from the stored format's, named for a reader: the
+def differences(cases: Cases, full: Searches, found: Searches) -> list[str]:
+    """Where a format's searches differ from the full vectors', named for a reader: the
     queries whose first result changed, the recognitions whose candidates changed, and the
     planted replacements that one of them finds and the other does not."""
     names = {item_id: item.name for item_id, item in cases.items}
@@ -448,19 +448,19 @@ def differences(cases: Cases, stored: Searches, found: Searches) -> list[str]:
 
     lines = [
         f"query `{query.id}`: first {named(a[:1])}, was {named(b[:1])}"
-        for query, a, b in zip(cases.queries, found.catalog, stored.catalog, strict=True)
+        for query, a, b in zip(cases.queries, found.catalog, full.catalog, strict=True)
         if a[:1] != b[:1]
     ]
     lines += [
         f"recognition {recognition.label}: {named(a)}, was {named(b)}"
         for recognition, a, b in zip(
-            cases.recognitions, found.duplicates, stored.duplicates, strict=True
+            cases.recognitions, found.duplicates, full.duplicates, strict=True
         )
         if set(a) != set(b)
     ]
     for item_id, replacement in cases.planted:
         now = replacement in found.replacements[item_id]
-        if now != (replacement in stored.replacements[item_id]):
+        if now != (replacement in full.replacements[item_id]):
             change = "finds" if now else "misses"
             lines.append(f"replacements: {change} {names[replacement]} for {names[item_id]}")
     return lines
@@ -482,17 +482,17 @@ def render_report(
     function_threshold: float,
     source: str | None,
 ) -> str:
-    """The report of every format against the stored one."""
-    stored = search(cases, vectors, STORED, function_threshold)
+    """The report of every format against the full vectors."""
+    full = search(cases, vectors, FULL, function_threshold)
     results = {fmt: search(cases, vectors, fmt, function_threshold) for fmt in FORMATS}
-    scores = [score(cases, stored, results[fmt], fmt, function_threshold) for fmt in FORMATS]
+    scores = [score(cases, full, results[fmt], fmt, function_threshold) for fmt in FORMATS]
     functions = len(vectors["functions"]) / len(cases.items)
     labelled = sum(r.item is not None and r.uncertain is None for r in cases.recognitions)
     queries, recognitions = len(cases.queries), len(cases.recognitions)
     lines = [
         f"# Vectors eval, {datetime.date.today().isoformat()}",
         "",
-        f"- **Model:** {model}, {EMBEDDING_DIMENSION} dimensions as stored now",
+        f"- **Model:** {model}, {EMBEDDING_DIMENSION} dimensions",
         f"- **Embedded:** {len(cases.items)} seed items with {len(vectors['functions'])} "
         f"functions, {queries} queries and {recognitions} recognitions, "
         f"${spent_usd:.5f}" + (f", measured again from `{source}`" if source else ""),
@@ -507,7 +507,7 @@ def render_report(
         f"The size of 1000 items with {functions:.1f} functions each, as the seed has, without "
         "the header and the seal. The catalog search, the duplicate check and Before you buy read "
         "the items' embeddings; the decluttering run reads the functions too. The drift is how "
-        "far the cosine similarities moved from the stored ones, mean and largest.",
+        "far the cosine similarities moved from the full vectors', mean and largest.",
         "",
         "| Format | Vector | Embeddings | With functions | Item drift | Function drift |",
         "|---|---|---|---|---|---|",
@@ -525,7 +525,7 @@ def render_report(
         "## Catalog search",
         "",
         f"{queries} queries. The first result, the overlap of the top {MAX_RESULTS} and the same "
-        f"top {MAX_RESULTS} in order compare with the stored format; recall@{RECALL_AT} and MRR "
+        f"top {MAX_RESULTS} in order compare with the full vectors; recall@{RECALL_AT} and MRR "
         "with the expected items.",
         "",
         f"| Format | Same first | Top-{MAX_RESULTS} overlap | Same top {MAX_RESULTS} "
@@ -542,9 +542,9 @@ def render_report(
         "## Duplicate check",
         "",
         f"{recognitions} recognitions, {labelled} of them of a seed item. Recall and precision at "
-        f"{DUPLICATE_THRESHOLD} against the labels; the candidates against the stored format's. "
-        "The equivalent threshold is the nearest to the stored one whose decisions over every "
-        "recognition and item differ least from the stored format's, with the pairs that still "
+        f"{DUPLICATE_THRESHOLD} against the labels; the candidates against the full vectors'. "
+        "The equivalent threshold is the nearest to the given one whose decisions over every "
+        "recognition and item differ least from the full vectors', with the pairs that still "
         "differ.",
         "",
         "| Format | Recall | Precision | Same candidates | Equivalent threshold | Pairs off |",
@@ -561,7 +561,7 @@ def render_report(
         "## Replacements",
         "",
         f"The replacements of each of the {len(cases.items)} seed items at {function_threshold}, "
-        "as the decluttering run finds them, against the stored format's, the matches of "
+        "as the decluttering run finds them, against the full vectors', the matches of "
         f"functions that found them, and the {len(cases.planted)} replacements planted in the "
         "answer key. The equivalent threshold is over every pair of two items' functions.",
         "",
@@ -576,11 +576,11 @@ def render_report(
         f"| {row.function_threshold[0]:.3f} | {row.function_threshold[1]} |"
         for row in scores
     ]
-    lines += ["", "## Differences from the stored format", ""]
+    lines += ["", "## Differences from the full vectors", ""]
     for fmt in FORMATS:
-        if fmt == STORED:
+        if fmt == FULL:
             continue
-        found = differences(cases, stored, results[fmt])
+        found = differences(cases, full, results[fmt])
         lines.append(f"- **{fmt.name}:**" + ("" if found else " none"))
         lines += [f"  - {line}" for line in found]
     return "\n".join(lines) + "\n"

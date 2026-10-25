@@ -18,7 +18,7 @@ from app.decluttering.shortlist import (
 )
 from app.decluttering.trials import start_trial
 from app.search.replacements import FunctionMatch, Replacement, Replacements
-from app.search.vectors import read_account_vectors
+from app.search.vectors import read_function_embeddings
 from tests.conftest import create_account, joined_session
 from tests.helpers import EMBEDDING_MODEL
 from tests.items import ITEM, function, new_id, put_item
@@ -222,7 +222,7 @@ async def test_the_candidates_are_the_items_with_a_replacement_outside_the_trial
     ]
     account = await keyed_account(db_connection, token)
     async with joined_session(db_connection) as session:
-        vectors = await read_account_vectors(session, account.key, account.id, EMBEDDING_MODEL)
+        vectors = await read_function_embeddings(session, account.key, account.id, EMBEDDING_MODEL)
     candidates = read_candidates(
         vectors, items, threshold=THRESHOLD, in_trials={thermos}, settled={settled}
     )

@@ -20,7 +20,7 @@ from app.decluttering.shortlist import Candidate, read_candidates, shortlist
 from app.decluttering.trials import active_trials
 from app.errors import FieldError, invalid_request
 from app.search.replacements import find_replacements
-from app.search.vectors import read_account_vectors
+from app.search.vectors import read_function_embeddings
 
 
 @dataclass(frozen=True)
@@ -62,7 +62,7 @@ async def read_shortlist(
             message = f"{len(unknown)} of the items are not in the catalog"
             problem = FieldError(field="body.itemIds", code="unknown_item", message=message)
             raise invalid_request([problem])
-    vectors = await read_account_vectors(session, key, account_id, model)
+    vectors = await read_function_embeddings(session, key, account_id, model)
     if item_ids is not None and len(item_ids) == 1:
         item = by_id[item_ids[0]]
         replacements = find_replacements(

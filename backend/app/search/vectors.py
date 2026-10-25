@@ -1,7 +1,8 @@
 """The vectors of an item, sealed in its row (ADR-0028): the item's embedding, made from its text,
 for the catalog search and the duplicate check, and the embedding of each function, by which the
-items that share a function are found (ADR-0022). `items.embedding_model` names the model that
-made them, so that the vectors of another model show as stale without opening the row.
+items that share a function are found (ADR-0022), each in a column of its own, so that a search
+opens only the vectors it compares. `items.embedding_model` names the model that made them, so
+that the vectors of another model show as stale without opening the row.
 
 Every writer locks the item's row and fits its vectors to the item as it is then, so that a vector
 never belongs to a text that the item no longer has. The searches read an account's vectors of one
@@ -13,6 +14,7 @@ import math
 import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from typing import Any, Literal
 
 import numpy as np
 from sqlalchemy import select, update
@@ -22,15 +24,27 @@ from app.crypto import Key, place, seal, unseal
 from app.models import Item, ItemFunction, Note
 from app.search.template import TEMPLATE_VERSION, render, text_hash
 
-# As the provider's vectors arrive and as pgvector stored them: 32-bit floats
-_FLOAT = np.dtype("<f4")
+# The provider's vectors arrive as 32-bit floats, and the item keeps them as 8-bit integers, a
+# quarter of the size, which changed no search's results on the seed (docs/testing.md, the vectors
+# eval).
+_STORED = np.dtype("i1")
+
+
+def quantize(vector: Sequence[float] | np.ndarray) -> np.ndarray:
+    """A vector as the item keeps it: scaled so that its largest value is 127, then rounded to
+    8-bit integers. The cosine ignores the scale, so nothing keeps it. A zero vector stays zero,
+    and a vector already kept stays as it is."""
+    values = np.asarray(vector, dtype=np.float32)
+    largest = float(np.abs(values).max()) if values.size else 0.0
+    return np.round(values * (127 / largest if largest else 0.0)).astype(_STORED)
 
 
 @dataclass
 class ItemVectors:
     """An item's vectors, opened."""
 
-    # The item's embedding, with the hash of the text it was made from and the template's version
+    # The item's embedding, with the hash of the text it was made from and the template's version,
+    # and below the functions', each as `quantize()` keeps it
     embedding: np.ndarray | None = None
     text_hash: bytes | None = None
     template_version: int | None = None
@@ -45,11 +59,11 @@ class ItemVectors:
         )
 
     def set_embedding(self, vector: Sequence[float], text: str) -> None:
-        self.embedding = np.asarray(vector, dtype=_FLOAT)
+        self.embedding = quantize(vector)
         self.text_hash, self.template_version = text_hash(text), TEMPLATE_VERSION
 
     def set_function(self, text: str, vector: Sequence[float]) -> None:
-        self.functions[text] = np.asarray(vector, dtype=_FLOAT)
+        self.functions[text] = quantize(vector)
 
     def fit_embedding(self, text: str) -> bool:
         """Drop the item's embedding unless it was made from `text`, and return whether it did."""
@@ -68,50 +82,64 @@ class ItemVectors:
         return True
 
 
-def _vectors_place(item_id: uuid.UUID) -> bytes:
-    return place("items", "vectors", item_id)
+Column = Literal["embedding", "function_embeddings"]
 
 
-def seal_vectors(key: Key, item_id: uuid.UUID, vectors: ItemVectors) -> bytes | None:
-    """The vectors as `items.vectors` holds them, or None when there are none.
+@dataclass(frozen=True)
+class SealedVectors:
+    """An item's vectors as its row holds them, a column each, None for none: the item's
+    embedding, and its functions'."""
 
-    The plaintext is the length of a JSON header as four bytes, the header, which names the
-    rows, and the rows as little-endian 32-bit floats: the item's embedding first, if any, then
-    the functions' in their order.
-    """
-    rows = [
-        *([] if vectors.embedding is None else [vectors.embedding]),
-        *vectors.functions.values(),
-    ]
-    if not rows:
-        return None
-    item = None
+    embedding: bytes | None = None
+    function_embeddings: bytes | None = None
+
+
+def _place(item_id: uuid.UUID, column: Column) -> bytes:
+    return place("items", column, item_id)
+
+
+def _pack(header: object, rows: Sequence[np.ndarray]) -> bytes:
+    """The length of a JSON header as four bytes, the header, which names the rows, and the rows
+    as 8-bit integers."""
+    encoded = json.dumps(header, separators=(",", ":")).encode()
+    return len(encoded).to_bytes(4, "big") + encoded + np.asarray(rows, dtype=_STORED).tobytes()
+
+
+def _unpack(plaintext: bytes) -> tuple[Any, np.ndarray]:
+    """The header and the rows, as one array, of what `_pack()` packed."""
+    size = int.from_bytes(plaintext[:4], "big")
+    return json.loads(plaintext[4 : 4 + size]), np.frombuffer(plaintext[4 + size :], dtype=_STORED)
+
+
+def seal_vectors(key: Key, item_id: uuid.UUID, vectors: ItemVectors) -> SealedVectors:
+    """The vectors as the item's columns hold them: the item's embedding under the hash of its
+    text and the template's version, and the functions' in their order under their texts."""
+    embedding = function_embeddings = None
     if vectors.embedding is not None:
         assert vectors.text_hash is not None
-        item = {"textHash": vectors.text_hash.hex(), "templateVersion": vectors.template_version}
-    header = json.dumps(
-        {"item": item, "functions": list(vectors.functions)}, separators=(",", ":")
-    ).encode()
-    body = np.asarray(rows, dtype=_FLOAT).tobytes()
-    plaintext = len(header).to_bytes(4, "big") + header + body
-    return seal(key, plaintext, _vectors_place(item_id))
+        header = {"textHash": vectors.text_hash.hex(), "templateVersion": vectors.template_version}
+        plaintext = _pack(header, [vectors.embedding])
+        embedding = seal(key, plaintext, _place(item_id, "embedding"))
+    if vectors.functions:
+        plaintext = _pack({"functions": list(vectors.functions)}, list(vectors.functions.values()))
+        function_embeddings = seal(key, plaintext, _place(item_id, "function_embeddings"))
+    return SealedVectors(embedding, function_embeddings)
 
 
-def open_vectors(key: Key, item_id: uuid.UUID, sealed: bytes | None) -> ItemVectors:
-    """The vectors that `seal_vectors()` sealed. Raises SealError."""
-    if sealed is None:
-        return ItemVectors()
-    plaintext = unseal(key, sealed, _vectors_place(item_id))
-    size = int.from_bytes(plaintext[:4], "big")
-    header = json.loads(plaintext[4 : 4 + size])
-    item, texts = header["item"], header["functions"]
-    count = (item is not None) + len(texts)
-    rows = np.frombuffer(plaintext[4 + size :], dtype=_FLOAT).reshape(count, -1)
-    vectors = ItemVectors(functions=dict(zip(texts, rows[count - len(texts) :], strict=True)))
-    if item is not None:
-        vectors.embedding = rows[0]
-        vectors.text_hash = bytes.fromhex(item["textHash"])
-        vectors.template_version = item["templateVersion"]
+def open_vectors(key: Key, item_id: uuid.UUID, sealed: SealedVectors) -> ItemVectors:
+    """The vectors that `seal_vectors()` sealed, of the columns that `sealed` holds. Raises
+    SealError."""
+    vectors = ItemVectors()
+    if sealed.embedding is not None:
+        header, row = _unpack(unseal(key, sealed.embedding, _place(item_id, "embedding")))
+        vectors.embedding = row
+        vectors.text_hash = bytes.fromhex(header["textHash"])
+        vectors.template_version = header["templateVersion"]
+    if sealed.function_embeddings is not None:
+        place = _place(item_id, "function_embeddings")
+        header, rows = _unpack(unseal(key, sealed.function_embeddings, place))
+        texts = header["functions"]
+        vectors.functions = dict(zip(texts, rows.reshape(len(texts), -1), strict=True))
     return vectors
 
 
@@ -178,7 +206,15 @@ async def read_states(
     the notes and the functions are read after the lock, so that a save cannot change them
     between a writer's comparison and its write."""
     query = (
-        select(Item.id, Item.name, Item.category, Item.colors, Item.vectors, Item.embedding_model)
+        select(
+            Item.id,
+            Item.name,
+            Item.category,
+            Item.colors,
+            Item.embedding,
+            Item.function_embeddings,
+            Item.embedding_model,
+        )
         .where(Item.account_id == account_id)
         .order_by(Item.id)
     )
@@ -191,14 +227,16 @@ async def read_states(
     functions = await function_texts(session, account_id, item_ids)
     states = []
     for row in rows:
-        of_model = row.vectors is not None and row.embedding_model == model
+        sealed = SealedVectors(row.embedding, row.function_embeddings)
+        stored = sealed != SealedVectors()
+        of_model = stored and row.embedding_model == model
         states.append(
             ItemState(
                 row.id,
                 render(row, notes.get(row.id, [])),
                 functions.get(row.id, []),
-                open_vectors(key, row.id, row.vectors) if of_model else ItemVectors(),
-                row.vectors is not None and not of_model,
+                open_vectors(key, row.id, sealed) if of_model else ItemVectors(),
+                stored and not of_model,
             )
         )
     return states
@@ -213,7 +251,11 @@ async def write_vectors(
     await session.execute(
         update(Item)
         .where(Item.account_id == account_id, Item.id == state.id)
-        .values(vectors=sealed, embedding_model=None if sealed is None else model)
+        .values(
+            embedding=sealed.embedding,
+            function_embeddings=sealed.function_embeddings,
+            embedding_model=None if sealed == SealedVectors() else model,
+        )
         .execution_options(synchronize_session=False)
     )
     state.other_model = False
@@ -229,8 +271,9 @@ def _unit_rows(rows: Sequence[np.ndarray]) -> np.ndarray:
 
 
 def unit_vector(vector: Sequence[float]) -> np.ndarray:
-    """A query's vector as the rows are stored, in 32-bit floats, then scaled to unit length."""
-    return _unit_rows([np.asarray(vector, dtype=_FLOAT)])[0]
+    """A query's vector, as the provider's 32-bit floats, scaled to unit length. A query is never
+    kept, so it is compared at full precision."""
+    return _unit_rows([np.asarray(vector, dtype=np.float32)])[0]
 
 
 def distance_key(distance: float) -> float:
@@ -294,20 +337,34 @@ class AccountVectors:
         return 1 - np.clip(self.embeddings @ unit_vector(vector), -1, 1)
 
 
-async def read_account_vectors(
+async def read_item_embeddings(
     session: AsyncSession, key: Key, account_id: uuid.UUID, model: str
 ) -> AccountVectors:
-    """The account's vectors of `model`, opened, for a search. The vectors of another model are
+    """The account's item embeddings of `model`, opened, for the searches by the item: the catalog
+    search, the duplicate check and the items near a Before you buy thing."""
+    return await _read_account_vectors(session, key, account_id, model, "embedding")
+
+
+async def read_function_embeddings(
+    session: AsyncSession, key: Key, account_id: uuid.UUID, model: str
+) -> AccountVectors:
+    """The account's function embeddings of `model`, opened, for the replacements of
+    decluttering."""
+    return await _read_account_vectors(session, key, account_id, model, "function_embeddings")
+
+
+async def _read_account_vectors(
+    session: AsyncSession, key: Key, account_id: uuid.UUID, model: str, column: Column
+) -> AccountVectors:
+    """The account's vectors of `model` in `column`, opened. The vectors of another model are
     stale, and the search misses their items until the backfill or a save embeds them again."""
+    sealed = getattr(Item, column)
     rows = await session.execute(
-        select(Item.id, Item.name, Item.vectors)
-        .where(
-            Item.account_id == account_id,
-            Item.embedding_model == model,
-            Item.vectors.is_not(None),
-        )
+        select(Item.id, Item.name, sealed.label("sealed"))
+        .where(Item.account_id == account_id, Item.embedding_model == model, sealed.is_not(None))
         .order_by(Item.id)
     )
     return AccountVectors.of(
-        (row.id, row.name, open_vectors(key, row.id, row.vectors)) for row in rows
+        (row.id, row.name, open_vectors(key, row.id, SealedVectors(**{column: row.sealed})))
+        for row in rows
     )

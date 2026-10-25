@@ -21,7 +21,7 @@ from app.models import Account, UsageRecord
 from app.search import duplicates
 from app.search.duplicates import find_candidates
 from app.search.template import TEMPLATE_VERSION
-from app.search.vectors import read_account_vectors
+from app.search.vectors import read_item_embeddings
 from tests.conftest import bearer, create_account, joined_session, without_accounts
 from tests.helpers import (
     CLIENT_HEADERS,
@@ -31,7 +31,7 @@ from tests.helpers import (
     embeddings_body,
 )
 from tests.items import ITEM, new_id, put_item
-from tests.vectors import keyed_account
+from tests.vectors import KEPT_SIMILARITY, keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -184,12 +184,12 @@ async def test_the_candidates_carry_their_similarities(
 
     account = await keyed_account(db_connection, token)
     async with joined_session(db_connection) as session:
-        stored = await read_account_vectors(session, account.key, account.id, EMBEDDING_MODEL)
+        stored = await read_item_embeddings(session, account.key, account.id, EMBEDDING_MODEL)
     found = find_candidates(stored, TOTE, 0.5)
 
     assert found == [
-        (uuid.UUID(canvas), pytest.approx(0.9)),
-        (uuid.UUID(beach), pytest.approx(0.6)),
+        (uuid.UUID(canvas), pytest.approx(0.9, abs=KEPT_SIMILARITY)),
+        (uuid.UUID(beach), pytest.approx(0.6, abs=KEPT_SIMILARITY)),
     ]
 
 

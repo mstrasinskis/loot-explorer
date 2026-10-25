@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.models import ItemFunction
 from app.search import replacements
 from app.search.replacements import Replacements, find_replacements
-from app.search.vectors import read_account_vectors
+from app.search.vectors import read_function_embeddings
 from tests.conftest import create_account, joined_session
 from tests.helpers import EMBEDDING_MODEL, direction, embeddings_body, vector
 from tests.items import ITEM, function, new_id, put_item
@@ -62,7 +62,7 @@ async def find(
     them."""
     account = await keyed_account(db_connection, token)
     async with joined_session(db_connection) as session:
-        vectors = await read_account_vectors(session, account.key, account.id, EMBEDDING_MODEL)
+        vectors = await read_function_embeddings(session, account.key, account.id, EMBEDDING_MODEL)
     functions = await db_connection.scalars(
         select(ItemFunction.text)
         .where(ItemFunction.item_id == item_id)
@@ -74,12 +74,13 @@ async def find(
 
 
 def found(result: Replacements) -> list[tuple[uuid.UUID, list[tuple[str, str, float]]]]:
-    """Each replacement with its matches, the similarities rounded."""
+    """Each replacement with its matches, the similarities rounded to the hundredth, as the 8-bit
+    integers that the item keeps hold them."""
     return [
         (
             replacement.item_id,
             [
-                (match.function, match.replacement_function, round(match.similarity, 3))
+                (match.function, match.replacement_function, round(match.similarity, 2))
                 for match in replacement.matches
             ],
         )
@@ -151,7 +152,7 @@ async def test_the_item_itself_and_the_excluded_items_are_left_out(
         (
             stovetop,
             [
-                ("heats water on a hob", "keeps water hot", 0.995),
+                ("heats water on a hob", "keeps water hot", 0.99),
                 ("boils water", "keeps water hot", 0.85),
             ],
         )

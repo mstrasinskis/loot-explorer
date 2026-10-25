@@ -34,7 +34,7 @@ Done.
 Done. The functions stay rows of `item_functions` until step 3 folds them into the payload, so this step changed the vectors alone.
 
 - **The schema:**
-  - `items.vectors`, sealed and deferred: the item's embedding, with the hash of its text and the template's version, and each function's embedding by the function's text, as 32-bit floats behind a JSON header.
+  - `items.embedding` and `items.function_embeddings`, sealed and deferred: the item's embedding, with the hash of its text and the template's version, and each function's embedding by the function's text, as 8-bit integers behind a JSON header, a column each, as [the size of the vectors](#the-size-of-the-vectors) decided.
   - `items.embedding_model`, open, the model that made the vectors, so that the vectors of another model are stale without being opened.
   - `item_embeddings` dropped, and the embedding and its model on `item_functions`.
   - The migration deletes no account: the new columns stay null until a save, the backfill or the seed fills them.
@@ -45,11 +45,15 @@ Done. The functions stay rows of `item_functions` until step 3 folds them into t
 - **`numpy`** became a direct dependency.
 - **The tests** of the searches kept their expectations, and `tests/test_search_vectors.py` tests the seal of the vectors: a round trip, vectors that open only with their key in their row, and a row that holds none of the functions' texts.
 
-## Open decision: the size of the vectors
+## The size of the vectors
 
-- **A search opens every vector of the account:** at 1,000 items with three functions each, 16 MB of 32-bit floats, though the catalog search, the duplicate check and Before you buy compare only the items' embeddings, 4 MB of them.
-- **The [vectors eval](testing.md#vectors-eval)** measures what fewer dimensions and fewer bits cost the searches on the seed. Its run found that 1,024 dimensions as 8-bit integers changed no search's items, at a quarter of the size, while 512 and 256 dimensions changed some first results, candidates and replacements.
-- **Its results decide:** the items' embeddings and the functions' in two columns, so that the searches by the item open only the first; the dimensions and the type of a stored vector; and the thresholds, if a format moves them.
+Done.
+
+- **Two columns:** the items' embeddings in `items.embedding`, which the catalog search, the duplicate check and Before you buy open, and the functions' in `items.function_embeddings`, which only decluttering opens.
+- **8-bit integers,** 1,024 dimensions, as `quantize()` of `app/search/vectors.py` makes them: on the seed, the [vectors eval](testing.md#vectors-eval) found that they changed no search's items, while 512 and 256 dimensions changed some first results, candidates and replacements. The thresholds stay.
+- **At 1,000 items with three functions each,** a search by the item opens 1 MB instead of 16, and decluttering 3 MB. Supabase's Free plan counts that traffic in its 5 GB of egress a month.
+- **Kept out:** the function vectors stay sealed, because short phrases embedded by a model whose name the row shows fall to a dictionary of candidate phrases; one vector for all of an item's functions would lose the coverage that the shortlist ranks by; and the similarities computed ahead would move the reading to every save.
+- **The migration** drops the vectors, which the server cannot convert without the tokens, and the backfill or the next save embeds the items again.
 
 ## Step 3: the item sealed
 

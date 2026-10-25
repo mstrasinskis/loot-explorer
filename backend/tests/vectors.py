@@ -14,10 +14,19 @@ from app.accounts.service import create_account
 from app.accounts.tokens import hash_token
 from app.crypto import Key, unwrap_key
 from app.models import Account, Item, ItemFunction
-from app.search.vectors import ItemVectors, open_vectors, seal_vectors
+from app.search.vectors import ItemVectors, SealedVectors, open_vectors, quantize, seal_vectors
 from tests.helpers import EMBEDDING_MODEL
 
 Database = AsyncConnection | AsyncSession
+
+# How far a similarity of two vectors as the item keeps them may lie from the provider's vectors',
+# in the few dimensions of the tests' vectors.
+KEPT_SIMILARITY = 0.002
+
+
+def kept(values: list[float]) -> list[int]:
+    """`values` as the item keeps them, 8-bit integers."""
+    return quantize(values).tolist()
 
 
 @dataclass(frozen=True)
@@ -55,12 +64,17 @@ class StoredVectors:
 async def stored_vectors(db: Database, account: KeyedAccount) -> dict[uuid.UUID, StoredVectors]:
     """The vectors of each of the account's items, by the item's ID, in the order of the IDs."""
     rows = await db.execute(
-        select(Item.id, Item.vectors, Item.embedding_model)
+        select(Item.id, Item.embedding, Item.function_embeddings, Item.embedding_model)
         .where(Item.account_id == account.id)
         .order_by(Item.id)
     )
     return {
-        row.id: StoredVectors(row.embedding_model, open_vectors(account.key, row.id, row.vectors))
+        row.id: StoredVectors(
+            row.embedding_model,
+            open_vectors(
+                account.key, row.id, SealedVectors(row.embedding, row.function_embeddings)
+            ),
+        )
         for row in rows
     }
 
@@ -120,16 +134,24 @@ async def change_vectors(
 ) -> None:
     """Open the item's vectors, let `change` change them, and seal them back as vectors of
     `model`."""
-    sealed = await db.scalar(
-        select(Item.vectors).where(Item.account_id == account.id, Item.id == item_id)
-    )
-    vectors = open_vectors(account.key, item_id, sealed)
+    row = (
+        await db.execute(
+            select(Item.embedding, Item.function_embeddings).where(
+                Item.account_id == account.id, Item.id == item_id
+            )
+        )
+    ).one()
+    vectors = open_vectors(account.key, item_id, SealedVectors(*row))
     change(vectors)
     sealed = seal_vectors(account.key, item_id, vectors)
     await db.execute(
         update(Item)
         .where(Item.account_id == account.id, Item.id == item_id)
-        .values(vectors=sealed, embedding_model=None if sealed is None else model)
+        .values(
+            embedding=sealed.embedding,
+            function_embeddings=sealed.function_embeddings,
+            embedding_model=None if sealed == SealedVectors() else model,
+        )
         .execution_options(synchronize_session=False)
     )
 
