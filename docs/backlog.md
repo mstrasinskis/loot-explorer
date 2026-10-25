@@ -282,6 +282,23 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **Why:** the item's embedding is made from its name, category, colors and notes, template version 3, and not from its functions, which have vectors of their own. In the template, the functions would give `search_catalog` and the duplicate check the capabilities too: "something to boil water" would find the kettle.
 - **Where to start:** version 4 of the template in `backend/app/search/template.py`, one line per function after the notes, the backfill of each account whose token the author holds, the other accounts' items embedded again by their saves, and the duplicate threshold calibrated again ([its entry](#duplicate-threshold-not-calibrated-for-template-version-3), [architecture.md](architecture.md#item-embeddings)).
 
+### Passkey sign-in
+
+- **Why:** the token is the whole account ([ADR-0006](adr/0006-token-accounts.md)). The person saves it, carries it to each device and pastes it in; a lost token loses the catalog for good, and the answer to a leaked one is to delete the account. A passkey syncs through the platform's password manager, so a lost device no longer loses the catalog; it is bound to the site, so it cannot be phished; and it needs no email or name, because its user handle can be the account's ID.
+- **Why it cannot replace the token:**
+  - A passkey gives the server no secret. The server keeps its public key, and the browser signs a challenge, with a gesture or a biometric check each time, so every request still needs a bearer credential.
+  - The token's key unwraps the account key ([ADR-0028](adr/0028-encryption-at-rest.md)), and a signature derives no key. A passkey that only signs in, with the account key in the server's reach, would break the rule that nothing reads an account's data without its token, the operator included.
+- **Waits for:** the cloud's final domain. A passkey belongs to its relying party ID, the site's host. `onrender.com` is on the Public Suffix List, so the cloud's passkeys would belong to `loot-explorer.onrender.com` itself, and a move to a Minifull or custom domain would orphan every one of them.
+- **Where to start:**
+  - **The PRF extension:** the passkey gives the browser 32 bytes, the same for the same passkey and salt, which the server cannot compute. Adding a passkey in Settings, under the token, stores its credential ID, its public key, and the account key sealed by a key derived from those bytes: one more wrapping of the same 32 bytes, which ADR-0028 allows. A sign-in verifies the signature, unwraps the account key with the PRF's key and opens a session. A wrong PRF value does not open the seal, and gets 401.
+  - **Sessions:** a random secret per device, stored as its hash, with the account key sealed by it, as the token is now. A session expires and can be revoked, so a leak from a device's `localStorage` is a session, not the account. How long a session lives, and so how often the passkey prompt comes back, is the author's decision. `current_account` and `account_key` take both kinds, and the session's format must match the secret scan in `AGENTS.md` and `redact_tokens`.
+  - **The token stays as the recovery key:** for a device without PRF, for the README's demo account, which reviewers cannot open with the author's passkey, and for `app.search.backfill`, which reads a token from stdin.
+  - **The parts:** `py_webauthn`, a library and no external service; tables of the passkeys and the sessions, and the challenges; the start screen's passkey sign-in, and Settings' list of passkeys with a sign-out of every session; a schema migration with no data to move, since an existing account adds its passkey from Settings; a new ADR, as ADR-0006 asks, which revises ADR-0006 and ADR-0028; and the help.
+- **Open points:**
+  - PRF's support, as of 2026-10-25: iCloud Keychain on iOS and macOS 18 and later, and Google Password Manager on Android, provide it; reports on Windows Hello and Firefox conflict; a sign-in by QR code from a phone is unchecked. On a device without it, the passkey signs in but cannot open the catalog. Try it on the author's devices first.
+  - WebAuthn needs a secure context: a phone on the local network over HTTP cannot use it, and `localhost` has passkeys of its own.
+  - Whether a passkey's PRF secret survives an export from one password manager to another is unchecked.
+
 ## Operations
 
 ### The pictures opened in the browser
