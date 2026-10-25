@@ -10,10 +10,13 @@ from app.auth.dependencies import (
     AccountKey,
     CurrentAccount,
     CurrentCredential,
+    confirm,
     require_client_header,
 )
 from app.auth.schemas import (
     AccountResponse,
+    ConfirmationOptions,
+    ConfirmedRequest,
     CreateAccountRequest,
     CreateAccountResponse,
     CreateAccountWithPasskeyRequest,
@@ -139,28 +142,48 @@ async def read_account(credential: CurrentCredential, session: SessionDep) -> Ac
 
 @router.post(
     "/api/accounts/me/token",
-    responses=error_responses("unauthorized", "forbidden"),
+    responses=error_responses(
+        "invalid_request", "unauthorized", "forbidden", "confirmation_required"
+    ),
     dependencies=[Depends(require_client_header)],
 )
 async def make_token(
-    account: CurrentAccount, key: AccountKey, session: SessionDep
+    credential: CurrentCredential,
+    key: AccountKey,
+    settings: SettingsDep,
+    session: SessionDep,
+    body: ConfirmedRequest | None = None,
 ) -> TokenResponse:
     """Make a token for the account, which seals the same account key, so no data changes: a
     backup key for a catalog created with a passkey, or a new token in place of the one the
     account had, which stops working at once, on every device. Only this response holds it. The
     passkeys and the sign-ins stay: a leaked token is replaced, not the account.
+
+    From a sign-in, the request carries a `confirmation` by a passkey of the catalog, or gets
+    403 `confirmation_required`; with the token, it needs none.
     """
-    return TokenResponse(token=await accounts.make_token(session, account, key))
+    await confirm(
+        session, settings, credential, body.confirmation if body else None, datetime.now(UTC)
+    )
+    return TokenResponse(token=await accounts.make_token(session, credential.account, key))
 
 
 @router.delete(
     "/api/accounts/me/token",
     status_code=204,
-    responses=error_responses("invalid_request", "unauthorized", "forbidden"),
+    responses=error_responses(
+        "invalid_request", "unauthorized", "forbidden", "confirmation_required"
+    ),
     dependencies=[Depends(require_client_header)],
 )
-async def delete_token(credential: CurrentCredential, session: SessionDep) -> None:
-    """Remove the account's token, so that its passkeys alone open the catalog. 400
+async def delete_token(
+    credential: CurrentCredential,
+    settings: SettingsDep,
+    session: SessionDep,
+    body: ConfirmedRequest | None = None,
+) -> None:
+    """Remove the account's token, so that its passkeys alone open the catalog, from a sign-in
+    with a `confirmation` by a passkey of the catalog, or 403 `confirmation_required`. 400
     `invalid_request` when the request carries the token itself, which cannot remove itself, or
     when the account has no passkey, so that the token is its only key.
     """
@@ -169,28 +192,41 @@ async def delete_token(credential: CurrentCredential, session: SessionDep) -> No
             "invalid_request",
             "The token cannot remove itself. Sign in with a passkey to remove it.",
         )
+    await confirm(
+        session, settings, credential, body.confirmation if body else None, datetime.now(UTC)
+    )
     await accounts.delete_token(session, credential.account)
 
 
 @router.delete(
     "/api/accounts/me",
     status_code=204,
-    responses=error_responses("unauthorized", "forbidden"),
+    responses=error_responses(
+        "invalid_request", "unauthorized", "forbidden", "confirmation_required"
+    ),
     dependencies=[Depends(require_client_header)],
 )
 async def delete_account(
-    account: CurrentAccount,
+    credential: CurrentCredential,
+    settings: SettingsDep,
     session: SessionDep,
     photos: PhotoStoreDep,
     background_tasks: BackgroundTasks,
     open_session: SessionmakerDep,
+    body: ConfirmedRequest | None = None,
 ) -> None:
     """Delete the account with its key, items, notes, photos, vectors, sessions and usage records.
 
-    The token stops working at once. There is no way back.
+    The token, the passkeys and the sign-ins stop working at once. There is no way back. From a
+    sign-in, the request carries a `confirmation` by a passkey of the catalog, or gets 403
+    `confirmation_required`; with the token, it needs none.
     """
-    await accounts.delete_account(session, account.id)
-    background_tasks.add_task(delete_queued_photos, open_session, photos, account.id)
+    account_id = credential.account.id
+    await confirm(
+        session, settings, credential, body.confirmation if body else None, datetime.now(UTC)
+    )
+    await accounts.delete_account(session, account_id)
+    background_tasks.add_task(delete_queued_photos, open_session, photos, account_id)
 
 
 def passkey_response(passkey: Passkey) -> PasskeyResponse:
@@ -221,12 +257,14 @@ async def passkey_options(
 @router.post(
     "/api/passkeys",
     status_code=201,
-    responses=error_responses("invalid_request", "unauthorized", "forbidden"),
+    responses=error_responses(
+        "invalid_request", "unauthorized", "forbidden", "confirmation_required"
+    ),
     dependencies=[Depends(require_client_header)],
 )
 async def register_passkey(
     body: RegisterPasskeyRequest,
-    account: CurrentAccount,
+    credential: CurrentCredential,
     key: AccountKey,
     settings: SettingsDep,
     session: SessionDep,
@@ -234,13 +272,36 @@ async def register_passkey(
     """Add a passkey to the account, from the creation's response, the response of the `get()`
     with it, and the PRF bytes that the `get()` gave, which seal the account key for this
     passkey. A `get()` that gives no PRF bytes has nothing to send here: that device's passkeys
-    cannot open the catalog.
+    cannot open the catalog. From a sign-in, the request carries a `confirmation` by a passkey
+    the catalog has, or gets 403 `confirmation_required`; with the token, it needs none.
 
     400 `invalid_request` for a challenge that is unknown, spent or expired, a response that
     does not verify, a `get()` of another passkey, or a passkey already added.
     """
-    passkey = await passkeys.register(session, settings, account, key, body, datetime.now(UTC))
+    now = datetime.now(UTC)
+    await confirm(session, settings, credential, body.confirmation, now)
+    passkey = await passkeys.register(session, settings, credential.account, key, body, now)
     return passkey_response(passkey)
+
+
+@router.post(
+    "/api/passkeys/confirmations/options",
+    responses=error_responses("invalid_request", "unauthorized", "forbidden"),
+    dependencies=[Depends(require_client_header)],
+)
+async def confirmation_options(
+    account: CurrentAccount, settings: SettingsDep, session: SessionDep
+) -> ConfirmationOptions:
+    """The options of confirming a request from a sign-in with a passkey of the catalog:
+    `request` for `navigator.credentials.get()` with the catalog's passkeys alone and no PRF,
+    whose `PublicKeyCredential` as JSON goes as `confirmation` in the request it confirms, within
+    five minutes, once. The requests that need one from a sign-in: `POST` and `DELETE
+    /api/accounts/me/token`, `DELETE /api/accounts/me`, `POST /api/passkeys` and `DELETE
+    /api/passkeys/{passkey_id}`; the token needs none.
+
+    400 `invalid_request` for a catalog without a passkey, whose token alone changes its keys.
+    """
+    return await passkeys.confirmation_options(session, settings, account, datetime.now(UTC))
 
 
 @router.get(
@@ -257,16 +318,27 @@ async def list_passkeys(account: CurrentAccount, session: SessionDep) -> Passkey
 @router.delete(
     "/api/passkeys/{passkey_id}",
     status_code=204,
-    responses=error_responses("invalid_request", "unauthorized", "forbidden", "not_found"),
+    responses=error_responses(
+        "invalid_request", "unauthorized", "forbidden", "confirmation_required", "not_found"
+    ),
     dependencies=[Depends(require_client_header)],
 )
 async def delete_passkey(
-    passkey_id: uuid.UUID, account: CurrentAccount, session: SessionDep
+    passkey_id: uuid.UUID,
+    credential: CurrentCredential,
+    settings: SettingsDep,
+    session: SessionDep,
+    body: ConfirmedRequest | None = None,
 ) -> None:
-    """Remove a passkey. The sign-ins it opened stay until they expire or are ended. 400
+    """Remove a passkey. The sign-ins it opened stay until they expire or are ended. From a
+    sign-in, the request carries a `confirmation` by a passkey of the catalog, this one
+    included, or gets 403 `confirmation_required`; with the token, it needs none. 400
     `invalid_request` for the last passkey of an account without a token, the only key to the
     catalog."""
-    await passkeys.delete_passkey(session, account, passkey_id)
+    await confirm(
+        session, settings, credential, body.confirmation if body else None, datetime.now(UTC)
+    )
+    await passkeys.delete_passkey(session, credential.account, passkey_id)
 
 
 @router.post(

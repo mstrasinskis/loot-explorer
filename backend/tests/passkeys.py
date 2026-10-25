@@ -130,9 +130,11 @@ async def add_passkey(
     *,
     label: str = "This Mac",
     prf: str | None = None,
+    confirmation: dict[str, Any] | None = None,
 ) -> tuple[httpx.Response, FakeAuthenticator]:
     """Add a passkey to the account of `secret`, as the browser does: the options, the creation,
-    the assertion with the new passkey, and the request with the PRF bytes, or with `prf`."""
+    the assertion with the new passkey, and the request with the PRF bytes, or with `prf`, and
+    from a sign-in with the `confirmation` by a passkey of the account."""
     authenticator = authenticator or FakeAuthenticator()
     options = (await api.post("/api/passkeys/options", headers=bearer(secret))).json()
     body = {
@@ -141,7 +143,19 @@ async def add_passkey(
         "assertion": authenticator.assert_(options["assertion"]),
         "prf": prf if prf is not None else authenticator.prf(options["prfSalt"]),
     }
+    if confirmation is not None:
+        body["confirmation"] = confirmation
     return await api.post("/api/passkeys", json=body, headers=bearer(secret)), authenticator
+
+
+async def confirmation_by(
+    api: httpx.AsyncClient, secret: str, authenticator: FakeAuthenticator
+) -> dict[str, Any]:
+    """A confirmation of a request from the sign-in `secret`, as the browser makes it: the
+    options, then the `get()` with the passkey, with no PRF."""
+    options = await api.post("/api/passkeys/confirmations/options", headers=bearer(secret))
+    assert options.status_code == 200, options.text
+    return authenticator.assert_(options.json()["request"])
 
 
 async def sign_in_with(

@@ -1,16 +1,20 @@
 """The dependencies that guard every route: the client header, the credential that the
-request's Bearer secret opens, its account and the key that seals the account's data (ADR-0006,
-ADR-0028, ADR-0030)."""
+request's Bearer secret opens, its account and the key that seals the account's data, and the
+confirmation that a change of the catalog's keys needs from a sign-in (ADR-0006, ADR-0028,
+ADR-0030, ADR-0031)."""
 
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, Header
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.accounts import Credential, find_credential
 from app.auth.keys import unwrap_key
+from app.auth.passkeys import verify_confirmation
 from app.auth.sign_ins import unwrap_sign_in_key
+from app.config import Settings
 from app.crypto import Key, SealError
 from app.db import SessionDep
 from app.errors import ApiError
@@ -22,7 +26,7 @@ CLIENT_HEADER_VALUE = "loot-explorer"
 # Declares the scheme in openapi.json. The dependency below sends the 401 itself.
 bearer_token = HTTPBearer(
     scheme_name="AccountToken",
-    description="The token from `POST /api/accounts`",
+    description="The account's token, or the secret of a sign-in that a passkey opened",
     auto_error=False,
 )
 
@@ -93,3 +97,23 @@ async def account_key(
 
 
 AccountKey = Annotated[Key, Depends(account_key)]
+
+
+async def confirm(
+    session: AsyncSession,
+    settings: Settings,
+    credential: Credential,
+    confirmation: dict[str, Any] | None,
+    now: datetime,
+) -> None:
+    """The check that the routes which change the keys of the catalog run first: the token's
+    making and removal, a passkey's adding and removal, and the catalog's deletion (ADR-0031). A
+    request with the token needs nothing: the token is the key of last resort. A request from a
+    sign-in, a device's secret for 30 days, confirms with a passkey of the catalog, an assertion
+    over the options of `POST /api/passkeys/confirmations/options`, spent once, so that a leaked
+    sign-in cannot take the catalog's keys; without one, 403 `confirmation_required`."""
+    if credential.sign_in is None:
+        return
+    if confirmation is None:
+        raise ApiError("confirmation_required", "Confirm this with a passkey of the catalog.")
+    await verify_confirmation(session, settings, credential.account, confirmation, now)

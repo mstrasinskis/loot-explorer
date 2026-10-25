@@ -1,4 +1,5 @@
-"""The API models of the account, passkey and sign-in routes (ADR-0006, ADR-0030).
+"""The API models of the account, passkey, confirmation and sign-in routes (ADR-0006, ADR-0030,
+ADR-0031).
 
 The WebAuthn options and responses travel as the JSON that the browser's `PublicKeyCredential`
 makes and reads, with every byte string base64url-encoded, which py_webauthn parses and makes.
@@ -90,7 +91,20 @@ class PasskeyRegistrationOptions(ApiModel):
     )
 
 
-class RegisterPasskeyRequest(StrictApiModel):
+class ConfirmedRequest(StrictApiModel):
+    """A request that changes the keys of the catalog: from a sign-in, it carries a confirmation
+    by a passkey of the catalog."""
+
+    confirmation: dict[str, Any] | None = Field(
+        default=None,
+        description="From a sign-in, the `PublicKeyCredential` of the `get()` over the options "
+        "of `POST /api/passkeys/confirmations/options`, as JSON, which confirms this request "
+        "with a passkey of the catalog. A request with the token needs none. Without one, a "
+        "request from a sign-in gets 403 `confirmation_required`.",
+    )
+
+
+class NewPasskeyRequest(StrictApiModel):
     label: PasskeyLabel = Field(description="What the person calls it, such as the device")
     registration: WebAuthnJson = Field(
         description="The `PublicKeyCredential` of the creation as JSON: `id`, `rawId`, `type` "
@@ -107,7 +121,11 @@ class RegisterPasskeyRequest(StrictApiModel):
     )
 
 
-class CreateAccountWithPasskeyRequest(RegisterPasskeyRequest):
+class RegisterPasskeyRequest(NewPasskeyRequest, ConfirmedRequest):
+    pass
+
+
+class CreateAccountWithPasskeyRequest(NewPasskeyRequest):
     signup_password: str | None = Field(
         default=None,
         max_length=MAX_SIGNUP_PASSWORD_LENGTH,
@@ -135,6 +153,14 @@ class PasskeyResponse(ApiModel):
 
 class PasskeyList(ApiModel):
     passkeys: list[PasskeyResponse]
+
+
+class ConfirmationOptions(ApiModel):
+    request: dict[str, Any] = Field(
+        description="`PublicKeyCredentialRequestOptions` as JSON, for `navigator.credentials."
+        "get()` with the catalog's passkeys alone and no PRF, with a challenge that lasts five "
+        "minutes"
+    )
 
 
 class SignInOptions(ApiModel):

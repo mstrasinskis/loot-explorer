@@ -1026,6 +1026,42 @@
         "title": "CitedItem",
         "type": "object"
       },
+      "ConfirmationOptions": {
+        "properties": {
+          "request": {
+            "additionalProperties": true,
+            "description": "`PublicKeyCredentialRequestOptions` as JSON, for `navigator.credentials.get()` with the catalog's passkeys alone and no PRF, with a challenge that lasts five minutes",
+            "title": "Request",
+            "type": "object"
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "title": "ConfirmationOptions",
+        "type": "object"
+      },
+      "ConfirmedRequest": {
+        "additionalProperties": false,
+        "description": "A request that changes the keys of the catalog: from a sign-in, it carries a confirmation\nby a passkey of the catalog.",
+        "properties": {
+          "confirmation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From a sign-in, the `PublicKeyCredential` of the `get()` over the options of `POST /api/passkeys/confirmations/options`, as JSON, which confirms this request with a passkey of the catalog. A request with the token needs none. Without one, a request from a sign-in gets 403 `confirmation_required`.",
+            "title": "Confirmation"
+          }
+        },
+        "title": "ConfirmedRequest",
+        "type": "object"
+      },
       "CoveredFunction": {
         "description": "A function of the target that replacements cover, as the assessment judged.",
         "properties": {
@@ -1908,6 +1944,7 @@
               "unauthorized",
               "forbidden",
               "invalid_signup_password",
+              "confirmation_required",
               "not_found",
               "unsupported_image",
               "image_too_large",
@@ -2861,6 +2898,19 @@
             "title": "Assertion",
             "type": "object"
           },
+          "confirmation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From a sign-in, the `PublicKeyCredential` of the `get()` over the options of `POST /api/passkeys/confirmations/options`, as JSON, which confirms this request with a passkey of the catalog. A request with the token needs none. Without one, a request from a sign-in gets 403 `confirmation_required`.",
+            "title": "Confirmation"
+          },
           "label": {
             "description": "What the person calls it, such as the device",
             "maxLength": 40,
@@ -3538,7 +3588,7 @@
     },
     "securitySchemes": {
       "AccountToken": {
-        "description": "The token from `POST /api/accounts`",
+        "description": "The account's token, or the secret of a sign-in that a passkey opened",
         "scheme": "bearer",
         "type": "http"
       }
@@ -3628,7 +3678,7 @@
     },
     "/api/accounts/me": {
       "delete": {
-        "description": "Delete the account with its key, items, notes, photos, vectors, sessions and usage records.\n\nThe token stops working at once. There is no way back.",
+        "description": "Delete the account with its key, items, notes, photos, vectors, sessions and usage records.\n\nThe token, the passkeys and the sign-ins stop working at once. There is no way back. From a\nsign-in, the request carries a `confirmation` by a passkey of the catalog, or gets 403\n`confirmation_required`; with the token, it needs none.",
         "operationId": "delete_account",
         "parameters": [
           {
@@ -3650,9 +3700,36 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfirmedRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
           },
           "401": {
             "content": {
@@ -3672,7 +3749,7 @@
                 }
               }
             },
-            "description": "forbidden"
+            "description": "forbidden, confirmation_required"
           }
         },
         "security": [
@@ -3747,7 +3824,7 @@
     },
     "/api/accounts/me/token": {
       "delete": {
-        "description": "Remove the account's token, so that its passkeys alone open the catalog. 400\n`invalid_request` when the request carries the token itself, which cannot remove itself, or\nwhen the account has no passkey, so that the token is its only key.",
+        "description": "Remove the account's token, so that its passkeys alone open the catalog, from a sign-in\nwith a `confirmation` by a passkey of the catalog, or 403 `confirmation_required`. 400\n`invalid_request` when the request carries the token itself, which cannot remove itself, or\nwhen the account has no passkey, so that the token is its only key.",
         "operationId": "delete_token",
         "parameters": [
           {
@@ -3769,6 +3846,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfirmedRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": "Successful Response"
@@ -3801,7 +3895,7 @@
                 }
               }
             },
-            "description": "forbidden"
+            "description": "forbidden, confirmation_required"
           }
         },
         "security": [
@@ -3812,7 +3906,7 @@
         "summary": "Delete Token"
       },
       "post": {
-        "description": "Make a token for the account, which seals the same account key, so no data changes: a\nbackup key for a catalog created with a passkey, or a new token in place of the one the\naccount had, which stops working at once, on every device. Only this response holds it. The\npasskeys and the sign-ins stay: a leaked token is replaced, not the account.",
+        "description": "Make a token for the account, which seals the same account key, so no data changes: a\nbackup key for a catalog created with a passkey, or a new token in place of the one the\naccount had, which stops working at once, on every device. Only this response holds it. The\npasskeys and the sign-ins stay: a leaked token is replaced, not the account.\n\nFrom a sign-in, the request carries a `confirmation` by a passkey of the catalog, or gets\n403 `confirmation_required`; with the token, it needs none.",
         "operationId": "make_token",
         "parameters": [
           {
@@ -3834,6 +3928,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfirmedRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -3844,6 +3955,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
           },
           "401": {
             "content": {
@@ -3863,7 +3984,7 @@
                 }
               }
             },
-            "description": "forbidden"
+            "description": "forbidden, confirmation_required"
           }
         },
         "security": [
@@ -6831,7 +6952,7 @@
         "summary": "List Passkeys"
       },
       "post": {
-        "description": "Add a passkey to the account, from the creation's response, the response of the `get()`\nwith it, and the PRF bytes that the `get()` gave, which seal the account key for this\npasskey. A `get()` that gives no PRF bytes has nothing to send here: that device's passkeys\ncannot open the catalog.\n\n400 `invalid_request` for a challenge that is unknown, spent or expired, a response that\ndoes not verify, a `get()` of another passkey, or a passkey already added.",
+        "description": "Add a passkey to the account, from the creation's response, the response of the `get()`\nwith it, and the PRF bytes that the `get()` gave, which seal the account key for this\npasskey. A `get()` that gives no PRF bytes has nothing to send here: that device's passkeys\ncannot open the catalog. From a sign-in, the request carries a `confirmation` by a passkey\nthe catalog has, or gets 403 `confirmation_required`; with the token, it needs none.\n\n400 `invalid_request` for a challenge that is unknown, spent or expired, a response that\ndoes not verify, a `get()` of another passkey, or a passkey already added.",
         "operationId": "register_passkey",
         "parameters": [
           {
@@ -6902,7 +7023,7 @@
                 }
               }
             },
-            "description": "forbidden"
+            "description": "forbidden, confirmation_required"
           }
         },
         "security": [
@@ -6911,6 +7032,80 @@
           }
         ],
         "summary": "Register Passkey"
+      }
+    },
+    "/api/passkeys/confirmations/options": {
+      "post": {
+        "description": "The options of confirming a request from a sign-in with a passkey of the catalog:\n`request` for `navigator.credentials.get()` with the catalog's passkeys alone and no PRF,\nwhose `PublicKeyCredential` as JSON goes as `confirmation` in the request it confirms, within\nfive minutes, once. The requests that need one from a sign-in: `POST` and `DELETE\n/api/accounts/me/token`, `DELETE /api/accounts/me`, `POST /api/passkeys` and `DELETE\n/api/passkeys/{passkey_id}`; the token needs none.\n\n400 `invalid_request` for a catalog without a passkey, whose token alone changes its keys.",
+        "operationId": "confirmation_options",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmationOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Confirmation Options"
       }
     },
     "/api/passkeys/options": {
@@ -6979,7 +7174,7 @@
     },
     "/api/passkeys/{passkey_id}": {
       "delete": {
-        "description": "Remove a passkey. The sign-ins it opened stay until they expire or are ended. 400\n`invalid_request` for the last passkey of an account without a token, the only key to the\ncatalog.",
+        "description": "Remove a passkey. The sign-ins it opened stay until they expire or are ended. From a\nsign-in, the request carries a `confirmation` by a passkey of the catalog, this one\nincluded, or gets 403 `confirmation_required`; with the token, it needs none. 400\n`invalid_request` for the last passkey of an account without a token, the only key to the\ncatalog.",
         "operationId": "delete_passkey",
         "parameters": [
           {
@@ -7011,6 +7206,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfirmedRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": "Successful Response"
@@ -7043,7 +7255,7 @@
                 }
               }
             },
-            "description": "forbidden"
+            "description": "forbidden, confirmation_required"
           },
           "404": {
             "content": {

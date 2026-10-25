@@ -1,4 +1,5 @@
-"""Passkeys, the creation of a catalog with one, and the sign-in (ADR-0030, ADR-0031).
+"""Passkeys, the creation of a catalog with one, the sign-in and the confirmation (ADR-0030,
+ADR-0031).
 
 A passkey signs challenges, which py_webauthn verifies against the public key that the server
 keeps, and the PRF extension gives the browser 32 bytes that only the passkey derives, from a
@@ -6,13 +7,15 @@ salt that is the same for every passkey. Adding a passkey seals the account key 
 from those bytes, creating a catalog with one makes the account key and seals it so, with no
 token, and a sign-in verifies the passkey's signature, unwraps the account key with the bytes,
 and opens a sign-in of the device. The bytes travel in the body of the three requests alone, and
-follow the token's rules: nothing stores or logs them.
+follow the token's rules: nothing stores or logs them. A confirmation is an assertion of a
+passkey of the account over a challenge bound to it, with no PRF, which a request from a sign-in
+carries to change the keys of the catalog.
 """
 
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Literal
+from typing import Any, Literal
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
@@ -39,6 +42,7 @@ from webauthn.helpers.exceptions import (
     WebAuthnException,
 )
 from webauthn.helpers.structs import (
+    AuthenticationCredential,
     AuthenticatorSelectionCriteria,
     PublicKeyCredentialDescriptor,
     ResidentKeyRequirement,
@@ -47,6 +51,8 @@ from webauthn.helpers.structs import (
 
 from app.auth.keys import new_account_key, passkey_key
 from app.auth.schemas import (
+    ConfirmationOptions,
+    NewPasskeyRequest,
     PasskeyRegistrationOptions,
     RegisterPasskeyRequest,
     SignInOptions,
@@ -71,8 +77,8 @@ PRF_BYTES = 32
 PRF_SALT_B64 = bytes_to_base64url(PRF_SALT)
 
 # Which ceremony a challenge belongs to, so that no response spends another ceremony's: adding a
-# passkey to an account, creating an account with one, or signing in.
-ChallengePurpose = Literal["registration", "creation", "sign_in"]
+# passkey to an account, creating an account with one, signing in, or confirming a request.
+ChallengePurpose = Literal["registration", "creation", "sign_in", "confirmation"]
 
 
 @dataclass(frozen=True)
@@ -161,6 +167,34 @@ async def _take_challenge(
     return spent[0]
 
 
+def _verify_assertion(
+    settings: Settings,
+    assertion: AuthenticationCredential,
+    challenge: bytes,
+    public_key: bytes,
+    sign_count: int,
+    account_id: uuid.UUID,
+) -> int | None:
+    """The new sign count of an assertion that verifies against the passkey's public key and
+    sign count, with the person verified, and whose user handle, if it has one, is the
+    account's ID; None for one that does not."""
+    try:
+        verified = verify_authentication_response(
+            credential=assertion,
+            expected_challenge=challenge,
+            expected_rp_id=settings.passkey_rp_id,
+            expected_origin=settings.cors_allowed_origins,
+            credential_public_key=public_key,
+            credential_current_sign_count=sign_count,
+            require_user_verification=True,
+        )
+    except (InvalidAuthenticationResponse, WebAuthnException):
+        return None
+    if assertion.response.user_handle not in (None, account_id.bytes):
+        return None
+    return verified.new_sign_count
+
+
 def _prf_bytes(prf: str) -> bytes:
     try:
         decoded = base64url_to_bytes(prf)
@@ -246,7 +280,7 @@ async def creation_options(
 async def _verify_new_passkey(
     session: AsyncSession,
     settings: Settings,
-    body: RegisterPasskeyRequest,
+    body: NewPasskeyRequest,
     purpose: ChallengePurpose,
     now: datetime,
     *,
@@ -290,25 +324,21 @@ async def _verify_new_passkey(
         )
     else:
         await _take_challenge(session, client_data.challenge, purpose, now, account_id=account_id)
-    try:
-        verified_assertion = verify_authentication_response(
-            credential=assertion,
-            expected_challenge=client_data.challenge,
-            expected_rp_id=settings.passkey_rp_id,
-            expected_origin=settings.cors_allowed_origins,
-            credential_public_key=verified.credential_public_key,
-            credential_current_sign_count=verified.sign_count,
-            require_user_verification=True,
-        )
-    except (InvalidAuthenticationResponse, WebAuthnException):
-        raise ApiError("invalid_request", "The new passkey's assertion did not verify.") from None
-    if assertion.response.user_handle not in (None, account_id.bytes):
-        raise ApiError("invalid_request", "The assertion is not this account's.")
+    sign_count = _verify_assertion(
+        settings,
+        assertion,
+        client_data.challenge,
+        verified.credential_public_key,
+        verified.sign_count,
+        account_id,
+    )
+    if sign_count is None:
+        raise ApiError("invalid_request", "The new passkey's assertion did not verify.")
     return _VerifiedPasskey(
         account_id=account_id,
         credential_id=verified.credential_id,
         public_key=verified.credential_public_key,
-        sign_count=verified_assertion.new_sign_count,
+        sign_count=sign_count,
         prf=prf,
     )
 
@@ -364,7 +394,7 @@ async def register(
 
 
 async def create_with_passkey(
-    session: AsyncSession, settings: Settings, body: RegisterPasskeyRequest, now: datetime
+    session: AsyncSession, settings: Settings, body: NewPasskeyRequest, now: datetime
 ) -> tuple[Account, SignIn, str]:
     """Create an account with the passkey that the creation made, under the ID that its
     challenges named, and no token: a new account key, sealed by the passkey's key alone, and a
@@ -392,11 +422,11 @@ async def delete_passkey(session: AsyncSession, account: Account, passkey_id: uu
     """Remove a passkey of the account. The sign-ins it opened stay until they expire or are
     ended. The last passkey of an account without a token stays: it is the only key to the
     catalog, and a backup token comes first."""
+    # Under the account's row lock, so that two removals in parallel cannot leave none, and a
+    # removal of the token cannot cross one (app/auth/accounts.py locks it too).
+    await session.refresh(account, with_for_update=True)
     count = None
     if account.token_hash is None:
-        # Under the account's row lock, so that two removals in parallel cannot leave none, and
-        # a removal of the token cannot cross one (app/auth/accounts.py locks it too).
-        await session.refresh(account, with_for_update=True)
         count = await session.scalar(
             select(func.count()).select_from(Passkey).where(Passkey.account_id == account.id)
         )
@@ -414,6 +444,70 @@ async def delete_passkey(session: AsyncSession, account: Account, passkey_id: uu
             "invalid_request",
             "This passkey is the only key to the catalog. Make a backup token before removing it.",
         )
+    await session.commit()
+
+
+async def confirmation_options(
+    session: AsyncSession, settings: Settings, account: Account, now: datetime
+) -> ConfirmationOptions:
+    """The options of confirming a request with a passkey of the account: a `get()` with its
+    passkeys alone and user verification required, over a challenge bound to the account. An
+    account without a passkey has nothing to confirm with: its token alone changes its keys."""
+    credential_ids = list(
+        await session.scalars(select(Passkey.credential_id).where(Passkey.account_id == account.id))
+    )
+    if not credential_ids:
+        raise ApiError("invalid_request", "The catalog has no passkey to confirm with.")
+    request = generate_authentication_options(
+        rp_id=settings.passkey_rp_id,
+        challenge=await _new_challenge(session, "confirmation", now, account_id=account.id),
+        timeout=CHALLENGE_SECONDS * 1000,
+        allow_credentials=[PublicKeyCredentialDescriptor(id=id) for id in credential_ids],
+        user_verification=UserVerificationRequirement.REQUIRED,
+    )
+    await session.commit()
+    return ConfirmationOptions(request=options_to_json_dict(request))
+
+
+async def verify_confirmation(
+    session: AsyncSession,
+    settings: Settings,
+    account: Account,
+    confirmation: dict[str, Any],
+    now: datetime,
+) -> None:
+    """Spend a confirmation: the assertion of a passkey of the account over a challenge of
+    `confirmation_options()`, verified against the passkey's public key and sign count as a
+    sign-in's is, and counted as a use of the passkey. A malformed assertion, a challenge that
+    is unknown, spent, expired or another ceremony's or account's, a passkey that is not the
+    account's, or a signature that does not verify: 400, and the challenge is spent."""
+    try:
+        assertion = parse_authentication_credential_json(confirmation)
+    except InvalidJSONStructure:
+        raise ApiError("invalid_request", "The confirmation is not WebAuthn's JSON.") from None
+    client_data = parse_client_data_json(assertion.response.client_data_json)
+    await _take_challenge(
+        session, client_data.challenge, "confirmation", now, account_id=account.id
+    )
+    passkey = await session.scalar(
+        select(Passkey).where(
+            Passkey.account_id == account.id, Passkey.credential_id == assertion.raw_id
+        )
+    )
+    if passkey is None:
+        raise ApiError("invalid_request", "The confirmation is not by a passkey of this catalog.")
+    sign_count = _verify_assertion(
+        settings,
+        assertion,
+        client_data.challenge,
+        passkey.public_key,
+        passkey.sign_count,
+        account.id,
+    )
+    if sign_count is None:
+        raise ApiError("invalid_request", "The confirmation did not verify.")
+    passkey.sign_count = sign_count
+    passkey.last_used_at = now
     await session.commit()
 
 
@@ -456,20 +550,16 @@ async def sign_in(
     if row is None:
         raise ApiError("unauthorized", "The passkey is not known.")
     passkey, account = row[0], row[1]
-    try:
-        verified = verify_authentication_response(
-            credential=assertion,
-            expected_challenge=client_data.challenge,
-            expected_rp_id=settings.passkey_rp_id,
-            expected_origin=settings.cors_allowed_origins,
-            credential_public_key=passkey.public_key,
-            credential_current_sign_count=passkey.sign_count,
-            require_user_verification=True,
-        )
-    except (InvalidAuthenticationResponse, WebAuthnException):
-        raise ApiError("unauthorized", "The passkey's signature did not verify.") from None
-    if assertion.response.user_handle not in (None, account.id.bytes):
-        raise ApiError("unauthorized", "The passkey's user handle is not its account's.")
+    sign_count = _verify_assertion(
+        settings,
+        assertion,
+        client_data.challenge,
+        passkey.public_key,
+        passkey.sign_count,
+        account.id,
+    )
+    if sign_count is None:
+        raise ApiError("unauthorized", "The passkey's signature did not verify.")
     try:
         account_key = unwrap_with(
             passkey_key(prf, account.id), passkey.wrapped_key, _wrapped_key_place(passkey.id)
@@ -479,7 +569,7 @@ async def sign_in(
             "unauthorized", "The PRF value does not open the account key of this passkey."
         ) from None
 
-    passkey.sign_count = verified.new_sign_count
+    passkey.sign_count = sign_count
     passkey.last_used_at = now
     await delete_expired_sign_ins(session, account.id, now)
     opened, secret = create_sign_in(session, account.id, account_key, now)

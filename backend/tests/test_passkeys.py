@@ -1,9 +1,10 @@
 """Passkeys and the sign-in: adding a passkey, signing in with it, the sign-ins of the devices,
-creating a catalog with a passkey, the backup token, and what each refuses (ADR-0030,
-ADR-0031)."""
+creating a catalog with a passkey, the backup token, the confirmation that a sign-in gives to
+change the keys, and what each refuses (ADR-0030, ADR-0031)."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import httpx
 import pytest
@@ -19,6 +20,7 @@ from tests.items import ITEM, new_id, put_item
 from tests.passkeys import (
     FakeAuthenticator,
     add_passkey,
+    confirmation_by,
     create_with_passkey,
     creation_body,
     creation_options,
@@ -247,7 +249,13 @@ async def test_the_passkeys_are_listed_oldest_first_and_removed(api: httpx.Async
     # Another account's passkey is not found, and neither is a removed one.
     other = await api.delete(f"/api/passkeys/{first.json()['id']}", headers=bearer(other_token))
     assert other.status_code == 404
-    removed = await api.delete(f"/api/passkeys/{first.json()['id']}", headers=bearer(secret))
+    confirmation = await confirmation_by(api, secret, first_authenticator)
+    removed = await api.request(
+        "DELETE",
+        f"/api/passkeys/{first.json()['id']}",
+        json={"confirmation": confirmation},
+        headers=bearer(secret),
+    )
     assert removed.status_code == 204
     again = await api.delete(f"/api/passkeys/{first.json()['id']}", headers=bearer(token))
     assert again.status_code == 404
@@ -321,8 +329,11 @@ async def test_replacing_the_token_keeps_the_data_and_the_passkeys(api: httpx.As
     assert added.status_code == 201
     secret = (await sign_in_with(api, authenticator)).json()["secret"]
 
-    # From a passkey's sign-in, as a person whose token leaked would
-    replaced = await api.post("/api/accounts/me/token", headers=bearer(secret))
+    # From a passkey's sign-in, as a person whose token leaked would, with a confirmation
+    confirmation = await confirmation_by(api, secret, authenticator)
+    replaced = await api.post(
+        "/api/accounts/me/token", json={"confirmation": confirmation}, headers=bearer(secret)
+    )
 
     assert replaced.status_code == 200
     assert set(replaced.json()) == {"token"}
@@ -442,7 +453,10 @@ async def test_a_backup_token_opens_a_catalog_created_with_a_passkey(
     secret = created.json()["secret"]
     assert (await put_item(api, secret, new_id(), ITEM)).status_code == 201
 
-    made = await api.post("/api/accounts/me/token", headers=bearer(secret))
+    confirmation = await confirmation_by(api, secret, authenticator)
+    made = await api.post(
+        "/api/accounts/me/token", json={"confirmation": confirmation}, headers=bearer(secret)
+    )
 
     assert made.status_code == 200, made.text
     assert set(made.json()) == {"token"}
@@ -475,7 +489,16 @@ async def test_the_token_is_removed_from_a_passkey_sign_in_alone(api: httpx.Asyn
     assert response.json()["error"]["code"] == "invalid_request"
     assert await item_names(api, token) == [ITEM["name"]]
 
-    response = await api.delete("/api/accounts/me/token", headers=bearer(secret))
+    async def remove_token() -> httpx.Response:
+        confirmation = await confirmation_by(api, secret, authenticator)
+        return await api.request(
+            "DELETE",
+            "/api/accounts/me/token",
+            json={"confirmation": confirmation},
+            headers=bearer(secret),
+        )
+
+    response = await remove_token()
 
     assert response.status_code == 204
     assert (await api.get("/api/accounts/me", headers=bearer(token))).status_code == 401
@@ -484,56 +507,196 @@ async def test_the_token_is_removed_from_a_passkey_sign_in_alone(api: httpx.Asyn
     assert await item_names(api, secret) == [ITEM["name"]]
     assert (await sign_in_with(api, authenticator)).status_code == 201
     # Without a token, there is none to remove, and a new one can be made.
-    response = await api.delete("/api/accounts/me/token", headers=bearer(secret))
+    response = await remove_token()
     assert response.status_code == 400
-    assert (await api.post("/api/accounts/me/token", headers=bearer(secret))).status_code == 200
+    confirmation = await confirmation_by(api, secret, authenticator)
+    made = await api.post(
+        "/api/accounts/me/token", json={"confirmation": confirmation}, headers=bearer(secret)
+    )
+    assert made.status_code == 200
 
 
 async def test_the_token_stays_while_it_is_the_only_key(api: httpx.AsyncClient) -> None:
     token = await create_account(api)
     added, authenticator = await add_passkey(api, token)
     secret = (await sign_in_with(api, authenticator)).json()["secret"]
-    # With a token, the last passkey can go; the sign-in it opened then keeps the token.
-    gone = await api.delete(f"/api/passkeys/{added.json()['id']}", headers=bearer(secret))
+    # With a token, the last passkey can go, confirmed by itself, and the sign-in it opened stays.
+    confirmation = await confirmation_by(api, secret, authenticator)
+    gone = await api.request(
+        "DELETE",
+        f"/api/passkeys/{added.json()['id']}",
+        json={"confirmation": confirmation},
+        headers=bearer(secret),
+    )
     assert gone.status_code == 204
 
+    # Without a passkey, nothing confirms the token's removal, so the token stays. (The guard
+    # of app/auth/accounts.py, under the account's row lock, stops a removal that a parallel
+    # removal of the last passkey would otherwise let through.)
+    response = await api.post("/api/passkeys/confirmations/options", headers=bearer(secret))
+    assert (response.status_code, response.json()["error"]["code"]) == (400, "invalid_request")
     response = await api.delete("/api/accounts/me/token", headers=bearer(secret))
-
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "invalid_request"
+    assert (response.status_code, response.json()["error"]["code"]) == (
+        403,
+        "confirmation_required",
+    )
     assert (await api.get("/api/accounts/me", headers=bearer(token))).json()["hasToken"] is True
 
 
 async def test_the_last_passkey_of_a_catalog_without_a_token_stays(api: httpx.AsyncClient) -> None:
-    created, authenticator = await create_with_passkey(api)
+    created, first_authenticator = await create_with_passkey(api)
     secret = created.json()["secret"]
     [first] = (await api.get("/api/passkeys", headers=bearer(secret))).json()["passkeys"]
 
-    response = await api.delete(f"/api/passkeys/{first['id']}", headers=bearer(secret))
+    async def remove(passkey_id: str, confirmed_by: FakeAuthenticator) -> int:
+        confirmation = await confirmation_by(api, secret, confirmed_by)
+        response = await api.request(
+            "DELETE",
+            f"/api/passkeys/{passkey_id}",
+            json={"confirmation": confirmation},
+            headers=bearer(secret),
+        )
+        return response.status_code
 
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "invalid_request"
-    assert (await sign_in_with(api, authenticator)).status_code == 201
+    assert await remove(first["id"], first_authenticator) == 400
+    assert (await sign_in_with(api, first_authenticator)).status_code == 201
     # With a second passkey, the first can go, and the second is then the last.
-    second, _ = await add_passkey(api, secret, label="Phone")
-    assert second.status_code == 201
+    confirmation = await confirmation_by(api, secret, first_authenticator)
+    second, second_authenticator = await add_passkey(
+        api, secret, label="Phone", confirmation=confirmation
+    )
+    assert second.status_code == 201, second.text
     second_id = second.json()["id"]
-    assert (
-        await api.delete(f"/api/passkeys/{first['id']}", headers=bearer(secret))
-    ).status_code == 204
-    assert (
-        await api.delete(f"/api/passkeys/{second_id}", headers=bearer(secret))
-    ).status_code == 400
+    assert await remove(first["id"], first_authenticator) == 204
+    assert await remove(second_id, second_authenticator) == 400
     # A passkey of no account still gets 404.
-    assert (
-        await api.delete(f"/api/passkeys/{uuid.uuid4()}", headers=bearer(secret))
-    ).status_code == 404
+    assert await remove(str(uuid.uuid4()), second_authenticator) == 404
     # With a backup token, the last passkey can go.
-    assert (await api.post("/api/accounts/me/token", headers=bearer(secret))).status_code == 200
-    assert (
-        await api.delete(f"/api/passkeys/{second_id}", headers=bearer(secret))
-    ).status_code == 204
+    confirmation = await confirmation_by(api, secret, second_authenticator)
+    made = await api.post(
+        "/api/accounts/me/token", json={"confirmation": confirmation}, headers=bearer(secret)
+    )
+    assert made.status_code == 200
+    assert await remove(second_id, second_authenticator) == 204
     assert (await api.get("/api/passkeys", headers=bearer(secret))).json() == {"passkeys": []}
+
+
+def error_of(response: httpx.Response) -> tuple[int, str]:
+    return response.status_code, response.json()["error"]["code"]
+
+
+async def test_a_sign_in_changes_the_keys_only_with_a_confirmation(api: httpx.AsyncClient) -> None:
+    token = await create_account(api)
+    assert (await put_item(api, token, new_id(), ITEM)).status_code == 201
+    added, authenticator = await add_passkey(api, token, label="Mac")
+    assert added.status_code == 201
+    secret = (await sign_in_with(api, authenticator)).json()["secret"]
+    headers = bearer(secret)
+    required = (403, "confirmation_required")
+
+    # Without a confirmation, none of the five requests goes through, and nothing changes.
+    assert error_of(await api.post("/api/accounts/me/token", headers=headers)) == required
+    assert error_of(await api.delete("/api/accounts/me/token", headers=headers)) == required
+    assert error_of(await api.delete("/api/accounts/me", headers=headers)) == required
+    passkey_url = f"/api/passkeys/{added.json()['id']}"
+    assert error_of(await api.delete(passkey_url, headers=headers)) == required
+    assert error_of((await add_passkey(api, secret, label="Phone"))[0]) == required
+    me = (await api.get("/api/accounts/me", headers=bearer(token))).json()
+    assert (me["hasToken"], me["itemCount"]) == (True, 1)
+    listed = (await api.get("/api/passkeys", headers=headers)).json()
+    assert [entry["label"] for entry in listed["passkeys"]] == ["Mac"]
+
+    # With one by a passkey of the catalog, each goes through.
+    async def confirmed() -> dict[str, Any]:
+        return {"confirmation": await confirmation_by(api, secret, authenticator)}
+
+    phone, _ = await add_passkey(
+        api, secret, label="Phone", confirmation=(await confirmed())["confirmation"]
+    )
+    assert phone.status_code == 201, phone.text
+    made = await api.post("/api/accounts/me/token", json=await confirmed(), headers=headers)
+    assert made.status_code == 200, made.text
+    new_token = made.json()["token"]
+    assert (await api.get("/api/accounts/me", headers=bearer(token))).status_code == 401
+    gone = await api.request(
+        "DELETE", f"/api/passkeys/{phone.json()['id']}", json=await confirmed(), headers=headers
+    )
+    assert gone.status_code == 204, gone.text
+    removed = await api.request(
+        "DELETE", "/api/accounts/me/token", json=await confirmed(), headers=headers
+    )
+    assert removed.status_code == 204, removed.text
+    assert (await api.get("/api/accounts/me", headers=bearer(new_token))).status_code == 401
+    # The token itself needs none.
+    made = await api.post("/api/accounts/me/token", json=await confirmed(), headers=headers)
+    token = made.json()["token"]
+    replaced = await api.post("/api/accounts/me/token", headers=bearer(token))
+    assert replaced.status_code == 200
+    token = replaced.json()["token"]
+    assert await item_names(api, token) == [ITEM["name"]]
+    deleted = await api.request(
+        "DELETE", "/api/accounts/me", json=await confirmed(), headers=headers
+    )
+    assert deleted.status_code == 204, deleted.text
+    assert (await api.get("/api/accounts/me", headers=headers)).status_code == 401
+    assert (await api.get("/api/accounts/me", headers=bearer(token))).status_code == 401
+
+
+async def test_a_confirmation_is_one_assertion_of_a_passkey_of_the_catalog(
+    api: httpx.AsyncClient,
+) -> None:
+    token, other_token = await create_account(api), await create_account(api)
+    added, authenticator = await add_passkey(api, token)
+    _, other_authenticator = await add_passkey(api, other_token)
+    secret = (await sign_in_with(api, authenticator)).json()["secret"]
+    headers = bearer(secret)
+    invalid = (400, "invalid_request")
+
+    async def confirm_with(confirmation: dict[str, Any]) -> tuple[int, str | None]:
+        """Make a token with the confirmation, and keep the token it makes."""
+        nonlocal token
+        response = await api.post(
+            "/api/accounts/me/token", json={"confirmation": confirmation}, headers=headers
+        )
+        if response.status_code != 200:
+            return error_of(response)
+        token = response.json()["token"]
+        return 200, None
+
+    async def options() -> dict[str, Any]:
+        response = await api.post("/api/passkeys/confirmations/options", headers=headers)
+        assert response.status_code == 200, response.text
+        return response.json()["request"]
+
+    # A confirmation is spent by its request, whatever the request then does.
+    confirmation = await confirmation_by(api, secret, authenticator)
+    assert await confirm_with(confirmation) == (200, None)
+    assert await confirm_with(confirmation) == invalid
+    # Another ceremony's challenge is no confirmation: a sign-in's, a registration's.
+    sign_in = (await api.post("/api/sign-ins/options")).json()
+    assert await confirm_with(authenticator.assert_(sign_in["request"])) == invalid
+    registration = (await api.post("/api/passkeys/options", headers=headers)).json()
+    assert await confirm_with(authenticator.assert_(registration["assertion"])) == invalid
+    # Another account's passkey confirms nothing, over this account's options or its own.
+    assert await confirm_with(other_authenticator.assert_(await options())) == invalid
+    other = await api.post("/api/passkeys/confirmations/options", headers=bearer(other_token))
+    assert await confirm_with(other_authenticator.assert_(other.json()["request"])) == invalid
+    # A signature of another key spends the challenge too.
+    request = await options()
+    forger = FakeAuthenticator()
+    forger.credential_id = authenticator.credential_id
+    assert await confirm_with(forger.assert_(request)) == invalid
+    assert await confirm_with(authenticator.assert_(request)) == invalid
+    # Nor is a body that is not WebAuthn's JSON one.
+    assert await confirm_with({"id": "x"}) == invalid
+    # A passkey removed since confirms nothing more, and the token needs no confirmation.
+    request = await options()
+    gone = await api.delete(f"/api/passkeys/{added.json()['id']}", headers=bearer(token))
+    assert gone.status_code == 204
+    assert await confirm_with(authenticator.assert_(request)) == invalid
+    response = await api.post("/api/passkeys/confirmations/options", headers=headers)
+    assert error_of(response) == invalid
+    assert (await api.post("/api/accounts/me/token", headers=bearer(token))).status_code == 200
 
 
 async def test_the_sign_in_routes_need_the_client_header(api: httpx.AsyncClient) -> None:

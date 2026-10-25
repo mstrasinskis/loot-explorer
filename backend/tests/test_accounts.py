@@ -65,7 +65,13 @@ from tests.helpers import (
     privacy_check,
 )
 from tests.items import ITEM, function, new_id, note, put_item
-from tests.passkeys import FakeAuthenticator, add_passkey, create_with_passkey, sign_in_with
+from tests.passkeys import (
+    FakeAuthenticator,
+    add_passkey,
+    confirmation_by,
+    create_with_passkey,
+    sign_in_with,
+)
 from tests.vectors import keyed_account
 
 pytestmark = pytest.mark.anyio
@@ -157,15 +163,23 @@ async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID
     return account_id
 
 
-async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, token: str) -> None:
-    """Give the account of `token`, or of a sign-in's secret, a row in every table that holds an
-    account's rows: an item with its note and its function, a photo, a note about the person, a
+async def fill_account(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    token: str,
+    *,
+    confirmed_by: FakeAuthenticator | None = None,
+) -> None:
+    """Give the account of `token`, or of a sign-in's secret, whose passkey `confirmed_by` is, a
+    row in every table that holds an account's rows: an item with its note and its function, a photo, a note about the person, a
     usage record, a decluttering session on the item, a trial, a Before you buy session, an
     exchange of the assistant chat, a passkey, a sign-in and the challenges of a registration not
     finished."""
     item_id = new_id()
     authenticator = FakeAuthenticator()
-    assert (await add_passkey(api, token, authenticator))[0].status_code == 201
+    confirmation = None if confirmed_by is None else await confirmation_by(api, token, confirmed_by)
+    added, _ = await add_passkey(api, token, authenticator, confirmation=confirmation)
+    assert added.status_code == 201, added.text
     assert (await sign_in_with(api, authenticator)).status_code == 201
     assert (await api.post("/api/passkeys/options", headers=bearer(token))).status_code == 200
     with_function = ITEM | {"functions": [function("boils water", "user")]}
@@ -324,15 +338,19 @@ async def test_deleting_the_account_removes_its_records_and_files_and_rejects_it
 async def test_deleting_a_catalog_created_with_a_passkey_removes_its_rows(
     api: httpx.AsyncClient, db_connection: AsyncConnection, tmp_path: Path
 ) -> None:
-    created, _ = await create_with_passkey(api)
+    created, authenticator = await create_with_passkey(api)
     secret = created.json()["secret"]
     other_token = await create_account(api)
-    await fill_account(api, db_connection, secret)
+    await fill_account(api, db_connection, secret, confirmed_by=authenticator)
     await fill_account(api, db_connection, other_token)
     other_id = await account_id_of(db_connection, other_token)
     assert len(photo_files(tmp_path)) == 2
 
-    response = await api.delete("/api/accounts/me", headers=bearer(secret))
+    # From a sign-in, with a confirmation by a passkey of the catalog
+    confirmation = await confirmation_by(api, secret, authenticator)
+    response = await api.request(
+        "DELETE", "/api/accounts/me", json={"confirmation": confirmation}, headers=bearer(secret)
+    )
 
     assert response.status_code == 204
     columns = [Account.id] + [table.c.account_id for table in account_tables()]
