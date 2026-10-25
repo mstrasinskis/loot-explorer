@@ -12,11 +12,10 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Identity,
     Index,
-    Text,
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -42,8 +41,9 @@ class Account(Base):
 
 
 class Item(Base):
-    """An item of an account's catalog. The columns are the fields of the API's `Item`, and
-    its notes are rows of `notes`.
+    """An item of an account's catalog. Its fields and its functions are sealed in its payload
+    (app/catalog/content.py, ADR-0028), the links and the times stay open, and its notes are rows
+    of `notes`.
 
     The client generates the ID, so it is unique only within the account. The number is the
     server's, from the account's counter, and the models name the item by its handle, the number
@@ -60,19 +60,13 @@ class Item(Base):
     number: Mapped[int]
     creation_time: Mapped[int] = mapped_column(BigInteger)
     last_edited_time: Mapped[int] = mapped_column(BigInteger)
-    name: Mapped[str]
-    colors: Mapped[list[str]] = mapped_column(ARRAY(Text))
-    category: Mapped[str]
-    # -1 means unknown.
-    purchase_date: Mapped[int] = mapped_column(BigInteger)
-    purchase_price: Mapped[float]
-    annual_upkeep: Mapped[float]
-    days_between_uses: Mapped[float]
+    # The fields of the item that a client sets, but the container, and its functions, sealed by
+    # the account key
+    payload: Mapped[bytes]
     # The container's item ID, or '' for none. No foreign key, as in the frontend.
     stored_in: Mapped[str]
-    is_container: Mapped[bool]
-    # The JPEG thumbnail, and the photo's file name in the account's photo directory, with its
-    # MIME type. An item without a photo has none of them.
+    # The JPEG thumbnail, sealed by the account key, and the photo's file name in the account's
+    # photo directory, with its MIME type. An item without a photo has none of them.
     thumbnail: Mapped[bytes | None]
     photo_file: Mapped[str | None]
     photo_type: Mapped[str | None]
@@ -89,15 +83,6 @@ class Item(Base):
         primaryjoin="and_(Item.account_id == Note.account_id, Item.id == Note.item_id)",
         foreign_keys="[Note.account_id, Note.item_id]",
         order_by="Note.position",
-        lazy="selectin",
-        viewonly=True,
-    )
-    # The item's functions in their order, loaded the same way. app/catalog/functions.py writes
-    # them.
-    functions: Mapped[list["ItemFunction"]] = relationship(
-        primaryjoin="and_(Item.account_id == ItemFunction.account_id, Item.id == ItemFunction.item_id)",
-        foreign_keys="[ItemFunction.account_id, ItemFunction.item_id]",
-        order_by="ItemFunction.position",
         lazy="selectin",
         viewonly=True,
     )
@@ -130,41 +115,10 @@ class Note(Base):
     related_item_id: Mapped[uuid.UUID | None]
     # The note's place in its item's list, or in the person's
     position: Mapped[int]
-    text: Mapped[str]
+    # Sealed by the account key (app/catalog/content.py)
+    text: Mapped[bytes]
     # A NoteSource from app/catalog/fields.py
     source: Mapped[str]
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-
-
-class ItemFunction(Base):
-    """One function of an item: a capability as a short phrase, such as `boils water`, by whose
-    embedding the items that share a function are found (ADR-0022). The embedding lives in the
-    item's function embeddings, under the function's text (app/search/vectors.py).
-
-    The foreign key includes the account, so a function never points into another account, and
-    an item's deletion takes its functions.
-    """
-
-    __tablename__ = "item_functions"
-    __table_args__ = (
-        ForeignKeyConstraint(
-            ["account_id", "item_id"], ["items.account_id", "items.id"], ondelete="CASCADE"
-        ),
-        Index("ix_item_functions_account_id_item_id", "account_id", "item_id"),
-    )
-
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
-    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
-    item_id: Mapped[uuid.UUID]
-    # The function's place in its item's list
-    position: Mapped[int]
-    text: Mapped[str]
-    # A FunctionSource from app/catalog/fields.py
-    source: Mapped[str]
-    # SHA-256 of the item's text that the refresh read when it wrote or kept the function, by
-    # which the next refresh knows the item's functions are current. Null for a function that the
-    # person wrote, or that the recognition read from the photo.
-    source_hash: Mapped[bytes | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

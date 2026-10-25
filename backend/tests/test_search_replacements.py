@@ -6,17 +6,15 @@ import uuid
 import httpx
 import pytest
 import respx
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.models import ItemFunction
 from app.search import replacements
 from app.search.replacements import Replacements, find_replacements
 from app.search.vectors import read_function_embeddings
 from tests.conftest import create_account, joined_session
 from tests.helpers import EMBEDDING_MODEL, direction, embeddings_body, vector
 from tests.items import ITEM, function, new_id, put_item
-from tests.vectors import change_vectors, keyed_account
+from tests.vectors import change_vectors, function_texts, keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -63,14 +61,8 @@ async def find(
     account = await keyed_account(db_connection, token)
     async with joined_session(db_connection) as session:
         vectors = await read_function_embeddings(session, account.key, account.id, EMBEDDING_MODEL)
-    functions = await db_connection.scalars(
-        select(ItemFunction.text)
-        .where(ItemFunction.item_id == item_id)
-        .order_by(ItemFunction.position)
-    )
-    return find_replacements(
-        vectors, item_id, list(functions), threshold=THRESHOLD, excluded=excluded
-    )
+    functions = await function_texts(db_connection, account, item_id)
+    return find_replacements(vectors, item_id, functions, threshold=THRESHOLD, excluded=excluded)
 
 
 def found(result: Replacements) -> list[tuple[uuid.UUID, list[tuple[str, str, float]]]]:

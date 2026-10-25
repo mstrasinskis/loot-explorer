@@ -12,7 +12,7 @@ TEMPLATE_VERSION = 3
 
 
 class TemplateFields(Protocol):
-    """What the template reads besides the notes: a saved item, a row of its columns, or an
+    """What the template reads besides the notes: a saved item, its opened payload, or an
     item that is not saved yet."""
 
     @property

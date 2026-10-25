@@ -52,7 +52,7 @@ async def read_shortlist(
     candidate itself, with the replacements the search finds for it, even none. The items in
     a trial and the settled ones are no candidates, and the items in a trial replace nothing.
     The caller ends the transaction."""
-    items, profile_notes = await read_catalog(session, account_id)
+    items, profile_notes = await read_catalog(session, key, account_id)
     trials = await active_trials(session, account_id)
     in_trials = {trial.item_id for trial in trials}
     by_id = {item.id: item for item in items}

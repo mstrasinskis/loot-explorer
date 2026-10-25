@@ -5,16 +5,17 @@ call keeps what it had, for the next refresh (ADR-0022)."""
 
 import uuid
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from functools import partial
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog.content import OpenItem, content_of, open_item, seal_content
 from app.catalog.fields import MAX_FUNCTIONS_PER_ITEM
-from app.catalog.functions import replace_functions
+from app.catalog.functions import merge_functions
 from app.catalog.schemas import FunctionInput
 from app.config import Settings
 from app.crypto import Key
@@ -23,6 +24,7 @@ from app.functions.extraction import extract_functions
 from app.functions.schemas import RefreshOutcome
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.models import Item
+from app.schemas import unix_ms
 from app.search.functions import embed_item_functions, fit_function_vectors
 from app.search.template import render, text_hash
 from app.usage.service import with_usage
@@ -42,10 +44,10 @@ class RefreshedItem:
 
 
 async def _read_item(
-    session: AsyncSession, account_id: uuid.UUID, item_id: uuid.UUID, *, lock: bool
-) -> Item | None:
-    """The item as it is now, with its notes and its functions, past what the session loaded
-    before, and locked until the commit when `lock`."""
+    session: AsyncSession, key: Key, account_id: uuid.UUID, item_id: uuid.UUID, *, lock: bool
+) -> OpenItem | None:
+    """The item as it is now, opened with its notes, past what the session loaded before, and
+    locked until the commit when `lock`."""
     query = (
         select(Item)
         .where(Item.account_id == account_id, Item.id == item_id)
@@ -54,12 +56,13 @@ async def _read_item(
     if lock:
         query = query.with_for_update()
     item = await session.scalar(query)
-    if item is not None:
-        await session.refresh(item, ["notes", "functions"])
-    return item
+    if item is None:
+        return None
+    await session.refresh(item, ["notes"])
+    return open_item(key, item)
 
 
-def _text(item: Item) -> str:
+def _text(item: OpenItem) -> str:
     return render(item, [note.text for note in item.notes])
 
 
@@ -95,7 +98,7 @@ async def refresh_functions(
     record_functions = partial(record, "functions")
     record_embedding = partial(record, "embedding")
     for index, item_id in enumerate(item_ids, 1):
-        item = await _read_item(session, account_id, item_id, lock=False)
+        item = await _read_item(session, key, account_id, item_id, lock=False)
         if item is None:
             # Deleted since the run began
             await session.commit()
@@ -110,7 +113,7 @@ async def refresh_functions(
             generated = await with_usage(
                 extract_functions(client, settings, text), record_functions
             )
-            item = await _read_item(session, account_id, item_id, lock=True)
+            item = await _read_item(session, key, account_id, item_id, lock=True)
             if item is None:
                 await session.commit()
                 continue
@@ -130,14 +133,19 @@ async def refresh_functions(
                     for text in generated
                     if text not in own_texts
                 ]
-                functions = (own + fresh)[:MAX_FUNCTIONS_PER_ITEM]
-                await replace_functions(
-                    session,
-                    account_id,
-                    item_id,
-                    functions,
-                    datetime.now(UTC),
+                functions = merge_functions(
+                    item.functions,
+                    (own + fresh)[:MAX_FUNCTIONS_PER_ITEM],
+                    unix_ms(datetime.now(UTC)),
                     source_hash=digest,
+                )
+                # The item's edit time stays: the person edited nothing.
+                content = replace(content_of(item), functions=functions)
+                await session.execute(
+                    update(Item)
+                    .where(Item.account_id == account_id, Item.id == item_id)
+                    .values(payload=seal_content(key, item_id, content))
+                    .execution_options(synchronize_session=False)
                 )
                 await fit_function_vectors(session, key, account_id, item_id, embeddings.model)
                 count = len(functions)

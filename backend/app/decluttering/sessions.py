@@ -244,7 +244,7 @@ async def run_session_turn(
     `run_turn()` does.
     """
     target = Target.model_validate(stored.target)
-    items, profile_notes = await read_catalog(session, stored.account_id)
+    items, profile_notes = await read_catalog(session, key, stored.account_id)
     trials = await active_trials(session, stored.account_id)
     await session.commit()
     writer = CatalogWriter(open_session, stored.account_id, key, stored.id, embedding_model, now)

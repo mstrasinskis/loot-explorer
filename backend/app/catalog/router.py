@@ -3,8 +3,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Path, Request, Response
 
-from app import models
 from app.catalog import service
+from app.catalog.content import OpenItem
 from app.catalog.notes import related_item_problems
 from app.catalog.photo_deletions import delete_queued_photos
 from app.catalog.photos import PhotoStoreDep
@@ -22,7 +22,7 @@ router = APIRouter()
 ItemId = Annotated[uuid.UUID, Path(description="A UUID that the client generates")]
 
 
-def _item(stored: models.Item) -> Item:
+def _item(stored: OpenItem) -> Item:
     return Item.model_validate(stored, from_attributes=True)
 
 
@@ -31,9 +31,11 @@ def _item(stored: models.Item) -> Item:
     responses=error_responses("unauthorized", "forbidden"),
     dependencies=[Depends(require_client_header)],
 )
-async def list_items(account: CurrentAccount, session: SessionDep) -> ItemListResponse:
+async def list_items(
+    account: CurrentAccount, key: AccountKey, session: SessionDep
+) -> ItemListResponse:
     """The account's items."""
-    stored = await service.list_items(session, account.id)
+    stored = await service.list_items(session, key, account.id)
     return ItemListResponse(items=[_item(item) for item in stored])
 
 
@@ -42,9 +44,11 @@ async def list_items(account: CurrentAccount, session: SessionDep) -> ItemListRe
     responses=error_responses("invalid_request", "unauthorized", "forbidden", "not_found"),
     dependencies=[Depends(require_client_header)],
 )
-async def read_item(id: ItemId, account: CurrentAccount, session: SessionDep) -> Item:
+async def read_item(
+    id: ItemId, account: CurrentAccount, key: AccountKey, session: SessionDep
+) -> Item:
     """One item. Another account's item gets the same 404 as a missing one."""
-    stored = await service.find_item(session, account.id, id)
+    stored = await service.find_item(session, key, account.id, id)
     if stored is None:
         raise ApiError("not_found", "No item has this ID.")
     return _item(stored)
@@ -134,6 +138,7 @@ async def save_photo(
     image: ImageUpload,
     request: Request,
     account: CurrentAccount,
+    key: AccountKey,
     session: SessionDep,
     settings: SettingsDep,
     photos: PhotoStoreDep,
@@ -145,7 +150,7 @@ async def save_photo(
     The item's other fields, `lastEditedTime` included, stay as they are.
     """
     data, mime_type = await read_image(image, settings.max_upload_bytes, request.state.log_fields)
-    stored = await service.save_photo(session, photos, account.id, id, data, mime_type)
+    stored = await service.save_photo(session, photos, key, account.id, id, data, mime_type)
     if stored is None:
         raise ApiError("not_found", "No item has this ID.")
     # The photo it replaced

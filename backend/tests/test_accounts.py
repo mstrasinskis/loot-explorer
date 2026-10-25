@@ -63,6 +63,7 @@ from tests.helpers import (
     privacy_check,
 )
 from tests.items import ITEM, function, new_id, note, put_item
+from tests.vectors import keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -166,14 +167,17 @@ async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, t
         assert (await recognize(api, token)).status_code == 200
     # A decluttering session without its turns, and a trial it started, through the services
     async with joined_session(db_connection) as session:
-        account_id = await account_id_of(db_connection, token)
+        account = await keyed_account(db_connection, token)
+        account_id = account.id
         now = datetime.now(UTC)
         assessment = Assessment(
             verdict="none", why="Nothing covers it.", covered=[], uncovered=[], doubt=None
         )
         target = Target(item_id=uuid.UUID(item_id), replacements=[], assessment=assessment)
         stored = await create_session(session, account_id, target, now)
-        await start_trial(session, account_id, uuid.UUID(item_id), 7, "", now, stored.id)
+        await start_trial(
+            session, account.key, account_id, uuid.UUID(item_id), 7, "", now, stored.id
+        )
         session.add(new_session(account_id, THING, None, [uuid.UUID(item_id)], now))
         await append_message(
             session, account_id, uuid.uuid4(), "What do I own?", plain_answer("One thing."), now

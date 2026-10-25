@@ -58,10 +58,10 @@ from tests.helpers import (
     vector,
 )
 from tests.items import ITEM, function, get_item, new_id, note, put_item
-from tests.test_decluttering_trials import account_id_of, today
 from tests.test_decluttering_trials import start as start_a_trial
+from tests.test_decluttering_trials import today
 from tests.tracing import RecordingClient
-from tests.vectors import KEPT_SIMILARITY
+from tests.vectors import KEPT_SIMILARITY, keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -779,7 +779,8 @@ async def test_the_settled_items_are_those_discussed_kept_skipped_lately_or_trie
     api: httpx.AsyncClient, db_connection: AsyncConnection
 ) -> None:
     token = await create_account(api)
-    account_id = await account_id_of(db_connection, token)
+    account = await keyed_account(db_connection, token)
+    account_id = account.id
     names = [
         "discussed",
         "kept",
@@ -806,7 +807,7 @@ async def test_the_settled_items_are_those_discussed_kept_skipped_lately_or_trie
             stored = await create_session(session, account_id, target(ids[name]), at)
             close_session(stored, outcome, at)  # type: ignore[arg-type]
         for name, at in [("tried", now), ("tried, then edited", before)]:
-            trial = await start_trial(session, account_id, ids[name], 7, "", at)
+            trial = await start_trial(session, account.key, account_id, ids[name], 7, "", at)
             end_trial(trial, "keep", at)
         await session.commit()
 
@@ -1028,8 +1029,8 @@ async def test_a_refused_tool_call_writes_nothing_and_tells_the_model_why(
     name, arguments, error = REFUSED_CALLS[case]
     token = await create_account(api)
     _duffel, _backpack, suitcase = await fill_catalog(api, token)
-    account_id = await account_id_of(db_connection, token)
-    await start_a_trial(db_connection, account_id, suitcase)
+    account = await keyed_account(db_connection, token)
+    await start_a_trial(db_connection, account, suitcase)
     session_id = await open_session(api, token, outbound, use_model)
     model = scripted(tool_calls((name, arguments)), turn("Nothing was written."))
     use_model(model)
@@ -1084,7 +1085,7 @@ async def test_a_later_turn_replays_the_last_turns_and_reads_the_catalog_again(
 ) -> None:
     token = await create_account(api)
     duffel, _backpack, suitcase = await fill_catalog(api, token)
-    account_id = await account_id_of(db_connection, token)
+    account = await keyed_account(db_connection, token)
     session_id = await open_session(api, token, outbound, use_model, "Two bags?")
     # Between the turns: a note on the duffel, and a trial of the suitcase
     item = {
@@ -1094,7 +1095,7 @@ async def test_a_later_turn_replays_the_last_turns_and_reads_the_catalog_again(
         "functions": [function(FUNCTIONS[NAMES[0]])],
     }
     assert (await put_item(api, token, duffel, item)).status_code == 200
-    await start_a_trial(db_connection, account_id, suitcase, days=5, substitutes="the duffel")
+    await start_a_trial(db_connection, account, suitcase, days=5, substitutes="the duffel")
     model = scripted(turn("Then the backpack."))
     use_model(model)
 
@@ -1541,11 +1542,14 @@ async def test_a_deleted_session_leaves_its_trial_without_a_session(
 ) -> None:
     token = await create_account(api)
     duffel, _backpack, _suitcase = await fill_catalog(api, token)
-    account_id = await account_id_of(db_connection, token)
+    account = await keyed_account(db_connection, token)
+    account_id = account.id
     now = datetime.now(UTC)
     async with joined_session(db_connection) as session:
         stored = await create_session(session, account_id, target(uuid.UUID(duffel)), now)
-        trial = await start_trial(session, account_id, uuid.UUID(duffel), 7, "", now, stored.id)
+        trial = await start_trial(
+            session, account.key, account_id, uuid.UUID(duffel), 7, "", now, stored.id
+        )
         await session.commit()
         session_id, trial_id = stored.id, trial.id
     assert (

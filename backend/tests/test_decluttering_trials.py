@@ -22,6 +22,7 @@ from app.decluttering.trials import MAX_TRIAL_DAYS, TrialProblem, start_trial
 from app.models import Account, Trial
 from tests.conftest import bearer, create_account, joined_session
 from tests.items import ITEM, get_item, new_id, note, put_item
+from tests.vectors import KeyedAccount, keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -79,7 +80,7 @@ async def add_item(api: httpx.AsyncClient, token: str, name: str, **fields: Any)
 
 async def start(
     db_connection: AsyncConnection,
-    account_id: uuid.UUID,
+    account: KeyedAccount,
     item_id: str,
     days: int = 14,
     substitutes: str = "the backpack",
@@ -87,7 +88,13 @@ async def start(
     """A trial as a decluttering session starts one, through the service."""
     async with joined_session(db_connection) as session:
         trial = await start_trial(
-            session, account_id, uuid.UUID(item_id), days, substitutes, datetime.now(UTC)
+            session,
+            account.key,
+            account.id,
+            uuid.UUID(item_id),
+            days,
+            substitutes,
+            datetime.now(UTC),
         )
         await session.commit()
         return str(trial.id)
@@ -117,7 +124,7 @@ async def test_the_list_holds_the_active_trials_with_their_items_the_one_that_en
     api: httpx.AsyncClient, db_connection: AsyncConnection
 ) -> None:
     token = await create_account(api)
-    account_id = await account_id_of(db_connection, token)
+    account = await keyed_account(db_connection, token)
     duffel = await add_item(api, token, "Gray weekender duffel")
     kettle = await add_item(api, token, "Enamel stovetop kettle", category="kitchen")
     photo = io.BytesIO()
@@ -126,8 +133,8 @@ async def test_the_list_holds_the_active_trials_with_their_items_the_one_that_en
     response = await api.put(f"/api/items/{kettle}/photo", files=files, headers=bearer(token))
     assert response.status_code == 200
     before = now_ms()
-    duffel_trial = await start(db_connection, account_id, duffel, days=14)
-    kettle_trial = await start(db_connection, account_id, kettle, days=7, substitutes="")
+    duffel_trial = await start(db_connection, account, duffel, days=14)
+    kettle_trial = await start(db_connection, account, kettle, days=7, substitutes="")
 
     response = await api.get(PATH, headers=bearer(token))
 
@@ -154,20 +161,23 @@ async def test_a_trial_needs_the_accounts_item_a_day_to_a_year_and_no_other_tria
     api: httpx.AsyncClient, db_connection: AsyncConnection
 ) -> None:
     token, other = await create_account(api), await create_account(api)
-    account_id = await account_id_of(db_connection, token)
-    other_id = await account_id_of(db_connection, other)
+    account = await keyed_account(db_connection, token)
+    account_id = account.id
+    other_account = await keyed_account(db_connection, other)
     item_id = uuid.UUID(await add_item(api, token, "Gray weekender duffel"))
     now = datetime.now(UTC)
 
     async with joined_session(db_connection) as session:
         for days in (0, MAX_TRIAL_DAYS + 1):
             with pytest.raises(TrialProblem, match="A trial runs 1 to 365 days"):
-                await start_trial(session, account_id, item_id, days, "", now)
+                await start_trial(session, account.key, account_id, item_id, days, "", now)
         with pytest.raises(TrialProblem, match="No item has this ID"):
-            await start_trial(session, other_id, item_id, 7, "", now)
-        trial = await start_trial(session, account_id, item_id, MAX_TRIAL_DAYS, "", now)
+            await start_trial(session, other_account.key, other_account.id, item_id, 7, "", now)
+        trial = await start_trial(
+            session, account.key, account_id, item_id, MAX_TRIAL_DAYS, "", now
+        )
         with pytest.raises(TrialProblem, match="Gray weekender duffel is in a trial already"):
-            await start_trial(session, account_id, item_id, 7, "", now)
+            await start_trial(session, account.key, account_id, item_id, 7, "", now)
         await session.commit()
 
     assert trial.ends_on == today() + timedelta(days=MAX_TRIAL_DAYS)
@@ -179,7 +189,7 @@ async def test_needed_writes_a_note_on_the_item_and_embeds_it_again(
 ) -> None:
     token = await create_account(api)
     item_id = await add_item(api, token, "Gray weekender duffel")
-    trial_id = await start(db_connection, await account_id_of(db_connection, token), item_id)
+    trial_id = await start(db_connection, await keyed_account(db_connection, token), item_id)
     edited_before = (await get_item(api, token, item_id)).json()["lastEditedTime"]
     body = {"what": "the camping weekend"}
 
@@ -208,7 +218,7 @@ async def test_needed_checks_its_words_and_the_items_room_for_a_note(
 ) -> None:
     token = await create_account(api)
     item_id = await add_item(api, token, "Gray weekender duffel")
-    trial_id = await start(db_connection, await account_id_of(db_connection, token), item_id)
+    trial_id = await start(db_connection, await keyed_account(db_connection, token), item_id)
 
     for what, code in (
         ("", "blank_note"),
@@ -236,7 +246,7 @@ async def test_extend_moves_the_last_day_to_one_after_today_within_a_year(
 ) -> None:
     token = await create_account(api)
     item_id = await add_item(api, token, "Gray weekender duffel")
-    trial_id = await start(db_connection, await account_id_of(db_connection, token), item_id)
+    trial_id = await start(db_connection, await keyed_account(db_connection, token), item_id)
 
     response = await api.post(
         f"{PATH}/{trial_id}/extend", json={"endsOn": day(30)}, headers=bearer(token)
@@ -264,9 +274,9 @@ async def test_end_records_the_outcome_and_leaves_the_item(
     api: httpx.AsyncClient, db_connection: AsyncConnection
 ) -> None:
     token = await create_account(api)
-    account_id = await account_id_of(db_connection, token)
+    account = await keyed_account(db_connection, token)
     item_id = await add_item(api, token, "Gray weekender duffel")
-    trial_id = await start(db_connection, account_id, item_id)
+    trial_id = await start(db_connection, account, item_id)
 
     response = await api.post(
         f"{PATH}/{trial_id}/end", json={"outcome": "part"}, headers=bearer(token)
@@ -281,14 +291,14 @@ async def test_end_records_the_outcome_and_leaves_the_item(
         response = await api.post(f"{PATH}/{trial_id}/{action}", json=body, headers=bearer(token))
         assert (response.status_code, response.json()) == (404, NOT_FOUND), action
     # The item can start a new trial.
-    second = await start(db_connection, account_id, item_id, days=3)
+    second = await start(db_connection, account, item_id, days=3)
     response = await api.post(
         f"{PATH}/{second}/end", json={"outcome": "keep"}, headers=bearer(token)
     )
     assert response.status_code == 204
     assert await trial_rows(db_connection) == [("part", True), ("keep", True)]
     # Only the two outcomes end a trial.
-    third = await start(db_connection, account_id, item_id, days=3)
+    third = await start(db_connection, account, item_id, days=3)
     response = await api.post(
         f"{PATH}/{third}/end", json={"outcome": "sell"}, headers=bearer(token)
     )
@@ -301,7 +311,7 @@ async def test_a_trial_is_the_accounts_own(
 ) -> None:
     token, other = await create_account(api), await create_account(api)
     item_id = await add_item(api, token, "Gray weekender duffel")
-    trial_id = await start(db_connection, await account_id_of(db_connection, token), item_id)
+    trial_id = await start(db_connection, await keyed_account(db_connection, token), item_id)
 
     assert await listed_ids(api, other) == []
     for action, body in actions():
@@ -320,7 +330,7 @@ async def test_deleting_the_item_takes_its_trial(
 ) -> None:
     token = await create_account(api)
     item_id = await add_item(api, token, "Gray weekender duffel")
-    await start(db_connection, await account_id_of(db_connection, token), item_id)
+    await start(db_connection, await keyed_account(db_connection, token), item_id)
 
     assert (await api.delete(f"/api/items/{item_id}", headers=bearer(token))).status_code == 204
 

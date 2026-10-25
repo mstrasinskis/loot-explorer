@@ -1,6 +1,7 @@
-"""Helpers for the tests of the items' vectors, which the account's key seals in the item's row
-(app/search/vectors.py): the key of an account from its token, the account's vectors opened, as a
-test compares them, and an item's vectors changed in place, as a test makes one stale."""
+"""Helpers for the tests of the items' sealed content and vectors, which the account's key seals in
+the item's row (app/catalog/content.py, app/search/vectors.py): the key of an account from its
+token, the account's items and vectors opened, as a test compares them, and an item's vectors
+changed in place, as a test makes one stale."""
 
 import uuid
 from collections.abc import Callable
@@ -12,8 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from app.accounts.service import create_account
 from app.accounts.tokens import hash_token
+from app.catalog.content import ItemContent, open_content
 from app.crypto import Key, unwrap_key
-from app.models import Account, Item, ItemFunction
+from app.models import Account, Item
 from app.search.vectors import ItemVectors, SealedVectors, open_vectors, quantize, seal_vectors
 from tests.helpers import EMBEDDING_MODEL
 
@@ -51,6 +53,20 @@ async def new_keyed_account(session: AsyncSession) -> KeyedAccount:
     """A new account, created as the account API creates one, with its key."""
     account, token = await create_account(session)
     return KeyedAccount(account.id, unwrap_key(token, account.id, account.wrapped_key))
+
+
+async def stored_contents(db: Database, account: KeyedAccount) -> dict[uuid.UUID, ItemContent]:
+    """The opened payload of each of the account's items, by the item's ID, in the order of the
+    IDs."""
+    rows = await db.execute(
+        select(Item.id, Item.payload).where(Item.account_id == account.id).order_by(Item.id)
+    )
+    return {row.id: open_content(account.key, row.id, row.payload) for row in rows}
+
+
+async def function_texts(db: Database, account: KeyedAccount, item_id: uuid.UUID) -> list[str]:
+    """The texts of the item's functions, in their order."""
+    return [function.text for function in (await stored_contents(db, account))[item_id].functions]
 
 
 @dataclass(frozen=True)
@@ -102,25 +118,20 @@ async def function_vectors(
     each with its embedding and the model that made it, None for a function without one, and its
     source hash."""
     stored = await stored_vectors(db, account)
-    query = (
-        select(ItemFunction.item_id, ItemFunction.text, ItemFunction.source_hash)
-        .where(ItemFunction.account_id == account.id)
-        .order_by(ItemFunction.item_id, ItemFunction.position)
-    )
-    if item_id is not None:
-        query = query.where(ItemFunction.item_id == item_id)
-    rows = await db.execute(query)
     functions = []
-    for row in rows:
-        vector = stored[row.item_id].vectors.functions.get(row.text)
-        functions.append(
-            {
-                "text": row.text,
-                "embedding": None if vector is None else vector.tolist(),
-                "embedding_model": None if vector is None else stored[row.item_id].model,
-                "source_hash": row.source_hash,
-            }
-        )
+    for owner, content in (await stored_contents(db, account)).items():
+        if item_id is not None and owner != item_id:
+            continue
+        for function in content.functions:
+            vector = stored[owner].vectors.functions.get(function.text)
+            functions.append(
+                {
+                    "text": function.text,
+                    "embedding": None if vector is None else vector.tolist(),
+                    "embedding_model": None if vector is None else stored[owner].model,
+                    "source_hash": function.source_hash,
+                }
+            )
     return functions
 
 

@@ -20,8 +20,9 @@ import numpy as np
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog.content import open_content, open_note_text
 from app.crypto import Key, place, seal, unseal
-from app.models import Item, ItemFunction, Note
+from app.models import Item, Note
 from app.search.template import TEMPLATE_VERSION, render, text_hash
 
 # The provider's vectors arrive as 32-bit floats, and the item keeps them as 8-bit integers, a
@@ -144,38 +145,20 @@ def open_vectors(key: Key, item_id: uuid.UUID, sealed: SealedVectors) -> ItemVec
 
 
 async def note_texts(
-    session: AsyncSession, account_id: uuid.UUID, item_ids: Sequence[uuid.UUID] | None
+    session: AsyncSession, key: Key, account_id: uuid.UUID, item_ids: Sequence[uuid.UUID] | None
 ) -> dict[uuid.UUID, list[str]]:
-    """The texts of the items' notes in their order, by item: of the items with `item_ids`, or
-    of every item of the account for None."""
+    """The texts of the items' notes in their order, opened, by item: of the items with
+    `item_ids`, or of every item of the account for None."""
     query = (
-        select(Note.item_id, Note.text)
+        select(Note.id, Note.item_id, Note.text)
         .where(Note.account_id == account_id, Note.item_id.is_not(None))
         .order_by(Note.item_id, Note.position)
     )
     if item_ids is not None:
         query = query.where(Note.item_id.in_(item_ids))
     texts: dict[uuid.UUID, list[str]] = {}
-    for item_id, text in await session.execute(query):
-        texts.setdefault(item_id, []).append(text)
-    return texts
-
-
-async def function_texts(
-    session: AsyncSession, account_id: uuid.UUID, item_ids: Sequence[uuid.UUID] | None
-) -> dict[uuid.UUID, list[str]]:
-    """The texts of the items' functions in their order, by item, as `note_texts()` reads the
-    notes'."""
-    query = (
-        select(ItemFunction.item_id, ItemFunction.text)
-        .where(ItemFunction.account_id == account_id)
-        .order_by(ItemFunction.item_id, ItemFunction.position)
-    )
-    if item_ids is not None:
-        query = query.where(ItemFunction.item_id.in_(item_ids))
-    texts: dict[uuid.UUID, list[str]] = {}
-    for item_id, text in await session.execute(query):
-        texts.setdefault(item_id, []).append(text)
+    for note_id, item_id, text in await session.execute(query):
+        texts.setdefault(item_id, []).append(open_note_text(key, note_id, text))
     return texts
 
 
@@ -203,14 +186,12 @@ async def read_states(
 ) -> list[ItemState]:
     """The items with `item_ids`, or every item of the account for None, in the order of their
     IDs, without those it no longer has. With `lock`, the rows stay locked until the commit, and
-    the notes and the functions are read after the lock, so that a save cannot change them
-    between a writer's comparison and its write."""
+    the notes are read after the lock, so that a save cannot change the item between a writer's
+    comparison and its write."""
     query = (
         select(
             Item.id,
-            Item.name,
-            Item.category,
-            Item.colors,
+            Item.payload,
             Item.embedding,
             Item.function_embeddings,
             Item.embedding_model,
@@ -223,18 +204,18 @@ async def read_states(
     if lock:
         query = query.with_for_update()
     rows = (await session.execute(query)).all()
-    notes = await note_texts(session, account_id, item_ids)
-    functions = await function_texts(session, account_id, item_ids)
+    notes = await note_texts(session, key, account_id, item_ids)
     states = []
     for row in rows:
+        content = open_content(key, row.id, row.payload)
         sealed = SealedVectors(row.embedding, row.function_embeddings)
         stored = sealed != SealedVectors()
         of_model = stored and row.embedding_model == model
         states.append(
             ItemState(
                 row.id,
-                render(row, notes.get(row.id, [])),
-                functions.get(row.id, []),
+                render(content, notes.get(row.id, [])),
+                [function.text for function in content.functions],
                 open_vectors(key, row.id, sealed) if of_model else ItemVectors(),
                 stored and not of_model,
             )
@@ -360,11 +341,16 @@ async def _read_account_vectors(
     stale, and the search misses their items until the backfill or a save embeds them again."""
     sealed = getattr(Item, column)
     rows = await session.execute(
-        select(Item.id, Item.name, sealed.label("sealed"))
+        select(Item.id, Item.payload, sealed.label("sealed"))
         .where(Item.account_id == account_id, Item.embedding_model == model, sealed.is_not(None))
         .order_by(Item.id)
     )
     return AccountVectors.of(
-        (row.id, row.name, open_vectors(key, row.id, SealedVectors(**{column: row.sealed})))
+        (
+            row.id,
+            # The name breaks the ties of the catalog search.
+            open_content(key, row.id, row.payload).name,
+            open_vectors(key, row.id, SealedVectors(**{column: row.sealed})),
+        )
         for row in rows
     )

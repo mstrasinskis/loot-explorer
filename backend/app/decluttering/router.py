@@ -16,9 +16,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import models
 from app.assistant.tools import Billed, Trace, record_billed, sum_usage
+from app.catalog.content import open_content, open_thumbnail
 from app.catalog.fields import MAX_NOTES_PER_ITEM
 from app.catalog.notes import NotesFull
 from app.catalog.schemas import thumbnail_data_url
+from app.catalog.service import mark_edited
 from app.crypto import Key
 from app.db import SessionDep, SessionmakerDep
 from app.decluttering.agent import OPENING, DeclutteringModelDep
@@ -85,7 +87,7 @@ from app.llm.tracing import Tracing, TracingDep
 from app.request_limit import within_request_limit
 from app.responses import AsciiJSONResponse, ascii_event
 from app.schemas import Usage, unix_ms
-from app.search.index import drop_stale_vectors, embed_item
+from app.search.index import embed_item
 
 router = APIRouter()
 
@@ -480,12 +482,13 @@ async def close_decluttering_session(
     await session.commit()
 
 
-def _trial(trial: models.Trial, item: models.Item) -> Trial:
+def _trial(key: Key, trial: models.Trial, item: models.Item) -> Trial:
+    thumbnail = open_thumbnail(key, item.id, item.thumbnail)
     return Trial(
         id=trial.id,
         item_id=item.id,
-        item_name=item.name,
-        item_thumbnail=None if item.thumbnail is None else thumbnail_data_url(item.thumbnail),
+        item_name=open_content(key, item.id, item.payload).name,
+        item_thumbnail=None if thumbnail is None else thumbnail_data_url(thumbnail),
         started_at=unix_ms(trial.started_at),
         ends_on=trial.ends_on,
         substitutes=trial.substitutes,
@@ -506,11 +509,11 @@ async def _active_trial(
     responses=error_responses("unauthorized", "forbidden"),
     dependencies=[Depends(require_client_header)],
 )
-async def list_trials(account: CurrentAccount, session: SessionDep) -> TrialList:
+async def list_trials(account: CurrentAccount, key: AccountKey, session: SessionDep) -> TrialList:
     """The active trials, the one that ends first at the top, each with its item's name and
     thumbnail. A trial starts in a decluttering session."""
     trials = await list_active_trials(session, account.id)
-    return TrialList(trials=[_trial(trial, item) for trial, item in trials])
+    return TrialList(trials=[_trial(key, trial, item) for trial, item in trials])
 
 
 @router.post(
@@ -536,15 +539,13 @@ async def record_trial_need(
     trial, item = await _active_trial(session, account.id, trial_id)
     now = datetime.now(UTC)
     try:
-        await record_need(session, account.id, item, body.what, now)
+        await record_need(session, key, account.id, item.id, body.what, now)
     except NotesFull:
         message = f"The item has {MAX_NOTES_PER_ITEM} notes already"
         problem = FieldError(field="body.what", code="too_many_notes", message=message)
         raise invalid_request([problem]) from None
-    await session.refresh(item, ["notes"])
-    item.last_edited_time = unix_ms(now)
-    text = await drop_stale_vectors(session, key, item, embeddings.model)
-    response = _trial(trial, item)
+    text = await mark_edited(session, key, account.id, item.id, now, embeddings.model)
+    response = _trial(key, trial, item)
     await session.commit()
     # After the response, so that a slow or failed embedding never holds up the note
     if text is not None:
@@ -560,7 +561,11 @@ async def record_trial_need(
     dependencies=[Depends(require_client_header)],
 )
 async def move_trial_end(
-    trial_id: TrialId, body: TrialExtension, account: CurrentAccount, session: SessionDep
+    trial_id: TrialId,
+    body: TrialExtension,
+    account: CurrentAccount,
+    key: AccountKey,
+    session: SessionDep,
 ) -> Trial:
     """Move the trial's last day, to a day after today and at most a year ahead, otherwise 400
     `invalid_request`. A trial that is not the account's or has ended gets 404."""
@@ -569,7 +574,7 @@ async def move_trial_end(
     if problem is not None:
         raise invalid_request([problem])
     extend_trial(trial, body.ends_on)
-    response = _trial(trial, item)
+    response = _trial(key, trial, item)
     await session.commit()
     return response
 

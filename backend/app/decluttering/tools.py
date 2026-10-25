@@ -19,13 +19,11 @@ from app.catalog.fields import MAX_NOTES_PER_ITEM, MAX_NOTES_PER_PERSON
 from app.catalog.handles import handle, parse_handle
 from app.catalog.notes import NotesFull, append_note
 from app.catalog.schemas import NoteInput
-from app.catalog.service import find_item
+from app.catalog.service import mark_edited
 from app.crypto import Key
 from app.db import SessionFactory
 from app.decluttering.rendering import CatalogItem
 from app.decluttering.trials import MAX_TRIAL_DAYS, TrialProblem, start_trial
-from app.schemas import unix_ms
-from app.search.index import drop_stale_vectors
 
 
 @dataclass(frozen=True)
@@ -241,21 +239,26 @@ class CatalogWriter:
     async def save_note(self, item_id: uuid.UUID | None, note: NoteInput) -> None:
         async with self.open_session() as session:
             limit = MAX_NOTES_PER_PERSON if item_id is None else MAX_NOTES_PER_ITEM
-            await append_note(session, self.account_id, item_id, note, limit, self.now)
+            await append_note(session, self.key, self.account_id, item_id, note, limit, self.now)
             if item_id is not None:
-                item = await find_item(session, self.account_id, item_id)
-                if item is not None:
-                    await session.refresh(item, ["notes"])
-                    item.last_edited_time = unix_ms(self.now)
-                    text = await drop_stale_vectors(session, self.key, item, self.embedding_model)
-                    if text is not None:
-                        self.to_embed[item_id] = text
+                text = await mark_edited(
+                    session, self.key, self.account_id, item_id, self.now, self.embedding_model
+                )
+                if text is not None:
+                    self.to_embed[item_id] = text
             await session.commit()
 
     async def start_trial(self, item_id: uuid.UUID, days: int, substitutes: str) -> StartedTrial:
         async with self.open_session() as session:
             trial = await start_trial(
-                session, self.account_id, item_id, days, substitutes, self.now, self.session_id
+                session,
+                self.key,
+                self.account_id,
+                item_id,
+                days,
+                substitutes,
+                self.now,
+                self.session_id,
             )
             started = StartedTrial(trial.id, trial.item_id, trial.ends_on, trial.substitutes)
             await session.commit()

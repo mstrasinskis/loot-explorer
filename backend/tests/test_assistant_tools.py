@@ -19,10 +19,11 @@ from app import seed
 from app.assistant.schemas import Location
 from app.assistant.tools import MAX_LISTED, Billed, ToolCall, ToolContext, build_tools
 from app.assistant.weather import FORECAST_URL, GEOCODING_URL, WeatherClient
+from app.catalog.content import OpenItem
 from app.catalog.fields import CATEGORIES, COLORS, USAGE_FREQUENCIES
 from app.catalog.handles import handle
 from app.catalog.schemas import ItemInput
-from app.catalog.service import save_item
+from app.catalog.service import find_item, save_item
 from app.config import Settings
 from app.knowledge import ingest
 from app.knowledge.chunking import chunk_library
@@ -578,10 +579,10 @@ async def kettle(
     return context, item_id
 
 
-async def stored(session: AsyncSession, context: ToolContext, item_id: uuid.UUID) -> Item:
+async def stored(session: AsyncSession, context: ToolContext, item_id: uuid.UUID) -> OpenItem:
     """The item as the database holds it now."""
     session.expire_all()
-    item = await session.get(Item, (context.account_id, item_id))
+    item = await find_item(session, context.key, context.account_id, item_id)
     assert item is not None
     return item
 

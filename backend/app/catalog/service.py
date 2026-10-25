@@ -1,13 +1,23 @@
-"""Reading and writing an account's items. Every query filters by the account."""
+"""Reading and writing an account's items, opened and sealed with the account's key
+(app/catalog/content.py). Every query filters by the account."""
 
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalog.functions import replace_functions
+from app.catalog.content import (
+    ItemContent,
+    OpenItem,
+    open_content,
+    open_item,
+    seal_content,
+    seal_thumbnail,
+)
+from app.catalog.functions import merge_functions
 from app.catalog.notes import replace_notes
 from app.catalog.photo_deletions import queue_photo_deletion
 from app.catalog.photos import PhotoStore, make_thumbnail
@@ -17,22 +27,35 @@ from app.models import Account, Item
 from app.schemas import unix_ms
 from app.search.index import drop_stale_vectors
 
-# The fields of the item that are rows of other tables, not columns of its own
-_LISTS = {"notes", "functions"}
 
-
-async def list_items(session: AsyncSession, account_id: uuid.UUID) -> list[Item]:
-    """The account's items, ordered by ID."""
-    items = await session.scalars(
-        select(Item).where(Item.account_id == account_id).order_by(Item.id)
-    )
-    return list(items)
+async def list_items(
+    session: AsyncSession,
+    key: Key,
+    account_id: uuid.UUID,
+    item_ids: Sequence[uuid.UUID] | None = None,
+) -> list[OpenItem]:
+    """The account's items, or those of them with `item_ids`, opened, ordered by ID. A filter or
+    an order by a field of the payload is the caller's, in Python."""
+    query = select(Item).where(Item.account_id == account_id).order_by(Item.id)
+    if item_ids is not None:
+        query = query.where(Item.id.in_(item_ids))
+    return [open_item(key, item) for item in await session.scalars(query)]
 
 
 async def find_item(
-    session: AsyncSession, account_id: uuid.UUID, item_id: uuid.UUID
-) -> Item | None:
-    return await session.get(Item, (account_id, item_id))
+    session: AsyncSession, key: Key, account_id: uuid.UUID, item_id: uuid.UUID
+) -> OpenItem | None:
+    item = await session.get(Item, (account_id, item_id))
+    return None if item is None else open_item(key, item)
+
+
+async def find_item_by_number(
+    session: AsyncSession, key: Key, account_id: uuid.UUID, number: int
+) -> OpenItem | None:
+    item = await session.scalar(
+        select(Item).where(Item.account_id == account_id, Item.number == number)
+    )
+    return None if item is None else open_item(key, item)
 
 
 async def count_items(session: AsyncSession, account_id: uuid.UUID) -> int:
@@ -49,31 +72,44 @@ async def save_item(
     item_id: uuid.UUID,
     item: ItemInput,
     embedding_model: str,
-) -> tuple[Item, bool, str | None]:
-    """Create or replace an item with its notes and its functions. Return it, whether it was
-    created, and the text to embed, or None when its embedding is current.
+) -> tuple[OpenItem, bool, str | None]:
+    """Create or replace an item with its notes and its functions, sealed with `key`. Return it,
+    whether it was created, and the text to embed, or None when its embedding is current.
 
     The server sets the times and, on creation, the item's number. A replace keeps the creation
     time and the number, keeps the notes and the functions that the request repeats, and drops
-    the stale vectors with `key`, so a search never meets a vector of old text. A new function
-    has no embedding until `embed_functions()` in app/search/functions.py makes it.
+    the stale vectors, so a search never meets a vector of old text. A new function has no
+    embedding until `embed_functions()` in app/search/functions.py makes it.
     """
     now = datetime.now(UTC)
-    fields = item.model_dump(mode="json", exclude=_LISTS)
-    # The columns have the names of the API model's fields.
-    columns = {
-        name: fields[field.alias]
-        for name, field in ItemInput.model_fields.items()
-        if name not in _LISTS
-    }
+    # Locked until the commit, so that a second save or a refresh of the functions waits, and
+    # the functions kept are those the row holds
+    existing = (
+        await session.execute(
+            select(Item.number, Item.payload)
+            .where(Item.account_id == account_id, Item.id == item_id)
+            .with_for_update()
+        )
+    ).one_or_none()
+    stored = [] if existing is None else open_content(key, item_id, existing.payload).functions
+    content = ItemContent(
+        name=item.name,
+        colors=list(item.colors),
+        category=item.category,
+        purchase_date=item.purchase_date,
+        purchase_price=item.purchase_price,
+        annual_upkeep=item.annual_upkeep,
+        days_between_uses=item.days_between_uses,
+        is_container=item.is_container,
+        functions=merge_functions(stored, item.functions, unix_ms(now)),
+    )
+    columns = {"payload": seal_content(key, item_id, content), "stored_in": item.stored_in}
 
     # Two requests that race to create one ID can both get 201. The upsert stores the right
     # row either way.
-    existing_number = await session.scalar(
-        select(Item.number).where(Item.account_id == account_id, Item.id == item_id)
-    )
-    number = existing_number
-    if number is None:
+    if existing is not None:
+        number = existing.number
+    else:
         # The account's next number, which no item had before. The update locks the account's
         # row until the commit, so two creations never share a number; the loser of a race on
         # one ID leaves a gap, as a deleted item does.
@@ -99,12 +135,34 @@ async def save_item(
     )
     saved = result.scalar_one()
     # After the upsert, whose row lock keeps a second save and an embedding task waiting
-    await replace_notes(session, account_id, item_id, item.notes, now)
-    await replace_functions(session, account_id, item_id, item.functions, now)
-    await session.refresh(saved, ["notes", "functions"])
-    text = await drop_stale_vectors(session, key, saved, embedding_model)
+    await replace_notes(session, key, account_id, item_id, item.notes, now)
+    await session.refresh(saved, ["notes"])
+    text = await drop_stale_vectors(session, key, account_id, item_id, embedding_model)
+    opened = open_item(key, saved)
     await session.commit()
-    return saved, existing_number is None, text
+    return opened, existing is None, text
+
+
+async def mark_edited(
+    session: AsyncSession,
+    key: Key,
+    account_id: uuid.UUID,
+    item_id: uuid.UUID,
+    now: datetime,
+    embedding_model: str,
+) -> str | None:
+    """After a note was added to the item outside a save: set its edit time to `now` and drop
+    its stale vectors. Return the text to embed, or None when the item is gone or its embedding
+    is current. The caller commits."""
+    edited = await session.scalar(
+        update(Item)
+        .where(Item.account_id == account_id, Item.id == item_id)
+        .values(last_edited_time=unix_ms(now))
+        .returning(Item.id)
+    )
+    if edited is None:
+        return None
+    return await drop_stale_vectors(session, key, account_id, item_id, embedding_model)
 
 
 async def delete_item(session: AsyncSession, account_id: uuid.UUID, item_id: uuid.UUID) -> None:
@@ -131,12 +189,14 @@ async def delete_item(session: AsyncSession, account_id: uuid.UUID, item_id: uui
 async def save_photo(
     session: AsyncSession,
     photos: PhotoStore,
+    key: Key,
     account_id: uuid.UUID,
     item_id: uuid.UUID,
     data: bytes,
     mime_type: str,
-) -> Item | None:
-    """Replace an item's photo and thumbnail, or return None when the item is missing.
+) -> OpenItem | None:
+    """Replace an item's photo and its thumbnail, sealed with `key`, or return None when the item
+    is missing.
 
     The new photo is stored before the row names it, and the old one is queued in the same
     commit (app/catalog/photo_deletions.py), so a row never names a missing photo. A failed
@@ -149,15 +209,17 @@ async def save_photo(
     thumbnail = await make_thumbnail(data)
     old_file = item.photo_file
     new_file = await photos.write(account_id, data, mime_type)
-    item.thumbnail, item.photo_file, item.photo_type = thumbnail, new_file, mime_type
+    item.thumbnail = seal_thumbnail(key, item_id, thumbnail)
+    item.photo_file, item.photo_type = new_file, mime_type
     if old_file is not None:
         queue_photo_deletion(session, account_id, old_file)
+    opened = open_item(key, item)
     try:
         await session.commit()
     except Exception:
         await photos.delete(account_id, new_file)
         raise
-    return item
+    return opened
 
 
 async def read_photo(

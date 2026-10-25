@@ -57,12 +57,16 @@ Done.
 
 ## Step 3: the item sealed
 
-- **`items.payload`,** sealed: the name, the colors, the category, the purchase date, the price, the upkeep, the days between uses, whether it is a container, and the functions, each with its text, its source, its time and the hash of the text that the refresh read. The columns of those fields go, and `item_functions` with them.
-- **`items.thumbnail`** sealed in place.
-- **`notes.text`** sealed.
-- **The readers** open the payload once per row: the catalog's service, the assistant's tools, the decluttering run and its session, Before you buy, the usage statistics and the seed.
-- **The queries over the content in Python:** the filters and the order of `list_items`, the groups and sums of `summarize_items`, and any `WHERE` or `ORDER BY` on a field that is now sealed.
-- **`backend/AGENTS.md`:** a new field of the item goes into the payload, under its name.
+Done.
+
+- **`items.payload`,** sealed as JSON under the item's row: the name, the colors, the category, the purchase date, the price, the upkeep, the days between uses, whether it is a container, and the functions, each with its text, its source, its time and the hash of the text that the refresh read. The columns of those fields went, and `item_functions` with them. The links, the times, the number and the photo's file stay open.
+- **`items.thumbnail`** sealed in place, and **`notes.text`** sealed under the note's row.
+- **`app/catalog/content.py`:** the seal and the opening of the payload, the thumbnail and a note's text, and `open_item()`, which opens an item's row with its notes once, as an `OpenItem` with the fields that its columns had. The catalog's service, the item routes, the assistant's tools, the decluttering run, its sessions and its trials, Before you buy, the profile, the refresh of the functions, the vectors' writers and the seed read through it.
+- **`merge_functions()`** of `app/catalog/functions.py` merges a save's or the refresh's functions with the stored ones, with the same rules, and the caller seals the result into the payload.
+- **The queries over the content run in Python:** the filters and the order of the assistant's `list_catalog`, by the name whatever its case, then the ID, and the groups and sums of `summarize_items`. A note written outside a save, by a decluttering session or a trial's need, bumps the item's edit time with an `UPDATE` of its open column, through `mark_edited()` of the catalog's service.
+- **The migration** queues every account's photo folder and deletes every account, because nothing can seal the rows that exist, then drops the columns and the table and adds the sealed ones.
+- **The tests** kept their expectations: `tests/test_catalog_content.py` tests the seal of the payload and the thumbnail, a round trip and a value that opens only with its key in its row and column, and rows that hold none of the item's text; `tests/test_catalog_notes.py` a note's text; `tests/test_catalog_functions.py` the merge, without the database; and `tests/test_db.py` the migration.
+- **`backend/AGENTS.md`:** a new field of the item goes into the payload, under its name, with a default for the payloads sealed before it.
 
 ## Step 4: the sessions, the trials and the conversation sealed
 

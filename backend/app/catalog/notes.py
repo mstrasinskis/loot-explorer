@@ -1,5 +1,6 @@
 """The notes of an item, or of the person: how a save checks their links and replaces their
-list, and how decluttering adds one."""
+list, and how decluttering adds one. Each note's text is sealed by the account's key in its row
+(app/catalog/content.py)."""
 
 import uuid
 from collections.abc import Sequence
@@ -8,7 +9,9 @@ from datetime import datetime
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog.content import OpenNote, open_note, seal_note_text
 from app.catalog.schemas import NoteInput
+from app.crypto import Key
 from app.errors import FieldError
 from app.models import Item, Note
 
@@ -24,13 +27,34 @@ def _owned_by(account_id: uuid.UUID, item_id: uuid.UUID | None) -> tuple[object,
 
 
 async def read_notes(
-    session: AsyncSession, account_id: uuid.UUID, item_id: uuid.UUID | None
-) -> list[Note]:
-    """The item's notes, or the person's for no item, in their order."""
+    session: AsyncSession, key: Key, account_id: uuid.UUID, item_id: uuid.UUID | None
+) -> list[OpenNote]:
+    """The item's notes, or the person's for no item, opened, in their order."""
     notes = await session.scalars(
         select(Note).where(*_owned_by(account_id, item_id)).order_by(Note.position)
     )
-    return list(notes)
+    return [open_note(key, note) for note in notes]
+
+
+def _new_note(
+    key: Key,
+    account_id: uuid.UUID,
+    item_id: uuid.UUID | None,
+    note: NoteInput,
+    position: int,
+    now: datetime,
+) -> Note:
+    note_id = uuid.uuid4()
+    return Note(
+        id=note_id,
+        account_id=account_id,
+        item_id=item_id,
+        related_item_id=note.related_item_id,
+        position=position,
+        text=seal_note_text(key, note_id, note.text),
+        source=note.source,
+        created_at=now,
+    )
 
 
 async def related_item_problems(
@@ -66,6 +90,7 @@ async def related_item_problems(
 
 async def replace_notes(
     session: AsyncSession,
+    key: Key,
     account_id: uuid.UUID,
     item_id: uuid.UUID | None,
     notes: Sequence[NoteInput],
@@ -79,7 +104,7 @@ async def replace_notes(
     """
     owned = _owned_by(account_id, item_id)
     stored = {
-        (note.text, note.related_item_id): note
+        (open_note(key, note).text, note.related_item_id): note
         for note in await session.scalars(select(Note).where(*owned))
     }
     kept: list[uuid.UUID] = []
@@ -87,18 +112,7 @@ async def replace_notes(
     for position, note in enumerate(notes):
         row = stored.get((note.text, note.related_item_id))
         if row is None:
-            added.append(
-                Note(
-                    id=uuid.uuid4(),
-                    account_id=account_id,
-                    item_id=item_id,
-                    related_item_id=note.related_item_id,
-                    position=position,
-                    text=note.text,
-                    source=note.source,
-                    created_at=now,
-                )
-            )
+            added.append(_new_note(key, account_id, item_id, note, position, now))
         else:
             row.position = position
             kept.append(row.id)
@@ -110,34 +124,26 @@ async def replace_notes(
 
 async def append_note(
     session: AsyncSession,
+    key: Key,
     account_id: uuid.UUID,
     item_id: uuid.UUID | None,
     note: NoteInput,
     limit: int,
     now: datetime,
-) -> Note:
+) -> OpenNote:
     """Add the note at the end of the item's notes, or of the person's for no item, and return
-    its row: the row of the note with its text and related item that is there already, which
-    stays as it is, or a new one. The caller checks the note's link and commits.
+    it, opened: the note with its text and related item that is there already, which stays as it
+    is, or a new one. The caller checks the note's link and commits.
 
     Raises NotesFull when the list has `limit` notes.
     """
-    stored = await read_notes(session, account_id, item_id)
-    for row in stored:
-        if (row.text, row.related_item_id) == (note.text, note.related_item_id):
-            return row
+    stored = await read_notes(session, key, account_id, item_id)
+    for opened in stored:
+        if (opened.text, opened.related_item_id) == (note.text, note.related_item_id):
+            return opened
     if len(stored) >= limit:
         raise NotesFull
-    row = Note(
-        id=uuid.uuid4(),
-        account_id=account_id,
-        item_id=item_id,
-        related_item_id=note.related_item_id,
-        position=len(stored),
-        text=note.text,
-        source=note.source,
-        created_at=now,
-    )
+    row = _new_note(key, account_id, item_id, note, len(stored), now)
     session.add(row)
     await session.flush()
-    return row
+    return open_note(key, row)

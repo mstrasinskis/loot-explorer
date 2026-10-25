@@ -8,14 +8,16 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog.content import OpenNote
 from app.catalog.fields import MAX_NOTES_PER_ITEM
 from app.catalog.notes import append_note
 from app.catalog.schemas import NoteInput
 from app.catalog.service import find_item
+from app.crypto import Key
 from app.decluttering.rendering import ActiveTrial
 from app.decluttering.schemas import NEED_NOTE_PREFIX
 from app.errors import FieldError
-from app.models import Item, Note, Trial
+from app.models import Item, Trial
 
 # A trial runs a day at least, and at most this many.
 MAX_TRIAL_DAYS = 365
@@ -46,6 +48,7 @@ _ITEM_OF_TRIAL = and_(Item.account_id == Trial.account_id, Item.id == Trial.item
 
 async def start_trial(
     session: AsyncSession,
+    key: Key,
     account_id: uuid.UUID,
     item_id: uuid.UUID,
     days: int,
@@ -61,7 +64,7 @@ async def start_trial(
     """
     if not 1 <= days <= MAX_TRIAL_DAYS:
         raise TrialProblem(f"A trial runs 1 to {MAX_TRIAL_DAYS} days.")
-    item = await find_item(session, account_id, item_id)
+    item = await find_item(session, key, account_id, item_id)
     if item is None:
         raise TrialProblem("No item has this ID.")
     running = await session.scalar(
@@ -121,8 +124,13 @@ async def find_active_trial(
 
 
 async def record_need(
-    session: AsyncSession, account_id: uuid.UUID, item: Item, what: str, now: datetime
-) -> Note:
+    session: AsyncSession,
+    key: Key,
+    account_id: uuid.UUID,
+    item_id: uuid.UUID,
+    what: str,
+    now: datetime,
+) -> OpenNote:
     """Write what the item was needed for as a note on it, the person's words after today's
     date, with the source `user`. The same words on the same day add no second note. The
     caller commits.
@@ -131,7 +139,7 @@ async def record_need(
     """
     text = NEED_NOTE_PREFIX.format(date=now.date().isoformat()) + what
     note = NoteInput(text=text, source="user", related_item_id=None)
-    return await append_note(session, account_id, item.id, note, MAX_NOTES_PER_ITEM, now)
+    return await append_note(session, key, account_id, item_id, note, MAX_NOTES_PER_ITEM, now)
 
 
 def extend_trial(trial: Trial, ends_on: date) -> None:

@@ -22,7 +22,6 @@ from app.search.vectors import read_function_embeddings
 from tests.conftest import create_account, joined_session
 from tests.helpers import EMBEDDING_MODEL
 from tests.items import ITEM, function, new_id, put_item
-from tests.test_decluttering_trials import account_id_of
 from tests.test_search_replacements import THRESHOLD, embed_by_text
 from tests.vectors import keyed_account
 
@@ -183,7 +182,8 @@ async def test_the_candidates_are_the_items_with_a_replacement_outside_the_trial
 ) -> None:
     embeddings_route.side_effect = embed_by_text
     token = await create_account(api)
-    account_id = await account_id_of(db_connection, token)
+    account = await keyed_account(db_connection, token)
+    account_id = account.id
     electric = await save(api, token, "Electric kettle", "boils water", "fills a hot-water bottle")
     stovetop = await save(api, token, "Stovetop kettle", "heats water on a hob")
     thermos = await save(api, token, "Thermos", "keeps water hot")
@@ -191,7 +191,9 @@ async def test_the_candidates_are_the_items_with_a_replacement_outside_the_trial
     toaster = await save(api, token, "Toaster", "toasts bread")
     without_functions = await save(api, token, "Mystery box")
     async with joined_session(db_connection) as session:
-        await start_trial(session, account_id, thermos, 14, "the kettle", datetime.now(UTC))
+        await start_trial(
+            session, account.key, account_id, thermos, 14, "the kettle", datetime.now(UTC)
+        )
         await session.commit()
     items = [
         CatalogItem(

@@ -131,24 +131,39 @@ async def test_the_numbering_migration_numbers_the_existing_items_by_creation(
     assert [tuple(row) for row in accounts] == [(first, 2), (second, 1)]
 
 
-async def test_the_key_migration_deletes_every_account_and_queues_its_photos(
-    db_connection: AsyncConnection,
+@pytest.mark.parametrize(
+    ("before", "migration", "columns"),
+    [
+        pytest.param("70f91cb51ffe", "f7f24519a6d1", "", id="keys"),
+        pytest.param("08f200011dec", "3c7d9e2f1a40", ", wrapped_key", id="payload"),
+    ],
+)
+async def test_the_sealing_migrations_delete_every_account_and_queue_its_photos(
+    db_connection: AsyncConnection, before: str, migration: str, columns: str
 ) -> None:
-    """Without the tokens, nothing can make the accounts' keys, so the migration that adds them
-    deletes every account and queues its photo folder (ADR-0028)."""
+    """Without the tokens, nothing can make the accounts' keys or seal their rows, so the
+    migrations that add the keys and seal the items delete every account and queue its photo
+    folder (ADR-0028)."""
     first, second = uuid.UUID(int=1), uuid.UUID(int=2)
+    values = ", :key" if columns else ""
 
     def run(connection: Connection) -> tuple[int, list[Row[Any]]]:
         config = alembic_config(connection)
-        command.downgrade(config, "70f91cb51ffe")
+        command.downgrade(config, before)
         connection.execute(
             text(
-                "INSERT INTO accounts (id, token_hash, created_at) VALUES "
-                "(:first, :first_hash, now()), (:second, :second_hash, now())"
+                f"INSERT INTO accounts (id, token_hash, created_at{columns}) VALUES "
+                f"(:first, :first_hash, now(){values}), (:second, :second_hash, now(){values})"
             ),
-            {"first": first, "first_hash": b"1", "second": second, "second_hash": b"2"},
+            {
+                "first": first,
+                "first_hash": b"1",
+                "second": second,
+                "second_hash": b"2",
+                "key": b"k",
+            },
         )
-        command.upgrade(config, "f7f24519a6d1")
+        command.upgrade(config, migration)
         accounts = connection.execute(text("SELECT count(*) FROM accounts")).scalar_one()
         queued = connection.execute(
             text("SELECT account_id, photo_file FROM photo_deletions ORDER BY account_id")

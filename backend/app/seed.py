@@ -60,11 +60,11 @@ async def load_seed(
     for item_id, item in items:
         await save_item(session, key, account.id, item_id, item, embeddings.model)
     # After the items, because the notes link to them
-    await replace_notes(session, account.id, None, profile.notes, datetime.now(UTC))
+    await replace_notes(session, key, account.id, None, profile.notes, datetime.now(UTC))
     await session.commit()
     for path in sorted((SEED_DIR / "photos").glob("*.jpg")):
         await save_photo(
-            session, photos, account.id, uuid.UUID(path.stem), path.read_bytes(), "image/jpeg"
+            session, photos, key, account.id, uuid.UUID(path.stem), path.read_bytes(), "image/jpeg"
         )
     try:
         await embed_account(session, embeddings, key, account.id, EmbedCounts())

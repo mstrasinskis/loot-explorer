@@ -8,6 +8,7 @@ import json
 import re
 import time
 import uuid
+from collections import Counter
 from collections.abc import Awaitable
 from dataclasses import dataclass, field
 from datetime import date
@@ -16,9 +17,7 @@ from typing import Any, Literal
 from langchain_core.tools import BaseTool, tool
 from langchain_postgres import PGVectorStore
 from pydantic import ValidationError
-from sqlalchemy import Text, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
 
 from app.assistant.schemas import Location
 from app.assistant.weather import (
@@ -30,10 +29,12 @@ from app.assistant.weather import (
     WeatherError,
     summarize,
 )
+from app.catalog.content import OpenItem, open_item
 from app.catalog.fields import CATEGORIES, COLORS, USAGE_FREQUENCIES
 from app.catalog.handles import handle, parse_handle
 from app.catalog.schemas import ItemInput
-from app.catalog.service import save_item
+from app.catalog.service import find_item_by_number, save_item
+from app.catalog.service import list_items as read_items
 from app.crypto import Key
 from app.db import SessionFactory
 from app.dependencies import RecordUsage
@@ -361,7 +362,7 @@ def _count(number: int, noun: str) -> str:
     return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
 
 
-def item_fields(item: Item | ItemInput) -> dict[str, Any]:
+def item_fields(item: OpenItem | ItemInput) -> dict[str, Any]:
     """The fields of an item as a result lists them, besides its ID."""
     return {
         "name": item.name,
@@ -373,20 +374,22 @@ def item_fields(item: Item | ItemInput) -> dict[str, Any]:
     }
 
 
-def _brief(trace: Trace, item: Item) -> dict[str, Any]:
+def _brief(trace: Trace, item: OpenItem) -> dict[str, Any]:
     """An item as a result lists it, recorded in the trace."""
     return {"id": trace.add_item(item.id, item.number, item.name)} | item_fields(item)
 
 
 async def load_items(
-    session: AsyncSession, account_id: uuid.UUID, ids: list[uuid.UUID]
-) -> list[Item]:
-    """The account's items with `ids`, in that order, without those it has not."""
-    rows = await session.scalars(
-        select(Item).where(Item.account_id == account_id, Item.id.in_(ids))
-    )
-    by_id = {item.id: item for item in rows}
+    session: AsyncSession, key: Key, account_id: uuid.UUID, ids: list[uuid.UUID]
+) -> list[OpenItem]:
+    """The account's items with `ids`, opened, in that order, without those it has not."""
+    by_id = {item.id: item for item in await read_items(session, key, account_id, ids)}
     return [by_id[item_id] for item_id in ids if item_id in by_id]
+
+
+def _by_name(items: list[OpenItem]) -> list[OpenItem]:
+    """The items in the order of their names, whatever their case, then of their IDs."""
+    return sorted(items, key=lambda item: (item.name.casefold(), item.name, item.id))
 
 
 async def search_items(context: CatalogContext, query: str) -> tuple[dict[str, Any], str]:
@@ -397,11 +400,11 @@ async def search_items(context: CatalogContext, query: str) -> tuple[dict[str, A
         ids = await nearest_items(
             session, context.key, context.account_id, vector, context.embeddings.model
         )
-        items = await load_items(session, context.account_id, ids)
+        items = await load_items(session, context.key, context.account_id, ids)
         holder_ids = [uuid.UUID(item.stored_in) for item in items if item.stored_in]
         holders = {
             str(holder.id): holder
-            for holder in await load_items(session, context.account_id, holder_ids)
+            for holder in await load_items(session, context.key, context.account_id, holder_ids)
         }
     trace = context.trace
     results = []
@@ -423,13 +426,13 @@ async def search_items(context: CatalogContext, query: str) -> tuple[dict[str, A
     return {"items": results}, _count(len(items), "item")
 
 
-async def _find_container(session: AsyncSession, account_id: uuid.UUID, container: str) -> Item:
+async def _find_container(
+    session: AsyncSession, key: Key, account_id: uuid.UUID, container: str
+) -> OpenItem:
     number = parse_handle(container)
     if number is None:
         raise ToolError("container must be an item ID, such as 23K, as the tools return it.")
-    holder = await session.scalar(
-        select(Item).where(Item.account_id == account_id, Item.number == number)
-    )
+    holder = await find_item_by_number(session, key, account_id, number)
     if holder is None:
         raise ToolError("No item has this ID. Find the container with a search first.")
     return holder
@@ -454,25 +457,26 @@ async def list_items(
     on, with their count over all, whether more follow, and the summary of the call."""
     _check_values(categories, CATEGORIES, "categories")
     _check_values(colors, COLORS, "colors")
-    query = select(Item).where(Item.account_id == context.account_id)
-    if categories:
-        query = query.where(Item.category.in_(categories))
-    if colors:
-        query = query.where(Item.colors.overlap(colors))
     async with context.sessionmaker() as session:
+        holder = None
         if container:
-            holder = await _find_container(session, context.account_id, container)
+            holder = await _find_container(session, context.key, context.account_id, container)
             context.trace.add_item(holder.id, holder.number, holder.name)
-            query = query.where(Item.stored_in == str(holder.id))
-        total = await session.scalar(select(func.count()).select_from(query.subquery()))
-        page = query.order_by(Item.name, Item.id).offset(offset).limit(MAX_LISTED)
-        items = list(await session.scalars(page))
+        items = await read_items(session, context.key, context.account_id)
+    matching = [
+        item
+        for item in items
+        if (not categories or item.category in categories)
+        and (not colors or set(item.colors) & set(colors))
+        and (holder is None or item.stored_in == str(holder.id))
+    ]
+    page = _by_name(matching)[offset : offset + MAX_LISTED]
     result = {
-        "items": [_brief(context.trace, item) for item in items],
-        "totalCount": total,
-        "hasMore": total > offset + len(items),
+        "items": [_brief(context.trace, item) for item in page],
+        "totalCount": len(matching),
+        "hasMore": len(matching) > offset + len(page),
     }
-    return result, _count(total, "item")
+    return result, _count(len(matching), "item")
 
 
 async def _search_knowledge(
@@ -496,59 +500,33 @@ async def _search_knowledge(
 async def summarize_items(context: CatalogContext) -> tuple[dict[str, Any], str]:
     """The catalog summed up: the counts, the totals and the items never used, with the summary
     of the call."""
-    account_id = context.account_id
-    contents = aliased(Item)
     async with context.sessionmaker() as session:
-        item_count = await session.scalar(
-            select(func.count()).select_from(Item).where(Item.account_id == account_id)
-        )
-        by_category = await session.execute(
-            select(Item.category, func.count())
-            .where(Item.account_id == account_id)
-            .group_by(Item.category)
-            .order_by(func.count().desc(), Item.category)
-        )
-        by_container = await session.execute(
-            select(Item.id, Item.number, Item.name, func.count(contents.id))
-            .outerjoin(
-                contents,
-                (contents.account_id == Item.account_id)
-                & (contents.stored_in == cast(Item.id, Text)),
-            )
-            .where(Item.account_id == account_id, Item.is_container)
-            .group_by(Item.id, Item.number, Item.name)
-            .order_by(Item.name, Item.id)
-        )
-        totals = await session.execute(
-            select(
-                func.coalesce(func.sum(Item.purchase_price), 0.0),
-                func.coalesce(func.sum(Item.annual_upkeep), 0.0),
-            ).where(Item.account_id == account_id)
-        )
-        never_used = await session.execute(
-            select(Item.id, Item.number, Item.name)
-            .where(Item.account_id == account_id, Item.days_between_uses == 0)
-            .order_by(Item.name, Item.id)
-        )
-    containers = by_container.all()
-    unused = never_used.all()
-    price, upkeep = totals.one()
+        items = await read_items(session, context.key, context.account_id)
+    categories = Counter(item.category for item in items)
+    contents = Counter(item.stored_in for item in items if item.stored_in)
     trace = context.trace
     result = {
-        "itemCount": item_count,
-        "byCategory": [{"category": category, "count": count} for category, count in by_category],
-        "byContainer": [
-            {"id": trace.add_item(container_id, number, name), "name": name, "itemCount": count}
-            for container_id, number, name, count in containers
+        "itemCount": len(items),
+        "byCategory": [
+            {"category": category, "count": count}
+            for category, count in sorted(categories.items(), key=lambda pair: (-pair[1], pair[0]))
         ],
-        "totalPurchasePrice": price,
-        "totalAnnualUpkeep": upkeep,
+        "byContainer": [
+            {
+                "id": trace.add_item(item.id, item.number, item.name),
+                "name": item.name,
+                "itemCount": contents[str(item.id)],
+            }
+            for item in _by_name([item for item in items if item.is_container])
+        ],
+        "totalPurchasePrice": sum((item.purchase_price for item in items), 0.0),
+        "totalAnnualUpkeep": sum((item.annual_upkeep for item in items), 0.0),
         "neverUsed": [
-            {"id": trace.add_item(item_id, number, name), "name": name}
-            for item_id, number, name in unused
+            {"id": trace.add_item(item.id, item.number, item.name), "name": item.name}
+            for item in _by_name([item for item in items if item.days_between_uses == 0])
         ],
     }
-    return result, _count(item_count, "item")
+    return result, _count(len(items), "item")
 
 
 def _known_item(trace: Trace, text: str) -> uuid.UUID:
@@ -609,7 +587,7 @@ async def _update(
         current = await session.get(Item, (context.account_id, item_id), with_for_update=True)
         if current is None:
             raise ToolError("This item is no longer in the catalog: it was deleted.")
-        before = ItemInput.model_validate(current, from_attributes=True)
+        before = ItemInput.model_validate(open_item(context.key, current), from_attributes=True)
         try:
             after = ItemInput.model_validate(before.model_dump(by_alias=False) | fields)
         except ValidationError as error:

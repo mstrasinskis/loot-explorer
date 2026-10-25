@@ -9,7 +9,6 @@ from datetime import datetime
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage, HumanMessage
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import models
@@ -23,8 +22,10 @@ from app.before_you_buy.schemas import (
     Outcome,
 )
 from app.before_you_buy.thing import BeforeYouBuyThing
+from app.catalog.content import OpenItem
 from app.catalog.notes import read_notes
 from app.catalog.schemas import thumbnail_data_url
+from app.catalog.service import list_items
 from app.config import Settings
 from app.crypto import Key
 from app.decluttering.rendering import CatalogNote
@@ -127,7 +128,7 @@ def session_response(stored: models.BeforeYouBuySession) -> BeforeYouBuySession:
     )
 
 
-def owned_item(item: models.Item) -> OwnedItem:
+def owned_item(item: OpenItem) -> OwnedItem:
     """A stored item as the session prompt lists it."""
     return OwnedItem(
         id=item.id,
@@ -145,13 +146,10 @@ def owned_item(item: models.Item) -> OwnedItem:
 
 
 async def _read_items(
-    session: AsyncSession, account_id: uuid.UUID, ids: Sequence[uuid.UUID]
-) -> dict[uuid.UUID, models.Item]:
+    session: AsyncSession, key: Key, account_id: uuid.UUID, ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, OpenItem]:
     """The account's items with `ids` that the catalog still holds, by ID."""
-    rows = await session.scalars(
-        select(models.Item).where(models.Item.account_id == account_id, models.Item.id.in_(ids))
-    )
-    return {item.id: item for item in rows}
+    return {item.id: item for item in await list_items(session, key, account_id, ids)}
 
 
 def history(
@@ -194,10 +192,10 @@ async def run_session_turn(
         for message in stored.messages[-MAX_REPLAYED_TURNS:]
     ]
     cited_ids = [item_id for message in replayed for item_id in message.turn.item_ids]
-    items = await _read_items(session, stored.account_id, [*similar_ids, *cited_ids])
+    items = await _read_items(session, context.key, stored.account_id, [*similar_ids, *cited_ids])
     profile_notes = [
         CatalogNote(note.text, note.related_item_id)
-        for note in await read_notes(session, stored.account_id, None)
+        for note in await read_notes(session, context.key, stored.account_id, None)
     ]
     await session.commit()
     handles = {

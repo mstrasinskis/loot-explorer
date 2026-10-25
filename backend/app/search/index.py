@@ -19,7 +19,6 @@ from app.crypto import Key
 from app.db import SessionFactory
 from app.errors import ApiError, ErrorCode
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST, OpenRouterEmbeddings
-from app.models import Item
 from app.schemas import Usage
 from app.search.vectors import read_states, write_vectors
 from app.usage.service import record_usage, with_usage
@@ -40,7 +39,9 @@ class EmbedCounts(RequestCounts):
     functions: int = 0
 
 
-async def drop_stale_vectors(session: AsyncSession, key: Key, item: Item, model: str) -> str | None:
+async def drop_stale_vectors(
+    session: AsyncSession, key: Key, account_id: uuid.UUID, item_id: uuid.UUID, model: str
+) -> str | None:
     """Drop the item's embedding unless it is current, and the embeddings of the functions it no
     longer has, and return the text to embed, or None for a current embedding.
 
@@ -48,11 +49,11 @@ async def drop_stale_vectors(session: AsyncSession, key: Key, item: Item, model:
     between the comparison and the write. The caller has written the item's notes and functions,
     and commits.
     """
-    [state] = await read_states(session, key, item.account_id, [item.id], model, lock=True)
+    [state] = await read_states(session, key, account_id, [item_id], model, lock=True)
     dropped = state.vectors.fit_embedding(state.text)
     dropped = state.vectors.fit_functions(state.functions) or dropped
     if dropped or state.other_model:
-        await write_vectors(session, key, item.account_id, state, model)
+        await write_vectors(session, key, account_id, state, model)
     return None if state.vectors.is_current(state.text) else state.text
 
 

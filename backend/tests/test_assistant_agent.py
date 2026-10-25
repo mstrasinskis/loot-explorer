@@ -31,6 +31,7 @@ from app.assistant.tools import Billed, ToolContext
 from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.fields import MAX_NOTE_LENGTH
 from app.catalog.handles import handle
+from app.catalog.service import find_item
 from app.config import Settings
 from app.errors import ApiError
 from app.knowledge.chunking import chunk_library
@@ -38,7 +39,6 @@ from app.knowledge.ingest import chunk_id
 from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import Tracing
-from app.models import Item
 from tests.assistant import (
     CHAT_USAGE,
     EMBEDDING_USAGE_RECORD,
@@ -262,7 +262,7 @@ async def test_a_change_goes_through_update_item_and_opens_the_item(
         ("update_item", "ok"),
     ]
     async with joined_session(db_connection) as session:
-        item = await session.get(Item, (context.account_id, uuid.UUID(SHOES[0])))
+        item = await find_item(session, context.key, context.account_id, uuid.UUID(SHOES[0]))
     assert item is not None
     assert item.purchase_price == 95
 
@@ -373,7 +373,7 @@ async def test_a_how_to_question_gets_the_help_and_changes_nothing(
         ),
     )
     async with joined_session(db_connection) as session:
-        boots = await session.get(Item, (account.id, uuid.UUID(SHOES[0])))
+        boots = await find_item(session, account.key, account.id, uuid.UUID(SHOES[0]))
         assert boots is not None
         before = (boots.name, boots.purchase_price, boots.days_between_uses)
 
@@ -389,7 +389,7 @@ async def test_a_how_to_question_gets_the_help_and_changes_nothing(
     assert context.trace.chunks[deleting].kind == "help"
     assert (answer.item_ids, answer.open_item) == ([], None)
     async with joined_session(db_connection) as session:
-        boots = await session.get(Item, (account.id, uuid.UUID(SHOES[0])))
+        boots = await find_item(session, account.key, account.id, uuid.UUID(SHOES[0]))
         assert boots is not None
         assert (boots.name, boots.purchase_price, boots.days_between_uses) == before
 

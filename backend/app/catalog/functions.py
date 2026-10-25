@@ -1,77 +1,38 @@
 """The functions of an item: how a save replaces their list, and how the refresh of the functions
-writes what the model read from the item's text while keeping what the person wrote."""
+writes what the model read from the item's text while keeping what the person wrote. They live
+in the item's payload (app/catalog/content.py)."""
 
-import uuid
 from collections.abc import Sequence
-from datetime import datetime
+from dataclasses import replace
 
-from sqlalchemy import delete, select
-from sqlalchemy.ext.asyncio import AsyncSession
-
+from app.catalog.content import StoredFunction
 from app.catalog.schemas import FunctionInput
-from app.models import ItemFunction
 
 
-def _owned_by(account_id: uuid.UUID, item_id: uuid.UUID) -> tuple[object, ...]:
-    return (ItemFunction.account_id == account_id, ItemFunction.item_id == item_id)
-
-
-async def read_functions(
-    session: AsyncSession, account_id: uuid.UUID, item_id: uuid.UUID
-) -> list[ItemFunction]:
-    """The item's functions, in their order."""
-    functions = await session.scalars(
-        select(ItemFunction).where(*_owned_by(account_id, item_id)).order_by(ItemFunction.position)
-    )
-    return list(functions)
-
-
-async def replace_functions(
-    session: AsyncSession,
-    account_id: uuid.UUID,
-    item_id: uuid.UUID,
+def merge_functions(
+    stored: Sequence[StoredFunction],
     functions: Sequence[FunctionInput],
-    now: datetime,
+    now: int,
     *,
     source_hash: bytes | None = None,
-) -> list[ItemFunction]:
-    """Make the item's functions the given list, in its order, and return the rows written anew.
+) -> list[StoredFunction]:
+    """The item's functions as the given list, in its order.
 
-    A function whose text is already there keeps its row, with its source and its creation time,
-    and its embedding in the item's vectors, so an edited text is a new function, written now,
-    without an embedding, with the source that the caller gives it. The functions that the list
-    lacks are deleted, and the caller drops their embeddings (app/search/vectors.py). With
+    A function whose text the item has already keeps its source and its creation time, and its
+    embedding in the item's vectors, so an edited text is a new function, written `now`, in Unix
+    milliseconds, without an embedding, with the source that the caller gives it. The caller
+    drops the embeddings of the functions that the list lacks (app/search/vectors.py). With
     `source_hash`, the refresh's, every function that is not the person's gets it, the kept ones
-    too, so that the next refresh sees the item's functions as current. The caller commits.
+    too, so that the next refresh sees the item's functions as current.
     """
-    owned = _owned_by(account_id, item_id)
-    stored = {
-        function.text: function
-        for function in await session.scalars(select(ItemFunction).where(*owned))
-    }
-    kept: list[uuid.UUID] = []
-    added: list[ItemFunction] = []
-    for position, function in enumerate(functions):
-        row = stored.get(function.text)
-        if row is None:
-            row = ItemFunction(
-                id=uuid.uuid4(),
-                account_id=account_id,
-                item_id=item_id,
-                position=position,
-                text=function.text,
-                source=function.source,
-                source_hash=None,
-                created_at=now,
-            )
-            added.append(row)
-        else:
-            row.position = position
-            kept.append(row.id)
-        if source_hash is not None and row.source != "user":
-            row.source_hash = source_hash
-    # Before the new rows are added, so that the delete cannot take them
-    await session.execute(delete(ItemFunction).where(*owned, ItemFunction.id.not_in(kept)))
-    session.add_all(added)
-    await session.flush()
-    return added
+    by_text = {function.text: function for function in stored}
+    merged = []
+    for function in functions:
+        kept = by_text.get(function.text)
+        written = (
+            StoredFunction(function.text, function.source, now) if kept is None else replace(kept)
+        )
+        if source_hash is not None and written.source != "user":
+            written.source_hash = source_hash
+        merged.append(written)
+    return merged
