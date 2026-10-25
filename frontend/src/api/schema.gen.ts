@@ -592,7 +592,8 @@ export interface paths {
         };
         /**
          * Read Photo
-         * @description An item's photo. An item without a photo gets the same 404 as a missing item.
+         * @description An item's photo. The client keeps it under the item's `photoVersion`. An item without a
+         *     photo gets the same 404 as a missing item.
          */
         get: operations["read_photo"];
         /**
@@ -602,6 +603,28 @@ export interface paths {
          *     The item's other fields, `lastEditedTime` included, stay as they are.
          */
         put: operations["save_photo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{id}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Thumbnail
+         * @description The thumbnail of an item's photo, which the list of items leaves out. The client keeps it
+         *     under the item's `photoVersion`. An item without a photo gets the same 404 as a missing
+         *     item.
+         */
+        get: operations["read_thumbnail"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1802,6 +1825,11 @@ export interface components {
             /** Notes */
             notes: components["schemas"]["Note"][];
             /**
+             * Photoversion
+             * @description Changes with each new photo, so that a client can keep the photo and its thumbnail under it, or null while the item has no photo
+             */
+            photoVersion: string | null;
+            /**
              * Purchasedate
              * @description Unix milliseconds, or -1 when unknown
              */
@@ -1816,11 +1844,6 @@ export interface components {
              * @description The ID of the item that holds this one, never the item's own, or ''
              */
             storedIn: string;
-            /**
-             * Thumbnail
-             * @description A `data:image/jpeg;base64,…` URL, or null while the item has no photo
-             */
-            thumbnail: string | null;
         };
         /**
          * ItemInput
@@ -2174,10 +2197,10 @@ export interface components {
             /** Itemname */
             itemName: string;
             /**
-             * Itemthumbnail
-             * @description The item's thumbnail, a `data:image/jpeg;base64,…` URL, or null
+             * Itemphotoversion
+             * @description The item's `photoVersion`, or null while it has no photo
              */
-            itemThumbnail: string | null;
+            itemPhotoVersion: string | null;
             /**
              * Startedat
              * @description Unix milliseconds
@@ -4143,6 +4166,68 @@ export interface operations {
             };
             /** @description unsupported_image */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_thumbnail: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description A UUID that the client generates */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The thumbnail of the item's photo, a JPEG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

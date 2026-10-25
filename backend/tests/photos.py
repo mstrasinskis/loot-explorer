@@ -46,6 +46,10 @@ async def get_photo(api: httpx.AsyncClient, token: str, item_id: str) -> httpx.R
     return await api.get(f"/api/items/{item_id}/photo", headers=bearer(token))
 
 
+async def get_thumbnail(api: httpx.AsyncClient, token: str, item_id: str) -> httpx.Response:
+    return await api.get(f"/api/items/{item_id}/thumbnail", headers=bearer(token))
+
+
 def open_photo(account: KeyedAccount, name: str, sealed: bytes) -> bytes:
     """A photo as a store holds it, `sealed`, opened with the account's key under its name."""
     return unseal(account.key, sealed, photo_place(account.id, name))

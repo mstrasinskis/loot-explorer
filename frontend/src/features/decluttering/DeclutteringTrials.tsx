@@ -2,7 +2,7 @@ import type React from 'react';
 import { Link } from 'react-router-dom';
 import LoadError from '../../components/app/LoadError';
 import { routes } from '../../routes';
-import ItemThumbnail from '../inventory/ItemThumbnail';
+import StoredItemThumbnail from '../inventory/StoredItemThumbnail';
 import { daysBetween, isoDay } from './dates';
 import { useTrials } from './trialsApi';
 
@@ -43,9 +43,10 @@ const DeclutteringTrials: React.FC = () => {
                   className="flex flex-col gap-2 rounded-2xl px-3 py-2 transition-colors duration-150 hover:bg-accent"
                 >
                   <span className="flex items-center gap-3">
-                    <ItemThumbnail
+                    <StoredItemThumbnail
+                      itemId={trial.itemId}
                       name={trial.itemName}
-                      photo={trial.itemThumbnail}
+                      photoVersion={trial.itemPhotoVersion}
                       alt=""
                       className="size-12 rounded-lg"
                     />

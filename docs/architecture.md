@@ -26,7 +26,7 @@ flowchart LR
 
 | Part | What it is | What it holds |
 |------|-----------|---------------|
-| **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, with the active decluttering trials above it, an item in a sheet over the chat on the phone and in a panel beside it on the desktop, the capture review, the decluttering sessions, each on one item, the pick and the sessions of Before you buy and the settings, and no list of the whole catalog. Each chat's message field takes dictation, which the browser records. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. | The token and the settings in `localStorage`. The catalog and the conversation only in an in-memory query cache, the location once shared only in the chat page's state, and a dictation's recording only in memory until its transcription. |
+| **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, with the active decluttering trials above it, an item in a sheet over the chat on the phone and in a panel beside it on the desktop, the capture review, the decluttering sessions, each on one item, the pick and the sessions of Before you buy and the settings, and no list of the whole catalog. Each chat's message field takes dictation, which the browser records. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. | The token and the settings in `localStorage`, and the items' pictures in Cache Storage, by version, until they change or *Sign out*. The catalog and the conversation only in an in-memory query cache, the location once shared only in the chat page's state, and a dictation's recording only in memory until its transcription. |
 | **Backend** | A FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the three agents, for the assistant, the decluttering sessions and Before you buy, makes every model call and every weather lookup, checks every photo for personal data before a model recognizes it or the photo editor keeps it ([ADR-0026](adr/0026-photo-privacy-check.md)), transcribes the chats' dictation, and records what each model call billed. It binds to `127.0.0.1` on the author's machine; in the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). | Nothing between requests: no copy of the catalog, no session, no conversation and no key, which a request unwraps from its token and forgets. A process holds only clients: the database pool, the HTTP client, the photo store, the chat model, the decluttering model, the Before you buy model and the embeddings client. |
 | **Database** | Postgres, with pgvector for the knowledge base: the accounts, the items with their thumbnails, their notes, their functions and their vectors, the knowledge chunks, the usage records, the assistant's conversations, each account's last ten exchanges, the decluttering sessions and trials, and the Before you buy sessions. The content of every account is sealed by a key that only the account's token opens ([Keys and sealed values](#keys-and-sealed-values)). Postgres 18 in Docker on the author's machine, Supabase's Postgres in the cloud, through its session pooler over TLS. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). Every table has row-level security with no policy: the backend owns the tables and bypasses it, and Supabase's own API roles see no row ([ADR-0013](adr/0013-render-and-supabase.md)). | The source of truth |
 | **Photo store** | `PhotoStore`, one interface with two stores, chosen by `PHOTO_STORE`: files in `PHOTO_DIR` on the author's machine, a private Supabase Storage bucket in the cloud ([ADR-0013](adr/0013-render-and-supabase.md)). | One photo per item, the crop that the review confirmed, or a photo that replaced it, sealed by the account's key. The originals are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
@@ -75,13 +75,14 @@ flowchart LR
 
 ### Data
 
-The browser keeps no catalog data. The server holds the catalog and the photos, the repository holds the knowledge library and the seed, and the secrets live only in the backend's environment.
+The browser keeps no catalog data but the items' pictures, which it keeps until they change or the catalog closes ([ADR-0029](adr/0029-pictures-on-the-device.md)). The server holds the catalog and the photos, the repository holds the knowledge library and the seed, and the secrets live only in the backend's environment.
 
 ```mermaid
 flowchart TB
     subgraph browser["Browser"]
         ls["localStorage, the Zustand store<br/>the account token and the settings"]
         mem["Memory only<br/>the TanStack Query cache of the catalog<br/>and of the conversation"]
+        pictures["Cache Storage<br/>the items' thumbnails and photos by version,<br/>until they change or Sign out"]
     end
     subgraph server["Backend process"]
         env["Environment, backend/.env locally<br/>OpenRouter key, database password, Supabase secret key,<br/>sign-up password, LangSmith key"]
@@ -393,6 +394,7 @@ flowchart TB
     end
     subgraph data["Data layer"]
         queries["item/itemQueries.ts<br/>TanStack Query hooks, in-memory cache"]
+        pictureStore["item/itemPictures.ts<br/>the pictures in Cache Storage, by version"]
         store["item/itemApi.ts<br/>every catalog read and write"]
         client["api/client.ts<br/>apiRequest(), apiRequestBlob(), apiRequestEvents():<br/>adds the token and X-Requested-With"]
         zustand["store.ts, Zustand<br/>the token and the settings,<br/>persisted in localStorage"]
@@ -410,6 +412,7 @@ flowchart TB
     beforeYouBuy & beforeYouBuySession --> beforeYouBuyF
     assistantF & declutteringF & beforeYouBuyF --> dictation
     assistantF & captureF & catalogF & inventory & settingsF & declutteringF & beforeYouBuyF --> queries --> store --> client
+    store --> pictureStore
     account & dictation --> client
     client --> zustand
     client -.-> types
@@ -426,9 +429,10 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `POST` | `/api/accounts` | creates an account and returns its token once. With `SIGNUP_PASSWORD` set, the body must carry that password. |
 | `GET` | `/api/accounts/me` | checks a token, and returns the account's creation time and item count |
 | `DELETE` | `/api/accounts/me` | deletes the account, its items with their notes, functions and vectors, its usage records, its conversation, its decluttering sessions and trials, its Before you buy sessions and its photos |
-| `GET` | `/api/items` | the account's items, each with its thumbnail |
+| `GET` | `/api/items` | the account's items, each with its photo's version, without the pictures |
 | `GET`, `PUT`, `DELETE` | `/api/items/{id}` | one item: read, upsert with validation, delete with its photo |
-| `GET`, `PUT` | `/api/items/{id}/photo` | the item's photo: read it, or replace it and its thumbnail |
+| `GET`, `PUT` | `/api/items/{id}/photo` | the item's photo: read it, or replace it and its thumbnail, which gives it a new version |
+| `GET` | `/api/items/{id}/thumbnail` | the item's 256 px JPEG thumbnail |
 | `POST` | `/api/photos/check` | the privacy check of a photo that the photo editor would keep: nothing on it, or 422 `personal_data` with the categories found |
 | `POST` | `/api/recognize` | the items in a photo, from the recognition model, after the photo's privacy check, whose cost the answer gives apart |
 | `POST` | `/api/items/duplicates` | which stored items the pending ones may be, by embedding similarity |
@@ -437,7 +441,7 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `POST`, `GET` | `/api/decluttering/sessions` | the decluttering sessions: start one on an item that other items could replace, found among the catalog, or among the items the body names, and assessed, as server-sent events, each step as it begins, then the session with its opening turn, or that nothing stands out; or list them, the open ones first |
 | `GET` | `/api/decluttering/sessions/{id}` | one session with its messages |
 | `POST` | `/api/decluttering/sessions/{id}/messages`, `…/close` | one turn of the session's agent on the person's message, or the close, with the outcome, `keep`, `skip` or none |
-| `GET` | `/api/decluttering/trials` | the active trials, each with its item's name and thumbnail |
+| `GET` | `/api/decluttering/trials` | the active trials, each with its item's name and photo's version |
 | `POST` | `/api/decluttering/trials/{id}/needed`, `…/extend`, `…/end` | the actions on a trial: note what the item was needed for, move its last day, or end it with keep or part |
 | `POST` | `/api/before-you-buy/recognize` | the things in a photo that one could buy, from the recognition model with the prompt of Before you buy, after the photo's privacy check |
 | `POST` | `/api/before-you-buy/sessions` | starts a Before you buy session on a thing, with the photo of its crop or none: finds the account's items nearest to it, and runs the opening turn |
@@ -556,7 +560,8 @@ sequenceDiagram
         B->>A: PUT /api/items/{id}/photo, the crop
         A->>P: store the photo under the account, sealed
         A->>D: the 256 px thumbnail, sealed, on the item's row, commit
-        A-->>B: the item with its thumbnail
+        A-->>B: the item with its photo's new version
+        B->>B: keep the crop in Cache Storage under it
         A-)O: background task: embed the item's text
         A->>D: lock the row, check the text hash, seal the vector into it
         A-)O: background task: embed the item's new functions
@@ -1074,7 +1079,7 @@ A session is a chat with a second LangChain agent, `create_agent()` in `app/decl
 ### Trials
 
 - A trial is a row in `trials`: the item, the start, the last day, the substitutes as text, the session that started it, and, once it has ended, the outcome, `keep` or `part`, and the end time. An item has one active trial at most, by a partial unique index and a check in the service. A trial runs 1 to 365 days, and stays active past its last day until the person ends it.
-- `GET /api/decluttering/trials` lists the active trials with each item's name and thumbnail, the one that ends first at the top. The actions are `POST`s on a trial: `needed` writes "Needed during the trial on {date}: {what}" as a note on the item, with the source `user`, and the trial goes on; `extend` moves the last day to any day after today within a year; `end` records the outcome, and the item stays in the catalog whatever it is. The person deletes an item they part with themselves.
+- `GET /api/decluttering/trials` lists the active trials with each item's name and photo's version, the one that ends first at the top. The actions are `POST`s on a trial: `needed` writes "Needed during the trial on {date}: {what}" as a note on the item, with the source `user`, and the trial goes on; `extend` moves the last day to any day after today within a year; `end` records the outcome, and the item stays in the catalog whatever it is. The person deletes an item they part with themselves.
 - A start and the sessions read the active trials: an item in a trial is neither a candidate nor a replacement, and the agent is told it stands in for nothing; once a trial has ended, its item is settled until it is edited. An item's deletion takes its trials, and a session's deletion leaves its trials without a session.
 - The home page shows the active trials as rows above the chat, each with the item, "Living without … until …", the substitutes, *Needed it* as an inline mode, and *Finish*, which opens the end of the trial at `/trial/:id`, full screen on the phone and a dialog on the desktop: the item, the days without it and what stands in for it, and the decision. Once a trial's last day has come, its row says how many days it ran, "14 days without it, done", and *How did it go* opens that screen. The section is absent while there is no trial. The decluttering page lists the active trials in its column too, each with the day it has reached, as links to the end of the trial.
 
@@ -1479,7 +1484,7 @@ The composer shows the error above the message field, in the destructive colour,
 - **What to wear needs a secure context for the location:** the browser gives it only over HTTPS or on localhost, so a phone on the author's LAN over plain HTTP names a place instead. The app asks for the location only after an answer needed it, so a question without a place takes two turns, and the location lives in the chat's page, never on the server: a reload forgets it.
 - **The weather is a fixed window:** the parts of the day are the same local hours for everyone, the forecast reaches 16 days, and a question over a longer period gets one summary per day. Open-Meteo's free API allows non-commercial use only, which fits the project and would not fit a product ([ADR-0018](adr/0018-open-meteo-weather.md)).
 - **The conversation is the last ten exchanges:** the server keeps no more, so a long talk loses its first turns, and nothing tells the person so; a summary waits in the backlog ([backlog.md](backlog.md#a-summary-of-a-long-conversation)). The items that the capture review saved are a turn of the chat's own, which a reload forgets.
-- **The catalog page reads the whole catalog:** `GET /api/items` returns every item with its thumbnail in one response, and the page searches, filters and sorts it in the browser, so a large catalog makes a heavy response, with no pages and no search on the server. The page's search matches the words of the names, the functions and the notes; a search by meaning is the assistant's.
+- **The catalog page reads the whole catalog:** `GET /api/items` returns every item in one response, without the pictures, which load as their tiles come into view, and the page searches, filters and sorts it in the browser, so a large catalog makes a heavy response, with no pages and no search on the server. The page's search matches the words of the names, the functions and the notes; a search by meaning is the assistant's.
 
 ### Decluttering
 
@@ -1552,7 +1557,7 @@ The composer shows the error above the message field, in the destructive colour,
 
 ### Accounts and backups
 
-- **The token is the whole account:** anyone who has it can read and delete the catalog. It sits in `localStorage`, where any script in the page could read it. The Render site therefore sends a strict Content Security Policy from `render.yaml`: only the site's own scripts run, and the page connects only to its own origin and the backend's. Styles may be inline, because Radix injects `<style>` elements, and images may be data URLs, as the thumbnails and photos are. There is no token rotation: the answer to a leaked token is to delete the account, which Settings offers since Stage 3b, and start a new one ([ADR-0006](adr/0006-token-accounts.md)).
+- **The token is the whole account:** anyone who has it can read and delete the catalog. It sits in `localStorage`, where any script in the page could read it. The Render site therefore sends a strict Content Security Policy from `render.yaml`: only the site's own scripts run, and the page connects only to its own origin and the backend's. Styles may be inline, because Radix injects `<style>` elements, and images may be data URLs, as the thumbnails and photos are. The items' pictures sit unsealed in the browser's Cache Storage while the catalog is open there, which *Sign out* empties ([ADR-0029](adr/0029-pictures-on-the-device.md)). There is no token rotation: the answer to a leaked token is to delete the account, which Settings offers since Stage 3b, and start a new one ([ADR-0006](adr/0006-token-accounts.md)).
 - **No recovery:** a lost token is a lost catalog. The server stores only the token's SHA-256 hash, so not even the operator can read one back ([ADR-0006](adr/0006-token-accounts.md)), and only the token opens the account's key, so no one can read the catalog without it either: its rows and its photos stay sealed for good ([ADR-0028](adr/0028-encryption-at-rest.md)). A recovery would need a new ADR.
 - **A breach of the database, a backup or the bucket** reads no item, note, function, vector, session, trial's substitutes, conversation, thumbnail or photo without the account's token. It reads what stays open: how many items each account has and when they changed, which have photos, the tree of the containers, the days and outcomes of the trials, the statuses of the sessions and what the models cost ([Keys and sealed values](#keys-and-sealed-values)). A leaked token, a compromised server and the providers stay outside what the seal protects ([security-review.md](security-review.md#trust-boundaries)).
 - **The backup is the operator's:** `pg_dump` plus a copy of `PHOTO_DIR`, taken with the backend stopped, as the [backend README](../backend/README.md) describes. In the cloud, the dump goes through Supabase's session pooler, and the bucket's photos have no backup yet ([deployment.md](deployment.md#backups)). A dump holds every account, sealed as the database holds it, and restoring it brings each back, an account deleted after the dump included, with a token that works again and opens it. Deleting from backups is the operator's business, and part of D3 ([backlog.md](backlog.md#privacy-and-legal-terms-d3)).

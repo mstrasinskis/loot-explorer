@@ -14,7 +14,7 @@ import CaptureFootBar from './preview/CaptureFootBar';
 import NeedsALookPanel, { type FlaggedItem } from './preview/NeedsALookPanel';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { buildPendingItems, toUnsavedItem } from './preview/capturePreviewUtils';
-import type { CaptureLocationState, PendingItem, SimilarExistingItem } from './preview/types';
+import type { CaptureLocationState, PendingItem } from './preview/types';
 import { Button } from '../../components/ui/button';
 import { homeLocationState, routes } from '../../routes';
 import { useUserStore } from '../../store';
@@ -76,7 +76,7 @@ const CapturePreview: React.FC = () => {
   const similarItemsByPendingId = React.useMemo(() => {
     const candidatesByKey = duplicateCheck.data;
     if (!candidatesByKey || !existingItems) {
-      return new Map<string, SimilarExistingItem[]>();
+      return new Map<string, Item[]>();
     }
 
     const existingItemsById = new Map(existingItems.map((item) => [item.id, item]));
@@ -87,9 +87,7 @@ const CapturePreview: React.FC = () => {
         pendingItem.id,
         (candidatesByKey.get(pendingItem.id) ?? []).flatMap((itemId) => {
           const item = existingItemsById.get(itemId);
-          return item && !pendingItemIds.has(itemId)
-            ? [{ item, photo: item.thumbnail ?? null }]
-            : [];
+          return item && !pendingItemIds.has(itemId) ? [item] : [];
         }),
       ]),
     );

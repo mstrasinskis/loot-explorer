@@ -7,7 +7,7 @@ import { getDaysBetweenUsesLabel } from '../../item/daysBetweenUses';
 import type { Item } from '../../item/itemTypes';
 import { itemLocationState, routes } from '../../routes';
 import { calculateCostPerUse } from '../../utils/itemCostUtils';
-import ItemThumbnail from '../inventory/ItemThumbnail';
+import StoredItemThumbnail from '../inventory/StoredItemThumbnail';
 import { UNKNOWN_ITEM, useCatalog } from './catalog';
 import type { Assessment, Target } from './sessionsApi';
 
@@ -46,9 +46,10 @@ const ItemRow: React.FC<ItemRowProps> = ({ item, itemIds, testId, children }) =>
         state={itemLocationState(itemIds)}
         className="flex items-center gap-3 rounded-2xl px-3 py-2 transition-colors duration-150 hover:bg-accent"
       >
-        <ItemThumbnail
+        <StoredItemThumbnail
+          itemId={item.id}
           name={item.name}
-          photo={item.thumbnail}
+          photoVersion={item.photoVersion}
           alt=""
           className="size-12 rounded-lg"
         />

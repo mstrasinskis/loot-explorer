@@ -33,7 +33,7 @@ pgvector only makes sense if the whole catalog lives in Postgres. A SQLite catal
   - Search is exact, with no approximate index. At personal-catalog scale, comparing every vector of an account is fast, and it misses nothing.
 - **Photos:**
   - Photos stay outside the database, behind the `PhotoStore` interface: files on the author's machine, objects in a private Supabase Storage bucket in the cloud ([ADR-0013](0013-render-and-supabase.md)).
-  - Thumbnails live in the item row, because items carry them inline.
+  - Thumbnails live in the item row, sealed, and only their own route reads them ([ADR-0029](0029-pictures-on-the-device.md)).
 - **Local development:** `backend/compose.yaml` runs a pinned `pgvector/pgvector` image, with pgvector 0.8 or later. It listens on `127.0.0.1` only.
 - **Tests:** testcontainers starts the same image for the test session.
 - **Enforcement of the browser rule:**

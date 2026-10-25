@@ -162,15 +162,10 @@ class Item(ItemInput):
     functions: list[Function]  # type: ignore[assignment]  # the saved functions, with their times
     creation_time: int = Field(description="Unix milliseconds, set by the server")
     last_edited_time: int = Field(description="Unix milliseconds, set by the server")
-    thumbnail: str | None = Field(
-        description="A `data:image/jpeg;base64,…` URL, or null while the item has no photo"
+    photo_version: str | None = Field(
+        description="Changes with each new photo, so that a client can keep the photo and its "
+        "thumbnail under it, or null while the item has no photo"
     )
-
-    @field_validator("thumbnail", mode="before")
-    @classmethod
-    def thumbnail_as_data_url(cls, value: object) -> object:
-        # The database holds the JPEG itself.
-        return thumbnail_data_url(value) if isinstance(value, bytes) else value
 
 
 class ItemListResponse(ApiModel):

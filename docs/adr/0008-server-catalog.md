@@ -1,6 +1,6 @@
 # ADR-0008: The server holds the catalog and its photos
 
-**Status:** Accepted · 2026-09-24 · Updated 2026-10-03
+**Status:** Accepted · 2026-09-24 · Updated 2026-10-25
 
 This ADR settled D1 and D2 from the [roadmap](../roadmap.md), and superseded the PRD's decision to keep all data in the browser.
 
@@ -23,7 +23,7 @@ There were no users and no stored catalogs yet, so neither answer needed a data 
 - **Photos are stored on the server:**
   - The server keeps the confirmed crop of each item as its full photo, and generates the thumbnail from it.
   - Original capture photos are not kept.
-  - Full photos live behind the `PhotoStore` interface: files on the author's machine, objects in a private Supabase Storage bucket in the cloud ([ADR-0013](0013-render-and-supabase.md)). Thumbnails live in the item row, because items carry them inline ([ADR-0007](0007-postgres-pgvector.md)).
+  - Full photos live behind the `PhotoStore` interface: files on the author's machine, objects in a private Supabase Storage bucket in the cloud ([ADR-0013](0013-render-and-supabase.md)). Thumbnails live in the item row ([ADR-0007](0007-postgres-pgvector.md)), and an item carries only its photo's version ([ADR-0029](0029-pictures-on-the-device.md)).
 
 ## Consequences
 

@@ -85,6 +85,12 @@ def open_thumbnail(key: Key, item_id: uuid.UUID, sealed: bytes | None) -> bytes 
     return None if sealed is None else unseal(key, sealed, place("items", "thumbnail", item_id))
 
 
+def photo_version(photo_file: str | None) -> str | None:
+    """The version of the photo in `photo_file`, which a client caches the photo and its thumbnail
+    under: the random part of the file's name, new with each upload, or None for no photo."""
+    return None if photo_file is None else photo_file.partition(".")[0]
+
+
 def seal_note_text(key: Key, note_id: uuid.UUID, text: str) -> bytes:
     return seal(key, text.encode(), place("notes", "text", note_id))
 
@@ -119,8 +125,8 @@ def open_note(key: Key, note: models.Note) -> OpenNote:
 
 @dataclass
 class OpenItem(ItemContent):
-    """An item opened: the fields of its payload, its open columns, its thumbnail and its notes
-    in their order."""
+    """An item opened: the fields of its payload, its open columns and its notes in their
+    order. The thumbnail has a route of its own."""
 
     account_id: uuid.UUID
     id: uuid.UUID
@@ -131,8 +137,11 @@ class OpenItem(ItemContent):
     stored_in: str
     photo_file: str | None
     photo_type: str | None
-    thumbnail: bytes | None
     notes: list[OpenNote]
+
+    @property
+    def photo_version(self) -> str | None:
+        return photo_version(self.photo_file)
 
 
 def content_of(item: OpenItem) -> ItemContent:
@@ -153,6 +162,5 @@ def open_item(key: Key, item: models.Item) -> OpenItem:
         stored_in=item.stored_in,
         photo_file=item.photo_file,
         photo_type=item.photo_type,
-        thumbnail=open_thumbnail(key, item.id, item.thumbnail),
         notes=[open_note(key, note) for note in item.notes],
     )

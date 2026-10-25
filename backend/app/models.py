@@ -64,9 +64,10 @@ class Item(Base):
     payload: Mapped[bytes]
     # The container's item ID, or '' for none. No foreign key, as in the frontend.
     stored_in: Mapped[str]
-    # The JPEG thumbnail, sealed by the account key, and the photo's file name in the account's
-    # photo directory, with its MIME type. An item without a photo has none of them.
-    thumbnail: Mapped[bytes | None]
+    # The JPEG thumbnail, sealed by the account key, which only its route reads, so a read of
+    # items does not load it, and the photo's file name in the account's photo directory, with its
+    # MIME type. An item without a photo has none of them.
+    thumbnail: Mapped[bytes | None] = mapped_column(deferred=True)
     photo_file: Mapped[str | None]
     photo_type: Mapped[str | None]
     # The item's embedding and its functions' embeddings, each sealed by the account key in a

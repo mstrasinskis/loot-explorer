@@ -14,6 +14,7 @@ from app.catalog.content import (
     OpenItem,
     open_content,
     open_item,
+    open_thumbnail,
     seal_content,
     seal_thumbnail,
 )
@@ -220,6 +221,16 @@ async def save_photo(
         await photos.delete(account_id, new_file)
         raise
     return opened
+
+
+async def read_thumbnail(
+    session: AsyncSession, key: Key, account_id: uuid.UUID, item_id: uuid.UUID
+) -> bytes | None:
+    """An item's thumbnail, opened with `key`, or None when the item or its photo is missing."""
+    sealed = await session.scalar(
+        select(Item.thumbnail).where(Item.account_id == account_id, Item.id == item_id)
+    )
+    return open_thumbnail(key, item_id, sealed)
 
 
 async def read_photo(

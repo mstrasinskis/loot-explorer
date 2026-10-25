@@ -53,7 +53,7 @@ async def test_put_creates_an_item_that_the_other_routes_return(api: httpx.Async
         "notes": [ITEM["notes"][0] | {"createdAt": item["creationTime"]}],
         "creationTime": item["creationTime"],
         "lastEditedTime": item["creationTime"],
-        "thumbnail": None,
+        "photoVersion": None,
     }
     read = await get_item(api, token, item_id)
     assert read.status_code == 200
@@ -378,7 +378,7 @@ async def test_put_accepts_values_at_the_limits(api: httpx.AsyncClient) -> None:
 
 # Each invalid item with the field and the code of the failed rule that the error details name
 INVALID_ITEMS: dict[str, tuple[dict[str, Any], str, str]] = {
-    "unknown_field": (ITEM | {"thumbnail": None}, "body.thumbnail", "extra_forbidden"),
+    "unknown_field": (ITEM | {"photoVersion": None}, "body.photoVersion", "extra_forbidden"),
     "missing_field": (without(ITEM, "name"), "body.name", "missing"),
     "null_text": (ITEM | {"name": None}, "body.name", "string_type"),
     "text_as_number": (ITEM | {"purchasePrice": "12"}, "body.purchasePrice", "float_type"),

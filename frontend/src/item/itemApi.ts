@@ -1,7 +1,9 @@
 import { apiRequest, apiRequestBlob } from '../api/client';
 import { ApiRequestError } from '../api/errors';
 import type { components } from '../api/schema.gen';
+import { useUserStore } from '../store';
 import { dataUrlToBlob, fileToDataUrl } from '../utils/imageUtils';
+import { keepPicture, type PictureKind, readPicture } from './itemPictures';
 import type { Item, ItemFields, ItemToSave } from './itemTypes';
 
 const normalizePhoto = (photo: string): string => photo.trim();
@@ -12,13 +14,7 @@ type ItemListResponse = components['schemas']['ItemListResponse'];
 export type UnsavedItem = components['schemas']['UnsavedItem'];
 type DuplicatesResponse = components['schemas']['DuplicatesResponse'];
 
-// The API validates every item it stores, so the app takes its fields as they are. It sends null
-// where `Item` leaves the thumbnail out.
-const fromApiItem = ({ thumbnail, ...item }: ApiItem): Item => ({
-  ...item,
-  thumbnail: thumbnail ?? undefined,
-});
-
+// The API validates every item it stores, so the app takes its fields as they are.
 // The API rejects unknown fields, so the input names each field it sends. A stored note or
 // function carries the time it was first saved too, which an input leaves out.
 const toItemInput = (item: ItemFields): ApiItemInput => ({
@@ -43,7 +39,7 @@ const isMissingItemError = (error: unknown): boolean =>
 
 export const getItemById = async (itemId: string): Promise<Item | null> => {
   try {
-    return fromApiItem(await apiRequest<ApiItem>(itemPath(itemId)));
+    return await apiRequest<ApiItem>(itemPath(itemId));
   } catch (error) {
     if (isMissingItemError(error)) return null;
     throw error;
@@ -52,49 +48,60 @@ export const getItemById = async (itemId: string): Promise<Item | null> => {
 
 export const getAllItems = async (): Promise<Item[]> => {
   const { items } = await apiRequest<ItemListResponse>('/api/items');
-  return items.map(fromApiItem);
+  return items;
 };
 
-/** The full photo as a data URL, or null when the item has none. */
-export const getItemPhoto = async (itemId: string): Promise<string | null> => {
-  try {
-    return await fileToDataUrl(await apiRequestBlob(`${itemPath(itemId)}/photo`));
-  } catch (error) {
-    if (isMissingItemError(error)) return null;
-    throw error;
+/**
+ * The item's thumbnail or full photo of this version as a data URL, which the page's Content
+ * Security Policy allows: from the device when it holds it, or else from the API, and then kept.
+ */
+export const getItemPicture = async (
+  kind: PictureKind,
+  itemId: string,
+  version: string,
+): Promise<string> => {
+  const kept = await readPicture(kind, itemId, version);
+  if (kept) return fileToDataUrl(kept);
+  const token = useUserStore.getState().accountToken;
+  const picture = await apiRequestBlob(`${itemPath(itemId)}/${kind}`);
+  // A sign-out meanwhile has emptied the store, which must stay empty.
+  if (useUserStore.getState().accountToken === token) {
+    await keepPicture(kind, itemId, version, picture);
   }
+  return fileToDataUrl(picture);
 };
 
 /**
  * Create or replace the item, and upload its photo unless the photo is empty. The server makes
- * the thumbnail.
+ * the thumbnail. Returns the item as stored.
  *
  * A new item must exist before its photo. A stored item gets its photo first, so that a failed
  * upload leaves the item as it was.
  */
 export const saveItemWithPhoto = async (
   item: ItemToSave,
-  photo: string,
+  photo: Blob | null,
   isStored: boolean,
-): Promise<void> => {
+): Promise<Item> => {
   const path = itemPath(item.id);
   const saveItem = () => apiRequest<ApiItem>(path, { method: 'PUT', json: toItemInput(item) });
-  const normalizedPhoto = normalizePhoto(photo);
-  if (normalizedPhoto === '') {
-    await saveItem();
-    return;
-  }
+  if (photo === null) return saveItem();
 
   const form = new FormData();
-  form.append('image', dataUrlToBlob(normalizedPhoto));
+  form.append('image', photo);
   const savePhoto = () => apiRequest<ApiItem>(`${path}/photo`, { method: 'PUT', body: form });
   if (isStored) {
     await savePhoto();
-    await saveItem();
-  } else {
-    await saveItem();
-    await savePhoto();
+    return saveItem();
   }
+  await saveItem();
+  return savePhoto();
+};
+
+/** The photo to upload, from a data URL, or null for none. */
+export const photoToUpload = (photo: string): Blob | null => {
+  const normalizedPhoto = normalizePhoto(photo);
+  return normalizedPhoto === '' ? null : dataUrlToBlob(normalizedPhoto);
 };
 
 /** Delete the item with its photo. The server empties the `storedIn` of the items it held. */

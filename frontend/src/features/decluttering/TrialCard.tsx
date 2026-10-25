@@ -7,7 +7,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { MAX_ITEM_NOTES } from '../../item/note';
 import { routes } from '../../routes';
-import ItemThumbnail from '../inventory/ItemThumbnail';
+import StoredItemThumbnail from '../inventory/StoredItemThumbnail';
 import { daysBetween, formatDay, isoDay } from './dates';
 import { MAX_NEED_LENGTH, TRIAL_ENDED_MESSAGE, type Trial, useRecordNeed } from './trialsApi';
 
@@ -64,9 +64,10 @@ const TrialCard: React.FC<TrialCardProps> = ({ trial }) => {
           data-test-id="trial-item-link"
           className="flex min-w-0 flex-1 items-center gap-3"
         >
-          <ItemThumbnail
+          <StoredItemThumbnail
+            itemId={trial.itemId}
             name={trial.itemName}
-            photo={trial.itemThumbnail}
+            photoVersion={trial.itemPhotoVersion}
             alt=""
             className="size-12 rounded-lg"
           />

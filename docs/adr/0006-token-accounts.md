@@ -1,6 +1,6 @@
 # ADR-0006: Accounts are anonymous tokens
 
-**Status:** Accepted · 2026-09-23 · Updated 2026-10-03
+**Status:** Accepted · 2026-09-23 · Updated 2026-10-25
 
 This ADR superseded the PRD's "No user accounts". [ADR-0014](0014-signup-password.md) adds the shared sign-up password that closes the cloud's sign-up.
 
@@ -48,8 +48,7 @@ Mullvad VPN uses a simpler model: the server generates an account number, that n
   - a strict Content Security Policy, because any script on the page can read `localStorage`. The Render site sends one from `render.yaml` ([ADR-0013](0013-render-and-supabase.md)).
 - **A lost token means a lost catalog.** The UI says so when it creates the account, and the operator's `pg_dump` is the only backup.
 - **Images need a workaround,** because an `<img>` element cannot send the header:
-  - Full photos load through `fetch` and blob URLs.
-  - Items carry their thumbnails inline, in `thumbnail`.
+  - The thumbnails and the full photos load through `fetch`, as data URLs, and the device keeps them by the photo's version ([ADR-0029](0029-pictures-on-the-device.md)).
 - **The data is pseudonymous, not anonymous:**
   - Photos can still identify a person.
   - The server sees IP addresses, so logs must not pair IP addresses with account IDs.
