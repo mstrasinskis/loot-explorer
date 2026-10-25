@@ -2,7 +2,7 @@
 
 **Status:** Accepted · 2026-09-23 · Updated 2026-10-25
 
-This ADR superseded the PRD's "No user accounts". [ADR-0014](0014-signup-password.md) adds the shared sign-up password that closes the cloud's sign-up.
+This ADR superseded the PRD's "No user accounts". [ADR-0014](0014-signup-password.md) adds the shared sign-up password that closes the cloud's sign-up, and [ADR-0030](0030-passkey-sign-in.md) adds passkeys beside the token, with the sign-ins of the devices and the token's replacement.
 
 ## Context
 
@@ -29,24 +29,25 @@ Mullvad VPN uses a simpler model: the server generates an account number, that n
   - The token travels only in the `Authorization: Bearer` header.
   - It never appears in a URL, whether in the path or the query string, and whatever the method.
   - It never appears in logs, error messages or exports either.
+  - A sign-in's secret, which a passkey opens for a device, has the token's format and follows the same rules ([ADR-0030](0030-passkey-sign-in.md)).
 - **Storage:**
   - The server stores only the SHA-256 hash of the token. A fast hash is enough because the token is random, unlike a password.
   - Each account has a separate internal ID, and items reference that ID. The token is never used as an identifier.
-- **Scope:** every `/api/*` endpoint requires a token, including recognition, and every query is scoped to the account. The exceptions are account creation and the health check.
+- **Scope:** every `/api/*` endpoint requires the token or a sign-in, including recognition, and every query is scoped to the account. The exceptions are account creation, the health check and the two routes of the passkey sign-in, `POST /api/sign-ins/options` and `POST /api/sign-ins`.
 - **Frontend:**
-  - The token is kept in `localStorage` through the settings store.
-  - Settings shows it with a copy button.
+  - The token, or the secret of a passkey's sign-in, is kept in `localStorage` through the settings store.
+  - Settings shows the token with a copy button when the token opened the catalog, and shows none after a passkey's sign-in.
   - The token field is a password field, so browsers and password managers can save it.
 - **Deletion:** Settings deletes the account with everything it owns, after a confirmation, and the token stops working at once.
-- **Recovery and rotation:** none. The server holds only the token's hash, so a lost token is a lost catalog, and the answer to a leaked token is to delete the account and start a new one.
+- **Recovery and rotation:** a passkey opens the catalog without the token, and `POST /api/accounts/me/token` replaces the token with a new one, which seals the same account key, so no data changes ([ADR-0030](0030-passkey-sign-in.md)). The server holds only the token's hash, so an account without a passkey still loses its catalog with its token.
 
 ## Consequences
 
 - Using the app needs no personal data. There is no password storage, reset flow or email delivery.
-- **The token is the whole account.** Anyone who has it can read and delete the catalog. This requires:
+- **The token is the whole account,** and so is a sign-in while it lasts. Anyone who has either can read and delete the catalog. This requires:
   - HTTPS beyond the author's machine, which Render provides
   - a strict Content Security Policy, because any script on the page can read `localStorage`. The Render site sends one from `render.yaml` ([ADR-0013](0013-render-and-supabase.md)).
-- **A lost token means a lost catalog.** The UI says so when it creates the account, and the operator's `pg_dump` is the only backup.
+- **A lost token means a lost catalog,** unless the account has a passkey. The UI says so when it creates the account, and the operator's `pg_dump` is the only backup.
 - **Images need a workaround,** because an `<img>` element cannot send the header:
   - The thumbnails and the full photos load through `fetch`, as data URLs, and the device keeps them by the photo's version ([ADR-0029](0029-pictures-on-the-device.md)).
 - **The data is pseudonymous, not anonymous:**
@@ -55,4 +56,4 @@ Mullvad VPN uses a simpler model: the server generates an account number, that n
   - GPS data does not leave the device, because the frontend re-encodes every photo through a canvas, which drops EXIF.
   - The privacy terms are decision D3 ([backlog.md](../backlog.md#privacy-and-legal-terms-d3)).
 - **Whoever can create accounts spends the operator's credits.** On the author's machine only the author reaches the API, and the cloud's sign-up needs the shared password. A daily limit per account waits in the [backlog](../backlog.md#a-daily-limit-per-account).
-- Adding recovery later, such as an optional passkey or email, needs a new ADR.
+- **A leaked token is replaced, not the account,** and the passkeys and the sign-ins stay ([ADR-0030](0030-passkey-sign-in.md)).

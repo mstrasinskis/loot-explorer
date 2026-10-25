@@ -39,8 +39,8 @@ const NewTokenForm: React.FC<NewTokenFormProps> = ({ account, onContinue }) => {
         <div>
           <h2 className="font-heading text-2xl font-medium">Your new catalog</h2>
           <p className="mt-2 text-muted-foreground">
-            This token is the only key to your catalog. Save it in a password manager or another
-            safe place. A lost token can't be recovered.
+            This token is the key to your catalog, the only one until you add a passkey in Settings.
+            Save it in a password manager or another safe place. A lost token can't be recovered.
           </p>
         </div>
         <TokenField

@@ -14,6 +14,7 @@ type DuplicatesResponse = components['schemas']['DuplicatesResponse'];
 type ErrorCode = components['schemas']['ErrorDetail']['code'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
+type PasskeyList = components['schemas']['PasskeyList'];
 type Profile = components['schemas']['Profile'];
 type RecognizeResponse = components['schemas']['RecognizeResponse'];
 type UsageResponse = components['schemas']['UsageResponse'];
@@ -192,7 +193,7 @@ test('says when the server cannot be reached', async ({ page }) => {
 test('shows the usage that the server recorded, with dictation and privacy checks apart', async ({
   page,
 }) => {
-  const account: AccountResponse = { createdAt: Date.now(), itemCount: 0 };
+  const account: AccountResponse = { createdAt: Date.now(), itemCount: 0, signedInBy: 'token' };
   const usage: UsageResponse = {
     requestCount: 4,
     totalTokens: 9080,
@@ -203,9 +204,11 @@ test('shows the usage that the server recorded, with dictation and privacy check
     privacy: { requestCount: 2, totalTokens: 2680, totalCents: 0.018 },
   };
   const profile: Profile = { notes: [] };
+  const passkeys: PasskeyList = { passkeys: [] };
   await page.route('**/api/accounts/me', (route) => route.fulfill({ json: account }));
   await page.route('**/api/usage', (route) => route.fulfill({ json: usage }));
   await page.route('**/api/profile', (route) => route.fulfill({ json: profile }));
+  await page.route('**/api/passkeys', (route) => route.fulfill({ json: passkeys }));
   const sentRequest = page.waitForRequest('**/api/usage');
 
   await page.goto('/settings');

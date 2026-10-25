@@ -11,11 +11,21 @@
           "itemCount": {
             "title": "Itemcount",
             "type": "integer"
+          },
+          "signedInBy": {
+            "description": "What the request's Bearer secret is: the account's token, or a sign-in that a passkey opened, which expires.",
+            "enum": [
+              "token",
+              "passkey"
+            ],
+            "title": "Signedinby",
+            "type": "string"
           }
         },
         "required": [
           "createdAt",
-          "itemCount"
+          "itemCount",
+          "signedInBy"
         ],
         "title": "AccountResponse",
         "type": "object"
@@ -1063,7 +1073,7 @@
             "type": "integer"
           },
           "token": {
-            "description": "The account's only credential. No other response holds it, and a lost token cannot be recovered.",
+            "description": "The account's credential, beside the passkeys that Settings adds. Only the token's replacement answers with another, and a lost token cannot be recovered.",
             "title": "Token",
             "type": "string"
           }
@@ -2582,6 +2592,87 @@
         "title": "NoteInput",
         "type": "object"
       },
+      "PasskeyList": {
+        "properties": {
+          "passkeys": {
+            "items": {
+              "$ref": "#/components/schemas/PasskeyResponse"
+            },
+            "title": "Passkeys",
+            "type": "array"
+          }
+        },
+        "required": [
+          "passkeys"
+        ],
+        "title": "PasskeyList",
+        "type": "object"
+      },
+      "PasskeyRegistrationOptions": {
+        "properties": {
+          "assertion": {
+            "additionalProperties": true,
+            "description": "`PublicKeyCredentialRequestOptions` as JSON, for the `get()` with the new passkey that follows the creation at once, with a challenge of its own",
+            "title": "Assertion",
+            "type": "object"
+          },
+          "creation": {
+            "additionalProperties": true,
+            "description": "`PublicKeyCredentialCreationOptions` as JSON, for `navigator.credentials.create()`, with a challenge that lasts five minutes",
+            "title": "Creation",
+            "type": "object"
+          },
+          "prfSalt": {
+            "description": "The input of the PRF extension, base64url, the same for every passkey: `prf.eval.first` of the `get()`",
+            "title": "Prfsalt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "creation",
+          "assertion",
+          "prfSalt"
+        ],
+        "title": "PasskeyRegistrationOptions",
+        "type": "object"
+      },
+      "PasskeyResponse": {
+        "properties": {
+          "createdAt": {
+            "description": "Unix milliseconds",
+            "title": "Createdat",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix milliseconds of the last sign-in, or null",
+            "title": "Lastusedat"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "createdAt",
+          "lastUsedAt"
+        ],
+        "title": "PasskeyResponse",
+        "type": "object"
+      },
       "PhotoCheckResponse": {
         "description": "The check found no personal data on the photo.",
         "properties": {
@@ -2680,6 +2771,42 @@
         "title": "RecognizeResponse",
         "type": "object"
       },
+      "RegisterPasskeyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "assertion": {
+            "additionalProperties": true,
+            "description": "The `PublicKeyCredential` of the `get()` with the new passkey as JSON: `id`, `rawId`, `type` and `response` with `clientDataJSON`, `authenticatorData`, `signature` and `userHandle`",
+            "title": "Assertion",
+            "type": "object"
+          },
+          "label": {
+            "description": "What the person calls it, such as the device",
+            "maxLength": 40,
+            "title": "Label",
+            "type": "string"
+          },
+          "prf": {
+            "description": "`prf.results.first` of that `get()`, base64url: 32 bytes that only the passkey derives, which seal the account key for this passkey",
+            "title": "Prf",
+            "type": "string"
+          },
+          "registration": {
+            "additionalProperties": true,
+            "description": "The `PublicKeyCredential` of the creation as JSON: `id`, `rawId`, `type` and `response` with `clientDataJSON` and `attestationObject`",
+            "title": "Registration",
+            "type": "object"
+          }
+        },
+        "required": [
+          "label",
+          "registration",
+          "assertion",
+          "prf"
+        ],
+        "title": "RegisterPasskeyRequest",
+        "type": "object"
+      },
       "Replacement": {
         "description": "An item that could replace the target, as the search found it.",
         "properties": {
@@ -2744,6 +2871,69 @@
           "relatedItemId"
         ],
         "title": "SavedNote",
+        "type": "object"
+      },
+      "SignInOptions": {
+        "properties": {
+          "prfSalt": {
+            "description": "The input of the PRF extension, base64url",
+            "title": "Prfsalt",
+            "type": "string"
+          },
+          "request": {
+            "additionalProperties": true,
+            "description": "`PublicKeyCredentialRequestOptions` as JSON, for `navigator.credentials.get()` with any passkey of the site, with a challenge that lasts five minutes",
+            "title": "Request",
+            "type": "object"
+          }
+        },
+        "required": [
+          "request",
+          "prfSalt"
+        ],
+        "title": "SignInOptions",
+        "type": "object"
+      },
+      "SignInRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "assertion": {
+            "additionalProperties": true,
+            "description": "The `PublicKeyCredential` of the `get()` as JSON, as in a registration",
+            "title": "Assertion",
+            "type": "object"
+          },
+          "prf": {
+            "description": "`prf.results.first` of the `get()`, base64url",
+            "title": "Prf",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assertion",
+          "prf"
+        ],
+        "title": "SignInRequest",
+        "type": "object"
+      },
+      "SignInResponse": {
+        "properties": {
+          "expiresAt": {
+            "description": "Unix milliseconds",
+            "title": "Expiresat",
+            "type": "integer"
+          },
+          "secret": {
+            "description": "The sign-in's secret, in the token's format: the Bearer of every request from this device until it expires or is ended. No other response holds it.",
+            "title": "Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "expiresAt"
+        ],
+        "title": "SignInResponse",
         "type": "object"
       },
       "Source": {
@@ -2839,6 +3029,20 @@
           "assessment"
         ],
         "title": "Target",
+        "type": "object"
+      },
+      "TokenResponse": {
+        "properties": {
+          "token": {
+            "description": "The account's new token, which only this response holds. The old one stopped working, and the passkeys and the sign-ins stay.",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "TokenResponse",
         "type": "object"
       },
       "ToolCall": {
@@ -3398,7 +3602,7 @@
         "summary": "Delete Account"
       },
       "get": {
-        "description": "The account that the token belongs to.",
+        "description": "The account that the token or the sign-in belongs to.",
         "operationId": "read_account",
         "parameters": [
           {
@@ -3458,6 +3662,70 @@
           }
         ],
         "summary": "Read Account"
+      }
+    },
+    "/api/accounts/me/token": {
+      "post": {
+        "description": "Replace the account's token with a new one, which seals the same account key, so no data\nchanges. Only this response holds it. The old token stops working at once, on every device,\nand the passkeys and the sign-ins stay: a leaked token is replaced, not the account.",
+        "operationId": "replace_token",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Replace Token"
       }
     },
     "/api/assistant/messages": {
@@ -6208,6 +6476,293 @@
         "summary": "Read Thumbnail"
       }
     },
+    "/api/passkeys": {
+      "get": {
+        "description": "The account's passkeys, oldest first.",
+        "operationId": "list_passkeys",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "List Passkeys"
+      },
+      "post": {
+        "description": "Add a passkey to the account, from the creation's response, the response of the `get()`\nwith it, and the PRF bytes that the `get()` gave, which seal the account key for this\npasskey. A `get()` that gives no PRF bytes has nothing to send here: that device's passkeys\ncannot open the catalog.\n\n400 `invalid_request` for a challenge that is unknown, spent or expired, a response that\ndoes not verify, a `get()` of another passkey, or a passkey already added.",
+        "operationId": "register_passkey",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterPasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Register Passkey"
+      }
+    },
+    "/api/passkeys/options": {
+      "post": {
+        "description": "The options of adding a passkey: `creation` for `navigator.credentials.create()` with the\nPRF extension asked for, then `assertion` for a `get()` with the new passkey alone and\n`prf.eval.first` set to `prfSalt`, whose result `POST /api/passkeys` takes. Both challenges\nlast five minutes.",
+        "operationId": "passkey_options",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyRegistrationOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Passkey Options"
+      }
+    },
+    "/api/passkeys/{passkey_id}": {
+      "delete": {
+        "description": "Remove a passkey. The sign-ins it opened stay until they expire or are ended.",
+        "operationId": "delete_passkey",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passkey_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Passkey Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Delete Passkey"
+      }
+    },
     "/api/photos/check": {
       "post": {
         "description": "Check a photo for personal data, as the photo editor does before it stores a new photo.\nThe recognitions check their photos themselves. Nothing stores the photo.\n\nA photo that shows some gets 422 `personal_data`, with the categories found in the error's\n`categories`, and an answer that does not decide gets 502 `invalid_model_output`. Each\nrequest that the provider billed, failed ones included, counts in `GET /api/usage` and in\nits `privacy` part.",
@@ -6660,6 +7215,246 @@
           }
         ],
         "summary": "Recognize"
+      }
+    },
+    "/api/sign-ins": {
+      "delete": {
+        "description": "End every sign-in of the account: sign out everywhere. The token and the passkeys stay.",
+        "operationId": "end_sign_ins",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "End Sign Ins"
+      },
+      "post": {
+        "description": "Sign in with a passkey: open a sign-in of this device, whose secret the response holds and\nevery request then carries as the Bearer, until it expires or is ended. It needs no token.\n\n401 `unauthorized` for a passkey the server does not know, a signature that does not verify\nor PRF bytes that do not open the account key; 400 `invalid_request` for a challenge that is\nunknown, spent or expired.",
+        "operationId": "sign_in",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "summary": "Sign In"
+      }
+    },
+    "/api/sign-ins/current": {
+      "delete": {
+        "description": "End the sign-in that the request carries: sign out on this device. A request that carries\nthe token ends nothing.",
+        "operationId": "end_sign_in",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "End Sign In"
+      }
+    },
+    "/api/sign-ins/options": {
+      "post": {
+        "description": "The options of a sign-in by a passkey, for `navigator.credentials.get()` with\n`prf.eval.first` set to `prfSalt`. It needs no token: the passkey names the account. The\nchallenge lasts five minutes.",
+        "operationId": "sign_in_options",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "summary": "Sign In Options"
       }
     },
     "/api/transcribe": {

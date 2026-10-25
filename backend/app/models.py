@@ -39,6 +39,60 @@ class Account(Base):
     last_item_number: Mapped[int] = mapped_column(default=0, server_default="0")
 
 
+class Passkey(Base):
+    """A passkey of an account (ADR-0030): the credential's public key, by which the server
+    verifies what the passkey signs, and the account key sealed by a key that only the passkey's
+    PRF bytes derive, which the browser with the passkey gets at each sign-in."""
+
+    __tablename__ = "passkeys"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), index=True
+    )
+    # The credential's ID, by which the browser names it, and its COSE public key
+    credential_id: Mapped[bytes] = mapped_column(unique=True)
+    public_key: Mapped[bytes]
+    # The authenticator's count of the passkey's signatures, 0 from the synced ones
+    sign_count: Mapped[int]
+    # What the person named it, to tell it from the others in Settings
+    label: Mapped[str]
+    wrapped_key: Mapped[bytes]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SignIn(Base):
+    """A sign-in (ADR-0030): a device's credential, which a passkey opened and which expires. Its
+    secret is stored only as a SHA-256 digest, and the account key sealed by a key derived from
+    it, as the token's in `accounts`."""
+
+    __tablename__ = "sign_ins"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), index=True
+    )
+    secret_hash: Mapped[bytes] = mapped_column(unique=True)
+    wrapped_key: Mapped[bytes]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PasskeyChallenge(Base):
+    """A challenge that the server issued for a passkey ceremony, until the response spends it
+    or it expires: a registration's, which names the account that asked for it, or a sign-in's,
+    which names none, because the account is not known before the passkey answers."""
+
+    __tablename__ = "passkey_challenges"
+
+    challenge: Mapped[bytes] = mapped_column(primary_key=True)
+    account_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE")
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class Item(Base):
     """An item of an account's catalog. Its fields and its functions are sealed in its payload
     (app/catalog/content.py, ADR-0028), the links and the times stay open, and its notes are rows

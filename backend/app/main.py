@@ -36,6 +36,7 @@ from app.functions.router import router as functions_router
 from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import build_tracing
+from app.passkeys.router import router as passkeys_router
 from app.periodic import PeriodicJob, running
 from app.privacy.router import router as privacy_router
 from app.privacy.schemas import PrivacyCategory
@@ -345,6 +346,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.include_router(router)
     app.include_router(accounts_router)
+    app.include_router(passkeys_router)
     app.include_router(assistant_router)
     app.include_router(catalog_router)
     app.include_router(profile_router)

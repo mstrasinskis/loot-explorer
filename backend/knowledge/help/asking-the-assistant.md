@@ -35,7 +35,7 @@ When a question about the weather names no place, the assistant needs your locat
 
 ## The conversation
 
-The chat keeps its last ten exchanges, on the server, so a reload or another device with the same token shows them, and the assistant remembers them within the chat. *Clear chat* in the menu deletes them, after a confirmation.
+The chat keeps its last ten exchanges, on the server, so a reload or another device with the same catalog open shows them, and the assistant remembers them within the chat. *Clear chat* in the menu deletes them, after a confirmation.
 
 ## When it cannot answer
 

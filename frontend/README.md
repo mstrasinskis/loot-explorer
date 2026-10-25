@@ -32,8 +32,8 @@ On Render, the Blueprint `render.yaml` at the repository root builds the app wit
 
 ## Data
 
-- The app starts with an account. Its start screen creates one on the backend, or opens one by its token, which is the account's only credential.
-- The item catalog, photos included, lives on the backend, which the app reaches through `/api`. The token and the settings live in `localStorage`.
+- The app starts with an account. Its start screen creates one on the backend, opens one by its token, or signs in with a passkey that Settings added, which opens a sign-in of 30 days in the token's place.
+- The item catalog, photos included, lives on the backend, which the app reaches through `/api`. The token, or the sign-in's secret, and the settings live in `localStorage`.
 - Settings can delete the catalog. The backend removes the account with its items, photos and statistics, and the token stops working at once.
 - Recognition goes through the Minifull backend. The app posts the photo to `/api/recognize` and never contacts OpenRouter itself. The backend checks the photo for personal data first, and the review says what the check found when it turns the photo away.
 - The photo editor posts a new photo to `/api/photos/check`, and keeps it only once the check accepts it.

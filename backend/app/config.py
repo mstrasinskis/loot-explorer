@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     # holds a token spends at that pace at most.
     model_requests_per_minute: int = Field(default=20, gt=0)
     cors_allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
+    # The relying party ID of the passkeys: the site's host, such as loot-explorer.onrender.com,
+    # to which every passkey belongs (docs/adr/0030-passkey-sign-in.md). The origins that may
+    # answer a passkey ceremony are the CORS origins.
+    passkey_rp_id: str = "localhost"
     # The password comes from POSTGRES_PASSWORD, which Compose reads too. So the URL holds no
     # secret and may appear in docs and errors.
     database_url: str = "postgresql+asyncpg://loot_explorer@127.0.0.1:5432/loot_explorer"

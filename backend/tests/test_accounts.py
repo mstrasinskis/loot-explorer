@@ -27,6 +27,7 @@ from sqlalchemy import Table, event, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 from starlette.routing import Route
 
+from app.accounts.service import Credential
 from app.accounts.tokens import (
     REDACTED_TOKEN,
     hash_token,
@@ -63,6 +64,7 @@ from tests.helpers import (
     privacy_check,
 )
 from tests.items import ITEM, function, new_id, note, put_item
+from tests.passkeys import FakeAuthenticator, add_passkey, sign_in_with
 from tests.vectors import keyed_account
 
 pytestmark = pytest.mark.anyio
@@ -79,7 +81,14 @@ THING = BeforeYouBuyThing(
 HEALTH = ("GET", "/api/health")
 # The routes of FastAPI's own docs, outside the contract
 FASTAPI_DOCS = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
-PUBLIC_ROUTES = {HEALTH, ("POST", "/api/accounts")}
+# The routes that need no token: the health check, creating an account, and the sign-in by a
+# passkey, which names the account itself (ADR-0030)
+PUBLIC_ROUTES = {
+    HEALTH,
+    ("POST", "/api/accounts"),
+    ("POST", "/api/sign-ins/options"),
+    ("POST", "/api/sign-ins"),
+}
 MISSING_TOKEN = "Send the account token in an Authorization: Bearer header."
 INVALID_TOKEN = "The account token is not valid."
 
@@ -148,8 +157,13 @@ async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID
 async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, token: str) -> None:
     """Give the account a row in every table that holds an account's rows: an item with its note
     and its function, a photo, a note about the person, a usage record, a decluttering session on
-    the item, a trial, a Before you buy session and an exchange of the assistant chat."""
+    the item, a trial, a Before you buy session, an exchange of the assistant chat, a passkey, a
+    sign-in and the challenges of a registration not finished."""
     item_id = new_id()
+    authenticator = FakeAuthenticator()
+    assert (await add_passkey(api, token, authenticator))[0].status_code == 201
+    assert (await sign_in_with(api, authenticator)).status_code == 201
+    assert (await api.post("/api/passkeys/options", headers=bearer(token))).status_code == 200
     with_function = ITEM | {"functions": [function("boils water", "user")]}
     assert (await put_item(api, token, item_id, with_function)).status_code == 201
     profile = {"notes": [note("I cycle to work", "user")]}
@@ -220,7 +234,7 @@ async def test_new_account_gets_a_key_that_only_its_token_unwraps(
         account = (await session.scalars(select(Account))).one()
 
     key = await account_key(
-        HTTPAuthorizationCredentials(scheme="Bearer", credentials=token), account
+        HTTPAuthorizationCredentials(scheme="Bearer", credentials=token), Credential(account, None)
     )
 
     where = place("items", "payload", uuid.UUID(int=1))
@@ -241,7 +255,10 @@ async def test_a_key_that_does_not_unwrap_is_refused_as_an_invalid_token(
     account.wrapped_key = bytes(changed)
 
     with pytest.raises(ApiError) as raised:
-        await account_key(HTTPAuthorizationCredentials(scheme="Bearer", credentials=token), account)
+        await account_key(
+            HTTPAuthorizationCredentials(scheme="Bearer", credentials=token),
+            Credential(account, None),
+        )
 
     assert raised.value.code == "unauthorized"
 
@@ -262,7 +279,11 @@ async def test_me_returns_the_account_that_the_token_belongs_to(api: httpx.Async
     response = await api.get("/api/accounts/me", headers=bearer(created["token"]))
 
     assert response.status_code == 200
-    assert response.json() == {"createdAt": created["createdAt"], "itemCount": 0}
+    assert response.json() == {
+        "createdAt": created["createdAt"],
+        "itemCount": 0,
+        "signedInBy": "token",
+    }
 
 
 async def test_deleting_the_account_removes_its_records_and_files_and_rejects_its_token(
