@@ -2,13 +2,8 @@ from functools import partial
 
 from fastapi import APIRouter, Depends, Request
 
-from app.dependencies import (
-    HttpClientDep,
-    SettingsDep,
-    UsageRecorder,
-    current_account,
-    require_client_header,
-)
+from app.auth.dependencies import current_account, require_client_header
+from app.dependencies import HttpClientDep, SettingsDep, UsageRecorder
 from app.errors import error_responses
 from app.privacy.schemas import PhotoCheckResponse
 from app.privacy.service import check_photo

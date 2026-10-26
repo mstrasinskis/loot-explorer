@@ -18,10 +18,11 @@ from sqlalchemy import URL, Connection, delete
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 from testcontainers.community.postgres import PostgresContainer
 
+from app.auth.dependencies import account_key, current_account
 from app.config import BACKEND_DIR, Settings
 from app.crypto import Key
 from app.db import create_engine, get_sessionmaker
-from app.dependencies import account_key, current_account, usage_recorder
+from app.dependencies import usage_recorder
 from app.errors import ErrorCode
 from app.main import create_app
 from app.models import Account, KnowledgeChunk

@@ -1,12 +1,7 @@
 from fastapi import APIRouter, Depends, Request
 
-from app.dependencies import (
-    HttpClientDep,
-    SettingsDep,
-    UsageRecorder,
-    current_account,
-    require_client_header,
-)
+from app.auth.dependencies import current_account, require_client_header
+from app.dependencies import HttpClientDep, SettingsDep, UsageRecorder
 from app.errors import ApiError, error_responses
 from app.request_limit import within_request_limit
 from app.responses import AsciiJSONResponse

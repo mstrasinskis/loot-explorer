@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { expect, type Page, type Route, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
 import { mockEmptyConversation } from './utils/assistant-utils';
@@ -5,11 +6,17 @@ import { makeToken, storeAccountToken } from './utils/account-utils';
 import { mockNoTrials } from './utils/trial-utils';
 
 type AccountResponse = components['schemas']['AccountResponse'];
+type ConfirmationOptions = components['schemas']['ConfirmationOptions'];
+type ConfirmedRequest = components['schemas']['ConfirmedRequest'];
 type CreateAccountResponse = components['schemas']['CreateAccountResponse'];
+type CreateAccountWithPasskeyRequest = components['schemas']['CreateAccountWithPasskeyRequest'];
+type CreateAccountWithPasskeyResponse = components['schemas']['CreateAccountWithPasskeyResponse'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
 type PasskeyList = components['schemas']['PasskeyList'];
+type PasskeyRegistrationOptions = components['schemas']['PasskeyRegistrationOptions'];
 type Profile = components['schemas']['Profile'];
+type TokenResponse = components['schemas']['TokenResponse'];
 type UsageResponse = components['schemas']['UsageResponse'];
 
 const CREATED_AT = Date.UTC(2026, 8, 24, 12);
@@ -20,11 +27,21 @@ const UNAUTHORIZED: ErrorResponse = {
 
 /**
  * Answer the reads of Settings, GET /api/accounts/me, /api/usage, /api/profile and
- * /api/passkeys, for `token`, and 401 for any other token. The profile holds one note, and the
- * account no passkey.
+ * /api/passkeys, for `token`, and 401 for any other token. The profile holds one note. The account
+ * is signed in by its token and has no passkey, unless `signedIn` says that a passkey signed it in,
+ * with the passkeys and whether it has a token.
  */
-const mockAccount = async (page: Page, token: string): Promise<void> => {
-  const account: AccountResponse = { createdAt: CREATED_AT, itemCount: 3, signedInBy: 'token' };
+const mockAccount = async (
+  page: Page,
+  token: string,
+  signedIn: { hasToken: boolean; passkeys: PasskeyList['passkeys'] } | null = null,
+): Promise<void> => {
+  const account: AccountResponse = {
+    createdAt: CREATED_AT,
+    itemCount: 3,
+    signedInBy: signedIn === null ? 'token' : 'passkey',
+    hasToken: signedIn?.hasToken ?? true,
+  };
   const usage: UsageResponse = {
     requestCount: 0,
     totalTokens: 0,
@@ -39,7 +56,7 @@ const mockAccount = async (page: Page, token: string): Promise<void> => {
       { text: 'I cycle to work.', source: 'user', relatedItemId: null, createdAt: CREATED_AT },
     ],
   };
-  const passkeys: PasskeyList = { passkeys: [] };
+  const passkeys: PasskeyList = { passkeys: signedIn?.passkeys ?? [] };
   const answer = (route: Route, json: AccountResponse | UsageResponse | Profile | PasskeyList) =>
     route.request().headers().authorization === `Bearer ${token}`
       ? route.fulfill({ json })
@@ -53,6 +70,28 @@ const mockAccount = async (page: Page, token: string): Promise<void> => {
 const mockAccountCreation = async (page: Page, token: string): Promise<void> => {
   const created: CreateAccountResponse = { token, createdAt: CREATED_AT };
   await page.route('**/api/accounts', (route) => route.fulfill({ status: 201, json: created }));
+};
+
+const base64Url = (bytes: Buffer): string => bytes.toString('base64url');
+
+/**
+ * Give the page Chromium's virtual authenticator, a platform authenticator with resident keys,
+ * user verification and the PRF extension, which keeps the passkeys it makes for the test.
+ */
+const addVirtualAuthenticator = async (page: Page): Promise<void> => {
+  const client = await page.context().newCDPSession(page);
+  await client.send('WebAuthn.enable');
+  await client.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      hasPrf: true,
+      automaticPresenceSimulation: true,
+    },
+  });
 };
 
 const enterToken = async (page: Page, token: string): Promise<void> => {
@@ -75,6 +114,7 @@ test('creates a catalog, and opens it once the user saved the token', async ({ p
 
   await page.goto('/');
   await page.getByTestId('account-create-button').click();
+  await page.getByTestId('account-create-token-button').click();
 
   const tokenInput = page.getByTestId('account-new-token-input');
   await expect(tokenInput).toHaveValue(token);
@@ -101,10 +141,119 @@ test('stores a new token before the user confirms saving it', async ({ page }) =
 
   await page.goto('/');
   await page.getByTestId('account-create-button').click();
+  await page.getByTestId('account-create-token-button').click();
   await expect(page.getByTestId('account-new-token-form')).toBeVisible();
   await page.reload();
 
   await expect(page.getByTestId('assistant-input')).toBeVisible();
+});
+
+test('creates a catalog with a passkey, opens it without a token, and confirms a backup token with the passkey', async ({
+  page,
+}) => {
+  await addVirtualAuthenticator(page);
+  const userId = base64Url(randomBytes(16));
+  const options: PasskeyRegistrationOptions = {
+    creation: {
+      rp: { id: 'localhost', name: 'Minifull' },
+      user: { id: userId, name: 'Minifull', displayName: 'Minifull' },
+      challenge: base64Url(randomBytes(32)),
+      pubKeyCredParams: [
+        { type: 'public-key', alg: -7 },
+        { type: 'public-key', alg: -257 },
+      ],
+      authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+      timeout: 300000,
+      attestation: 'none',
+    },
+    assertion: {
+      challenge: base64Url(randomBytes(32)),
+      timeout: 300000,
+      rpId: 'localhost',
+      userVerification: 'required',
+    },
+    prfSalt: base64Url(randomBytes(23)),
+  };
+  const secret = makeToken();
+  const created: CreateAccountWithPasskeyResponse = {
+    secret,
+    expiresAt: CREATED_AT + 30 * 24 * 60 * 60 * 1000,
+    createdAt: CREATED_AT,
+  };
+  await page.route('**/api/accounts/with-passkey/options', (route) =>
+    route.fulfill({ json: options }),
+  );
+  await page.route('**/api/accounts/with-passkey', (route) =>
+    route.fulfill({ status: 201, json: created }),
+  );
+  await mockAccount(page, secret, {
+    hasToken: false,
+    passkeys: [{ id: 'passkey-1', label: 'This device', createdAt: CREATED_AT, lastUsedAt: null }],
+  });
+  const sentRequest = page.waitForRequest((request) =>
+    request.url().endsWith('/api/accounts/with-passkey'),
+  );
+
+  await page.goto('/');
+  await page.getByTestId('account-create-button').click();
+  await expect(page.getByTestId('account-device-name-input')).toHaveValue('This device');
+  await page.getByTestId('account-create-passkey-button').click();
+
+  await expect(page.getByTestId('assistant-input')).toBeVisible();
+  const request = await sentRequest;
+  expect(await request.headerValue('authorization')).toBeNull();
+  const body = request.postDataJSON() as CreateAccountWithPasskeyRequest;
+  expect(body).toMatchObject({
+    label: 'This device',
+    registration: {
+      response: { clientDataJSON: expect.any(String), attestationObject: expect.any(String) },
+    },
+    assertion: { response: { signature: expect.any(String), userHandle: userId } },
+  });
+  expect(body).not.toHaveProperty('signupPassword');
+  expect(Buffer.from(body.prf, 'base64url')).toHaveLength(32);
+
+  await page.getByTestId('app-menu-button').click();
+  await page.getByTestId('settings-link').click();
+  await expect(page.getByTestId('settings-account-no-token-note')).toBeVisible();
+  await expect(page.getByTestId('settings-account-token-input')).toHaveCount(0);
+  await expect(page.getByTestId('settings-passkeys-last-key-note')).toBeVisible();
+  await expect(page.getByTestId('settings-passkey-remove-button')).toBeDisabled();
+
+  // The authenticator keeps the passkey that the creation made, which confirms the token.
+  const credentialId = body.registration.rawId;
+  const confirmationOptions: ConfirmationOptions = {
+    request: {
+      challenge: base64Url(randomBytes(32)),
+      timeout: 300000,
+      rpId: 'localhost',
+      allowCredentials: [{ id: credentialId, type: 'public-key' }],
+      userVerification: 'required',
+    },
+  };
+  const backup: TokenResponse = { token: makeToken() };
+  await page.route('**/api/passkeys/confirmations/options', (route) =>
+    route.fulfill({ json: confirmationOptions }),
+  );
+  await page.route('**/api/accounts/me/token', (route) => route.fulfill({ json: backup }));
+  const tokenRequest = page.waitForRequest((request) =>
+    request.url().endsWith('/api/accounts/me/token'),
+  );
+
+  await page.getByTestId('settings-make-token-button').click();
+  await expect(page.getByTestId('app-dialog-message')).toHaveText(
+    "The token opens the catalog beside your passkeys, in any browser. You'll need to save it. Your passkey confirms it.",
+  );
+  await page.getByTestId('app-dialog-confirm-button').click();
+
+  await expect(page.getByTestId('settings-new-token-input')).toHaveValue(backup.token);
+  const sentToken = await tokenRequest;
+  expect(sentToken.method()).toBe('POST');
+  expect(await sentToken.headerValue('authorization')).toBe(`Bearer ${secret}`);
+  expect((sentToken.postDataJSON() as ConfirmedRequest).confirmation).toMatchObject({
+    rawId: credentialId,
+    response: { signature: expect.any(String) },
+  });
 });
 
 test('opens the catalog of a token that the server knows', async ({ page }) => {
@@ -172,7 +321,10 @@ test('deletes the catalog and comes back to the start screen', async ({ page }) 
   await page.getByTestId('app-dialog-confirm-button').click();
 
   await expect(page.getByTestId('account-create-button')).toBeVisible();
-  expect(await (await sentRequest).headerValue('authorization')).toBe(`Bearer ${token}`);
+  const request = await sentRequest;
+  expect(await request.headerValue('authorization')).toBe(`Bearer ${token}`);
+  // The token needs no passkey's confirmation.
+  expect(request.postData()).toBeNull();
   // Read in place: a reload would store the token again.
   const stored = await page.evaluate(() => localStorage.getItem('user-storage') ?? '');
   expect(stored).not.toContain(token);

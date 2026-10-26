@@ -15,8 +15,8 @@ import httpx
 import pytest
 from pydantic import BaseModel
 
-from app.accounts.schemas import CreateAccountRequest
 from app.assistant.schemas import AssistantRequest
+from app.auth.schemas import CreateAccountRequest
 from app.before_you_buy.schemas import BeforeYouBuyMessageInput, BeforeYouBuySessionStart
 from app.catalog.schemas import ItemInput
 from app.config import Settings

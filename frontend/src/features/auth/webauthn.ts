@@ -131,19 +131,23 @@ export const createPasskey = async (
 };
 
 type PasskeyAssertion = {
-  /** The credential of the `get()`, as `POST /api/passkeys` and `POST /api/sign-ins` read it. */
+  /**
+   * The credential of the `get()`, as `POST /api/passkeys` and `POST /api/sign-ins` read it, and a
+   * confirmation of a change of the keys.
+   */
   assertion: WebAuthnJson;
-  /** The PRF output, base64url, or null when the browser gave none. */
+  /** The PRF output, base64url, or null when the browser gave none or none was asked for. */
   prf: string | null;
 };
 
 /**
- * Sign the request's challenge with a passkey, asking for the PRF output of `prfSalt`: one of
- * `allowCredentialIds` when given, or else any passkey of the site, which the browser lists.
+ * Sign the request's challenge with a passkey, asking for the PRF output of `prfSalt` when it is
+ * given: one of `allowCredentialIds` when given, or else one of the request's, or any passkey of
+ * the site, which the browser lists.
  */
 export const getAssertion = async (
   request: WebAuthnJson,
-  prfSalt: string,
+  prfSalt?: string,
   allowCredentialIds?: string[],
 ): Promise<PasskeyAssertion> => {
   const options = request as RequestOptionsJson;
@@ -157,7 +161,7 @@ export const getAssertion = async (
       rpId: options.rpId,
       allowCredentials,
       userVerification: options.userVerification,
-      extensions: prfExtension(prfSalt),
+      extensions: prfSalt === undefined ? undefined : prfExtension(prfSalt),
     },
   })) as PublicKeyCredential | null;
   if (credential === null) throw new Error('The browser gave no passkey.');

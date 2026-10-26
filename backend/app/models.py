@@ -6,6 +6,7 @@ from datetime import date, datetime
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -24,15 +25,22 @@ EMBEDDING_DIMENSION = 1024
 
 
 class Account(Base):
-    """An account. It has no personal data, and its token is stored only as a SHA-256 digest."""
+    """An account. It has no personal data, and its token, when it has one, is stored only as a
+    SHA-256 digest. An account created with a passkey has none, until Settings makes a backup
+    token, so the two columns of the token are NULL together."""
 
     __tablename__ = "accounts"
+    __table_args__ = (
+        CheckConstraint(
+            "(token_hash IS NULL) = (wrapped_key IS NULL)", name="ck_accounts_token_with_its_key"
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
-    token_hash: Mapped[bytes] = mapped_column(unique=True)
+    token_hash: Mapped[bytes | None] = mapped_column(unique=True)
     # The account key, which seals the account's data, sealed by a key that only the token
-    # derives (app/crypto.py, ADR-0028)
-    wrapped_key: Mapped[bytes]
+    # derives (app/auth/keys.py, ADR-0028)
+    wrapped_key: Mapped[bytes | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # The number of the item created last, from which `save_item()` counts on. A number is never
     # reused, so a deleted item's number stays free.
@@ -81,15 +89,21 @@ class SignIn(Base):
 
 class PasskeyChallenge(Base):
     """A challenge that the server issued for a passkey ceremony, until the response spends it
-    or it expires: a registration's, which names the account that asked for it, or a sign-in's,
-    which names none, because the account is not known before the passkey answers."""
+    or it expires. Its purpose says which ceremony, so that no response spends another
+    ceremony's: a registration's names the account that asked for it, a creation's names the
+    ID that the new account will get, and a sign-in's names none, because the account is not
+    known before the passkey answers."""
 
     __tablename__ = "passkey_challenges"
 
     challenge: Mapped[bytes] = mapped_column(primary_key=True)
+    # One of the purposes in app/auth/passkeys.py
+    purpose: Mapped[str]
     account_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("accounts.id", ondelete="CASCADE")
     )
+    # No foreign key: the account does not exist until the creation's response verifies.
+    new_account_id: Mapped[uuid.UUID | None]
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

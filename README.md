@@ -34,7 +34,7 @@ The frontend is a Render Static Site, the backend a Render Web Service in Frankf
 | Before you buy | A photo of a thing you may buy, set beside what you own like it, and a third agent that kindly tries to talk you out of it, until you give a good reason | [Before you buy](docs/architecture.md#before-you-buy) |
 | Dictation | A microphone in the three chats; the transcription joins the draft for you to edit, and nothing stores the recording or the text | [Dictation](docs/architecture.md#dictation) |
 | Usage accounting | Every billed model call writes a record; each answer shows its price, and Settings the totals | [Models](docs/architecture.md#models) |
-| Token accounts and passkeys | An anonymous token is the whole account, with no name or email; a passkey signs in beside it, and the two are the only keys to its data; the token can be replaced, and deleting the catalog deletes everything it owns | [ADR-0006](docs/adr/0006-token-accounts.md), [ADR-0030](docs/adr/0030-passkey-sign-in.md) |
+| Passkeys and token accounts | An account is anonymous, with no name or email: a new catalog starts with the device's passkey, and a token is its optional backup key, made in Settings or chosen at the start; the two are the only keys to its data, a sign-in changes them only with a passkey's confirmation, and deleting the catalog deletes everything it owns | [ADR-0006](docs/adr/0006-token-accounts.md), [ADR-0030](docs/adr/0030-passkey-sign-in.md), [ADR-0031](docs/adr/0031-passkeys-first.md) |
 
 ## Architecture at a glance
 
@@ -186,7 +186,7 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 | Decluttering | [backend/app/decluttering/](backend/app/decluttering/) |
 | Before you buy | [backend/app/before_you_buy/](backend/app/before_you_buy/) |
 | Recognition and the privacy check | [backend/app/recognition/](backend/app/recognition/), [backend/app/privacy/](backend/app/privacy/) |
-| Accounts and the guards of every request | [backend/app/accounts/](backend/app/accounts/), [backend/app/dependencies.py](backend/app/dependencies.py) |
+| Accounts, passkeys and the guards of every request | [backend/app/auth/](backend/app/auth/) |
 | The model clients | [backend/app/llm/](backend/app/llm/) |
 | The data model and the API contract | [backend/app/models.py](backend/app/models.py), [backend/migrations/](backend/migrations/), [backend/openapi.json](backend/openapi.json) |
 | The UI | [frontend/src/features/](frontend/src/features/) |
@@ -199,7 +199,7 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 
 - **The chat keeps its last ten exchanges** on the server, and no more.
 - **The catalog page reads the whole catalog in one response,** with no pages, and searches it by words in the browser; a search by meaning is the assistant's.
-- **The token is the whole account,** and so is a passkey's sign-in while it lasts. A passkey recovers a lost token and *New token* replaces a leaked one, but without a passkey a lost token loses the catalog, and no real device has checked the passkeys yet ([backlog](docs/backlog.md#passkeys-on-real-devices)).
+- **A catalog has no recovery but its own keys.** A passkey recovers a lost token and *New token* replaces a leaked one, a backup token recovers lost passkeys, but a catalog whose last key is gone is lost, and no real device has checked the passkeys yet ([backlog](docs/backlog.md#passkeys-on-real-devices)).
 - **Nothing measures the agents' judgment.** The smoke checks show that each feature works, not that an answer, a decluttering target or a purchase talk is good, and the chat and embedding models are provisional ([D6](docs/backlog.md#provisional-chat-model-d6), [D4](docs/backlog.md#provisional-embedding-model-d4)).
 - **The privacy check rests on synthetic photos.** Failing closed, it can turn away a clean photo, it can miss small text in a crowded scene, and every photo reaches Google through OpenRouter.
 - **Spending is bounded by pace, not by amount:** 20 model requests a minute per account, and only the key's credit limit caps the total ([backlog](docs/backlog.md#abuse-and-spending-limits)).

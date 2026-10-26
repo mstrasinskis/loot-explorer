@@ -19,6 +19,7 @@ const ERROR_CODES: Record<ErrorCode, true> = {
   unauthorized: true,
   forbidden: true,
   invalid_signup_password: true,
+  confirmation_required: true,
   not_found: true,
   unsupported_image: true,
   image_too_large: true,

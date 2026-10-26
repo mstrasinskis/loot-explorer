@@ -125,10 +125,10 @@ Thirteen tables hold the app's data. A fourteenth, `alembic_version`, is Alembic
 
 | Table | What it holds | Written by | Read by |
 |-------|---------------|------------|---------|
-| `accounts` | One row per catalog: its ID, the SHA-256 of its token, `wrapped_key`, the account's key sealed by its token's key, when it was created, and `last_item_number`, the counter that numbers its items ([ADR-0019](adr/0019-item-handles.md)). No name, no email, and never the token or a key that opens anything. | `POST /api/accounts` and the seed command. `POST /api/accounts/me/token` writes a new token's hash and `wrapped_key`. `DELETE /api/accounts/me` deletes the row, and the cascade takes everything the account owns. | Every request with the token, by the token's hash, and `GET /api/accounts/me`, for the creation time and the item count |
-| `passkeys` | One row per passkey of an account ([ADR-0030](adr/0030-passkey-sign-in.md)): the credential's ID, by which the browser names it, its COSE public key, its sign count, the name that the person gave it, `wrapped_key`, the account's key sealed by a key that only the passkey's PRF bytes derive, when it was added and when it last signed in. All but the wrapped key is open, the name included, which is the person's own text. | `POST /api/passkeys`, which adds it. `POST /api/sign-ins`, which updates its sign count and its last use. `DELETE /api/passkeys/{id}` deletes it. | `GET /api/passkeys`, which Settings lists, `POST /api/passkeys/options`, which excludes the account's passkeys from a new one, and `POST /api/sign-ins`, by the credential's ID |
-| `sign_ins` | One row per sign-in that a passkey opened, a device's credential: the SHA-256 of its secret, `wrapped_key`, the account's key sealed by a key derived from the secret, when it opened and when it expires, 30 days later. Never the secret. | `POST /api/sign-ins`, which opens one and deletes the account's expired ones. `DELETE /api/sign-ins/current` deletes the request's, and `DELETE /api/sign-ins`, *Sign out everywhere*, all of the account's. Removing a passkey deletes none. | Every request with a sign-in's secret, by its hash, while it has not expired |
-| `passkey_challenges` | One row per challenge of a passkey ceremony, for five minutes: the challenge, the account that adds a passkey, or none for a sign-in, and when it expires | `POST /api/passkeys/options`, two, for the creation and the assertion after it, and `POST /api/sign-ins/options`, one, each deleting the expired ones first | `POST /api/passkeys` and `POST /api/sign-ins`, each of which deletes its challenges, whatever the verification then finds |
+| `accounts` | One row per catalog: its ID, the SHA-256 of its token and `wrapped_key`, the account's key sealed by its token's key, both NULL for a catalog without a token ([ADR-0031](adr/0031-passkeys-first.md)), when it was created, and `last_item_number`, the counter that numbers its items ([ADR-0019](adr/0019-item-handles.md)). No name, no email, and never the token or a key that opens anything. | `POST /api/accounts`, `POST /api/accounts/with-passkey` and the seed command. `POST /api/accounts/me/token` writes a token's hash and `wrapped_key`, and `DELETE /api/accounts/me/token` clears them. `DELETE /api/accounts/me` deletes the row, and the cascade takes everything the account owns. | Every request with the token, by the token's hash, and `GET /api/accounts/me`, for the creation time, the item count and whether it has a token |
+| `passkeys` | One row per passkey of an account ([ADR-0030](adr/0030-passkey-sign-in.md)): the credential's ID, by which the browser names it, its COSE public key, its sign count, the name that the person gave it, `wrapped_key`, the account's key sealed by a key that only the passkey's PRF bytes derive, when it was added and when it last signed in or confirmed. All but the wrapped key is open, the name included, which is the person's own text. | `POST /api/accounts/with-passkey` and `POST /api/passkeys`, which add one. `POST /api/sign-ins` and a confirmation, which update its sign count and its last use. `DELETE /api/passkeys/{id}` deletes it, but the last one of an account without a token. | `GET /api/passkeys`, which Settings lists, `POST /api/passkeys/options`, which excludes the account's passkeys from a new one, `POST /api/passkeys/confirmations/options`, which lists them, and `POST /api/sign-ins` and a confirmation, by the credential's ID |
+| `sign_ins` | One row per sign-in that a passkey opened, a device's credential: the SHA-256 of its secret, `wrapped_key`, the account's key sealed by a key derived from the secret, when it opened and when it expires, 30 days later. Never the secret. | `POST /api/sign-ins` and `POST /api/accounts/with-passkey`, which open one, the first deleting the account's expired ones. `DELETE /api/sign-ins/current` deletes the request's, and `DELETE /api/sign-ins`, *Sign out everywhere*, all of the account's. Removing a passkey deletes none. | Every request with a sign-in's secret, by its hash, while it has not expired |
+| `passkey_challenges` | One row per challenge of a passkey ceremony, for five minutes: the challenge, its purpose, `registration`, `creation`, `sign_in` or `confirmation`, the account of a registration or a confirmation, the ID that a creation's new account will get, or neither for a sign-in, and when it expires | `POST /api/passkeys/options` and `POST /api/accounts/with-passkey/options`, two each, for the creation and the assertion after it, and `POST /api/sign-ins/options` and `POST /api/passkeys/confirmations/options`, one each, every one deleting the expired ones first | `POST /api/passkeys`, `POST /api/accounts/with-passkey`, `POST /api/sign-ins` and the five requests that take a confirmation, each of which deletes its challenges, whatever the verification then finds |
 | `items` | One row per item, containers included. Sealed: `payload`, the fields of the API's `Item` but its container and its notes, with its functions, each a short phrase of up to 100 characters with its source, `recognition`, `user` or `refresh`, and when it was first saved, and the SHA-256 of the item's text that the refresh read ([ADR-0022](adr/0022-item-functions.md)); the 256 px JPEG thumbnail; `embedding`, the item's 1,024-dimension vector with the SHA-256 of the text it was made from and the template's version; and `function_embeddings`, a vector for each function, by its text. A vector is kept as 8-bit integers. Open: the key, the account and the ID that the client made; `number`, the item's number in the account, from the account's counter, never reused, by which the models name the item, as its handle ([ADR-0019](adr/0019-item-handles.md)); `stored_in`, which names the container by its ID, as text without a foreign key, or is empty; the times; the name and type of the photo in the photo store; and `embedding_model`, the model of the vectors, so that a stale vector shows without opening the row. | `PUT /api/items/{id}`, which creates or replaces the item, keeps the functions whose text it repeats, and drops the vectors that no longer fit its text, and the seed. `POST /api/functions/refresh`, which writes the model's functions after the person's own. The background task after a save, the refresh, the backfill and the seed, which set the vectors under a row lock. `PUT /api/items/{id}/photo` sets the thumbnail and the photo. `DELETE /api/items/{id}` deletes the row with its photo, and empties the `stored_in` of the items it held. | The item API, the decluttering prompts, the Before you buy prompt, and the assistant's `search_catalog`, `list_catalog` and `summarize_catalog`, which open the payload. The catalog search, the duplicate check and the items near a Before you buy thing read `embedding`, and the search for the replacements of an item reads `function_embeddings`. |
 | `notes` | One row per note: one statement in free text of up to 500 characters, sealed, with its source, `recognition`, `user` or `decluttering`, its position in its list and when it was first saved. A note with an item is about that item: what it is, what it is made of, its features, its purposes, what the person said about it. A note without an item is about the person. A note with a related item is a link to that item, and its text says which. Both foreign keys to `items` include the account, so a note never points into another account ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)). | `PUT /api/items/{id}`, which replaces the item's notes with the request's list: a note whose text and related item the request repeats keeps its row, with its source and its time, and the others are deleted or written anew. `PUT /api/profile`, which replaces the notes about the person the same way. The seed, through the same function. An item's deletion takes its notes and the links to it. | The item API, the profile API, the embedding text, and the assistant's `search_catalog` |
 | `knowledge_chunks` | The knowledge base, shared by every account: one row per chunk of the library, with its text, its vector, its `tsvector` for the full-text side, and where it comes from: the document's path, its kind, `advice`, or `help` for a document of the help with the app, its title, its section path and the chunker's version. The layout is the one that langchain-postgres's `PGVectorStore` reads and writes. | Only `python -m app.knowledge.ingest`, run by hand locally and by each cloud deploy. It adds the chunks that the table lacks, and deletes the ones that no document produces any more. | The assistant's `search_knowledge_base` and `search_help`, each within its kind, through the store's hybrid search |
@@ -152,7 +152,7 @@ erDiagram
     accounts ||--o{ before_you_buy_sessions : owns
     accounts ||--o{ passkeys : "signs in with"
     accounts ||--o{ sign_ins : "is opened on a device by"
-    accounts |o--o{ passkey_challenges : "adds a passkey with"
+    accounts |o--o{ passkey_challenges : "adds a passkey or confirms with"
     decluttering_sessions ||--o{ trials : starts
     items ||--o{ trials : "is lived without in"
     items ||--o{ decluttering_sessions : "is talked over in"
@@ -162,8 +162,8 @@ erDiagram
 
     accounts {
         uuid id PK
-        bytea token_hash UK "SHA-256, never the token"
-        bytea wrapped_key "the account key, sealed by the token key"
+        bytea token_hash UK "SHA-256, never the token; NULL without one"
+        bytea wrapped_key "the account key, sealed by the token key; NULL with it"
         timestamptz created_at
         int last_item_number "the counter of the items' numbers"
     }
@@ -188,7 +188,9 @@ erDiagram
     }
     passkey_challenges {
         bytea challenge PK
-        uuid account_id "FK to accounts, cascade, NULL for a sign-in"
+        text purpose "registration, creation, sign_in or confirmation"
+        uuid account_id "FK to accounts, cascade, NULL for a sign-in or a creation"
+        uuid new_account_id "a creation's, no FK: the account does not exist yet"
         timestamptz expires_at "five minutes later"
     }
     items {
@@ -289,17 +291,17 @@ erDiagram
 
 ### Keys and sealed values
 
-The content of an account's rows and its photos are sealed with a key that only the account's credentials open, its token, its passkeys and its sign-ins, in `app/crypto.py` ([ADR-0028](adr/0028-encryption-at-rest.md), [ADR-0030](adr/0030-passkey-sign-in.md)).
+The content of an account's rows and its photos are sealed with a key that only the account's credentials open, its passkeys, its sign-ins and its token, when it has one, in `app/crypto.py` and `app/auth/keys.py` ([ADR-0028](adr/0028-encryption-at-rest.md), [ADR-0030](adr/0030-passkey-sign-in.md), [ADR-0031](adr/0031-passkeys-first.md)).
 
 ```mermaid
 flowchart LR
-    token(["The token,<br/>on every request"]) -- "SHA-256" --> hash["accounts.token_hash<br/>finds the account"]
+    token(["The token, when the account has one,<br/>on every request"]) -- "SHA-256" --> hash["accounts.token_hash<br/>finds the account"]
     token -- "HKDF-SHA256,<br/>the account's ID as the salt" --> tokenKey["The token key<br/>derived per request, never stored"]
     tokenKey -- "opens" --> wrapped["accounts.wrapped_key"]
     secret(["A sign-in's secret,<br/>on every request of its device"]) -- "SHA-256" --> secretHash["sign_ins.secret_hash<br/>finds the account"]
     secret -- "HKDF-SHA256" --> signInKey["The sign-in key<br/>derived per request, never stored"]
     signInKey -- "opens" --> signInWrapped["sign_ins.wrapped_key"]
-    prf(["A passkey's PRF bytes,<br/>when it signs in"]) -- "HKDF-SHA256" --> passkeyKey["The passkey key<br/>derived at the sign-in, never stored"]
+    prf(["A passkey's PRF bytes,<br/>when it is made or signs in"]) -- "HKDF-SHA256" --> passkeyKey["The passkey key<br/>derived at the sign-in, never stored"]
     passkeyKey -- "opens" --> passkeyWrapped["passkeys.wrapped_key"]
     wrapped & signInWrapped & passkeyWrapped --> accountKey["The account key<br/>256 random bits,<br/>in the request's memory only"]
     accountKey -- "AES-256-GCM,<br/>under table.column:row" --> sealed[("The sealed columns<br/>and the photos")]
@@ -307,15 +309,15 @@ flowchart LR
 
 - **The account key and the keys that seal it:**
   - **The token key** is HKDF-SHA256 of the token, with the account's ID as the salt and `minifull token key v1` as the info. No slow derivation: the token has 128 random bits, unlike a password.
-  - **A passkey key** is HKDF-SHA256 of the passkey's PRF bytes, with `minifull passkey key v1` as the info: 32 bytes that the passkey computes from the app's salt and the server cannot, which the browser sends only when it adds the passkey and when it signs in with it ([Passkey sign-in](#passkey-sign-in)).
+  - **A passkey key** is HKDF-SHA256 of the passkey's PRF bytes, with `minifull passkey key v1` as the info: 32 bytes that the passkey computes from the app's salt and the server cannot, which the browser sends only when it creates a catalog with the passkey, when it adds the passkey and when it signs in with it ([Passkey sign-in](#passkey-sign-in)). A confirmation sends none.
   - **A sign-in key** is HKDF-SHA256 of the sign-in's secret, random in the token's format, with `minifull sign-in key v1` as the info.
-  - **The account key** is 256 random bits, made with the account, and stored only sealed: by the token key in `accounts.wrapped_key`, by each passkey's key in `passkeys.wrapped_key` and by each sign-in's in `sign_ins.wrapped_key`. A new token, `POST /api/accounts/me/token`, seals the same key under the new token's, so no sealed value changes.
+  - **The account key** is 256 random bits, made with the account, and stored only sealed: by the token key in `accounts.wrapped_key`, when the account has a token, by each passkey's key in `passkeys.wrapped_key` and by each sign-in's in `sign_ins.wrapped_key`. A catalog created with a passkey has it sealed by that passkey's key alone, until Settings makes a backup token. A token, `POST /api/accounts/me/token`, seals the same key under the token's, so no sealed value changes, and the token's removal clears that wrapping ([ADR-0031](adr/0031-passkeys-first.md)).
 - **The request unwraps the account key** in the `AccountKey` dependency, after `current_credential` has found the account by the hash of its token or of a sign-in that has not expired, with whichever it was. The key lives in the request's memory and in the closures of its background tasks. Its repr hides its bytes, and no log line, error, response or row holds it.
 - **A sealed value** is a version byte, a random 96-bit nonce, and the AES-256-GCM ciphertext with its 128-bit tag, 29 bytes more than the plaintext. Its associated data name where it is stored, `table.column:row`, and for a photo its path in the store, so a value copied to another row, column or account does not open. A JSON value is sealed as its compact text. The format is WebCrypto's, so a browser with the token could open it too.
 - **Sealed:** the columns that the tables above mark: an item's payload, thumbnail and vectors, a note's text, a trial's substitutes, a decluttering session's target and turns, a Before you buy session's thing, thumbnail and turns, and the assistant's exchanges. Every photo in the store is sealed too, and the bucket gets it as `application/octet-stream`.
 - **Open:** the IDs, the numbers and the times; the links between rows: the container of an item, the related item of a note, the items near a Before you buy thing and the session of a trial; the statuses and the outcomes; the days of a trial; the photo's file name and type; the model of an item's vectors; the sources and the positions of the notes; the usage records; the photo deletions; the passkeys but their wrapped keys, their names included; the sign-ins' and the challenges' times; and the knowledge base, which all accounts share.
 - **Every reader opens what it reads.** A reader of the catalog opens each item once, with `open_item()` in `app/catalog/content.py`, and the filters, the order and the sums of the catalog run in Python over the opened items. The ORM defers the two vector columns, so a read of items loads no vector, and each search opens only the column it compares ([Catalog search](#catalog-search)).
-- **Nothing reads an account's content without its credentials,** its token or a passkey, the operator included. psql and Supabase's table editor show ciphertext, and the backfill, the one command that reads an account's content, takes its token on stdin. A lost token loses the account's data for good, unless the account has a passkey. What a breach of the database still reads is in [security-review.md](security-review.md#trust-boundaries).
+- **Nothing reads an account's content without its credentials,** a passkey or its token, the operator included. psql and Supabase's table editor show ciphertext, and the backfill, the one command that reads an account's content, takes its token on stdin, so it reaches only an account with one. A lost token loses the account's data for good, unless the account has a passkey, and lost passkeys unless it has a token. What a breach of the database still reads is in [security-review.md](security-review.md#trust-boundaries).
 
 ### Code
 
@@ -325,11 +327,10 @@ flowchart LR
 flowchart TB
     subgraph http["HTTP layer"]
         main["main.py<br/>create_app(): CORS, error handlers,<br/>request log, lifespan"]
-        deps["dependencies.py<br/>client header, Bearer token or sign-in,<br/>the account key, usage recorder"]
+        deps["dependencies.py, auth/dependencies.py<br/>client header, Bearer token or sign-in,<br/>the account key, usage recorder"]
     end
     subgraph features["Feature packages, one router each"]
-        accounts["accounts/<br/>tokens, sign-ins, sign-up password,<br/>the token's replacement, deletion"]
-        passkeys["passkeys/<br/>adding a passkey, signing in,<br/>py_webauthn"]
+        auth["auth/<br/>accounts, tokens, sign-ins, sign-up password,<br/>passkeys over py_webauthn,<br/>the keys that the credentials derive"]
         privacy["privacy/<br/>the privacy check of a photo,<br/>POST /api/photos/check"]
         recognition["recognition/<br/>prompt, JSON schema, validation"]
         catalog["catalog/<br/>items, notes, their sealed content,<br/>validation, PhotoStore,<br/>the queue of photo deletions"]
@@ -346,7 +347,7 @@ flowchart TB
     subgraph infra["Infrastructure"]
         llm["llm/<br/>chat model, embeddings client,<br/>LangSmith tracing"]
         db["db.py + models.py<br/>SQLAlchemy async, Alembic migrations"]
-        crypto["crypto.py<br/>the keys, the sealed values"]
+        crypto["crypto.py<br/>the sealed values, the wrapped account key"]
         periodic["periodic.py<br/>the periodic jobs"]
     end
     main --> deps --> features
@@ -355,7 +356,6 @@ flowchart TB
     main -- "the lifespan runs the jobs" --> periodic
     periodic -- "the photo deletions" --> catalog
     profile -- "the notes module" --> catalog
-    passkeys -- "opens a sign-in" --> accounts
     catalog -- "background task after a save" --> search
     assistant --> search
     assistant --> knowledge
@@ -380,13 +380,12 @@ flowchart TB
     decluttering --> llm
     beforeYouBuy --> llm
     llm --> openrouter
-    accounts & passkeys & catalog & profile & search & knowledge & assistant & decluttering & beforeYouBuy & usage --> db
+    auth & catalog & profile & search & knowledge & assistant & decluttering & beforeYouBuy & usage --> db
 ```
 
 | Package | Responsibility |
 |---------|----------------|
-| `accounts/` | the token accounts: creation, with the sign-up password when one is set, the check of the token or a sign-in, the sign-ins, which a passkey opens and which end one or all at once, the token's replacement, and the deletion of an account with everything it owns |
-| `passkeys/` | the passkeys: the options and the challenges of their ceremonies, adding one, whose PRF bytes seal the account key once more, listing and removing them, and signing in with one, which opens a sign-in, each response verified by py_webauthn ([Passkey sign-in](#passkey-sign-in)) |
+| `auth/` | who a request is: the accounts, their creation with a token or with a passkey, with the sign-up password when one is set, the check of the token or a sign-in on every route, the token's making, replacement and removal, and the deletion of an account with everything it owns; the sign-ins, which a passkey opens and which end one or all at once; the passkeys: the options and the challenges of their ceremonies, each with its purpose, adding one, whose PRF bytes seal the account key once more, listing and removing them, signing in with one and confirming a request with one, each response verified by py_webauthn ([Passkey sign-in](#passkey-sign-in)); the confirmation that a sign-in gives to change the keys; and the keys that each credential derives ([Keys and sealed values](#keys-and-sealed-values)) |
 | `privacy/` | the privacy check of a photo: one call to the privacy model with a strict JSON schema, a decision and the categories of personal data found, never a transcription, which both recognitions run first and `POST /api/photos/check` runs for the photo editor ([Photo privacy check](#photo-privacy-check)) |
 | `recognition/` | the two recognition prompts, the capture's and that of Before you buy, the strict JSON schema the model must fill, the call, and the validation that repairs or drops what comes back |
 | `catalog/` | the item API, the item rules, the item's sealed content, which every reader opens once per item, the thumbnails, `PhotoStore` with its two stores, each sealing the photos, and the queue of the photos to delete ([Photo deletions](#photo-deletions)) |
@@ -422,13 +421,12 @@ flowchart TB
         beforeYouBuySession["/before-you-buy/sessions/:id — a thing and its session"]
     end
     subgraph features["src/features/*"]
-        account["account/<br/>start screen, token, sign-up password,<br/>Sign in with a passkey"]
-        passkeysF["passkeys/<br/>WebAuthn with PRF, the passkeys and sign-ins API"]
+        authF["auth/<br/>start screen, token, sign-up password, Sign in with a passkey,<br/>WebAuthn with PRF, the passkeys and sign-ins API,<br/>the Account and Passkeys sections of Settings"]
         assistantF["assistant/<br/>AssistantChat, AssistantMessage"]
         captureF["capture/<br/>CaptureButton, CapturePreview"]
         catalogF["catalog/<br/>Catalog, CatalogTile, catalogView"]
         inventory["inventory/<br/>ItemDialog, ItemDetail, ItemEditDialog,<br/>PhotoEditDialog with the privacy check"]
-        settingsF["settings/<br/>account, New token, passkeys, the notes about you,<br/>AI statistics, the refresh of the functions"]
+        settingsF["settings/<br/>the page, the notes about you,<br/>AI statistics, the refresh of the functions"]
         declutteringF["decluttering/<br/>Decluttering, StartProgress, DeclutteringTarget, DeclutteringTrials,<br/>DeclutteringSessions, DeclutteringSession, DeclutteringTurnCard,<br/>TrialCards, TrialCard, TrialEnd"]
         beforeYouBuyF["beforeYouBuy/<br/>useBeforeYouBuyCamera, BeforeYouBuy, BeforeYouBuySession"]
         dictation["dictation/<br/>useDictation, DictationControls,<br/>in the Composer of the three chats"]
@@ -442,7 +440,7 @@ flowchart TB
         types["api/schema.gen.ts<br/>generated from backend/openapi.json"]
     end
     gate --> routes
-    gate --> account
+    gate --> authF
     home --> assistantF & declutteringF
     item & catalogItem --> inventory
     catalog --> catalogF
@@ -454,8 +452,8 @@ flowchart TB
     assistantF & declutteringF & beforeYouBuyF --> dictation
     assistantF & captureF & catalogF & inventory & settingsF & declutteringF & beforeYouBuyF --> queries --> store --> client
     store --> pictureStore
-    account & settingsF --> passkeysF
-    account & dictation & passkeysF --> client
+    settingsF --> authF
+    authF & dictation --> client
     client --> zustand
     client -.-> types
     client --> backend(["Backend API"])
@@ -463,19 +461,23 @@ flowchart TB
 
 ### API
 
-The contract is [backend/openapi.json](../backend/openapi.json), and the frontend's types are generated from it. Every route needs the account's token or a sign-in that a passkey opened, but the first two and the two that sign in with a passkey.
+The contract is [backend/openapi.json](../backend/openapi.json), and the frontend's types are generated from it. Every route needs the account's token or a sign-in that a passkey opened, but the health check, the three that create an account and the two that sign in with a passkey. From a sign-in, the five requests that change the keys of the catalog carry a `confirmation` by a passkey of the catalog, or get 403 `confirmation_required` ([ADR-0031](adr/0031-passkeys-first.md)).
 
 | Method | Path | What it does |
 |--------|------|--------------|
 | `GET` | `/api/health` | the health check, with no header and no token |
-| `POST` | `/api/accounts` | creates an account and returns its token once. With `SIGNUP_PASSWORD` set, the body must carry that password. |
-| `GET` | `/api/accounts/me` | checks a token or a sign-in, and returns the account's creation time, its item count and `signedInBy`, `token` or `passkey` |
-| `POST` | `/api/accounts/me/token` | replaces the token: seals the same account key under a new one and returns it once. The old token stops at once, and the passkeys and the sign-ins stay. |
-| `DELETE` | `/api/accounts/me` | deletes the account, its passkeys and sign-ins, its items with their notes, functions and vectors, its usage records, its conversation, its decluttering sessions and trials, its Before you buy sessions and its photos |
+| `POST` | `/api/accounts` | creates an account with a token and returns the token once. With `SIGNUP_PASSWORD` set, the body must carry that password. |
+| `POST` | `/api/accounts/with-passkey/options` | the options of creating a catalog with a passkey, with no token: the creation's, those of the assertion with the new passkey that follows it, and the PRF's salt, with the ID that the account will get as the user handle. With `SIGNUP_PASSWORD` set, the body must carry that password. |
+| `POST` | `/api/accounts/with-passkey` | creates a catalog with a passkey and no token, 201, from the creation's and the assertion's responses, the PRF bytes and a name, with the sign-up password where the server has one, and returns the secret of a sign-in of the device |
+| `GET` | `/api/accounts/me` | checks a token or a sign-in, and returns the account's creation time, its item count, `signedInBy`, `token` or `passkey`, and `hasToken` |
+| `POST` | `/api/accounts/me/token` | makes a token: seals the same account key under a new token and returns it once, a backup token for a catalog without one, or a new token in place of the one it had, which stops at once. The passkeys and the sign-ins stay. From a sign-in, with a `confirmation`. |
+| `DELETE` | `/api/accounts/me/token` | removes the token, so that the passkeys alone open the catalog, from a sign-in with a `confirmation`: the token cannot remove itself, and an account without a passkey keeps it |
+| `DELETE` | `/api/accounts/me` | deletes the account, its passkeys and sign-ins, its items with their notes, functions and vectors, its usage records, its conversation, its decluttering sessions and trials, its Before you buy sessions and its photos. From a sign-in, with a `confirmation`. |
 | `POST` | `/api/passkeys/options` | the options of adding a passkey: the creation's, those of the assertion with the new passkey that follows it, and the PRF's salt |
-| `POST` | `/api/passkeys` | adds a passkey, 201, from the creation's and the assertion's responses, the PRF bytes and a name |
-| `GET` | `/api/passkeys` | the account's passkeys, oldest first, each with its name, when it was added and when it last signed in |
-| `DELETE` | `/api/passkeys/{id}` | removes a passkey. The sign-ins it opened stay. |
+| `POST` | `/api/passkeys` | adds a passkey, 201, from the creation's and the assertion's responses, the PRF bytes and a name. From a sign-in, with a `confirmation`. |
+| `GET` | `/api/passkeys` | the account's passkeys, oldest first, each with its name, when it was added and when it last signed in or confirmed |
+| `DELETE` | `/api/passkeys/{id}` | removes a passkey, but the last one of an account without a token. The sign-ins it opened stay. From a sign-in, with a `confirmation`. |
+| `POST` | `/api/passkeys/confirmations/options` | the options of confirming a request from a sign-in with a passkey of the catalog: a `get()` with the catalog's passkeys alone and no PRF, whose response goes as `confirmation` in the request it confirms, once |
 | `POST` | `/api/sign-ins/options` | the options of a sign-in with any passkey of the site, and the PRF's salt, with no token |
 | `POST` | `/api/sign-ins` | signs in with a passkey, with no token, 201: verifies its assertion, opens the account key with its PRF bytes, and returns the secret of a sign-in, which lasts 30 days |
 | `DELETE` | `/api/sign-ins/current` | ends the request's sign-in, and does nothing for the token |
@@ -514,8 +516,10 @@ The user reaches an item through the catalog page, *Your things* in the menu, an
 flowchart TD
     open(["Open the app"]) --> gate{"A token or a sign-in<br/>in localStorage?"}
     gate -- no --> start["Start screen"]
-    start -- "Create a new catalog" --> create["POST /api/accounts<br/>with the sign-up password in the cloud"]
-    create --> shown["The token is shown once,<br/>then stored in localStorage"]
+    start -- "Create a new catalog" --> create["POST /api/accounts/with-passkey<br/>after the device's unlock,<br/>with the sign-up password in the cloud:<br/>a sign-in for 30 days, no token"]
+    start -- "Create with a token instead" --> createToken["POST /api/accounts"]
+    createToken --> shown["The token is shown once,<br/>then stored in localStorage"]
+    create --> home
     start -- "Enter an existing token" --> check["GET /api/accounts/me<br/>with the typed token"]
     start -- "Sign in with a passkey" --> passkey["POST /api/sign-ins<br/>after the device's unlock:<br/>a sign-in for 30 days"]
     shown --> home
@@ -535,7 +539,7 @@ flowchart TD
     home -- "Your things" --> catalogPage["Your things: every item as a photo,<br/>a search, the categories, the order"]
     catalogPage -- "a photo" --> item
     item -- "close, from the page" --> catalogPage
-    home -- "Settings" --> settings["Settings: the token or New token, the passkeys,<br/>the notes about you, usage statistics,<br/>the prices shown or hidden,<br/>sign out, delete the catalog"]
+    home -- "Settings" --> settings["Settings: the token, a backup token or New token,<br/>the passkeys, the notes about you, usage statistics,<br/>the prices shown or hidden,<br/>sign out, delete the catalog"]
     settings -- "sign out, sign out everywhere<br/>or delete" --> start
     home -- "Declutter" --> excess["Decluttering: the trials<br/>and the sessions"]
     excess -- "Find something to let go" --> session["The session on one item:<br/>its replacements and the assessment,<br/>a question per turn, Live without it,<br/>Keep it or Skip for now"]
@@ -552,10 +556,11 @@ flowchart TD
 
 ### Every request
 
-- The frontend sends each request through `src/api/client.ts`, which adds the client header `X-Requested-With: loot-explorer` and the stored token, or the secret of the passkey's sign-in, as `Authorization: Bearer loot_…`. Creating an account and the two requests of a passkey's sign-in send none, and checking a typed token sends that one instead.
-- The backend checks the client header first, then the token or the sign-in. The health check needs neither, and `POST /api/accounts`, `POST /api/sign-ins/options` and `POST /api/sign-ins` need no token ([ADR-0006](adr/0006-token-accounts.md), [ADR-0030](adr/0030-passkey-sign-in.md)). With `SIGNUP_PASSWORD` set, as in the cloud, `POST /api/accounts` needs the sign-up password in its body instead, which the backend compares in constant time ([ADR-0014](adr/0014-signup-password.md)).
+- The frontend sends each request through `src/api/client.ts`, which adds the client header `X-Requested-With: loot-explorer` and the stored token, or the secret of the passkey's sign-in, as `Authorization: Bearer loot_…`. Creating a catalog, with a passkey or with a token, and the two requests of a passkey's sign-in send none, and checking a typed token sends that one instead.
+- The backend checks the client header first, then the token or the sign-in. The health check needs neither, and `POST /api/accounts`, `POST /api/accounts/with-passkey/options`, `POST /api/accounts/with-passkey`, `POST /api/sign-ins/options` and `POST /api/sign-ins` need no token ([ADR-0006](adr/0006-token-accounts.md), [ADR-0030](adr/0030-passkey-sign-in.md), [ADR-0031](adr/0031-passkeys-first.md)). With `SIGNUP_PASSWORD` set, as in the cloud, the three that create an account need the sign-up password in their body instead, which the backend compares in constant time ([ADR-0014](adr/0014-signup-password.md)).
   - Without the header, it answers 403 `forbidden`. A cross-site page cannot add the header without a CORS preflight, and CORS admits only the origins in `CORS_ALLOWED_ORIGINS`.
   - It hashes the Bearer and looks the hash up, among the tokens first, then among the sign-ins that have not expired. Without a match, it answers 401 `unauthorized`. With one, it commits the lookup, so that no request waits for a model with a transaction open ([ADR-0007](adr/0007-postgres-pgvector.md)), and a route that reads or writes the account's content unwraps the account's key with the token or the sign-in ([Keys and sealed values](#keys-and-sealed-values)).
+  - A request from a sign-in that changes the keys of the catalog, the token's making or removal, a passkey's adding or removal, or the catalog's deletion, is checked for its `confirmation` next, an assertion of a passkey of the catalog over a challenge of its own, spent once: without one, 403 `confirmation_required`; with the token, none is needed ([Passkey sign-in](#passkey-sign-in)).
 - A request that calls a model counts against its account's limit, `MODEL_REQUESTS_PER_MINUTE`, 20 by default, in a sliding minute. Beyond it, the request gets 429 `rate_limited` before it reaches a model, with `Retry-After`, the seconds until the oldest request of the minute leaves it, and a refused request does not count. The limited routes are the two recognitions, the privacy check, the transcription, the duplicate check, the refresh of the functions, the assistant's messages, and the starts and turns of the decluttering and Before you buy sessions, eleven in all. The saves of the items and the needs of the trials, whose background tasks embed, count against nothing. The count lives in the process, the image's one, and a restart forgets it. It bounds the pace of an account, not a day's spending.
 - Every query filters by the request's account. The foreign keys between an account's rows include the account, so a row cannot point into another account, and a value sealed by one account's key opens with no other.
 - Each request gets an ID and one JSON log line, with its method, path, status, latency and what the route adds, written once the response has ended, a streamed one's too. The response carries the ID in `X-Request-ID`, unless an unhandled error ends the request. No log line holds a token, a sign-in's secret, a passkey's PRF bytes, an account ID, a query, a message, a photo, a recording, model output or an item field, other than the item IDs in request paths and the IDs that the grounding checks of the three agents dropped. A filter also redacts tokens, and the sign-ins' secrets, which have their format, from every log line, as a second line of defense. The root logger keeps no handler, so the libraries' own lines, such as httpx's line per outgoing request with its URL, are not printed. A trace of the assistant, or of a session's turn of decluttering or Before you buy, when LangSmith tracing is on, does hold the conversation and the tool results, under the request's ID, but no token and no account ID ([Assistant](#assistant), [Decluttering](#decluttering), [Before you buy](#before-you-buy)).
@@ -803,7 +808,7 @@ sequenceDiagram
 
 ### Passkey sign-in
 
-A passkey opens the catalog on a device without the token: Settings adds one, with the token or a sign-in, and the start screen signs in with it ([ADR-0030](adr/0030-passkey-sign-in.md)). The browser asks the passkey for its PRF output, 32 bytes that the server cannot compute, which derive a key that seals the account key once more ([Keys and sealed values](#keys-and-sealed-values)).
+A passkey is the first key of a new catalog, and opens it on a device without a token: the start screen creates a catalog with the device's passkey, Settings adds more, with the token or a sign-in, and the start screen signs in with one ([ADR-0030](adr/0030-passkey-sign-in.md), [ADR-0031](adr/0031-passkeys-first.md)). The browser asks the passkey for its PRF output, 32 bytes that the server cannot compute, which derive a key that seals the account key ([Keys and sealed values](#keys-and-sealed-values)). From a sign-in, a passkey also confirms each change of the catalog's keys.
 
 ```mermaid
 sequenceDiagram
@@ -812,6 +817,16 @@ sequenceDiagram
     participant A as Backend
     participant D as Postgres
 
+    Note over B,D: Creating a catalog with a passkey, on the start screen, with no account yet
+    B->>A: POST /api/accounts/with-passkey/options, the sign-up password in the cloud
+    A->>D: two challenges, for five minutes, bound to the ID the account will get
+    A-->>B: the creation's options, with that ID as the user handle, the assertion's, the PRF salt
+    B->>B: navigator.credentials.create(), then get() with the new passkey, the PRF output
+    B->>A: POST /api/accounts/with-passkey: both responses, the PRF bytes, the name
+    A->>D: spend both challenges, which name the account's ID
+    A->>A: verify both responses, a new account key sealed by the passkey key alone
+    A->>D: the account without a token, the passkey, a sign-in of the device
+    A-->>B: 201, the sign-in's secret and its expiry
     Note over B,D: Adding a passkey, in Settings, with the token or a sign-in
     B->>A: POST /api/passkeys/options
     A->>D: two challenges, for five minutes
@@ -834,22 +849,31 @@ sequenceDiagram
     A->>D: the sign count and the last use, a sign-in with the account key sealed by its secret
     A-->>B: 201, the sign-in's secret and its expiry
     B->>B: store the secret, the Bearer of every request from now on
+    Note over B,D: Confirming a change of the keys, from a sign-in
+    B->>A: POST /api/passkeys/confirmations/options
+    A->>D: a challenge bound to the account
+    A-->>B: the request's options, with the catalog's passkeys, no PRF
+    B->>B: navigator.credentials.get(), after the device's unlock
+    B->>A: the request, such as POST /api/accounts/me/token, with the assertion as its confirmation
+    A->>D: spend the challenge, find the passkey among the account's
+    A->>A: verify the signature, then do what the request asks
 ```
 
-1. *Add a passkey*, in the *Passkeys* section of Settings, takes a name for it, 1 to 40 characters. The backend gives the options of a creation, with a resident key and user verification required, the account's passkeys excluded, the account's ID as the user handle and `Minifull` as the name that the device's picker shows, and the options of an assertion, with the salt of the PRF extension, the same for every passkey.
-2. The browser creates the passkey, then signs the assertion's challenge with it at once, asking for the PRF output, because a browser may give none at the creation. The device may ask for its unlock at each. A device whose assertion gives no PRF output sends nothing more, and no passkey is added.
-3. `POST /api/passkeys` carries both responses, the PRF bytes and the name. The backend spends both challenges, whatever the verification then finds, verifies both responses with py_webauthn against `PASSKEY_RP_ID` and the origins of `CORS_ALLOWED_ORIGINS`, with user verification required, checks that the assertion is the new passkey's, and stores the credential ID, the public key, the sign count, the name and the account key sealed by the passkey key. Nothing stores or logs the PRF bytes.
+1. *Create a new catalog*, on the start screen, opens the step *Your new catalog*, which takes a name for the device's passkey, 1 to 40 characters, and the sign-up password where the server asks for one. `POST /api/accounts/with-passkey/options` needs no token: it issues the ID that the account will get, as the passkey's user handle, binds it to the two challenges it makes, and gives the options of a creation, with a resident key and user verification required, `Minifull` as the name that the device's picker shows, and the options of an assertion, with the salt of the PRF extension, the same for every passkey. *Add a passkey*, in the *Passkeys* section of Settings, takes the same name and gets the same options from `POST /api/passkeys/options`, with the account's ID as the user handle and the account's passkeys excluded.
+2. The browser creates the passkey, then signs the assertion's challenge with it at once, asking for the PRF output, because a browser may give none at the creation. The device may ask for its unlock at each. A device whose assertion gives no PRF output sends nothing more, and no passkey is made: the start screen offers *Create with a token instead*.
+3. `POST /api/accounts/with-passkey` and `POST /api/passkeys` carry both responses, the PRF bytes and the name. The backend spends both challenges, whatever the verification then finds, each only for its own ceremony, since every challenge carries its purpose, verifies both responses with py_webauthn against `PASSKEY_RP_ID` and the origins of `CORS_ALLOWED_ORIGINS`, with user verification required, checks that the assertion is the new passkey's and the account's, and stores the credential ID, the public key, the sign count, the name and the account key sealed by the passkey key. A creation learns the account's ID from its first challenge, makes a new account key, sealed by the passkey's key alone, creates the account with no token and opens a sign-in of the device, whose secret the response holds, as a sign-in's does. Nothing stores or logs the PRF bytes.
 4. *Sign in with a passkey*, on the start screen, asks for the options with no token: a challenge that names no account, since the passkey will name it. The device offers its passkeys of the site, and the one the person picks signs, after the device's unlock, with its PRF output.
 5. `POST /api/sign-ins` spends the challenge, finds the passkey by its credential ID, verifies the signature against its public key and its sign count, checks the user handle when the response carries one, and opens the account key with the passkey key. An unknown passkey, a signature that does not verify and PRF bytes that do not open the seal get 401. The backend then updates the sign count and the last use, deletes the account's expired sign-ins, and opens a sign-in: a random secret in the token's format, stored as its SHA-256 with the account key sealed by a key derived from it, for 30 days.
-6. The browser keeps the secret in place of the token, and every request carries it as the Bearer ([Every request](#every-request)). Settings shows no token then, and *New token* replaces it. Once the sign-in has expired or been ended, the next request gets 401, and the start screen says *Your sign-in expired*, with the passkey and the token to sign in again.
-7. *Sign out* ends the device's sign-in, `DELETE /api/sign-ins/current`, and *Sign out everywhere* every sign-in of the account, `DELETE /api/sign-ins`, this device's too. *Remove* deletes a passkey and ends none of the sign-ins it opened. *New token*, `POST /api/accounts/me/token`, seals the same account key under a new token: the old one stops at once, and the passkeys and the sign-ins stay.
+6. The browser keeps the secret in place of the token, and every request carries it as the Bearer ([Every request](#every-request)). Settings shows no token then: on a catalog without one, *Make a backup token*, and on one with a token, *New token* and *Remove the token*. Once the sign-in has expired or been ended, the next request gets 401, and the start screen says *Your sign-in expired*, with the passkey and the token to sign in again.
+7. *Sign out* ends the device's sign-in, `DELETE /api/sign-ins/current`, and *Sign out everywhere* every sign-in of the account, `DELETE /api/sign-ins`, this device's too. *Remove* deletes a passkey and ends none of the sign-ins it opened; the last passkey of a catalog without a token stays, 400. *Make a backup token* and *New token*, `POST /api/accounts/me/token`, seal the same account key under a token: a catalog without one gets its backup key, and one with a token a new one, the old stopping at once, while the passkeys and the sign-ins stay. *Remove the token*, `DELETE /api/accounts/me/token`, clears the token's wrapping, from a sign-in alone and only while the account has a passkey.
+8. From a sign-in, each of those five requests, *Make a backup token* or *New token*, *Remove the token*, *Add a passkey*, *Remove* and *Delete catalog*, carries a confirmation ([ADR-0031](adr/0031-passkeys-first.md)): the app shows its dialog, asks `POST /api/passkeys/confirmations/options` for a challenge bound to the account, with the catalog's passkeys as the allowed credentials and no PRF, has the device sign it, after its unlock, and sends the assertion in the request's body. The backend spends the challenge, finds the passkey among the account's, verifies the signature against its public key and sign count, updates them, and goes on; a request from a sign-in without one gets 403 `confirmation_required`, and a passkey that is not the catalog's, a spent challenge or a signature that does not verify 400. A request with the token needs no confirmation, and a catalog whose passkeys are all gone has none to give, so its token alone changes its keys. A sign-in that leaked therefore reads and edits the catalog until it expires or *Sign out everywhere* ends it, and mints no key of its own.
 
 ### Account deletion
 
-1. Settings asks for a confirmation that names the item count, then sends `DELETE /api/accounts/me`.
+1. Settings asks for a confirmation that names the item count, then sends `DELETE /api/accounts/me`, from a sign-in with the passkey's confirmation in its body.
 2. In one transaction, the backend deletes the account's row, and the foreign keys delete the rest: its passkeys, its sign-ins and its open challenges, its items, with the functions and the vectors that their rows hold, and their notes, the notes about the person, its usage records, its decluttering sessions and trials, its Before you buy sessions and its exchanges with the assistant. The same transaction queues the account's photo folder ([Photo deletions](#photo-deletions)).
 3. The response is 204, and its background task deletes the folder from the store, then the folder's row of the queue. The directory store removes the account's directory. The Supabase store lists the account's folder in the bucket and deletes what it finds, page by page.
-4. The app clears the token or the sign-in and its cache, as signing out does, and shows the start screen. The next request with the old token, or with a sign-in of another device, gets 401, because every request looks its hash up: there is no grace period and no way back.
+4. The app clears the token or the sign-in and its cache, as signing out does, and shows the start screen. The next request with the old token, where there was one, or with a sign-in of another device, gets 401, because every request looks its hash up: there is no grace period and no way back.
 
 A failure of the store leaves the folder queued, and the periodic job deletes it at its next run that reaches the store, while the person sees the deletion done. A request of another tab cannot store a photo of the deleted account: the upload locks its item's row, which the deletion waits for, and after the commit the item is gone.
 
@@ -944,7 +968,7 @@ flowchart TB
 
 - 16 Markdown documents of advice on belongings, of about 1,000 words each, with a `title` and `tags` in their front matter. They cover care-label symbols, wool knitwear, cotton and denim, waterproof outerwear, leather shoes, other leather goods, sneakers and rubber boots, moths and other pests, seasonal storage, lithium-ion batteries, cleaning electronics, simple clothing repairs, decluttering, cost per use, packing a suitcase, and dressing for the weather.
 - A model wrote them for this repository, and nothing is copied from websites, manuals or books. Wrong care advice can damage belongings, so a fact check by models compared the advice with sources such as manufacturers, standards, the CDC and IATA, and fixed 31 points. The author approved the library after it, on 2026-09-25. The document on dressing for the weather, which What to wear added, awaits the same check and the author's review.
-- 8 Markdown documents of help with the app, in `help/`, of 350 to 1,000 words each: what Minifull can do, asking the assistant, adding things from a photo, your things, functions, notes and what the app remembers, decluttering and trials, Before you buy, and the settings, the token, the passkeys and the theme. They describe what the person sees, with the buttons, menu items and screens named as the app shows them, and nothing of how the app is built, no secret, no personal data and no API. Nothing checks them against the app: the working rule of the [root AGENTS.md](../AGENTS.md#working-rules) updates them in the same change as a user-facing flow, and the next ingestion indexes the change.
+- 8 Markdown documents of help with the app, in `help/`, of 350 to 1,000 words each: what Minifull can do, asking the assistant, adding things from a photo, your things, functions, notes and what the app remembers, decluttering and trials, Before you buy, and the settings, the passkeys, the backup token and the theme. They describe what the person sees, with the buttons, menu items and screens named as the app shows them, and nothing of how the app is built, no secret, no personal data and no API. Nothing checks them against the app: the working rule of the [root AGENTS.md](../AGENTS.md#working-rules) updates them in the same change as a user-facing flow, and the next ingestion indexes the change.
 
 ### Chunking
 
@@ -1668,13 +1692,13 @@ The composer shows the error above the message field, in the destructive colour,
 
 ### Accounts and backups
 
-- **The token is the whole account, and so is a sign-in while it lasts:** anyone who has either can read and delete the catalog, add a passkey and replace the token. The one that the device uses sits in `localStorage`, where any script in the page could read it. The Render site therefore sends a strict Content Security Policy from `render.yaml`: only the site's own scripts run, and the page connects only to its own origin and the backend's. Styles may be inline, because Radix injects `<style>` elements, and images may be data URLs, as the thumbnails and photos are. The items' pictures sit unsealed in the browser's Cache Storage while the catalog is open there, which *Sign out* empties ([ADR-0029](adr/0029-pictures-on-the-device.md)). A leaked token is replaced with *New token* in Settings, which keeps the catalog, the passkeys and the sign-ins. A leaked sign-in works until it expires, within 30 days, or *Sign out everywhere* ends it, and meanwhile it can add a passkey of its own, which outlives it: the remedy is to remove the passkeys one does not know, sign out everywhere and replace the token ([ADR-0030](adr/0030-passkey-sign-in.md)).
-- **No recovery but a passkey:** a lost token is a lost catalog, unless the account has a passkey, which syncs through the person's password manager, opens the catalog on a device that gives its PRF output, and lets Settings make a new token. The server stores only the hashes of the token and the sign-ins, so not even the operator can read one back ([ADR-0006](adr/0006-token-accounts.md)), and only the account's credentials open its key, so no one can read the catalog without them either: its rows and its photos stay sealed for good ([ADR-0028](adr/0028-encryption-at-rest.md)). A recovery without a credential, such as by email, would need a new ADR.
+- **The token is the whole account, where the account has one,** and a sign-in reads and edits the catalog while it lasts: anyone who has the token can read and delete the catalog, add a passkey and replace the token, and anyone who has a sign-in can read and edit the catalog, and change none of its keys without a passkey of the catalog in hand ([ADR-0031](adr/0031-passkeys-first.md)). The one that the device uses sits in `localStorage`, where any script in the page could read it. The Render site therefore sends a strict Content Security Policy from `render.yaml`: only the site's own scripts run, and the page connects only to its own origin and the backend's. Styles may be inline, because Radix injects `<style>` elements, and images may be data URLs, as the thumbnails and photos are. The items' pictures sit unsealed in the browser's Cache Storage while the catalog is open there, which *Sign out* empties ([ADR-0029](adr/0029-pictures-on-the-device.md)). A leaked token is replaced with *New token* in Settings, which keeps the catalog, the passkeys and the sign-ins, and a catalog without a token has none to leak. A leaked sign-in works until it expires, within 30 days, or *Sign out everywhere* ends it, and it cannot make a token, add a passkey or delete the catalog meanwhile, so it cannot outlive itself ([ADR-0030](adr/0030-passkey-sign-in.md)).
+- **No recovery but another key:** a lost token is a lost catalog, unless the account has a passkey, which syncs through the person's password manager, opens the catalog on a device that gives its PRF output, and lets Settings make a new token; and lost passkeys are a lost catalog unless the account has a token, the backup token that Settings offers a catalog created with a passkey. The server stores only the hashes of the token and the sign-ins, so not even the operator can read one back ([ADR-0006](adr/0006-token-accounts.md)), and only the account's credentials open its key, so no one can read the catalog without them either: its rows and its photos stay sealed for good ([ADR-0028](adr/0028-encryption-at-rest.md)). A recovery without a credential, such as by email, would need a new ADR.
 - **A breach of the database, a backup or the bucket** reads no item, note, function, vector, session, trial's substitutes, conversation, thumbnail or photo without the account's credentials. It reads what stays open: how many items each account has and when they changed, which have photos, the tree of the containers, the days and outcomes of the trials, the statuses of the sessions, what the models cost, and the account's passkeys with their names, and when its sign-ins opened and expire ([Keys and sealed values](#keys-and-sealed-values)). A leaked token, a compromised server and the providers stay outside what the seal protects ([security-review.md](security-review.md#trust-boundaries)).
 - **The backup is the operator's:** `pg_dump` plus a copy of `PHOTO_DIR`, taken with the backend stopped, as the [backend README](../backend/README.md) describes. In the cloud, the dump goes through Supabase's session pooler, and the bucket's photos have no backup yet ([deployment.md](deployment.md#backups)). A dump holds every account, sealed as the database holds it, and restoring it brings each back, an account deleted after the dump included, with a token that works again and opens it, a token replaced after the dump included, and its passkeys and unexpired sign-ins. Deleting from backups is the operator's business, and part of D3 ([backlog.md](backlog.md#privacy-and-legal-terms-d3)).
 - **Passkeys depend on the device:** a browser or a password manager without the PRF extension adds no passkey and signs in with none, and the token opens the catalog there. A device that made a passkey and then gave no PRF output keeps it, though the server never stored it, until the person deletes it in the password manager. Nothing has checked a real device yet: the tests use a fake authenticator ([backlog.md](backlog.md#passkeys-on-real-devices)).
-- **Passkeys belong to the site's host,** `PASSKEY_RP_ID`, `loot-explorer.onrender.com` in the cloud, since `onrender.com` is a public suffix. A move to another domain orphans every passkey, and the token recovers the catalog. `localhost` has passkeys of its own, and a phone on the local network over HTTP can use none, since WebAuthn needs a secure context.
-- **The sign-in's options need no token,** and each request writes a challenge, with no limit on their pace. The five-minute expiry bounds the table to the challenges of the last five minutes.
+- **Passkeys belong to the site's host,** `PASSKEY_RP_ID`, `loot-explorer.onrender.com` in the cloud, since `onrender.com` is a public suffix. A move to another domain orphans every passkey, and the token recovers the catalog, so a backup token comes before such a move on a catalog without one ([deployment.md](deployment.md#operations)). `localhost` has passkeys of its own, and a phone on the local network over HTTP can use none, since WebAuthn needs a secure context.
+- **The sign-in's and the creation's options need no token,** and each request writes a challenge, or two, with no limit on their pace, the creation's behind the sign-up password in the cloud. The five-minute expiry bounds the table to the challenges of the last five minutes.
 - **No grace period:** the confirmation in Settings is the only safeguard against deleting the wrong catalog.
 - **Two devices, one item:** two devices that edit the same item overwrite each other, and the last save wins without a warning ([backlog.md](backlog.md#edit-conflicts-between-devices)).
 - **Photos after a failure:** a photo that the store fails to delete stays queued until a run of the periodic job reaches the store, at most five minutes later while the server runs, and at the next start after a stop ([Photo deletions](#photo-deletions)). Nothing tells the person or the operator how long it waits, apart from the warning in the log. A replacement whose commit fails and whose new photo cannot be deleted either leaves that photo without a row or a queue entry.

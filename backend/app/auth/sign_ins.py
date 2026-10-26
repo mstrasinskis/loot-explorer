@@ -12,8 +12,9 @@ from datetime import datetime, timedelta
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.accounts.tokens import hash_token, new_token
-from app.crypto import Key, place, sign_in_key, unwrap_with, wrap_key
+from app.auth.keys import sign_in_key
+from app.auth.tokens import hash_token, new_token
+from app.crypto import Key, place, unwrap_with, wrap_key
 from app.models import Account, SignIn
 
 # How long a sign-in lasts, and so how often the passkey prompt comes back on a device

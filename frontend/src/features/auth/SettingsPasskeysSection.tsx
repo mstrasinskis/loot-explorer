@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import type React from 'react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { closeCatalog } from '../../api/authState';
+import { closeCatalog } from './authState';
 import { ApiRequestError, userMessage } from '../../api/errors';
 import LoadError from '../../components/app/LoadError';
 import { TextField } from '../../components/fields/TextField';
@@ -10,20 +10,27 @@ import { Button } from '../../components/ui/button';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { routes } from '../../routes';
 import { useUserStore } from '../../store';
+import { useAccount } from './accountApi';
+import {
+  confirmWithPasskey,
+  keyChangeMessage,
+  sendConfirmed,
+  withConfirmationNote,
+} from './confirmation';
 import {
   deletePasskey,
   endAllSignIns,
   readPasskeyOptions,
   registerPasskey,
   usePasskeys,
-} from '../passkeys/passkeysApi';
+} from './passkeysApi';
 import {
   createPasskey,
   getAssertion,
   isCeremonyCancelled,
   isCeremonyRefusal,
   isPasskeySupported,
-} from '../passkeys/webauthn';
+} from './webauthn';
 
 // The API's limit of a passkey's name.
 const MAX_LABEL_LENGTH = 40;
@@ -42,7 +49,7 @@ const addErrorMessage = (error: unknown): string | null => {
   if (isCeremonyRefusal(error, 'NotSupportedError')) return UNSUPPORTED_MESSAGE;
   // The creation's options exclude the account's passkeys, and the device holds one of them.
   if (isCeremonyRefusal(error, 'InvalidStateError')) return ALREADY_ADDED_MESSAGE;
-  return userMessage(error, ADD_FAILED_MESSAGE, { invalid_request: ADD_REFUSED_MESSAGE });
+  return keyChangeMessage(error, ADD_FAILED_MESSAGE, { invalid_request: ADD_REFUSED_MESSAGE });
 };
 
 /**
@@ -52,14 +59,21 @@ const addErrorMessage = (error: unknown): string | null => {
 const SettingsPasskeysSection: React.FC = () => {
   const signedInWithPasskey = useUserStore((state) => state.signedInWithPasskey);
   const { data, error, isError, isFetching, refetch } = usePasskeys();
+  const { data: account } = useAccount();
+  // The server's word once the account is in, and this device's until then.
+  const byPasskey = account ? account.signedInBy === 'passkey' : signedInWithPasskey;
+  // The server refuses to remove the only key to a catalog.
+  const isLastKey = account?.hasToken === false && data?.passkeys.length === 1;
   const { dialogNode, showAlert, showConfirm } = useAppDialog();
   const navigate = useNavigate();
   const [label, setLabel] = useState('');
   const [isAdding, setIsAdding] = useState(false);
   const [addError, setAddError] = useState('');
   const [signInsEnded, setSignInsEnded] = useState(false);
+  // Null when the person dismissed the prompt of the confirmation that a passkey's sign-in needs.
   const { mutateAsync: removePasskey, isPending: isRemoving } = useMutation({
-    mutationFn: deletePasskey,
+    mutationFn: (id: string) =>
+      sendConfirmed(byPasskey, (confirmation) => deletePasskey(id, confirmation)),
     onSettled: () => refetch(),
   });
   const { mutateAsync: endSignIns, isPending: isEnding } = useMutation({
@@ -68,7 +82,8 @@ const SettingsPasskeysSection: React.FC = () => {
   const supported = isPasskeySupported();
 
   // Two prompts on some devices: the creation, then the sign-in with the new passkey, whose PRF
-  // output seals the catalog's key for it.
+  // output seals the catalog's key for it. A passkey's sign-in confirms the addition with a passkey
+  // of the catalog first, a third.
   const handleAdd = async (event: React.FormEvent) => {
     event.preventDefault();
     const name = label.trim();
@@ -77,6 +92,8 @@ const SettingsPasskeysSection: React.FC = () => {
     setSignInsEnded(false);
     setIsAdding(true);
     try {
+      const confirmation = byPasskey ? await confirmWithPasskey() : undefined;
+      if (confirmation === null) return;
       const options = await readPasskeyOptions();
       const { registration, credentialId } = await createPasskey(options.creation, options.prfSalt);
       const { assertion, prf } = await getAssertion(options.assertion, options.prfSalt, [
@@ -87,7 +104,7 @@ const SettingsPasskeysSection: React.FC = () => {
         setAddError(WITHOUT_PRF_MESSAGE);
         return;
       }
-      await registerPasskey({ label: name, registration, assertion, prf });
+      await registerPasskey({ label: name, registration, assertion, prf, confirmation });
       setLabel('');
       void refetch();
     } catch (addFailure) {
@@ -100,8 +117,10 @@ const SettingsPasskeysSection: React.FC = () => {
   const handleRemove = async (id: string) => {
     const confirmed = await showConfirm({
       title: 'Remove this passkey?',
-      message:
+      message: withConfirmationNote(
         "It won't open the catalog any more. Devices already signed in with it stay signed in until they sign out.",
+        byPasskey,
+      ),
       variant: 'danger',
       confirmLabel: 'Remove',
     });
@@ -113,7 +132,10 @@ const SettingsPasskeysSection: React.FC = () => {
       if (removeFailure instanceof ApiRequestError && removeFailure.code === 'not_found') return;
       void showAlert({
         title: 'Remove failed',
-        message: userMessage(removeFailure, 'The passkey could not be removed. Please try again.'),
+        message: keyChangeMessage(
+          removeFailure,
+          'The passkey could not be removed. Please try again.',
+        ),
         variant: 'danger',
       });
     }
@@ -122,8 +144,7 @@ const SettingsPasskeysSection: React.FC = () => {
   const handleSignOutEverywhere = async () => {
     const confirmed = await showConfirm({
       title: 'Sign out everywhere?',
-      message:
-        'Every device signed in with a passkey is signed out, this one too if it is. The token keeps working.',
+      message: `Every device signed in with a passkey is signed out, this one too if it is.${account?.hasToken ? ' The token keeps working.' : ''}`,
       variant: 'danger',
       confirmLabel: 'Sign out everywhere',
     });
@@ -151,8 +172,7 @@ const SettingsPasskeysSection: React.FC = () => {
   return (
     <div data-test-id="settings-passkeys-section" className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        A passkey signs you in with your device's unlock, without the token, and syncs through your
-        password manager.
+        A passkey signs you in with your device's unlock and syncs through your password manager.
       </p>
 
       {data ? (
@@ -187,7 +207,7 @@ const SettingsPasskeysSection: React.FC = () => {
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={isRemoving}
+                  disabled={isRemoving || isLastKey}
                   onClick={() => void handleRemove(passkey.id)}
                   aria-label={`Remove ${passkey.label}`}
                   data-test-id="settings-passkey-remove-button"
@@ -209,6 +229,11 @@ const SettingsPasskeysSection: React.FC = () => {
         <div role="status" className="h-5 w-56 animate-pulse rounded-full bg-muted">
           <span className="sr-only">Loading…</span>
         </div>
+      )}
+      {isLastKey && (
+        <p className="text-sm text-muted-foreground" data-test-id="settings-passkeys-last-key-note">
+          The only key to this catalog. Make a backup token before removing it.
+        </p>
       )}
 
       {supported ? (

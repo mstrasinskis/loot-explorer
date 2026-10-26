@@ -2,11 +2,11 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends
 
+from app.auth.dependencies import AccountKey, CurrentAccount, require_client_header
 from app.catalog.content import OpenNote
 from app.catalog.notes import read_notes, related_item_problems, replace_notes
 from app.catalog.schemas import Note
 from app.db import SessionDep
-from app.dependencies import AccountKey, CurrentAccount, require_client_header
 from app.errors import error_responses, invalid_request
 from app.profile.schemas import Profile, ProfileInput
 

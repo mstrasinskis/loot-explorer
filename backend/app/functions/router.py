@@ -8,16 +8,9 @@ from contextlib import aclosing
 from fastapi import APIRouter, Depends, Request
 from fastapi.sse import EventSourceResponse
 
+from app.auth.dependencies import AccountKey, CurrentAccount, current_account, require_client_header
 from app.db import SessionDep
-from app.dependencies import (
-    AccountKey,
-    CurrentAccount,
-    HttpClientDep,
-    SettingsDep,
-    UsageRecorder,
-    current_account,
-    require_client_header,
-)
+from app.dependencies import HttpClientDep, SettingsDep, UsageRecorder
 from app.errors import ApiError, ErrorCode, ErrorDetail, error_responses
 from app.functions.refresh import refresh_functions
 from app.functions.schemas import (

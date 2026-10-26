@@ -11,11 +11,13 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
-from app.accounts.service import create_account
-from app.accounts.tokens import hash_token
+from app.auth.accounts import create_account
+from app.auth.keys import unwrap_key
+from app.auth.sign_ins import unwrap_sign_in_key
+from app.auth.tokens import hash_token
 from app.catalog.content import ItemContent, open_content
-from app.crypto import Key, unwrap_key
-from app.models import Account, Item
+from app.crypto import Key
+from app.models import Account, Item, SignIn
 from app.search.vectors import ItemVectors, SealedVectors, open_vectors, quantize, seal_vectors
 from tests.helpers import EMBEDDING_MODEL
 
@@ -39,14 +41,24 @@ class KeyedAccount:
     key: Key
 
 
-async def keyed_account(db: Database, token: str) -> KeyedAccount:
-    """The account that `token` belongs to, with its key."""
+async def keyed_account(db: Database, secret: str) -> KeyedAccount:
+    """The account that `secret` belongs to, by its token or by a sign-in, with its key."""
     row = (
         await db.execute(
-            select(Account.id, Account.wrapped_key).where(Account.token_hash == hash_token(token))
+            select(Account.id, Account.wrapped_key).where(Account.token_hash == hash_token(secret))
+        )
+    ).first()
+    if row is not None:
+        return KeyedAccount(row.id, unwrap_key(secret, row.id, row.wrapped_key))
+    found = (
+        await db.execute(
+            select(SignIn.id, SignIn.account_id, SignIn.wrapped_key).where(
+                SignIn.secret_hash == hash_token(secret)
+            )
         )
     ).one()
-    return KeyedAccount(row.id, unwrap_key(token, row.id, row.wrapped_key))
+    sign_in = SignIn(id=found.id, account_id=found.account_id, wrapped_key=found.wrapped_key)
+    return KeyedAccount(found.account_id, unwrap_sign_in_key(secret, sign_in))
 
 
 async def new_keyed_account(session: AsyncSession) -> KeyedAccount:

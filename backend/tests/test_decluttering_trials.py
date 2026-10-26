@@ -15,7 +15,7 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.accounts.tokens import hash_token
+from app.auth.tokens import hash_token
 from app.catalog.fields import MAX_NOTES_PER_ITEM
 from app.decluttering.schemas import MAX_NEED_LENGTH
 from app.decluttering.trials import MAX_TRIAL_DAYS, TrialProblem, start_trial

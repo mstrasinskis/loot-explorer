@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import models
 from app.assistant.tools import Billed, Trace, record_billed, sum_usage
+from app.auth.dependencies import AccountKey, CurrentAccount, require_client_header
 from app.catalog.content import open_content, photo_version
 from app.catalog.fields import MAX_NOTES_PER_ITEM
 from app.catalog.notes import NotesFull
@@ -66,15 +67,7 @@ from app.decluttering.trials import (
     open_substitutes,
     record_need,
 )
-from app.dependencies import (
-    AccountKey,
-    CurrentAccount,
-    HttpClientDep,
-    RecordUsage,
-    SettingsDep,
-    UsageRecorder,
-    require_client_header,
-)
+from app.dependencies import HttpClientDep, RecordUsage, SettingsDep, UsageRecorder
 from app.errors import (
     ApiError,
     ErrorCode,

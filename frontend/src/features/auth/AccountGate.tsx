@@ -1,5 +1,5 @@
 import type React from 'react';
-import { confirmNewAccountSaved, useAuthState } from '../../api/authState';
+import { confirmNewAccountSaved, useAuthState } from './authState';
 import { useUserStore } from '../../store';
 import NewTokenForm from './NewTokenForm';
 import StartScreen from './StartScreen';

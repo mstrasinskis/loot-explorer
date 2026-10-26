@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import models
 from app.assistant.tools import ToolContext, Trace, record_billed, sum_usage
 from app.assistant.weather import WeatherClient
+from app.auth.dependencies import AccountKey, CurrentAccount, current_account, require_client_header
 from app.before_you_buy.agent import OPENING, BeforeYouBuyModelDep
 from app.before_you_buy.schemas import (
     BeforeYouBuyClose,
@@ -37,16 +38,7 @@ from app.before_you_buy.sessions import (
 from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.photos import make_thumbnail
 from app.db import SessionDep, SessionmakerDep
-from app.dependencies import (
-    AccountKey,
-    CurrentAccount,
-    HttpClientDep,
-    RecordUsage,
-    SettingsDep,
-    UsageRecorder,
-    current_account,
-    require_client_header,
-)
+from app.dependencies import HttpClientDep, RecordUsage, SettingsDep, UsageRecorder
 from app.errors import ApiError, FieldError, error_responses, invalid_request
 from app.knowledge.store import KnowledgeStoreDep
 from app.llm.embeddings import EmbeddingsDep

@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Create Account
-         * @description Create an account. It needs no token, and its response holds the new one.
+         * @description Create an account with a token. It needs no token, and its response holds the new one.
          *
          *     A server with a sign-up password creates an account only for a request that sends it, and
          *     answers any other with 403 `invalid_signup_password`.
@@ -45,7 +45,9 @@ export interface paths {
          * Delete Account
          * @description Delete the account with its key, items, notes, photos, vectors, sessions and usage records.
          *
-         *     The token stops working at once. There is no way back.
+         *     The token, the passkeys and the sign-ins stop working at once. There is no way back. From a
+         *     sign-in, the request carries a `confirmation` by a passkey of the catalog, or gets 403
+         *     `confirmation_required`; with the token, it needs none.
          */
         delete: operations["delete_account"];
         options?: never;
@@ -63,12 +65,79 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Replace Token
-         * @description Replace the account's token with a new one, which seals the same account key, so no data
-         *     changes. Only this response holds it. The old token stops working at once, on every device,
-         *     and the passkeys and the sign-ins stay: a leaked token is replaced, not the account.
+         * Make Token
+         * @description Make a token for the account, which seals the same account key, so no data changes: a
+         *     backup key for a catalog created with a passkey, or a new token in place of the one the
+         *     account had, which stops working at once, on every device. Only this response holds it. The
+         *     passkeys and the sign-ins stay: a leaked token is replaced, not the account.
+         *
+         *     From a sign-in, the request carries a `confirmation` by a passkey of the catalog, or gets
+         *     403 `confirmation_required`; with the token, it needs none.
          */
-        post: operations["replace_token"];
+        post: operations["make_token"];
+        /**
+         * Delete Token
+         * @description Remove the account's token, so that its passkeys alone open the catalog, from a sign-in
+         *     with a `confirmation` by a passkey of the catalog, or 403 `confirmation_required`. 400
+         *     `invalid_request` when the request carries the token itself, which cannot remove itself, or
+         *     when the account has no passkey, so that the token is its only key.
+         */
+        delete: operations["delete_token"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/with-passkey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Account With Passkey
+         * @description Create a catalog with a passkey, from the creation's response, the response of the `get()`
+         *     with it, the PRF bytes that the `get()` gave, which seal the new account key for this
+         *     passkey, and the passkey's name. The account has no token: its passkeys open it, and
+         *     `POST /api/accounts/me/token` makes a backup token. The response holds the sign-in's secret
+         *     of this device, as `POST /api/sign-ins` does.
+         *
+         *     400 `invalid_request` for a challenge that is unknown, spent, expired or another ceremony's,
+         *     a response that does not verify, a `get()` of another passkey, a user handle that is not the
+         *     ID the options gave, or a passkey already added to an account. A server with a sign-up
+         *     password needs it here too.
+         */
+        post: operations["create_account_with_passkey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/with-passkey/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Account Creation Options
+         * @description The options of creating a catalog with a passkey, which needs no token: `creation` for
+         *     `navigator.credentials.create()` with the PRF extension asked for, then `assertion` for a
+         *     `get()` with the new passkey alone and `prf.eval.first` set to `prfSalt`, whose result
+         *     `POST /api/accounts/with-passkey` takes. The user handle is the ID that the account will get.
+         *     Both challenges last five minutes.
+         *
+         *     A server with a sign-up password gives the options only for a request that sends it, and
+         *     answers any other with 403 `invalid_signup_password`, so that no stranger starts a ceremony.
+         */
+        post: operations["account_creation_options"];
         delete?: never;
         options?: never;
         head?: never;
@@ -672,12 +741,40 @@ export interface paths {
          * @description Add a passkey to the account, from the creation's response, the response of the `get()`
          *     with it, and the PRF bytes that the `get()` gave, which seal the account key for this
          *     passkey. A `get()` that gives no PRF bytes has nothing to send here: that device's passkeys
-         *     cannot open the catalog.
+         *     cannot open the catalog. From a sign-in, the request carries a `confirmation` by a passkey
+         *     the catalog has, or gets 403 `confirmation_required`; with the token, it needs none.
          *
          *     400 `invalid_request` for a challenge that is unknown, spent or expired, a response that
          *     does not verify, a `get()` of another passkey, or a passkey already added.
          */
         post: operations["register_passkey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/passkeys/confirmations/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirmation Options
+         * @description The options of confirming a request from a sign-in with a passkey of the catalog:
+         *     `request` for `navigator.credentials.get()` with the catalog's passkeys alone and no PRF,
+         *     whose `PublicKeyCredential` as JSON goes as `confirmation` in the request it confirms, within
+         *     five minutes, once. The requests that need one from a sign-in: `POST` and `DELETE
+         *     /api/accounts/me/token`, `DELETE /api/accounts/me`, `POST /api/passkeys` and `DELETE
+         *     /api/passkeys/{passkey_id}`; the token needs none.
+         *
+         *     400 `invalid_request` for a catalog without a passkey, whose token alone changes its keys.
+         */
+        post: operations["confirmation_options"];
         delete?: never;
         options?: never;
         head?: never;
@@ -719,7 +816,11 @@ export interface paths {
         post?: never;
         /**
          * Delete Passkey
-         * @description Remove a passkey. The sign-ins it opened stay until they expire or are ended.
+         * @description Remove a passkey. The sign-ins it opened stay until they expire or are ended. From a
+         *     sign-in, the request carries a `confirmation` by a passkey of the catalog, this one
+         *     included, or gets 403 `confirmation_required`; with the token, it needs none. 400
+         *     `invalid_request` for the last passkey of an account without a token, the only key to the
+         *     catalog.
          */
         delete: operations["delete_passkey"];
         options?: never;
@@ -930,6 +1031,11 @@ export interface components {
              * @description Unix milliseconds
              */
             createdAt: number;
+            /**
+             * Hastoken
+             * @description Whether the account has a token: the one it was created with, or the backup token that Settings made. Without one, its passkeys alone open it.
+             */
+            hasToken: boolean;
             /** Itemcount */
             itemCount: number;
             /**
@@ -1399,6 +1505,30 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** ConfirmationOptions */
+        ConfirmationOptions: {
+            /**
+             * Request
+             * @description `PublicKeyCredentialRequestOptions` as JSON, for `navigator.credentials.get()` with the catalog's passkeys alone and no PRF, with a challenge that lasts five minutes
+             */
+            request: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * ConfirmedRequest
+         * @description A request that changes the keys of the catalog: from a sign-in, it carries a confirmation
+         *     by a passkey of the catalog.
+         */
+        ConfirmedRequest: {
+            /**
+             * Confirmation
+             * @description From a sign-in, the `PublicKeyCredential` of the `get()` over the options of `POST /api/passkeys/confirmations/options`, as JSON, which confirms this request with a passkey of the catalog. A request with the token needs none. Without one, a request from a sign-in gets 403 `confirmation_required`.
+             */
+            confirmation?: {
+                [key: string]: unknown;
+            } | null;
+        };
         /**
          * CoveredFunction
          * @description A function of the target that replacements cover, as the assessment judged.
@@ -1432,9 +1562,59 @@ export interface components {
             createdAt: number;
             /**
              * Token
-             * @description The account's credential, beside the passkeys that Settings adds. Only the token's replacement answers with another, and a lost token cannot be recovered.
+             * @description The account's token, which only this response holds, beside the passkeys that Settings adds. Only `POST /api/accounts/me/token` answers with another, and a lost token cannot be recovered.
              */
             token: string;
+        };
+        /** CreateAccountWithPasskeyRequest */
+        CreateAccountWithPasskeyRequest: {
+            /**
+             * Assertion
+             * @description The `PublicKeyCredential` of the `get()` with the new passkey as JSON: `id`, `rawId`, `type` and `response` with `clientDataJSON`, `authenticatorData`, `signature` and `userHandle`
+             */
+            assertion: {
+                [key: string]: unknown;
+            };
+            /**
+             * Label
+             * @description What the person calls it, such as the device
+             */
+            label: string;
+            /**
+             * Prf
+             * @description `prf.results.first` of that `get()`, base64url: 32 bytes that only the passkey derives, which seal the account key for this passkey
+             */
+            prf: string;
+            /**
+             * Registration
+             * @description The `PublicKeyCredential` of the creation as JSON: `id`, `rawId`, `type` and `response` with `clientDataJSON` and `attestationObject`
+             */
+            registration: {
+                [key: string]: unknown;
+            };
+            /**
+             * Signuppassword
+             * @description The server's sign-up password, if it has one, as the options route took it. A server without one ignores it.
+             */
+            signupPassword?: string | null;
+        };
+        /** CreateAccountWithPasskeyResponse */
+        CreateAccountWithPasskeyResponse: {
+            /**
+             * Createdat
+             * @description Unix milliseconds
+             */
+            createdAt: number;
+            /**
+             * Expiresat
+             * @description Unix milliseconds
+             */
+            expiresAt: number;
+            /**
+             * Secret
+             * @description The sign-in's secret of this device, in the token's format: the Bearer of every request from it until it expires or is ended, as `POST /api/sign-ins` gives one. The account has no token: `POST /api/accounts/me/token` makes a backup token.
+             */
+            secret: string;
         };
         /**
          * DeclutteringErrorEvent
@@ -1784,7 +1964,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "invalid_request" | "unauthorized" | "forbidden" | "invalid_signup_password" | "not_found" | "unsupported_image" | "image_too_large" | "unsupported_audio" | "audio_too_large" | "request_too_large" | "sensitive_content" | "personal_data" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "call_limit_exceeded" | "rate_limited" | "provider_error" | "provider_timeout" | "not_configured";
+            code: "invalid_request" | "unauthorized" | "forbidden" | "invalid_signup_password" | "confirmation_required" | "not_found" | "unsupported_image" | "image_too_large" | "unsupported_audio" | "audio_too_large" | "request_too_large" | "sensitive_content" | "personal_data" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "call_limit_exceeded" | "rate_limited" | "provider_error" | "provider_timeout" | "not_configured";
             /**
              * Details
              * @description The problems of a failed validation, with `invalid_request`. Null otherwise.
@@ -2258,6 +2438,13 @@ export interface components {
                 [key: string]: unknown;
             };
             /**
+             * Confirmation
+             * @description From a sign-in, the `PublicKeyCredential` of the `get()` over the options of `POST /api/passkeys/confirmations/options`, as JSON, which confirms this request with a passkey of the catalog. A request with the token needs none. Without one, a request from a sign-in gets 403 `confirmation_required`.
+             */
+            confirmation?: {
+                [key: string]: unknown;
+            } | null;
+            /**
              * Label
              * @description What the person calls it, such as the device
              */
@@ -2426,7 +2613,7 @@ export interface components {
         TokenResponse: {
             /**
              * Token
-             * @description The account's new token, which only this response holds. The old one stopped working, and the passkeys and the sign-ins stay.
+             * @description The account's token, which only this response holds: its backup key, or the new token in place of the one it had, which stopped working. The passkeys and the sign-ins stay.
              */
             token: string;
         };
@@ -2741,7 +2928,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmedRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {
@@ -2749,6 +2940,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description unauthorized */
             401: {
@@ -2759,7 +2959,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description forbidden */
+            /** @description forbidden, confirmation_required */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2770,7 +2970,7 @@ export interface operations {
             };
         };
     };
-    replace_token: {
+    make_token: {
         parameters: {
             query?: never;
             header?: {
@@ -2780,7 +2980,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmedRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -2789,6 +2993,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description unauthorized */
@@ -2800,7 +3013,149 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description forbidden */
+            /** @description forbidden, confirmation_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_token: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmedRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden, confirmation_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_account_with_passkey: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAccountWithPasskeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateAccountWithPasskeyResponse"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden, invalid_signup_password */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    account_creation_options: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateAccountRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyRegistrationOptions"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden, invalid_signup_password */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4657,6 +5012,56 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description forbidden, confirmation_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    confirmation_options: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmationOptions"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description forbidden */
             403: {
                 headers: {
@@ -4721,7 +5126,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmedRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {
@@ -4729,6 +5138,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description unauthorized */
             401: {
@@ -4739,7 +5157,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description forbidden */
+            /** @description forbidden, confirmation_required */
             403: {
                 headers: {
                     [name: string]: unknown;

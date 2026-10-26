@@ -1,9 +1,9 @@
 import type React from 'react';
 import ContentSection from '../../components/app/ContentSection';
-import SettingsAccountSection from './SettingsAccountSection';
+import SettingsAccountSection from '../auth/SettingsAccountSection';
 import SettingsAiStatsSection from './SettingsAiStatsSection';
 import SettingsFunctionsSection from './SettingsFunctionsSection';
-import SettingsPasskeysSection from './SettingsPasskeysSection';
+import SettingsPasskeysSection from '../auth/SettingsPasskeysSection';
 import SettingsProfileSection from './SettingsProfileSection';
 
 /**

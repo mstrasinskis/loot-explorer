@@ -9,10 +9,11 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.accounts.tokens import is_well_formed
+from app.auth.tokens import is_well_formed
 from app.config import Settings
 from app.models import Account
 from tests.conftest import bearer
+from tests.passkeys import FakeAuthenticator, creation_body, creation_options
 
 pytestmark = pytest.mark.anyio
 
@@ -121,3 +122,32 @@ async def test_the_password_stays_out_of_the_logs(
     assert '"error_code": "invalid_signup_password"' in caplog.text
     assert SIGNUP_PASSWORD not in caplog.text
     assert wrong not in caplog.text
+
+
+async def test_a_creation_with_a_passkey_needs_the_password_on_both_routes(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    for password, message in [(None, MISSING_PASSWORD), ("wrong", WRONG_PASSWORD)]:
+        response = await creation_options(api, signup_password=password)
+        assert response.status_code == 403
+        assert response.json()["error"]["message"] == message
+    options = await creation_options(api, signup_password=SIGNUP_PASSWORD)
+    assert options.status_code == 200
+    body = creation_body(FakeAuthenticator(), options.json())
+
+    # The password is checked before the challenges are spent, so the same body goes on.
+    response = await api.post("/api/accounts/with-passkey", json=body)
+    assert response.status_code == 403
+    assert response.json()["error"]["message"] == MISSING_PASSWORD
+    assert await account_count(db_connection) == 0
+    response = await api.post("/api/accounts/with-passkey", json=body | {"signupPassword": "wrong"})
+    assert response.status_code == 403
+    assert response.json()["error"]["message"] == WRONG_PASSWORD
+
+    response = await api.post(
+        "/api/accounts/with-passkey", json=body | {"signupPassword": SIGNUP_PASSWORD}
+    )
+
+    assert response.status_code == 201, response.text
+    assert is_well_formed(response.json()["secret"])
+    assert await account_count(db_connection) == 1

@@ -29,10 +29,10 @@ import httpx
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app import seed
+from app.auth.dependencies import CLIENT_HEADER_VALUE
 from app.catalog.photos import DirectoryPhotoStore
 from app.config import BACKEND_DIR, Settings
 from app.db import create_engine
-from app.dependencies import CLIENT_HEADER_VALUE
 from app.errors import ApiError
 from app.knowledge.chunking import CHUNK_SETTING, LIBRARY_DIR, chunk_library
 from app.knowledge.ingest import IngestCounts, ingest

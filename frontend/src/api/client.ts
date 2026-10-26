@@ -1,5 +1,5 @@
 import { useUserStore } from '../store';
-import { rejectAccountToken } from './authState';
+import { rejectAccountToken } from '../features/auth/authState';
 import { ApiRequestError, ServerUnreachableError } from './errors';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';

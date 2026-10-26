@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app import seed
-from app.accounts.tokens import REDACTED_TOKEN, redact_tokens
+from app.auth.tokens import REDACTED_TOKEN, redact_tokens
 from app.catalog.photos import DirectoryPhotoStore
 from app.config import Settings
 from app.llm.embeddings import OpenRouterEmbeddings

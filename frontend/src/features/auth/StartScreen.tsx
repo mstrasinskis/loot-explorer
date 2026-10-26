@@ -1,21 +1,17 @@
 import type React from 'react';
 import { useState } from 'react';
-import { storeNewAccount, storeSignIn } from '../../api/authState';
-import { ApiRequestError, userMessage } from '../../api/errors';
-import { TextField } from '../../components/fields/TextField';
+import { storeSignIn } from './authState';
+import { userMessage } from '../../api/errors';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { useUserStore } from '../../store';
-import { readSignInOptions, signInWithPasskey } from '../passkeys/passkeysApi';
-import { getAssertion, isCeremonyCancelled, isPasskeySupported } from '../passkeys/webauthn';
-import { type CreateAccountResponse, createAccount } from './accountApi';
+import { readSignInOptions, signInWithPasskey } from './passkeysApi';
+import { getAssertion, isCeremonyCancelled, isPasskeySupported } from './webauthn';
+import NewCatalogForm from './NewCatalogForm';
 import StartLayout from './StartLayout';
 import TokenSignInForm from './TokenSignInForm';
+import { useCatalogCreation } from './useCatalogCreation';
 
-const CREATE_FAILED_MESSAGE = "Couldn't create a catalog right now. Try again later.";
-const SIGNUP_PASSWORD_MISSING_MESSAGE = 'Enter the sign-up password.';
-const SIGNUP_PASSWORD_WRONG_MESSAGE =
-  "This isn't the server's sign-up password. Check it and try again.";
 const PASSKEY_FAILED_MESSAGE = "Couldn't sign in with a passkey right now.";
 const PASSKEY_UNKNOWN_MESSAGE =
   "The server doesn't know this passkey, or it can't open the catalog here. Check the passkeys in Settings on a device where it works, or use the token.";
@@ -33,49 +29,22 @@ const StartScreen: React.FC<StartScreenProps> = ({ rejectedToken }) => {
   // A passkey's sign-in that the server rejected has expired or was ended. Its secret is no token
   // to check, so the screen offers the passkey again rather than the token's field.
   const signInExpired = rejectedToken !== null && signedInWithPasskey;
-  const [view, setView] = useState<'choice' | 'token'>(
+  const [view, setView] = useState<'choice' | 'token' | 'newCatalog'>(
     rejectedToken === null || signInExpired ? 'choice' : 'token',
   );
-  const [isCreating, setIsCreating] = useState(false);
-  const [createError, setCreateError] = useState('');
-  // The field appears once the server asks for its sign-up password. A server without one never
-  // asks.
-  const [needsSignupPassword, setNeedsSignupPassword] = useState(false);
-  const [signupPassword, setSignupPassword] = useState('');
-  const [signupPasswordError, setSignupPasswordError] = useState('');
+  // A browser without passkeys creates the catalog with a token from here, as the step of a new
+  // catalog would.
+  const {
+    creating,
+    error: createError,
+    signupPasswordField,
+    createWithToken,
+  } = useCatalogCreation();
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [signInError, setSignInError] = useState('');
-
-  const handleCreate = async () => {
-    const password = signupPassword.trim();
-    if (needsSignupPassword && password === '') {
-      setSignupPasswordError(SIGNUP_PASSWORD_MISSING_MESSAGE);
-      return;
-    }
-
-    setCreateError('');
-    setSignInError('');
-    setSignupPasswordError('');
-    setIsCreating(true);
-    let account: CreateAccountResponse;
-    try {
-      account = await createAccount(needsSignupPassword ? password : undefined);
-    } catch (error) {
-      setIsCreating(false);
-      if (error instanceof ApiRequestError && error.code === 'invalid_signup_password') {
-        // The first refusal only asks for the password, because none was sent.
-        if (needsSignupPassword) setSignupPasswordError(SIGNUP_PASSWORD_WRONG_MESSAGE);
-        setNeedsSignupPassword(true);
-        return;
-      }
-      setCreateError(userMessage(error, CREATE_FAILED_MESSAGE));
-      return;
-    }
-    storeNewAccount(account);
-  };
+  const passkeySupported = isPasskeySupported();
 
   const handlePasskeySignIn = async () => {
-    setCreateError('');
     setSignInError('');
     setIsSigningIn(true);
     let secret: string;
@@ -104,7 +73,9 @@ const StartScreen: React.FC<StartScreenProps> = ({ rejectedToken }) => {
     storeSignIn(secret);
   };
 
-  const isBusy = isCreating || isSigningIn;
+  if (view === 'newCatalog') return <NewCatalogForm onBack={() => setView('choice')} />;
+
+  const isBusy = creating !== null || isSigningIn;
 
   return (
     <StartLayout>
@@ -136,28 +107,15 @@ const StartScreen: React.FC<StartScreenProps> = ({ rejectedToken }) => {
           className="flex flex-col gap-6"
           onSubmit={(event) => {
             event.preventDefault();
-            void handleCreate();
+            if (passkeySupported) setView('newCatalog');
+            else void createWithToken();
           }}
         >
           <p>
             Your catalog lives on the Minifull server. There is no email or password: the key to it
-            is a token, or a passkey added in Settings.
+            is a passkey on this device, or a token.
           </p>
-          {needsSignupPassword && (
-            <TextField
-              label="Sign-up password"
-              description="This server creates catalogs only with its sign-up password. Ask the server's owner for it."
-              type="password"
-              value={signupPassword}
-              onChange={setSignupPassword}
-              autoComplete="off"
-              autoFocus
-              disabled={isBusy}
-              invalid={Boolean(signupPasswordError)}
-              errorMessage={signupPasswordError}
-              testId="account-signup-password-input"
-            />
-          )}
+          {signupPasswordField}
           <div className="flex flex-col gap-3">
             <Button
               type="submit"
@@ -165,7 +123,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ rejectedToken }) => {
               disabled={isBusy}
               data-test-id="account-create-button"
             >
-              {isCreating ? 'Creating…' : 'Create a new catalog'}
+              {creating !== null ? 'Creating…' : 'Create a new catalog'}
             </Button>
             <Button
               type="button"
@@ -176,7 +134,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ rejectedToken }) => {
             >
               I have a token
             </Button>
-            {isPasskeySupported() && (
+            {passkeySupported && (
               <Button
                 type="button"
                 variant="outline"

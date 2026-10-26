@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import { clearPictures } from '../item/itemPictures';
-import { useUserStore } from '../store';
-import { queryClient } from './queryClient';
-import type { components } from './schema.gen';
+import { clearPictures } from '../../item/itemPictures';
+import { useUserStore } from '../../store';
+import { queryClient } from '../../api/queryClient';
+import type { components } from '../../api/schema.gen';
 
 type CreateAccountResponse = components['schemas']['CreateAccountResponse'];
 
@@ -60,7 +60,7 @@ export const rejectAccountToken = (token: string): void => {
 
 /**
  * Close the catalog on this device: forget its token or sign-in, and the data and pictures
- * loaded. `signOut()` in `features/account/accountApi.ts` ends a passkey's sign-in on the server
+ * loaded. `signOut()` in `accountApi.ts` ends a passkey's sign-in on the server
  * first; this module sends no request, because `client.ts` imports it.
  */
 export const closeCatalog = (): void => {

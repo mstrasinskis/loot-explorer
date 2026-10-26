@@ -6,7 +6,7 @@ Minifull is checked in three layers. The tests, free and offline, run on every c
 
 | Layer | What runs | What it shows | Cost |
 |-------|-----------|---------------|------|
-| Backend tests | 1,215 tests in `backend/tests/`, with pytest, one file per feature, on a throwaway Postgres in Docker, every outbound request mocked, the models played by scripts and the passkeys by a fake authenticator | the API and its errors, the isolation of the accounts, the seal of their data, the passkeys and the sign-ins, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the migrations against the models, the seed | free |
+| Backend tests | 1,225 tests in `backend/tests/`, with pytest, one file per feature, on a throwaway Postgres in Docker, every outbound request mocked, the models played by scripts and the passkeys by a fake authenticator | the API and its errors, the isolation of the accounts, the seal of their data, the passkeys, the sign-ins and the confirmations, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the migrations against the models, the seed | free |
 | Frontend checks | the type check, the lint, the build, and 68 Playwright tests in 7 specs in `frontend/tests/`, in Chromium, with the API mocked | the screens and their flows: the start screen and Settings, the chat, the capture review, the catalog page, the item dialog, dictation and the theme | free |
 | [Smoke checks](#smoke-checks) | 16 checks through the app's API on the real models, over the seed catalog, judged by loose rules | that each feature that calls a model still works after a change to a prompt, a model or the code, and nothing about quality | about $0.04 a run |
 | [Recognition eval](#recognition-eval) | a candidate model beside the configured one on two synthetic photos, two rounds each, with an HTML report | whether a candidate is worse than the configured model, judged by eye | about $0.08, plus the candidate's |
@@ -21,9 +21,9 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 
 | Area | Backend tests | Playwright | Smoke checks | Eval |
 |------|---------------|------------|--------------|------|
-| Accounts, the token and the guards of every request | 75: `accounts`, `signup_password`, `app`, `body_limit`, `request_limit`, `config` | `account-start` | | |
-| Passkeys and sign-ins: adding a passkey, signing in with it, the sign-ins of the devices, the token's replacement | 14: `passkeys`, with the fake authenticator of `tests/passkeys.py` | | | |
-| The keys and the sealed values | 17: `crypto`, with the values that WebCrypto sealed; each area's file checks that its rows hold the content only sealed | | | |
+| Accounts, the token and the guards of every request | 77: `accounts`, `signup_password`, `app`, `body_limit`, `request_limit`, `config` | `account-start` | | |
+| Passkeys and sign-ins: creating a catalog with a passkey, adding a passkey, signing in with it, the sign-ins of the devices, the backup token, its replacement and removal, the last key's rules, and the confirmation that a sign-in gives to change the keys | 22: `passkeys`, with the fake authenticator of `tests/passkeys.py` | `account-start`, one test on Chromium's virtual authenticator | | |
+| The keys and the sealed values | 17: `crypto`, with the values that WebCrypto sealed, and `auth_keys`, the keys that the credentials derive; each area's file checks that its rows hold the content only sealed | | | |
 | The catalog: items, photos, notes, handles, the notes about the person, photo deletions | 152: `items`, `photos`, `catalog_*`, `profile`, `photo_deletions`, `periodic`, `supabase_photos` | `item-dialog`, `account-start` | | |
 | The catalog page: the grid, the search, the categories and the orders, the pictures kept on the device | | `catalog` | | |
 | The privacy check of photos | 61: `privacy` | `capture-recognition`, `item-dialog` | 1 | privacy |
@@ -46,8 +46,8 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 - **The current recognition prompt,** with its notes and its functions: the recognition eval has not run on it.
 - **Decluttering and Before you buy in the browser.** No spec opens their pages, apart from the dictation in their composers.
 - **Other browsers, phones and real recordings.** The specs run Chromium, with a fake microphone that plays a tone.
-- **Passkeys on real devices.** The tests sign with a fake authenticator, an EC P-256 key that answers the server's options as a browser does and derives PRF bytes as an authenticator does. No real authenticator or browser has run a ceremony: the PRF support of each device and browser, the sign-in by QR code from a phone and an export between password managers are untested, on the author's devices too ([backlog.md](backlog.md#passkeys-on-real-devices)).
-- **The passkey screens in the browser.** No spec covers *Sign in with a passkey*, Settings' *Passkeys* or *New token*: the specs mock `GET /api/passkeys` with no passkey.
+- **Passkeys on real devices.** The backend tests sign with a fake authenticator, an EC P-256 key that answers the server's options as a browser does and derives PRF bytes as an authenticator does, and the Playwright spec with Chromium's virtual authenticator. No real authenticator or browser has run a ceremony: the PRF support of each device and browser, the sign-in by QR code from a phone and an export between password managers are untested, on the author's devices too ([backlog.md](backlog.md#passkeys-on-real-devices)).
+- **The passkey screens in the browser.** One spec creates a catalog with a passkey and makes a backup token with its confirmation. No spec covers *Sign in with a passkey*, Settings' *Passkeys* or *New token*: the specs mock `GET /api/passkeys` with no passkey.
 - **Prompt injection against a real model.** The tests check the server's bounds, with scripted turns, not what a model does with planted text ([security-review.md](security-review.md#open-findings)).
 - **The seal against a real breach.** The tests read the rows and the stored photos and find no plaintext, and open values that WebCrypto sealed. No one has read a dump of the cloud's database or its bucket to look.
 - **The cloud as deployed, and load.** Nothing runs against Render or Supabase but the runbook's checks ([deployment.md](deployment.md#checks)), and nothing loads the service.

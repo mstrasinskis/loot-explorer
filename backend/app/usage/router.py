@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
+from app.auth.dependencies import CurrentAccount, require_client_header
 from app.db import SessionDep
-from app.dependencies import CurrentAccount, require_client_header
 from app.errors import error_responses
 from app.usage import service
 from app.usage.schemas import UsageResponse

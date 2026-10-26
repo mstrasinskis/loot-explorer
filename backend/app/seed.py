@@ -13,14 +13,14 @@ from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.accounts.service import create_account
+from app.auth.accounts import create_account
+from app.auth.keys import unwrap_key
 from app.catalog.notes import replace_notes
 from app.catalog.photos import PhotoStore, build_photo_store
 from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item, save_photo
 from app.commands import open_command
 from app.config import BACKEND_DIR
-from app.crypto import unwrap_key
 from app.errors import ApiError
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.profile.schemas import ProfileInput

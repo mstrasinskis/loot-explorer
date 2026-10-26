@@ -2,8 +2,9 @@ from functools import partial
 
 from fastapi import APIRouter, Depends, Request
 
+from app.auth.dependencies import AccountKey, CurrentAccount, require_client_header
 from app.db import SessionDep
-from app.dependencies import AccountKey, CurrentAccount, UsageRecorder, require_client_header
+from app.dependencies import UsageRecorder
 from app.errors import error_responses
 from app.llm.embeddings import EmbeddingsDep
 from app.request_limit import within_request_limit

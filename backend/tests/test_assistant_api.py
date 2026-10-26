@@ -26,12 +26,12 @@ from langchain_core.outputs import ChatResult
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from app.accounts.tokens import hash_token
 from app.assistant.agent import MODEL_CALL_LIMIT
 from app.assistant.history import MAX_EXCHANGES
 from app.assistant.prompt import SYSTEM_PROMPT
 from app.assistant.schemas import MAX_MESSAGE_LENGTH
 from app.assistant.weather import FORECAST_URL
+from app.auth.tokens import hash_token
 from app.before_you_buy.thing import BeforeYouBuyThingInput
 from app.catalog.handles import handle
 from app.config import Settings
