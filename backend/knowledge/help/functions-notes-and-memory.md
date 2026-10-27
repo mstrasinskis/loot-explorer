@@ -17,7 +17,7 @@ A note is free text about a thing: what it is, what it is made of, what it is fo
 
 ## About you
 
-*About you* in Settings holds the notes about you: what you do, your habits, your reasons to keep things. Decluttering and Before you buy read them, and decluttering saves what you tell it there, marked *From decluttering*. Edit a note in place, *Add a note* adds one, and *Save* keeps them.
+*About you* in Settings holds the notes about you: what you do, your habits, your reasons to keep things. The assistant in the chat, decluttering and Before you buy read them, so the assistant can suggest what to wear for your day or keep your reasons in mind, and decluttering saves what you tell it there, marked *From decluttering*. Edit a note in place, *Add a note* adds one, and *Save* keeps them.
 
 ## The conversation
 

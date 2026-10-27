@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.sse import EventSourceResponse
 from langchain_core.messages import HumanMessage
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.assistant.agent import Answer, stream_assistant
 from app.assistant.history import (
@@ -20,6 +21,7 @@ from app.assistant.history import (
     history_messages,
     read_history,
 )
+from app.assistant.prompt import PersonNote
 from app.assistant.schemas import (
     AssistantAnswerEvent,
     AssistantConversation,
@@ -36,6 +38,9 @@ from app.assistant.schemas import (
 from app.assistant.tools import ToolContext, Trace, record_billed, sum_usage
 from app.assistant.weather import WeatherClient
 from app.auth.dependencies import AccountKey, CurrentAccount, require_client_header
+from app.catalog.notes import read_notes
+from app.catalog.service import list_items
+from app.crypto import Key
 from app.db import SessionDep, SessionmakerDep
 from app.dependencies import HttpClientDep, SettingsDep, UsageRecorder
 from app.errors import ApiError, ErrorCode, ErrorDetail, error_responses
@@ -47,6 +52,19 @@ from app.request_limit import within_request_limit
 from app.responses import ascii_event
 
 router = APIRouter()
+
+
+async def read_person(session: AsyncSession, key: Key, account_id: uuid.UUID) -> list[PersonNote]:
+    """The notes about the person, in their order, each with the name of the item it links to."""
+    notes = await read_notes(session, key, account_id, None)
+    linked = [note.related_item_id for note in notes if note.related_item_id is not None]
+    names = {item.id: item.name for item in await list_items(session, key, account_id, linked)}
+    return [
+        PersonNote(
+            note.text, None if note.related_item_id is None else names.get(note.related_item_id)
+        )
+        for note in notes
+    ]
 
 
 @dataclass
@@ -100,7 +118,8 @@ async def send_message(
 
     The server keeps the conversation: its last ten exchanges, which `GET` returns, go before
     the message as the assistant's history, text only, and the exchange joins them once the run
-    has answered, so that a reload shows it and the next message follows it. A run that fails
+    has answered, so that a reload shows it and the next message follows it. The notes about the
+    person, which `PUT /api/profile` writes, go into the assistant's prompt. A run that fails
     stores nothing, and an answer that cannot be stored still goes out. `id` is the message's,
     made by the client: a request sent again with the ID of a stored message, after its answer
     was lost on its way, gets that answer as its one event and starts no run.
@@ -135,17 +154,22 @@ async def send_message(
     # FastAPI documents each event's data by the annotation, and sends a ServerSentEvent as it
     # is: ascii_event() writes the JSON, which pydantic's could not for a lone surrogate.
     log: dict[str, object] = request.state.log_fields
-    # The conversation so far, read and committed before the run, so that no transaction is open
-    # during it (ADR-0007). A message answered already is one whose answer was lost on its way:
-    # its stored answer goes back, and nothing runs.
+    # The conversation so far and the notes about the person, read and committed before the run,
+    # so that no transaction is open during it (ADR-0007). A message answered already is one
+    # whose answer was lost on its way: its stored answer goes back, and nothing runs.
     answered = await find_message(session, key, account.id, body.id)
-    history = [] if answered is not None else await read_history(session, key, account.id)
+    history: list[Exchange] = []
+    person: list[PersonNote] = []
+    if answered is None:
+        history = await read_history(session, key, account.id)
+        person = await read_person(session, key, account.id)
     await session.commit()
     if answered is not None:
         log["repeated"] = True
         yield ascii_event(_answer_event(answered.answer))
         return
     log["history_count"] = len(history)
+    log["person_note_count"] = len(person)
     trace = run.trace
     context = ToolContext(
         sessionmaker,
@@ -169,6 +193,7 @@ async def send_message(
             tracer=None if tracing is None else tracing.tracer(),
             run_id=uuid.UUID(request.state.request_id),
             today=body.today,
+            person=person,
         )
         async with aclosing(events):
             async for event in events:

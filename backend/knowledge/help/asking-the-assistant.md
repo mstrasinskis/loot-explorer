@@ -1,6 +1,6 @@
 ---
 title: Asking the assistant
-tags: [help, assistant, chat, questions, sources, weather, location, conversation, dictation, microphone, voice]
+tags: [help, assistant, chat, questions, sources, weather, location, conversation, about you, notes, dictation, microphone, voice]
 ---
 
 The chat is the home page. The assistant answers from your catalog, from a library of advice on belongings, from the weather forecast and from this help, and it says where each answer comes from.
@@ -32,6 +32,10 @@ The reply, and under it the things it names, as photos that open their cards. Ad
 ## Your location, for the weather
 
 When a question about the weather names no place, the assistant needs your location, and the button *Share my location* appears under its reply. Allow it in the browser: the chat sends "Use my location" with your position rounded to about a kilometre, and uses it for the rest of this visit. Nothing stores it. Or name a place in the question, such as a city. The forecast comes from Open-Meteo.
+
+## What it knows about you
+
+The assistant reads the notes in *About you* in Settings, such as what you do, your habits and your reasons to keep things, and takes them into account where they matter, such as for what to wear. To change what it knows, edit them there.
 
 ## The conversation
 

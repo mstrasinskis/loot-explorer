@@ -6,7 +6,7 @@ Minifull is checked in three layers. The tests, free and offline, run on every c
 
 | Layer | What runs | What it shows | Cost |
 |-------|-----------|---------------|------|
-| Backend tests | 1,225 tests in `backend/tests/`, with pytest, one file per feature, on a throwaway Postgres in Docker, every outbound request mocked, the models played by scripts and the passkeys by a fake authenticator | the API and its errors, the isolation of the accounts, the seal of their data, the passkeys, the sign-ins and the confirmations, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the migrations against the models, the seed | free |
+| Backend tests | 1,228 tests in `backend/tests/`, with pytest, one file per feature, on a throwaway Postgres in Docker, every outbound request mocked, the models played by scripts and the passkeys by a fake authenticator | the API and its errors, the isolation of the accounts, the seal of their data, the passkeys, the sign-ins and the confirmations, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the migrations against the models, the seed | free |
 | Frontend checks | the type check, the lint, the build, and 68 Playwright tests in 7 specs in `frontend/tests/`, in Chromium, with the API mocked | the screens and their flows: the start screen and Settings, the chat, the capture review, the catalog page, the item dialog, dictation and the theme | free |
 | [Smoke checks](#smoke-checks) | 16 checks through the app's API on the real models, over the seed catalog, judged by loose rules | that each feature that calls a model still works after a change to a prompt, a model or the code, and nothing about quality | about $0.04 a run |
 | [Recognition eval](#recognition-eval) | a candidate model beside the configured one on two synthetic photos, two rounds each, with an HTML report | whether a candidate is worse than the configured model, judged by eye | about $0.08, plus the candidate's |
@@ -30,7 +30,7 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 | Recognition | 93: `recognize`, `recognition_validation` | `capture-recognition` | 2 | recognition |
 | The catalog search, the sealed vectors, the embeddings and the duplicate check | 122: `search_*`, `embeddings` | `capture-recognition` | 1 | in git, vectors |
 | The knowledge base (RAG) | 36: `knowledge_*` | | 2, of the assistant's | in git |
-| The assistant | 162: `assistant_*`, `chat_model` | `assistant-chat` | 7 | in git |
+| The assistant | 165: `assistant_*`, `chat_model` | `assistant-chat` | 7 | in git |
 | Decluttering | 109: `decluttering_*` | | 1 | in git |
 | Before you buy | 36: `before_you_buy_*` | | 1 | |
 | The refresh of the functions | 11: `functions_refresh` | | 1 | |
