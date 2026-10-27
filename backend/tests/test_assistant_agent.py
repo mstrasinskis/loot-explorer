@@ -26,7 +26,7 @@ from app.assistant.agent import (
     Answer,
     run_assistant,
 )
-from app.assistant.prompt import SYSTEM_PROMPT
+from app.assistant.prompt import PERSON_SECTION, SYSTEM_PROMPT, PersonNote
 from app.assistant.tools import Billed, ToolContext
 from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.fields import MAX_NOTE_LENGTH
@@ -677,3 +677,48 @@ async def test_the_date_of_today_goes_to_the_end_of_the_prompt(
         "SystemMessage",
         SYSTEM_PROMPT + "\n# Today\n\nToday is Sunday, 2026-10-11, where the user is.\n",
     )
+
+
+async def test_the_notes_about_the_user_go_before_the_date_of_today(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    model = scripted(reply("Nothing yet."))
+    person = [
+        PersonNote("I cycle to work every day."),
+        PersonNote("I keep this suitcase for work trips.", "Navy hard-shell suitcase"),
+    ]
+
+    await run_assistant(
+        model,
+        make_settings(),
+        context,
+        [HumanMessage("What do I own?")],
+        today=date(2026, 10, 11),
+        person=person,
+    )
+
+    [(kind, text), _] = texts_of(model.calls[0])
+    assert PERSON_SECTION.startswith("# About the user\n\n")
+    assert (kind, text) == (
+        "SystemMessage",
+        SYSTEM_PROMPT
+        + "\n"
+        + PERSON_SECTION
+        + "- I cycle to work every day.\n"
+        + "- I keep this suitcase for work trips. (about Navy hard-shell suitcase)\n"
+        + "\n# Today\n\nToday is Sunday, 2026-10-11, where the user is.\n",
+    )
+
+
+async def test_a_prompt_without_notes_about_the_user_has_no_section_for_them(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    model = scripted(reply("Nothing yet."))
+
+    await run_assistant(
+        model, make_settings(), context, [HumanMessage("What do I own?")], person=[]
+    )
+
+    [(kind, text), _] = texts_of(model.calls[0])
+    assert (kind, text) == ("SystemMessage", SYSTEM_PROMPT)
+    assert "# About the user" not in SYSTEM_PROMPT

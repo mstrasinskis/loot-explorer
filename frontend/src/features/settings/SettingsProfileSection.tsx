@@ -80,8 +80,8 @@ const SettingsProfileSection: React.FC = () => {
   return (
     <div data-test-id="settings-profile-section" className="flex flex-col gap-4">
       <p className="max-w-prose">
-        What you do, your habits, your reasons to keep things. Decluttering reads these notes and
-        saves what you tell it.
+        What you do, your habits, your reasons to keep things. The assistant and decluttering read
+        these notes, and decluttering saves what you tell it.
       </p>
 
       {profile ? (

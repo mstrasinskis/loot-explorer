@@ -133,7 +133,7 @@ flowchart LR
 
 | Layer | What runs | Cost |
 |-------|-----------|------|
-| Backend tests | 1,201 pytest tests on a throwaway Postgres in Docker, with every outbound request mocked | free |
+| Backend tests | 1,228 pytest tests on a throwaway Postgres in Docker, with every outbound request mocked | free |
 | Frontend checks | the type check, the lint, the build, and 68 Playwright tests in 7 specs, with the API mocked | free |
 | Smoke checks | 16 checks through the app's API on the real models, to tell a working app from a broken one | about $0.04 a run |
 | Recognition eval | a candidate model beside the configured one on two synthetic photos, with an HTML report | about $0.08, plus the candidate's |

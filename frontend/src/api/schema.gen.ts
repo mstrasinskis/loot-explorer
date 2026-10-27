@@ -165,7 +165,8 @@ export interface paths {
          *
          *     The server keeps the conversation: its last ten exchanges, which `GET` returns, go before
          *     the message as the assistant's history, text only, and the exchange joins them once the run
-         *     has answered, so that a reload shows it and the next message follows it. A run that fails
+         *     has answered, so that a reload shows it and the next message follows it. The notes about the
+         *     person, which `PUT /api/profile` writes, go into the assistant's prompt. A run that fails
          *     stores nothing, and an answer that cannot be stored still goes out. `id` is the message's,
          *     made by the client: a request sent again with the ID of a stored message, after its answer
          *     was lost on its way, gets that answer as its one event and starts no run.

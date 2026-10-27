@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.assistant.agent import MODEL_CALL_LIMIT
 from app.assistant.history import MAX_EXCHANGES
-from app.assistant.prompt import SYSTEM_PROMPT
+from app.assistant.prompt import SYSTEM_PROMPT, PersonNote, system_prompt
 from app.assistant.schemas import MAX_MESSAGE_LENGTH
 from app.assistant.weather import FORECAST_URL
 from app.auth.tokens import hash_token
@@ -60,7 +60,7 @@ from tests.helpers import (
     USAGE,
     stream_over_asgi,
 )
-from tests.items import ITEM, new_id, put_item
+from tests.items import ITEM, new_id, note, put_item
 from tests.knowledge import FAKE_EMBEDDINGS
 from tests.tracing import RecordingClient
 from tests.weather import forecast_body
@@ -572,6 +572,7 @@ async def test_the_log_line_has_counts_but_no_message_text(
         "path": PATH,
         "status": 200,
         "history_count": 0,
+        "person_note_count": 0,
         "model_call_count": 2,
         "tool_call_count": 1,
         "reply_length": len("Your boots are in the catalog."),
@@ -641,6 +642,42 @@ async def test_the_run_is_traced_under_the_request_id(
     assert root["id"] == uuid.UUID(response.headers["X-Request-ID"])
     assert (root["name"], root["session_name"]) == ("assistant", "loot-explorer")
     assert root["inputs"]["messages"][0].content == "What do I own?"
+
+
+async def test_the_notes_about_the_person_reach_the_prompt_and_stay_out_of_the_log(
+    api: httpx.AsyncClient,
+    use_model: Callable[[BaseChatModel], None],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = await create_account(api)
+    suitcase = await add_item(api, token, "Navy hard-shell suitcase")
+    notes = [
+        note("I cycle to work every day", "user"),
+        note("I keep this suitcase for work trips", "decluttering", suitcase),
+    ]
+    profile = await api.put("/api/profile", json={"notes": notes}, headers=bearer(token))
+    assert profile.status_code == 200
+    model = scripted(reply("Your suitcase is ready."))
+    use_model(model)
+
+    with caplog.at_level(logging.INFO):
+        response = await post_message(api, token, "What do I take on a trip?")
+
+    assert answer_of(response)["reply"] == "Your suitcase is ready."
+    system = model.calls[0][0]
+    assert isinstance(system, SystemMessage)
+    assert system.content == system_prompt(
+        None,
+        [
+            PersonNote("I cycle to work every day"),
+            PersonNote("I keep this suitcase for work trips", "Navy hard-shell suitcase"),
+        ],
+    )
+    # The linked item goes by its name: only a tool's result gives the model a handle to cite.
+    assert handle(1) not in str(system.content)
+    assert log_fields(caplog)["person_note_count"] == 2
+    for text in ("cycle to work", "work trips"):
+        assert text not in caplog.text
 
 
 async def test_the_location_and_the_date_reach_the_weather_tool_and_the_prompt(
