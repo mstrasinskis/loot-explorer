@@ -2,7 +2,7 @@
 
 **Status:** Accepted · 2026-11-20
 
-Two steps of this ADR are taken: both packages say 0.1.0, and [CHANGELOG.md](../../CHANGELOG.md) exists. [Stage 9](../roadmap.md#stage-9-the-self-hosted-release) builds the rest. It builds on [ADR-0033](0033-one-image-with-sqlite.md), whose image a release publishes, says what that ADR's upgrades promise, and is the ADR that the build's two external services need, GitHub Actions and GitHub's container registry.
+The first steps of this ADR are taken: both packages say 0.1.0, [CHANGELOG.md](../../CHANGELOG.md) has its entry, and the tag `v0.1.0` names it. [Stage 9](../roadmap.md#stage-9-the-self-hosted-release) builds the rest. It builds on [ADR-0033](0033-one-image-with-sqlite.md), whose image a release publishes, says what that ADR's upgrades promise, and is the ADR that the build's two external services need, GitHub Actions and GitHub's container registry.
 
 ## Context
 

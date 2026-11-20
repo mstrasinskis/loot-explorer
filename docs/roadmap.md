@@ -34,7 +34,7 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 | 6 | Release and demonstration | Done | 1–5 |
 | 7 | Cloud deployment: Render and Supabase, prepared for the author to go live | Done | 1–6 |
 | 8 | Decluttering: notes with their provenance, the sessions with two write tools, the trials; since then one item at a time, with its replacements found by the vectors of its functions ([ADR-0023](adr/0023-decluttering-by-item.md)) | Done | 3a, 5 |
-| 9 | The self-hosted release: one image with SQLite, accounts with a name and a password under a key of the instance, releases by version ([ADR-0033](adr/0033-one-image-with-sqlite.md), [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md), [ADR-0035](adr/0035-releases-and-versions.md)) | Planned | 1–8 |
+| 9 | The self-hosted release: one image with SQLite, accounts with a name and a password under a key of the instance, releases by version ([ADR-0033](adr/0033-one-image-with-sqlite.md), [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md), [ADR-0035](adr/0035-releases-and-versions.md)) | In progress | 1–8 |
 
 After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, because search is developed against seed data.
 
@@ -42,11 +42,11 @@ Stages 1 to 7 were done by 2026-09-28, and Stage 8 on 2026-10-11, from the [prop
 
 ## Stage 9: the self-hosted release
 
-The app becomes open source that a person runs for themselves and a household: one image with SQLite and the photos in one data directory ([ADR-0033](adr/0033-one-image-with-sqlite.md)), accounts with a name and a password under a key of the instance ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)), and releases by version ([ADR-0035](adr/0035-releases-and-versions.md)). Of the three, only the license, the version in the two packages and the changelog exist. Until a step lands, the code and the documents describe the app as the ADRs that these supersede have it: Postgres, Render and Supabase, the token and the passkeys with the PRF.
+The app becomes open source that a person runs for themselves and a household: one image with SQLite and the photos in one data directory ([ADR-0033](adr/0033-one-image-with-sqlite.md)), accounts with a name and a password under a key of the instance ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)), and releases by version ([ADR-0035](adr/0035-releases-and-versions.md)). Of the three, only the first steps of the last are taken: the version in the two packages, the changelog and the tag `v0.1.0`. Until a step lands, the code and the documents describe the app as the ADRs that these supersede have it: Postgres, Render and Supabase, the token and the passkeys with the PRF.
 
 The steps, in order. Each is a branch of its own that leaves the tests green and the documents true of what it changed:
 
-1. **The version 0.1.0.** The license, the changelog and the three ADRs are committed, and the tag `v0.1.0` names the app before the move.
+1. **The version 0.1.0,** which is done: the license, the changelog and the three ADRs are committed, and the tag `v0.1.0` names the app before the move.
 2. **SQLite in place of Postgres.** One migration, the write lock where the code locks a row, the times in UTC, the knowledge base compared in numpy with FTS5, and the tests without Docker. The cloud deployment leaves with the database: `render.yaml`, `SupabasePhotoStore` and the runbook.
 3. **Accounts with a name and a password.** `ENCRYPTION_KEY` wraps the account keys, the password and the passkeys without the PRF sign in, the token leaves, sign-up closes once the instance has a catalog, and the container gets its two commands. The start screen, Settings, the help and the security review follow.
 4. **One image.** The backend serves the built frontend, `BASE_URL` replaces the three settings of the address, the root gets its `Dockerfile`, `compose.yaml` and `.env.example`, and a start migrates, ingests and names the settings in effect.

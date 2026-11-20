@@ -81,7 +81,7 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 
 - **Blocks:** the first release.
 - **Why:** nothing shows the app's version, no tag names a release, and no workflow builds an image. People pin an image by its version, read what a release changes before they take it, and say which one they run when something breaks.
-- **Where to start:** [ADR-0035](adr/0035-releases-and-versions.md) decides it. Both packages say 0.1.0, and [CHANGELOG.md](../CHANGELOG.md) exists. Still to build: the tag of 0.1.0, the release script, the two workflows, and the version in `/api/health` and in Settings, with the link to the source.
+- **Where to start:** [ADR-0035](adr/0035-releases-and-versions.md) decides it. Both packages say 0.1.0, [CHANGELOG.md](../CHANGELOG.md) has its entry, and the tag `v0.1.0` names it. Still to build: the release script, the two workflows, and the version in `/api/health` and in Settings, with the link to the source.
 
 ### A backup while the instance runs
 
