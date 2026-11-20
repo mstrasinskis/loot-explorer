@@ -7606,7 +7606,7 @@
     },
     "/api/sign-ins/password": {
       "post": {
-        "description": "Sign in with the name and the password: open a sign-in of this device, whose secret the\nresponse holds and every request then carries as the Bearer, until it expires or is ended.\n\n401 `unauthorized` for an unknown name and for a wrong password alike. After five wrong\npasswords in a row for a name, the next ones get 429 `rate_limited` for a minute, and twice\nas long after each further one, up to fifteen minutes, until a right password.",
+        "description": "Sign in with the name and the password: open a sign-in of this device, whose secret the\nresponse holds and every request then carries as the Bearer, until it expires or is ended.\n\n401 `unauthorized` for an unknown name and for a wrong password alike. After five wrong\npasswords in a row for a name, the next ones get 429 `rate_limited` for a minute, and twice\nas long after each further one, up to fifteen minutes, until a right password. While the\nserver checks four other sign-ins with a password, the next get 429 `rate_limited` too, with\n`Retry-After: 1`, and count as no wrong password.",
         "operationId": "sign_in_with_password",
         "parameters": [
           {

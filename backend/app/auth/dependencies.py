@@ -10,7 +10,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.auth.accounts import Credential, find_credential
 from app.auth.keys import instance_wrapping_key, unwrap_account_key
-from app.auth.passwords import PasswordGuesses
+from app.auth.passwords import PasswordGuesses, SignInChecks
 from app.crypto import Key, SealError
 from app.db import SessionDep
 from app.errors import ApiError
@@ -92,3 +92,11 @@ def get_password_guesses(request: Request) -> PasswordGuesses:
 
 
 PasswordGuessesDep = Annotated[PasswordGuesses, Depends(get_password_guesses)]
+
+
+def get_sign_in_checks(request: Request) -> SignInChecks:
+    """The app's one cap of the sign-ins with a password checked at once, from `create_app()`."""
+    return request.app.state.sign_in_checks
+
+
+SignInChecksDep = Annotated[SignInChecks, Depends(get_sign_in_checks)]

@@ -892,7 +892,9 @@ export interface paths {
          *
          *     401 `unauthorized` for an unknown name and for a wrong password alike. After five wrong
          *     passwords in a row for a name, the next ones get 429 `rate_limited` for a minute, and twice
-         *     as long after each further one, up to fifteen minutes, until a right password.
+         *     as long after each further one, up to fifteen minutes, until a right password. While the
+         *     server checks four other sign-ins with a password, the next get 429 `rate_limited` too, with
+         *     `Retry-After: 1`, and count as no wrong password.
          */
         post: operations["sign_in_with_password"];
         delete?: never;

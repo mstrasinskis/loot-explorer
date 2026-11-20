@@ -11,6 +11,7 @@ import logging
 import logging.config
 import os
 import shutil
+import threading
 import uuid
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
@@ -32,12 +33,16 @@ from starlette.routing import Route
 
 from app.assistant.history import append_message
 from app.auth import accounts as accounts_service
+from app.auth import passwords
 from app.auth.dependencies import account_key
 from app.auth.keys import unwrap_account_key, wrapping_key
 from app.auth.passwords import (
     FIRST_WAIT_SECONDS,
+    SIGN_IN_CHECKS,
+    SIGN_IN_RETRY_SECONDS,
     WRONG_GUESSES,
     PasswordGuesses,
+    SignInChecks,
     hash_password,
 )
 from app.auth.sign_ins import SIGN_IN_DAYS
@@ -474,9 +479,11 @@ async def test_a_name_takes_no_password_for_a_while_after_five_wrong_ones(
 
 
 async def test_guesses_sent_at_once_cannot_pass_the_limit_together(
-    api: httpx.AsyncClient, clock: Clock
+    api: httpx.AsyncClient, app: FastAPI, clock: Clock
 ) -> None:
     await create_account(api, "Ana Lee")
+    # Every guess is checked, so that the name's limit alone refuses.
+    app.state.sign_in_checks = SignInChecks(WRONG_GUESSES * 2)
     statuses: list[int] = []
 
     async def guess(number: int) -> None:
@@ -487,6 +494,58 @@ async def test_guesses_sent_at_once_cannot_pass_the_limit_together(
             group.start_soon(guess, number)
 
     assert sorted(statuses) == [401] * WRONG_GUESSES + [429] * WRONG_GUESSES
+
+
+async def test_sign_ins_beyond_the_checks_at_once_get_429_and_count_as_no_guess(
+    api: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await create_account(api, "Ana Lee")
+    release = threading.Event()
+    verify = passwords._verify
+
+    def held(password: str, password_hash: str) -> bool:
+        release.wait(10)
+        return verify(password, password_hash)
+
+    monkeypatch.setattr(passwords, "_verify", held)
+    statuses: list[int] = []
+
+    async def guess(number: int) -> None:
+        statuses.append((await sign_in(api, "Bo Chen", f"guess number {number}")).status_code)
+
+    try:
+        async with anyio.create_task_group() as group:
+            for number in range(SIGN_IN_CHECKS):
+                group.start_soon(guess, number)
+            with anyio.fail_after(5):
+                while api_checking(api) < SIGN_IN_CHECKS:
+                    await anyio.sleep(0.01)
+
+            # The checks at once are full: the right password and the wrong ones are refused
+            # before the name's count.
+            for _ in range(WRONG_GUESSES + 1):
+                refused = await sign_in(api, "Ana Lee", "not the password")
+                assert refused.status_code == 429
+                assert refused.json()["error"]["code"] == "rate_limited"
+                assert refused.headers["Retry-After"] == str(SIGN_IN_RETRY_SECONDS)
+            assert (await sign_in(api, "Ana Lee")).status_code == 429
+            release.set()
+    finally:
+        release.set()
+
+    assert statuses == [401] * SIGN_IN_CHECKS
+    # None of the refused tries counted against the name.
+    for _ in range(WRONG_GUESSES - 1):
+        assert (await sign_in(api, "Ana Lee", "not the password")).status_code == 401
+    assert (await sign_in(api, "Ana Lee")).status_code == 201
+    assert api_checking(api) == 0
+
+
+def api_checking(api: httpx.AsyncClient) -> int:
+    """The sign-ins that the app of `api` is checking."""
+    transport = api._transport
+    assert isinstance(transport, httpx.ASGITransport)
+    return transport.app.state.sign_in_checks._checking  # type: ignore[attr-defined]
 
 
 async def test_wrong_confirmations_count_against_the_names_limit(

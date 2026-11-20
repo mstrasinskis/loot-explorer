@@ -21,7 +21,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.keys import new_account_key, wrap_account_key
 from app.auth.passwords import (
+    SIGN_IN_RETRY_SECONDS,
     PasswordGuesses,
+    SignInChecks,
     hash_password,
     name_key,
     needs_new_hash,
@@ -158,20 +160,36 @@ async def find_account(session: AsyncSession, name: str) -> Account | None:
 
 
 async def sign_in_with_password(
-    session: AsyncSession, guesses: PasswordGuesses, name: str, password: str, now: datetime
+    session: AsyncSession,
+    guesses: PasswordGuesses,
+    checks: SignInChecks,
+    name: str,
+    password: str,
+    now: datetime,
 ) -> tuple[SignIn, str]:
     """Open a sign-in of the device with the name and the password, and return it with its
-    secret. An unknown name and a wrong password get the same 401 after the same work, and
-    the guesses of a name are limited."""
-    key = name_key(name)
-    wait = guesses.try_password(key)
-    if wait is not None:
-        raise _too_many_guesses(wait)
-    account = await find_account(session, name)
-    # Ends the read, so that no connection waits for the hash.
-    await session.commit()
-    password_hash = unknown_name_hash() if account is None else account.password_hash
-    if not await verify_password(password, password_hash) or account is None:
+    secret. An unknown name and a wrong password get the same 401 after the same work, the
+    guesses of a name are limited, and so are the sign-ins that the instance checks at once: one
+    beyond them gets 429 before its name's count, so that it counts as no guess."""
+    if not checks.admit():
+        raise ApiError(
+            "rate_limited",
+            "The server is checking other sign-ins. Try again in a second.",
+            retry_after_seconds=SIGN_IN_RETRY_SECONDS,
+        )
+    try:
+        key = name_key(name)
+        wait = guesses.try_password(key)
+        if wait is not None:
+            raise _too_many_guesses(wait)
+        account = await find_account(session, name)
+        # Ends the read, so that no connection waits for the hash.
+        await session.commit()
+        password_hash = await unknown_name_hash() if account is None else account.password_hash
+        right = await verify_password(password, password_hash)
+    finally:
+        checks.done()
+    if not right or account is None:
         raise ApiError("unauthorized", "The name or the password is wrong.")
     guesses.right(key)
     if needs_new_hash(password_hash):

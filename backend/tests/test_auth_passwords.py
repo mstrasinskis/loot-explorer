@@ -1,15 +1,19 @@
 """Passwords and names, app/auth/passwords.py (ADR-0034): the Argon2id hashes, the names as the
 instance compares them, and the limit of the wrong guesses per name."""
 
+import time
+
 import pytest
 
 from app.auth.passwords import (
     FIRST_WAIT_SECONDS,
     FORGET_AFTER_SECONDS,
-    FORGET_FROM_NAMES,
     LONGEST_WAIT_SECONDS,
+    MOST_NAMES,
+    SIGN_IN_CHECKS,
     WRONG_GUESSES,
     PasswordGuesses,
+    SignInChecks,
     hash_password,
     name_key,
     needs_new_hash,
@@ -56,9 +60,11 @@ def test_a_hash_with_other_parameters_needs_a_new_one() -> None:
 
 
 async def test_the_hash_of_an_unknown_name_takes_no_password() -> None:
-    assert unknown_name_hash() == unknown_name_hash()
-    assert not needs_new_hash(unknown_name_hash())
-    assert not await verify_password("correct horse battery", unknown_name_hash())
+    made = await unknown_name_hash()
+
+    assert await unknown_name_hash() == made
+    assert not needs_new_hash(made)
+    assert not await verify_password("correct horse battery", made)
 
 
 def test_a_name_is_compared_whatever_its_case_and_its_unicode_form() -> None:
@@ -106,17 +112,67 @@ def test_a_refused_try_counts_nothing_and_a_right_one_starts_again() -> None:
     assert guesses.try_password("bo") is None
 
 
-def test_old_names_are_forgotten_once_there_are_many() -> None:
+def test_a_name_is_forgotten_an_hour_after_its_last_wrong_password() -> None:
     clock = Clock()
     guesses = PasswordGuesses(clock)
     for _ in range(WRONG_GUESSES):
         guesses.try_password("ana")
-    for number in range(FORGET_FROM_NAMES):
-        guesses.try_password(f"name {number}")
-    clock.now += FORGET_AFTER_SECONDS
+    clock.now += FORGET_AFTER_SECONDS / 2
+    guesses.try_password("bo")
+    clock.now += FORGET_AFTER_SECONDS / 2
 
-    # A new name's try forgets the old ones, whose waits are over.
+    # A try forgets the names whose last wrong password is an hour old, whose waits are over.
+    guesses.try_password("cy")
+
+    assert list(guesses._names) == ["bo", "cy"]
+    for _ in range(WRONG_GUESSES - 1):
+        assert guesses.try_password("ana") is None
+
+
+def test_the_counts_keep_their_bound_and_forget_the_oldest_wrong_password_first() -> None:
+    clock = Clock()
+    guesses = PasswordGuesses(clock, most_names=3)
+    for _ in range(WRONG_GUESSES):
+        guesses.try_password("ana")
+    clock.now += 1
+    guesses.try_password("bo")
+    clock.now += 1
+    guesses.try_password("cy")
+    clock.now += 1
+    # Ana is refused; a refused try does not make her count younger.
+    assert guesses.try_password("ana") == FIRST_WAIT_SECONDS - 3
+    # Another wrong password makes Bo's the youngest.
     guesses.try_password("bo")
 
-    assert len(guesses._names) == 1
+    guesses.try_password("dee")
+
+    assert list(guesses._names) == ["cy", "bo", "dee"]
     assert guesses.try_password("ana") is None
+    assert list(guesses._names) == ["bo", "dee", "ana"]
+
+
+def test_a_try_takes_no_time_that_grows_with_the_names() -> None:
+    clock = Clock()
+    guesses = PasswordGuesses(clock)
+    for number in range(MOST_NAMES):
+        guesses.try_password(f"name {number}")
+
+    started = time.perf_counter()
+    for number in range(1000):
+        guesses.try_password(f"flood {number}")
+    elapsed = time.perf_counter() - started
+
+    assert len(guesses._names) == MOST_NAMES
+    # A scan of every name on each try took seconds here.
+    assert elapsed < 0.5
+
+
+def test_the_sign_ins_checked_at_once_are_capped() -> None:
+    checks = SignInChecks()
+    for _ in range(SIGN_IN_CHECKS):
+        assert checks.admit()
+
+    assert not checks.admit()
+    checks.done()
+    assert checks.admit()
+    assert not checks.admit()

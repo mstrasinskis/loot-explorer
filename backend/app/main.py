@@ -21,7 +21,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.assistant.router import router as assistant_router
 from app.auth.keys import check_instance_key
-from app.auth.passwords import PasswordGuesses
+from app.auth.passwords import PasswordGuesses, SignInChecks, unknown_name_hash
 from app.auth.router import router as auth_router
 from app.auth.tokens import REDACT_TOKENS
 from app.before_you_buy.agent import build_before_you_buy_model
@@ -276,6 +276,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # The server does not start without ENCRYPTION_KEY, or with another key than the one
             # that sealed the data (ADR-0034).
             await check_instance_key(app.state.sessionmaker, settings)
+            # Made now, so that no sign-in with an unknown name waits for it, and none tells
+            # an unknown name by taking longer.
+            await unknown_name_hash()
         except BaseException:
             await engine.dispose()
             raise
@@ -329,6 +332,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.request_limit = RequestLimit(settings.model_requests_per_minute)
     app.state.password_guesses = PasswordGuesses()
+    app.state.sign_in_checks = SignInChecks()
     generate_openapi = app.openapi
 
     def openapi() -> dict[str, Any]:

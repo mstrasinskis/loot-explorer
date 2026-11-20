@@ -10,6 +10,7 @@ from app.auth.dependencies import (
     CurrentAccount,
     CurrentCredential,
     PasswordGuessesDep,
+    SignInChecksDep,
     require_client_header,
 )
 from app.auth.keys import instance_wrapping_key
@@ -237,17 +238,22 @@ async def delete_passkey(
     dependencies=[Depends(require_client_header)],
 )
 async def sign_in_with_password(
-    body: PasswordSignInRequest, guesses: PasswordGuessesDep, session: SessionDep
+    body: PasswordSignInRequest,
+    guesses: PasswordGuessesDep,
+    checks: SignInChecksDep,
+    session: SessionDep,
 ) -> SignInResponse:
     """Sign in with the name and the password: open a sign-in of this device, whose secret the
     response holds and every request then carries as the Bearer, until it expires or is ended.
 
     401 `unauthorized` for an unknown name and for a wrong password alike. After five wrong
     passwords in a row for a name, the next ones get 429 `rate_limited` for a minute, and twice
-    as long after each further one, up to fifteen minutes, until a right password.
+    as long after each further one, up to fifteen minutes, until a right password. While the
+    server checks four other sign-ins with a password, the next get 429 `rate_limited` too, with
+    `Retry-After: 1`, and count as no wrong password.
     """
     sign_in, secret = await accounts.sign_in_with_password(
-        session, guesses, body.name, body.password, datetime.now(UTC)
+        session, guesses, checks, body.name, body.password, datetime.now(UTC)
     )
     return sign_in_response(sign_in, secret)
 
