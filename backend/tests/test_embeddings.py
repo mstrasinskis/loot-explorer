@@ -247,7 +247,7 @@ async def test_unusable_embeddings_are_provider_errors_and_billed(
     assert error.value.usage.total_tokens == 12
 
 
-async def test_a_value_that_pgvector_rejects_is_unreadable(embedder: OpenRouterEmbeddings) -> None:
+async def test_a_value_that_is_no_number_is_unreadable(embedder: OpenRouterEmbeddings) -> None:
     content = json.dumps(embeddings_body(vector(0.5))).replace("0.5", "NaN")
 
     with respx.mock:

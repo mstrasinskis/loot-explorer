@@ -155,7 +155,7 @@ async def test_an_item_below_the_threshold_is_no_candidate(
 async def test_an_item_exactly_at_the_threshold_is_a_candidate(
     api: httpx.AsyncClient, embeddings_route: respx.Route, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Identical vectors are the pair whose similarity pgvector computes exactly.
+    # Identical vectors are the pair whose similarity numpy computes exactly.
     monkeypatch.setattr(duplicates, "DUPLICATE_THRESHOLD", 1.0)
     embeddings_route.mock(
         side_effect=embed_by_name(

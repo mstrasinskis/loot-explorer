@@ -436,7 +436,7 @@ INVALID_ITEMS: dict[str, tuple[dict[str, Any], str, str]] = {
         "body.notes.0.relatedItemId",
         "uuid_parsing",
     ),
-    # Postgres cannot store either, and JSON can escape both.
+    # No stored text needs a NUL, UTF-8 cannot encode a lone surrogate, and JSON can escape both.
     "nul": (ITEM | {"name": "Tote\x00bag"}, "body.name", "nul_character"),
     "unpaired_surrogate": (
         ITEM | {"notes": [note("tote \ud83d")]},

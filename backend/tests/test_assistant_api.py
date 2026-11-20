@@ -866,7 +866,7 @@ async def test_a_lone_surrogate_in_the_reply_reaches_the_client_escaped(
     assert response.content.isascii()
     assert json.dumps(text).encode() in response.content
     assert answer_of(response)["reply"] == text
-    # Stored with the replacement character, which Postgres can hold
+    # Stored with the replacement character, which UTF-8 can encode
     [stored] = await read_conversation(api, token)
     assert stored["answer"]["reply"] == "Tote \ufffd bag"
 
