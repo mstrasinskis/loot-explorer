@@ -54,7 +54,7 @@ The first steps of this ADR are taken: both packages say 0.1.0, [CHANGELOG.md](.
 - **A release costs the author a command, a commit and a tag,** and the workflow does the rest.
 - **A version lives in five files and the Compose file,** which is what the script is for. One edited by hand drifts, and the workflows refuse it.
 - **The changelog is one more file to keep true,** beside the help and the `AGENTS.md` files. A change that skips its line is missing from the release's notes.
-- **The checks run somewhere other than the author's machine,** on every push. They need what the tests need: Docker for the test database, until ADR-0033 removes it, and a browser for Playwright.
+- **The checks run somewhere other than the author's machine,** on every push. They need what the tests need, a browser for Playwright and no database server ([ADR-0033](0033-one-image-with-sqlite.md)).
 - **The arm64 image is built on a machine that the author never sees.** The workflow starts it once and asks for its version, and nothing else tries it before it is published.
 - **`latest` moves with every release,** those that need a step by hand included. The install guide pins a version for that reason, and says so.
 - **A changed instance names its source only if whoever runs it sets `SOURCE_URL`.** The app cannot tell that it was changed.

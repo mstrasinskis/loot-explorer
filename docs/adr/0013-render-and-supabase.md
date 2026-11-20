@@ -33,7 +33,7 @@ Two facts about the providers shaped the decision:
 - **Local development does not change.** Docker runs only the database, from `compose.yaml`, the tests start the same image with testcontainers, and the backend runs on the host with uv, as before. `backend/Dockerfile` is for Render; nothing local needs it.
 - **The cloud differs from the author's machine only in configuration.** The same code reads `DATABASE_URL`, `POSTGRES_PASSWORD`, `PHOTO_STORE`, the Supabase variables and `CORS_ALLOWED_ORIGINS` from the environment. The image binds to every interface of its container, which only Render's proxy reaches.
 - **Two origins.** The frontend is built with `VITE_API_BASE_URL`, the backend's URL, and the backend lists the frontend's origin in `CORS_ALLOWED_ORIGINS`. There is no reverse proxy: the CORS setup of Stage 1 was made for this.
-- **Going live is the author's step,** gated by the [backlog](../backlog.md#gates): the privacy terms (D3) block a deployment beyond the author's machine until they are resolved, or until the author accepts them knowingly. The cloud's sign-up needs a shared password, which Render generates, so the abuse and spending limits block only a sign-up open to strangers ([ADR-0014](0014-signup-password.md)). [deployment.md](../deployment.md) is the runbook.
+- **Going live is the author's step,** gated by the [backlog](../backlog.md#gates): the privacy terms (D3) block a deployment beyond the author's machine until they are resolved, or until the author accepts them knowingly. The cloud's sign-up needs a shared password, which Render generates, so the abuse and spending limits block only a sign-up open to strangers ([ADR-0014](0014-signup-password.md)). `docs/deployment.md` was the runbook.
 
 ## Consequences
 

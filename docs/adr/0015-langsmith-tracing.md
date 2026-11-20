@@ -1,6 +1,6 @@
 # ADR-0015: LangSmith traces the agents' runs
 
-**Status:** Accepted · 2026-09-30 · Updated 2026-10-19
+**Status:** Accepted · 2026-09-30 · Updated 2026-11-20
 
 ## Context
 
@@ -21,7 +21,7 @@
 - **Explicit callbacks, one tracer per run.** The lifespan builds one `langsmith.Client` for the app's lifetime, and the assistant's run, `stream_assistant()`, gets a `LangChainTracer` for the run, in the agent's config, with the run named `assistant`, as `run_turn()` of a decluttering session does, with the run named `decluttering`, and `run_turn()` of a Before you buy session, with the run named `before_you_buy`. The run's ID is the request's ID, the one in `X-Request-ID` and the request log line, so a log line finds its trace.
 - **A trace holds** the system prompt, with what a prompt renders: in the assistant's run, the notes about the person, and in a decluttering or Before you buy turn, the catalog's items with their notes, functions, prices and use, the notes about the person, the active trials and the assessment of the item. It holds the conversation as the request sent it, the stored exchanges replayed before the new message, each model call's messages, tool calls and token counts, each tool's arguments and result, the item names, notes, prices and handles among them, the place name of a weather question, and the reply. It holds no photo, no OpenRouter key, which the model serializes as a placeholder, no account token and no account ID, which the tools bind in and never receive as arguments, and no coordinates, which the weather tool reads from its context and its result never repeats. The inputs are not hidden, because a trace without them answers nothing.
 - **The key is a secret,** with the rules of the OpenRouter key: only in `backend/.env` or the server's environment, never in a log line, a document or a commit. The secret scan covers its format.
-- **The cloud stays off.** `render.yaml` sets no LangSmith variable. A trace holds the conversation and the catalog's names, so the cloud sends traces only after the privacy decision names LangSmith among the third parties ([backlog.md](../backlog.md#privacy-and-legal-terms-d3)). Until then, tracing is for the author's machine.
+- **An instance that other people use sends no traces** until the privacy decision names LangSmith among the third parties ([backlog.md](../backlog.md#privacy-and-legal-terms-d3)), because a trace holds the conversation and the catalog's names. Until then, tracing is for the author's machine.
 - **The smoke checks trace too,** into the project `<LANGSMITH_PROJECT>-evals`, so that their requests never mix with the app's runs. The app that they serve flushes the traces at its shutdown, before the command exits.
 - **A trace never fails a request.** The client sends in a background thread, and a LangSmith outage costs nothing but the trace. The lifespan flushes what is queued at shutdown, for a few seconds at most.
 - **The tests never trace.** Their settings hold no key, their environment loses every `LANGSMITH_*` and `LANGCHAIN_*` variable, and the agent's tests check the wiring with a tracer of their own that records runs in memory.
@@ -29,7 +29,7 @@
 ## Consequences
 
 - **A third party receives the author's conversations and catalog,** with the notes on the items, their prices, the notes about the person, the trials and the decluttering assessments, on the author's machine, whenever the key is set. It is the author's own data. LangSmith keeps a trace for 14 days on the free plan, in the EU region.
-- **`langsmith` is a declared dependency,** because application code imports it, as `pgvector` is. It uses `requests` rather than httpx, so respx cannot see its calls, which is one more reason for the tests to build no client.
+- **`langsmith` is a declared dependency,** because application code imports it. It uses `requests` rather than httpx, so respx cannot see its calls, which is one more reason for the tests to build no client.
 - **The secret scan grows a pattern,** `lsv2_(pt|sk)_[A-Za-z0-9_-]{20,}`, the shape of LangSmith's keys.
 - **The chat model's cost stays in the usage records.** LangSmith prices what it recognizes, and OpenRouter's model names are not its names, so its cost figures are not the app's. The token counts in a trace are what the model reported.
 - **The eval of the chat model has its material,** the traces of the assistant's runs and of the smoke checks, and D6 can draw on them.

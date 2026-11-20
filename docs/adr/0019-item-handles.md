@@ -1,6 +1,6 @@
 # ADR-0019: The models name an item by its handle
 
-**Status:** Accepted · 2026-10-12 · Updated 2026-10-19
+**Status:** Accepted · 2026-10-12 · Updated 2026-11-20
 
 ## Context
 
@@ -15,7 +15,7 @@
 
 ## Decision
 
-- **Every item has a number in its account:** `items.number`, from the account's counter `accounts.last_item_number`, which a creation increments under the account's row lock. A replace keeps the number, a deletion leaves a gap, and nothing reuses a number. The seed's items get 1 to 66 in the seed's order. The migration numbers the existing rows by their creation time and sets each account's counter.
+- **Every item has a number in its account:** `items.number`, from the account's counter `accounts.last_item_number`, which a creation increments under the database's write lock. A replace keeps the number, a deletion leaves a gap, and nothing reuses a number. The seed's items get 1 to 66 in the seed's order. The migration numbers the existing rows by their creation time and sets each account's counter.
 - **The models see a handle:** the number and a check letter, such as `23K`, which `backend/app/catalog/handles.py` makes and parses. The letter is one of `BCDFGHJKMNPQRSTVWXZ`, nineteen letters without vowels, so that a handle spells no word, and without `L`, which reads as `1`. Its index is the sum of the digits, each weighted by its position from the right, modulo 19, so every change of one digit and every swap of two neighbours changes the letter. The parser takes the handle in either case, with spaces around it, and nothing else: no leading zero, no UUID.
 - **The assistant's tools name every item by its handle,** its container included, `list_catalog` takes a container by its handle, and the reply cites handles. The trace maps the handles of the request back to the items, and the grounding check keeps a cited handle only when the trace holds it. A text that fails its check letter is dropped like one that no tool returned.
 - **Decluttering names every item by its handle:** in the assessment's input and its answer, in a session's prompt, the target with its replacements, the rest of the catalog, the notes about the person and the active trials, in the arguments of the two write tools, and in the turns that the history replays. The tools refuse a text that is no handle, one that fails its check letter, and the handle of no item of the catalog they were shown, and an assessment of a handle that names no candidate is dropped.
