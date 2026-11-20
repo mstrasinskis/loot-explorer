@@ -33,7 +33,7 @@ The review of the whole app after the photo privacy check, run on 2026-10-20 on 
 - **Not covered:**
   - real devices: a passkey's ceremonies ran only against the fake authenticator of `backend/tests/passkeys.py` and Chromium's virtual authenticator in the specs
   - Argon2id's cost in the release's image, measured only in the project's environment
-  - load: no request was sent over a network at a rate, so the fix of O-10 rests on its tests and a flood in the process
+  - load: no request was sent across a network at a rate, so the fix of O-10 rests on its tests, a flood in the process and a flood over the loopback interface of the author's machine
   - paid calls, as before
 
 ## Trust boundaries
@@ -327,7 +327,7 @@ Fixed by the queue of SR-11. The number stays, because the backlog and the commi
   - **`POST /api/sign-ins/options`** needs no sign-in either, and each call stores a challenge for five minutes, so the same client grows `passkey_challenges` by five minutes of its requests.
   - The creation adds nothing to it: without a sign-up password it hashes only while the instance has no catalog, and with one only after the sign-up password matched.
 - **Mitigation now:** an instance is reached by its owner and the people they know ([ADR-0033](adr/0033-one-image-with-sqlite.md)), behind whatever its host puts in front of it, and SR-3 bounds each request's body.
-- **Evidence:** `test_the_counts_keep_their_bound_and_forget_the_oldest_wrong_password_first`, `test_a_try_takes_no_time_that_grows_with_the_names`, `test_the_sign_ins_checked_at_once_are_capped` and `test_sign_ins_beyond_the_checks_at_once_get_429_and_count_as_no_guess`, each failing without its fix; a flood in the process ([Checks run](#checks-run)); code reading for the rest. No load was sent over a network.
+- **Evidence:** `test_the_counts_keep_their_bound_and_forget_the_oldest_wrong_password_first`, `test_a_try_takes_no_time_that_grows_with_the_names`, `test_the_sign_ins_checked_at_once_are_capped` and `test_sign_ins_beyond_the_checks_at_once_get_429_and_count_as_no_guess`, each failing without its fix; a flood in the process and one over the loopback interface against the running server ([Checks run](#checks-run)); code reading for the rest. No load was sent across a network.
 
 ### O-11 · Low · Accepted · A password is an account's one factor, and its limit can hold it back
 
@@ -415,6 +415,8 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | The fix of O-10: `uv run ruff check`, `uv run ruff format --check`; `npm run api:types`, `npx tsc -b`, `npm run lint` in `frontend/` | clean, and the generated types match the contract |
 | The fix of O-10: each new test without its fix | fails: the two tests of the bound with no name forgotten for a new one, and the two of the cap with every sign-in admitted. So does the test of `df3ac03`, the new hash written only over the one that was checked, with the write over whatever the row holds |
 | The fix of O-10: a flood in the process, by a test file that was not committed: 64 tasks sending sign-ins with random names for five seconds through the ASGI transport, beside a health check every 20 ms and a wrong password for a real name every 250 ms | 360 tries checked, 68 a second, and 6,588 refused with 429 and `Retry-After: 1`; 361 names counted, the real name with only its 3 checked tries and none of its 14 refused ones; at most two hash threads; the health check answered in 17 ms at the median and 87 ms at most, with the flood's own client on the same event loop |
+| The fix of O-10: a flood over the loopback interface, by scripts that were not committed, against the app under uvicorn on a data directory of its own: 500 connections, opened one after another, sending sign-ins with random names for eight seconds, beside a second process with a health check every 20 ms, `GET /api/accounts/me` every 100 ms and a sign-in with the right password every second, tried again a second after each 429 | about 2,000 tries a second: 584 checked, 73 a second, and 15,430 refused with 429 and `Retry-After: 1`; no stage of a sign-in and no turn of the event loop took 200 ms; the health check answered in 1 ms at the median, 139 ms at the 99th percentile and 179 ms at most, and the signed-in request in 3 ms at the median and 217 ms at most; the right password opened its sign-in after six refusals, in 7 s; the server's memory was 230 MiB at most across the floods, against 204 MiB before them. Opened all at once, the 500 connections overflow the machine's listen queue of 128, and the tries then wait in TCP's retransmissions, not in the app |
+| The fix of O-10: 3,000 sign-ins sent over the loopback interface and hung up within a second, without reading the answer, beside the same second process | no error; the health check answered in 72 ms at most, and the right password opened its sign-ins after one refusal at most |
 
 ## Demo: the protections in action
 
