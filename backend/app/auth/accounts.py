@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from pydantic import SecretStr
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -174,8 +174,15 @@ async def sign_in_with_password(
     if not await verify_password(password, password_hash) or account is None:
         raise ApiError("unauthorized", "The name or the password is wrong.")
     guesses.right(key)
-    if needs_new_hash(account.password_hash):
-        account.password_hash = await hash_password(password)
+    if needs_new_hash(password_hash):
+        new_hash = await hash_password(password)
+        # Only over the hash that was checked: a password changed meanwhile stays.
+        await session.execute(
+            update(Account)
+            .where(Account.id == account.id, Account.password_hash == password_hash)
+            .values(password_hash=new_hash)
+            .execution_options(synchronize_session=False)
+        )
     await delete_expired_sign_ins(session, account.id, now)
     sign_in, secret = create_sign_in(session, account.id, "password", now)
     await session.commit()

@@ -522,6 +522,30 @@ async def test_a_hash_with_older_parameters_is_replaced_at_the_sign_in(
     assert (await sign_in(api, "Ana Lee")).status_code == 201
 
 
+async def test_the_new_hash_of_a_sign_in_keeps_a_password_changed_meanwhile(
+    api: httpx.AsyncClient, db_connection: AsyncConnection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await create_account(api, "Ana Lee")
+    monkeypatch.setattr("app.auth.passwords.ITERATIONS", 1)
+    older = await hash_password(TEST_PASSWORD)
+    monkeypatch.undo()
+    await db_connection.execute(update(Account).values(password_hash=older))
+    changed = await hash_password(NEW_PASSWORD)
+    rehash = accounts_service.hash_password
+
+    async def changing_meanwhile(password: str) -> str:
+        # A new password from another device, while the sign-in hashes the old one again.
+        await db_connection.execute(update(Account).values(password_hash=changed))
+        return await rehash(password)
+
+    monkeypatch.setattr(accounts_service, "hash_password", changing_meanwhile)
+
+    assert (await sign_in(api, "Ana Lee")).status_code == 201
+
+    assert await db_connection.scalar(select(Account.password_hash)) == changed
+    assert (await sign_in(api, "Ana Lee", NEW_PASSWORD)).status_code == 201
+
+
 async def test_a_new_password_needs_the_current_one_and_ends_every_other_sign_in(
     api: httpx.AsyncClient,
 ) -> None:
