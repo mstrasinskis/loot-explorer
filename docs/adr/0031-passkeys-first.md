@@ -1,6 +1,6 @@
 # ADR-0031: A catalog starts with a passkey, and the token is optional
 
-**Status:** Accepted · 2026-10-25
+**Status:** Superseded by [ADR-0034](0034-password-accounts-and-an-instance-key.md) · 2026-11-20
 
 This ADR revises the creation and the credentials of [ADR-0006](0006-token-accounts.md) and the place of the token beside the passkeys of [ADR-0030](0030-passkey-sign-in.md).
 

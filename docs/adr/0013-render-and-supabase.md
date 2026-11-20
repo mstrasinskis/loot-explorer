@@ -1,6 +1,6 @@
 # ADR-0013: Render and Supabase for the cloud deployment
 
-**Status:** Accepted · 2026-09-28 · Updated 2026-10-20
+**Status:** Superseded by [ADR-0033](0033-one-image-with-sqlite.md) · 2026-11-20
 
 This ADR adds two external services, as the [roadmap](../roadmap.md) requires for each one: the managed Postgres that [ADR-0007](0007-postgres-pgvector.md) allows, and an object store for the photos of [ADR-0008](0008-server-catalog.md). The browser rule of ADR-0007 stands.
 

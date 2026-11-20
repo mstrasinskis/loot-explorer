@@ -4,20 +4,6 @@ Minifull is a personal inventory. You photograph your belongings, AI recognizes 
 
 It is a React SPA over a FastAPI backend, with Postgres, where each account's data is sealed by a key that only its credentials open, its token or a passkey, three LangChain agents on one chat model through OpenRouter, a RAG knowledge base over pgvector, and a cloud deployment on Render and Supabase. This page is the overview; each section links to the document with the details.
 
-## Demo
-
-**The live app:** <https://loot-explorer.onrender.com>
-
-**Demo account token:** `loot_…`
-
-**Sign-up password for new accounts:** `***REMOVED***`
-
-The frontend is a Render Static Site, the backend a Render Web Service in Frankfurt, whose health check is public: [/api/health](https://loot-explorer-api.onrender.com/api/health). The database and the photos live in Supabase ([ADR-0013](docs/adr/0013-render-and-supabase.md)).
-
-- **Creating a catalog needs the sign-up password** above, which the start screen asks for after its first try ([ADR-0014](docs/adr/0014-signup-password.md)).
-- **Everything in the cloud is synthetic data,** until the privacy terms are settled ([D3](docs/backlog.md#privacy-and-legal-terms-d3)).
-- **A local demonstration** needs no password. [docs/demo.md](docs/demo.md) takes a reviewer from a fresh clone through the whole walk-through, with the expected outcome of each step, for about five cents of OpenRouter credit.
-
 ## What it does
 
 | Feature | In one line | Details |
@@ -177,6 +163,7 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 | [docs/product-direction.md](docs/product-direction.md) and [docs/excess-review-proposal.md](docs/excess-review-proposal.md) | The product brief of decluttering and its implementation proposal |
 | [docs/style-guide.md](docs/style-guide.md) | Heather and Mist, the app's style, with the renders of its screens |
 | [docs/README.md](docs/README.md) | How the documents fit together |
+| [CHANGELOG.md](CHANGELOG.md) | What each release changes |
 
 | To check | Open |
 |----------|------|
@@ -206,3 +193,9 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 - **One cloud instance on Supabase's Free plan,** with no autoscaling and no backup of the photos ([Scalability](docs/architecture.md#scalability-what-is-configured-and-what-the-architecture-allows)).
 
 [docs/architecture.md](docs/architecture.md#known-limits-and-possible-improvements) holds the full list with the reasons, and [docs/backlog.md](docs/backlog.md) the open work.
+
+## License
+
+Copyright © 2026 mstrasinskis
+
+The code is free software under the [GNU Affero General Public License, version 3](LICENSE) (`AGPL-3.0-only`). You may run it, study it, change it and pass it on under the same license, and whoever lets other people use a changed version over a network offers them its source. It comes without any warranty.

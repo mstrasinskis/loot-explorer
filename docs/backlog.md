@@ -1,6 +1,6 @@
 # Backlog
 
-This file holds the open work: the gates of going live, the provisional decisions, the boards that the design canvas lacks, and the features and operations that nothing schedules. Add an entry when work is deferred, when a decision is taken provisionally, or when a known gap is accepted for now. When the work is done, record the outcome where it belongs, usually in an ADR or in [architecture.md](architecture.md), and delete the entry. Paths are relative to the repository root.
+This file holds the open work: the gates of going live, what a self-hosted release still needs, the provisional decisions, the boards that the design canvas lacks, and the features and operations that nothing schedules. Add an entry when work is deferred, when a decision is taken provisionally, or when a known gap is accepted for now. When the work is done, record the outcome where it belongs, usually in an ADR or in [architecture.md](architecture.md), and delete the entry. Paths are relative to the repository root.
 
 ## Gates
 
@@ -35,6 +35,89 @@ Each entry says what it blocks. Going live on Render and Supabase, which Stage 7
   - a daily spending budget for the server's OpenRouter key
   - 429 for each exceeded limit, as `rate_limited` answers the pace's
 - **Until then:** on the author's machine, the backend binds to `127.0.0.1` ([backend/AGENTS.md](../backend/AGENTS.md)). In the cloud, the sign-up password closes sign-up, the credit limit of the cloud's own OpenRouter key caps the spending, and the password goes only to people the author trusts with the credits ([deployment.md](deployment.md#the-sign-up-password)).
+
+## The self-hosted release
+
+What an image for other people to run still needs, beside what [ADR-0033](adr/0033-one-image-with-sqlite.md), [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md) and [ADR-0035](adr/0035-releases-and-versions.md) decide, in the steps of [Stage 9](roadmap.md#stage-9-the-self-hosted-release). It compares the app with what people expect of software they host themselves. Three entries below weigh more for such a release: [Prices in another currency](#prices-in-another-currency), [A daily limit per account](#a-daily-limit-per-account) and [Passkeys on real devices](#passkeys-on-real-devices).
+
+### A history without secrets
+
+- **Blocks:** publishing the repository.
+- **Why:** the tree holds no secret, and the history holds two: the cloud's sign-up password, in the README from commit `96d0fdb6` on, and a demo token, in commit `f188cc22` ([security review, O-9](security-review.md#o-9--low--accepted--the-demo-credentials-in-the-history)). The scan of [AGENTS.md](../AGENTS.md#secrets) reads what a commit adds, never the history.
+- **Where to start:**
+  - **End what the two open:** a new `SIGNUP_PASSWORD` in Render, or the cloud taken down, and the demo account deleted. After that the history holds two strings that open nothing.
+  - **Then choose:** publish the history as it is, or rewrite it with `git filter-repo --replace-text`, which replaces the two strings in every commit. A rewrite gives every commit a new hash and needs a forced push, which costs nothing while the repository is private and has one author.
+  - **Run a scanner over the whole history first** ([Secret scanning](#secret-scanning)).
+
+### The sources of the knowledge base
+
+- **Blocks:** publishing the repository.
+- **Why:** the texts in `backend/knowledge/` ship in the image, and nothing says where each came from or under what terms it may be passed on.
+- **Where to start:** a line of source in each document's front matter, or one statement that the author wrote them, and whether they go out under the code's license.
+
+### Documentation for the people who run it
+
+- **Blocks:** the first release.
+- **Why:** the [README](../README.md) describes the app for somebody who reads its code, [deployment.md](deployment.md) is the runbook of one cloud and [demo.md](demo.md) a walk-through from a clone. Somebody who wants an instance finds no page written for them.
+- **Where to start:**
+  - **The README:** what the app does, with its pictures ([below](#the-readme-as-a-portfolio-page)), the start with Compose in a few lines, and what it does not do: one language, US dollars, OpenRouter alone, no shared catalog.
+  - **What leaves an instance:** the photos, texts and recordings to OpenRouter and the model providers, the rounded location to Open-Meteo, and nothing else: no telemetry, no mail.
+  - **The install guide:** Compose, the hosts of ADR-0033, HTTPS in front with Caddy or a private network, the first catalog and the sign-up password.
+  - **The settings:** each one with its default, an example and what it changes, from `.env.example`.
+  - **Running it:** upgrading, backing up and restoring, a forgotten password, a new instance key, and the errors that people meet first.
+  - **The help in the app,** `backend/knowledge/help/`, with the new name and the new sign-in.
+  - **The documents for a developer,** `AGENTS.md`, [architecture.md](architecture.md) and [testing.md](testing.md), follow the three ADRs. What was written for the course's review goes: the roadmap's stages and the README's table of what to check. The demo script stays, as the tour of the app from a clone.
+
+### The README as a portfolio page
+
+- **Why:** the repository is also the author's portfolio. A visitor decides on the README's first screen whether to read on, and it opens with two paragraphs of text and shows no picture of the app.
+- **Where to start:**
+  - **When:** after the rename and the new sign-in, so that no picture shows *Minifull* or a start screen that is gone.
+  - **The pictures:** from the seed catalog, in the light theme, at a phone's width and a desktop's: the chat with an answer that cites items, the capture review, *Your things*, a decluttering session and Before you buy. One short recording of a photo becoming items. They live in `docs/screenshots/`, and a script takes them, so that a restyle takes them again.
+  - **The first screen:** one line of what the app is, a picture, the start with Compose, then the features, each with its picture.
+  - **Around the README:** badges of the release, the license and the checks, once [ADR-0035](adr/0035-releases-and-versions.md) gives them something to show, and the repository's description, topics and social preview on GitHub.
+
+### Releases and versions
+
+- **Blocks:** the first release.
+- **Why:** nothing shows the app's version, no tag names a release, and no workflow builds an image. People pin an image by its version, read what a release changes before they take it, and say which one they run when something breaks.
+- **Where to start:** [ADR-0035](adr/0035-releases-and-versions.md) decides it. Both packages say 0.1.0, [CHANGELOG.md](../CHANGELOG.md) has its entry, and the tag `v0.1.0` names it. Still to build: the release script, the two workflows, and the version in `/api/health` and in Settings, with the link to the source.
+
+### A backup while the instance runs
+
+- **Why:** ADR-0033 has a backup taken while the container is stopped. People copy a data directory on a schedule, without stopping anything, and a copy of a SQLite database in the middle of a write may not open.
+- **Where to start:** a command that writes a consistent copy of the database with SQLite's online backup, for the scheduled copy to take; a restore that the install guide describes and that somebody has tried; and a line that the data directory belongs on a local disk, because SQLite's locks do not hold on a network share.
+
+### Another provider, or local models
+
+- **Why:** people who host for their privacy expect to point an app at models of their own, through an OpenAI-compatible address such as Ollama's. The app speaks to OpenRouter alone: its model IDs, its transcription, its embeddings, and the prices that the app shows come from its `cost` field.
+- **When:** after the self-hosted release. Until then OpenRouter is the only provider, and the app has no mode without its models (ADR-0033).
+- **Where to start:** an ADR, which a new external service needs anyway. It decides what the app shows where a provider gives no cost, and which models pass the strict schemas of the recognition and the privacy check.
+
+### A catalog shared by a household
+
+- **Why:** each account has a catalog of its own, and nothing shares one. A household expects one inventory that several people open and edit.
+- **Where to start:** until it is built, a household shares one account, each person with a passkey of their own (ADR-0034). Sharing proper needs members of a catalog, and an answer to [edit conflicts between devices](#edit-conflicts-between-devices).
+
+### Managing the people of an instance
+
+- **Why:** ADR-0034 gives whoever runs an instance two commands, to list the accounts and to set a new password. Removing somebody's catalog takes a new password and a sign-in as them.
+- **Where to start:** a command that deletes an account by its name. A screen for it needs an administrator, which ADR-0034 gives an instance none of.
+
+### Keys for scripts
+
+- **Why:** people automate what they host: a nightly export, a home automation that reads the catalog. With the token gone (ADR-0034), a script signs in with a person's password, and the interactive API pages at `/docs` are served to anyone who reaches the instance.
+- **Where to start:** decide whether the API is for others to build on. If it is, named keys that Settings makes and revokes; if not, the image serves no `/docs`.
+
+### The conventions of home servers
+
+- **Why:** small things that people look for in an image, and miss here: a setting for the log's level, with lines that read without a JSON parser; the user and group that own the data directory, as `PUID` and `PGID`, on a NAS; a path under another site's address, which the app cannot be served at; and templates for the app stores of home servers.
+- **Where to start:** the log's level and the README's line about a host name of its own first, the rest when somebody asks.
+
+### The files of a public repository
+
+- **Why:** a public repository is expected to say how to report a vulnerability, how to contribute and what support there is, and to run its checks on every change. This one has no `SECURITY.md`, no `CONTRIBUTING.md`, no issue templates and no workflow.
+- **Where to start:** `SECURITY.md` with a private way to report; a short `CONTRIBUTING.md` from the commands of the two `AGENTS.md` files; the two workflows of [ADR-0035](adr/0035-releases-and-versions.md), which run the checks and publish the image; and updates of the dependencies and of the base image on a schedule.
 
 ## Provisional decisions
 

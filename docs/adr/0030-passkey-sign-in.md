@@ -1,6 +1,6 @@
 # ADR-0030: Passkeys sign in beside the token
 
-**Status:** Accepted · 2026-10-25
+**Status:** Superseded by [ADR-0034](0034-password-accounts-and-an-instance-key.md) · 2026-11-20
 
 This ADR revises the recovery and rotation of [ADR-0006](0006-token-accounts.md) and the wrappings of the account key of [ADR-0028](0028-encryption-at-rest.md). [ADR-0031](0031-passkeys-first.md) makes the passkey the first key of a new catalog, the token an optional backup, and a sign-in's changes of the keys subject to a passkey's confirmation.
 

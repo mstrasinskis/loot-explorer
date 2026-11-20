@@ -1,6 +1,6 @@
 # Demo script
 
-How a reviewer runs Minifull from a fresh clone and walks through it: the setup, then the demonstration, with the expected outcome of each step. It follows the user journey that the Stage 6 review walked through on 2026-09-27, with decluttering, Stage 8, and Before you buy added since, whose figures come from the smoke run of 2026-10-20. Paths are relative to the repository root.
+How to run Minifull from a fresh clone and walk through it: the setup, then the demonstration, with the expected outcome of each step. It follows the user journey that the Stage 6 review walked through on 2026-09-27, with decluttering, Stage 8, and Before you buy added since, whose figures come from the smoke run of 2026-10-20. Paths are relative to the repository root.
 
 **You need:** macOS or Linux with [Node.js](https://nodejs.org/) 20.19 or newer, [uv](https://docs.astral.sh/uv/), Docker, and an [OpenRouter](https://openrouter.ai/) key with a little credit. The whole demonstration spends under ten cents; the table at the end says what each step costs.
 
