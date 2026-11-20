@@ -16,6 +16,7 @@ from types import FrameType
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from app import start
 from app.commands import IMAGE_USER, run_as_image_user
@@ -55,13 +56,25 @@ def run_start(
 
     def run(settings: Callable[[], Settings], steps: Steps | None = None) -> tuple[int, Steps]:
         steps = steps or Steps()
-        monkeypatch.setattr(start, "get_settings", settings)
+        monkeypatch.setattr(start, "load_settings", settings)
         monkeypatch.setattr(start, "run_step", steps.run_step)
         monkeypatch.setattr(start.uvicorn, "run", steps.serve)
         with caplog.at_level(logging.INFO, logger="app.start"):
             return start.main(), steps
 
     return run
+
+
+@pytest.fixture
+def make_start_settings(make_settings: Callable[..., Settings]) -> Callable[..., Settings]:
+    """Build a start's settings, those of make_settings with the test's overrides, checked as
+    the start checks those it reads."""
+
+    def build(**overrides: object) -> Settings:
+        values = make_settings().model_dump()
+        return start.StartSettings(_env_file=None, **{**values, **overrides})
+
+    return build
 
 
 def secrets_of_the_tests() -> list[str]:
@@ -149,12 +162,16 @@ def test_the_settings_in_effect_say_only_whether_a_secret_is_set(
     assert not {"openrouter_api_key", "encryption_key", "encryption_key_previous"} & set(logged)
 
 
+def errors_logged(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [record.getMessage() for record in caplog.records if record.levelno == logging.ERROR]
+
+
 def test_a_start_without_an_openrouter_key_stops(
-    make_settings: Callable[..., Settings],
+    make_start_settings: Callable[..., Settings],
     run_start: Callable[..., tuple[int, Steps]],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    status, steps = run_start(lambda: make_settings(openrouter_api_key=None))
+    status, steps = run_start(lambda: make_start_settings(openrouter_api_key=None))
 
     assert status == 1
     assert steps.ran == []
@@ -162,32 +179,78 @@ def test_a_start_without_an_openrouter_key_stops(
 
 
 def test_a_start_without_an_instance_key_stops(
-    make_settings: Callable[..., Settings],
+    make_start_settings: Callable[..., Settings],
     run_start: Callable[..., tuple[int, Steps]],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    status, steps = run_start(lambda: make_settings(encryption_key=None))
+    status, steps = run_start(lambda: make_start_settings(encryption_key=None))
 
     assert status == 1
     assert steps.ran == []
     assert "ENCRYPTION_KEY is not set" in caplog.text
+    assert "openssl rand -hex 32" in caplog.text
 
 
-def test_a_wrong_setting_stops_the_start_by_its_name_without_its_value(
-    make_settings: Callable[..., Settings],
+def test_a_start_names_both_missing_keys_at_once(
+    make_start_settings: Callable[..., Settings],
     run_start: Callable[..., tuple[int, Steps]],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     status, steps = run_start(
-        lambda: make_settings(base_url="ftp://loot.example.com", encryption_key="0f" * 31)
+        lambda: make_start_settings(openrouter_api_key=None, encryption_key=None)
     )
 
     assert status == 1
     assert steps.ran == []
-    assert "BASE_URL must be the address that people open" in caplog.text
-    assert "ENCRYPTION_KEY must be 64 hex characters" in caplog.text
+    problems = errors_logged(caplog)[:-1]
+    assert [problem.split(" ", 1)[0] for problem in problems] == [
+        "OPENROUTER_API_KEY",
+        "ENCRYPTION_KEY",
+    ]
+    assert all(" is not set. " in problem for problem in problems)
+    assert errors_logged(caplog)[-1].endswith("a setting is missing or wrong.")
+
+
+def test_a_start_names_every_wrong_setting_and_missing_key_without_a_value(
+    make_start_settings: Callable[..., Settings],
+    run_start: Callable[..., tuple[int, Steps]],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    status, steps = run_start(
+        lambda: make_start_settings(
+            openrouter_api_key=None, base_url="ftp://loot.example.com", encryption_key="0f" * 31
+        )
+    )
+
+    assert status == 1
+    assert steps.ran == []
+    assert errors_logged(caplog)[:-1] == [
+        f"OPENROUTER_API_KEY {start.REQUIRED_KEYS['openrouter_api_key']}",
+        "BASE_URL must be the address that people open, such as https://loot.example.com, "
+        "with http or https and a host",
+        "ENCRYPTION_KEY must be 64 hex characters, which `openssl rand -hex 32` makes",
+    ]
     assert "ftp://" not in caplog.text
     assert "0f0f0f0f" not in caplog.text
+
+
+def test_a_start_reads_its_settings_from_the_environment_with_both_keys_required(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Not backend/.env, which no test reads
+    monkeypatch.setitem(start.StartSettings.model_config, "env_file", None)
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+
+    with pytest.raises(ValidationError) as error:
+        start.load_settings()
+
+    assert [problem["loc"] for problem in error.value.errors()] == [
+        ("openrouter_api_key",),
+        ("encryption_key",),
+    ]
+    monkeypatch.setenv("OPENROUTER_API_KEY", TEST_API_KEY)
+    monkeypatch.setenv("ENCRYPTION_KEY", TEST_ENCRYPTION_KEY)
+    assert start.load_settings().data_dir == tmp_path
 
 
 def test_a_stop_during_a_step_ends_the_steps_process_and_the_start(
@@ -206,7 +269,7 @@ def test_a_stop_during_a_step_ends_the_steps_process_and_the_start(
     ]
     served: list[object] = []
     monkeypatch.setattr(start, "MIGRATE", slow_step)
-    monkeypatch.setattr(start, "get_settings", make_settings)
+    monkeypatch.setattr(start, "load_settings", make_settings)
     monkeypatch.setattr(start.uvicorn, "run", lambda *args, **kwargs: served.append(args))
 
     def reached_the_test(signum: int, frame: FrameType | None) -> None:

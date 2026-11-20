@@ -18,11 +18,11 @@ import sys
 from types import FrameType
 
 import uvicorn
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError, ValidationInfo, field_validator
 
-from app.auth.keys import InstanceKeyError, instance_wrapping_key
+from app.auth.keys import INSTANCE_KEY_NOT_SET
 from app.commands import run_as_image_user
-from app.config import BACKEND_DIR, Settings, get_settings
+from app.config import BACKEND_DIR, Settings
 from app.main import configure_logging
 
 # Every interface of the container. The host's port mapping decides who reaches it.
@@ -40,32 +40,48 @@ INGEST = [sys.executable, "-m", "app.knowledge.ingest"]
 # The exit status of a start that a SIGTERM stopped, as that of a process that the signal ends
 STOPPED = 128 + signal.SIGTERM
 
+# The keys that the server needs and Settings leaves optional, with what a start says of each
+# missing one after its name
+REQUIRED_KEYS = {
+    "openrouter_api_key": (
+        "is not set. Every model of the app runs on OpenRouter, at the cost of whoever runs the "
+        "instance: make a key on openrouter.ai and set it."
+    ),
+    "encryption_key": INSTANCE_KEY_NOT_SET,
+}
+
 # Under "app", whose handler configure_logging() sets, as `python -m` names this module __main__
 logger = logging.getLogger("app.start")
 
 
+class StartSettings(Settings):
+    """The settings of a start, with both keys required, so that a missing key is a problem of
+    the same validation as a wrong value, and one start names them all."""
+
+    @field_validator(*REQUIRED_KEYS)
+    @classmethod
+    def require_key(cls, value: SecretStr | None, info: ValidationInfo) -> SecretStr:
+        if value is None:
+            raise ValueError(REQUIRED_KEYS[info.field_name or ""])
+        return value
+
+
+def load_settings() -> Settings:
+    """The settings from the environment and backend/.env, as the app reads them."""
+    return StartSettings()
+
+
 def read_settings() -> Settings | None:
-    """The settings, or None, with each problem in the log by its setting's name. Neither the
-    log nor the error holds a value, which could be a secret."""
+    """The settings, or None, with every problem in the log by its setting's name, whether a
+    wrong value or a missing key. Neither the log nor the error holds a value, which could be a
+    secret."""
     try:
-        settings = get_settings()
+        return load_settings()
     except ValidationError as error:
         for problem in error.errors():
             name = ".".join(str(part) for part in problem["loc"]).upper()
             logger.error("%s %s", name, problem["msg"].removeprefix("Value error, "))
         return None
-    if settings.openrouter_api_key is None:
-        logger.error(
-            "OPENROUTER_API_KEY is not set. Every model of the app runs on OpenRouter, at the "
-            "cost of whoever runs the instance: make a key on openrouter.ai and set it."
-        )
-        return None
-    try:
-        instance_wrapping_key(settings)
-    except InstanceKeyError as error:
-        logger.error("%s", error)
-        return None
-    return settings
 
 
 def settings_in_effect(settings: Settings) -> dict[str, object]:

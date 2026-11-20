@@ -1344,7 +1344,7 @@ The image of an instance comes from the root `Dockerfile`, in two stages, and `c
 - **The build:** Node builds `frontend/` on the builder's own platform, since its files are the same for every platform, and the backend's stage, Python 3.13 with the locked dependencies through uv and no development ones, takes `dist/` as `/app/static`. The base images are pinned by the digests of their multi-platform indexes, so that one file builds for amd64 and arm64. `.dockerignore` lets in only what the two stages read, never a `.env`, the data or `node_modules`.
 - **The image's settings:** `DATA_DIR=/data`, `STATIC_DIR=/app/static` and `PORT=8000`. The others come from the `.env` beside `compose.yaml`, which the root `.env.example` lists, each with its default. It leaves out the image's two directories, since a line for either, even an empty one, would replace the image's value.
 - **The start,** `python -m app.start` in `backend/app/start.py`, in this order:
-  1. It reads the settings, and stops with each problem named by its setting, never by its value, a missing `OPENROUTER_API_KEY` or `ENCRYPTION_KEY` among them.
+  1. It reads the settings, and stops with every problem it finds named by its setting, never by its value: the wrong values and a missing `OPENROUTER_API_KEY` or `ENCRYPTION_KEY`, all in the same start.
   2. It gives the data directory to the image's user and becomes that user.
   3. It logs the settings in effect: the data directory, the address, the directory of the frontend, the port, the models, and whether a sign-up password is set and tracing is on, with no secret.
   4. It applies the migrations, and a failure stops it.
