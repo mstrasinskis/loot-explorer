@@ -4,7 +4,9 @@ What each release changes for the people who run the app and use it. The format 
 
 ## [Unreleased]
 
-What follows becomes 0.1.0, the first version with a tag: the app before the move to self-hosting ([ADR-0033](docs/adr/0033-one-image-with-sqlite.md)), a React app over a FastAPI server with Postgres, deployed to Render and Supabase. The [README](README.md) says what it does.
+## [0.1.0] - 2026-11-20
+
+The first version with a tag: the app before the move to self-hosting ([ADR-0033](docs/adr/0033-one-image-with-sqlite.md)), a React app over a FastAPI server with Postgres, deployed to Render and Supabase. The [README](README.md) says what it does.
 
 ### Added
 
