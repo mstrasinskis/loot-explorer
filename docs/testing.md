@@ -6,8 +6,8 @@ Minifull is checked in three layers. The tests, free and offline, run on every c
 
 | Layer | What runs | What it shows | Cost |
 |-------|-----------|---------------|------|
-| Backend tests | 1,231 tests in `backend/tests/`, with pytest, one file per feature, each on a SQLite database of its own in a temporary directory, every outbound request mocked, the models played by scripts and the passkeys by a fake authenticator | the API and its errors, the isolation of the accounts, the seal of their data, the passkeys, the sign-ins and the confirmations, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the migrations against the models, the seed, and that no request calls out while it holds a transaction | free |
-| Frontend checks | the type check, the lint, the build, and 68 Playwright tests in 7 specs in `frontend/tests/`, in Chromium, with the API mocked | the screens and their flows: the start screen and Settings, the chat, the capture review, the catalog page, the item dialog, dictation and the theme | free |
+| Backend tests | 1,285 tests in `backend/tests/`, with pytest, one file per feature, each on a SQLite database of its own in a temporary directory, every outbound request mocked, the models played by scripts and the passkeys by a fake authenticator | the API and its errors, the isolation of the accounts, the seal of their data under the instance key, the passwords and their guess limit, the passkeys, the sign-ins and the password's confirmations, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the migrations against the models, the seed, and that no request calls out while it holds a transaction | free |
+| Frontend checks | the type check, the lint, the build, and 71 Playwright tests in 7 specs in `frontend/tests/`, in Chromium, with the API mocked | the screens and their flows: the start screen and Settings, the chat, the capture review, the catalog page, the item dialog, dictation and the theme | free |
 | [Smoke checks](#smoke-checks) | 16 checks through the app's API on the real models, over the seed catalog, judged by loose rules | that each feature that calls a model still works after a change to a prompt, a model or the code, and nothing about quality | about $0.04 a run |
 | [Recognition eval](#recognition-eval) | a candidate model beside the configured one on two synthetic photos, two rounds each, with an HTML report | whether a candidate is worse than the configured model, judged by eye | about $0.08, plus the candidate's |
 | [Privacy eval](#privacy-eval) | the privacy check on eight synthetic photos with a known answer | the decisions that match, the false and the missed rejections, and the cost of a check | $0.013 for three rounds |
@@ -21,9 +21,9 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 
 | Area | Backend tests | Playwright | Smoke checks | Eval |
 |------|---------------|------------|--------------|------|
-| Accounts, the token and the guards of every request | 73: `accounts`, `signup_password`, `app`, `body_limit`, `request_limit`, `config` | `account-start` | | |
-| Passkeys and sign-ins: creating a catalog with a passkey, adding a passkey, signing in with it, the sign-ins of the devices, the backup token, its replacement and removal, the last key's rules, and the confirmation that a sign-in gives to change the keys | 22: `passkeys`, with the fake authenticator of `tests/passkeys.py` | `account-start`, one test on Chromium's virtual authenticator | | |
-| The keys and the sealed values | 17: `crypto`, with the values that WebCrypto sealed, and `auth_keys`, the keys that the credentials derive; each area's file checks that its rows hold the content only sealed | | | |
+| Accounts, names and passwords, the guess limit, the sign-ins and their ends, sign-up, the reset of a password, and the guards of every request | 120: `accounts`, `auth_passwords`, `auth_reset_password`, `signup_password`, `app`, `body_limit`, `request_limit`, `config` | `account-start` | | |
+| Passkeys: adding one with the password, signing in with it, removing one | 16: `passkeys`, with the fake authenticator of `tests/passkeys.py` | `account-start`, one test on Chromium's virtual authenticator | | |
+| The keys and the sealed values | 22: `crypto`, with the values that WebCrypto sealed, and `auth_keys`, the instance key's wrapping of the account keys, its check at the start and its rotation; each area's file checks that its rows hold the content only sealed | | | |
 | The catalog: items, photos, notes, handles, the notes about the person, photo deletions | 140: `items`, `photos`, `catalog_*`, `profile`, `photo_deletions`, `periodic` | `item-dialog`, `account-start` | | |
 | The catalog page: the grid, the search, the categories and the orders, the pictures kept on the device | | `catalog` | | |
 | The privacy check of photos | 61: `privacy` | `capture-recognition`, `item-dialog` | 1 | privacy |
@@ -36,8 +36,8 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 | The refresh of the functions | 11: `functions_refresh` | | 1 | |
 | Dictation | 65: `transcribe`, `audio_duration` | `dictation` | 2 | |
 | Usage records and tracing | 18: `usage`, `tracing` | `capture-recognition` | | |
-| The database, the API contract and the seed | 154: `db`, `openapi`, `seed`, `seed_data` | | | |
-| The evals' own code | 96: `eval_*` | | | |
+| The database, the API contract and the seed | 160: `db`, `openapi`, `seed`, `seed_data` | | | |
+| The evals' own code | 98: `eval_*` | | | |
 | The theme | | `theme` | | |
 
 ## What nothing checks
@@ -47,8 +47,9 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 - **The knowledge base's ranking on FTS5.** The search eval measured the full text of PostgreSQL, and the tests check FTS5's matches and order on texts of their own; only the assistant's two smoke checks over the knowledge base run it on the library.
 - **Decluttering and Before you buy in the browser.** No spec opens their pages, apart from the dictation in their composers.
 - **Other browsers, phones and real recordings.** The specs run Chromium, with a fake microphone that plays a tone.
-- **Passkeys on real devices.** The backend tests sign with a fake authenticator, an EC P-256 key that answers the server's options as a browser does and derives PRF bytes as an authenticator does, and the Playwright spec with Chromium's virtual authenticator. No real authenticator or browser has run a ceremony: the PRF support of each device and browser, the sign-in by QR code from a phone and an export between password managers are untested, on the author's devices too ([backlog.md](backlog.md#passkeys-on-real-devices)).
-- **The passkey screens in the browser.** One spec creates a catalog with a passkey and makes a backup token with its confirmation. No spec covers *Sign in with a passkey*, Settings' *Passkeys* or *New token*: the specs mock `GET /api/passkeys` with no passkey.
+- **Passkeys on real devices.** The backend tests sign with a fake authenticator, an EC P-256 key that answers the server's options as a browser does, and the Playwright spec with Chromium's virtual authenticator. No real authenticator or browser has run a ceremony: the passkeys of the author's devices and password managers, and the sign-in by QR code from a phone, are untested ([backlog.md](backlog.md#passkeys-on-real-devices)).
+- **The removal of a passkey in the browser.** One spec adds a passkey with the password and signs in with it; no spec removes one from Settings' *Passkeys*.
+- **Argon2id in the image.** The tests hash with the parameters of ADR-0034 on the author's machine; the image that a person runs, a step of Stage 9 that is not built, has not run them.
 - **Prompt injection against a real model.** The tests check the server's bounds, with scripted turns, not what a model does with planted text ([security-review.md](security-review.md#open-findings)).
 - **The seal against a real breach.** The tests read the rows and the stored photos and find no plaintext, and open values that WebCrypto sealed. No one has read a copy of a real data directory to look.
 - **Load, and writes at once.** Nothing loads the server, and no test sends two writes at the same time: one writer at a time rests on SQLite's lock, `lock_database()` and the rule that no transaction stays open during a call out, which the tests check one request at a time.
@@ -87,7 +88,7 @@ npm run test:e2e
 
 The smoke checks in `backend/evals/smoke/` tell a working app from a broken one after a change to a prompt, a model or the code. Each feature that calls a model gets a request or two through the app's API, as the frontend sends them, judged by loose rules. They measure no quality: the recognition and privacy evals below do that for their models.
 
-- **Setup:** `run.py` makes a temporary data directory, migrates a new database in it, loads the seed into an account and ingests the library at the app's chunk setting. Then it serves the app in the run's own process, over that directory, with no periodic jobs, an open sign-up and no limit on the model requests a minute. The development database is never touched.
+- **Setup:** `run.py` makes a temporary data directory, migrates a new database in it, loads the seed into an account and ingests the library at the app's chunk setting. Then it serves the app in the run's own process, over that directory, with no periodic jobs, an instance key and a sign-up password made for the run, and no limit on the model requests a minute. It signs in to the seed account with the name and a password made for the run. The development database is never touched.
 - **Checks,** sixteen in `checks.py`, in the order they run:
   - the privacy check turns away the privacy eval's parcel label with `personal_data`
   - the recognition, and the recognition of Before you buy, find at least three things in `files/kitchen-and-tools.jpg`, a corner of the recognition eval's photo, a kettle among them, and some functions

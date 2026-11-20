@@ -37,7 +37,7 @@ def kept(values: list[float]) -> list[int]:
 
 @dataclass(frozen=True)
 class KeyedAccount:
-    """An account's ID with its key, as a route has them once the token is checked."""
+    """An account's ID with its key, as a route has them once the sign-in is checked."""
 
     id: uuid.UUID
     key: Key

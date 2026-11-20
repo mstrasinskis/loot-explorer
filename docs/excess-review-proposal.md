@@ -90,7 +90,7 @@ The output per item becomes the name, the category, the colors, the price and th
 
 The agent's turn holds the reply text, the candidates in order, each with the item's ID, why it is a candidate, its substitutes by ID, the losses, the benefit and the missing information, one optional question, what the tools saved, notes and a trial, and the usage. IDs stay in the fields and out of the text, as the assistant does, and a grounding check keeps only the group's items and the items that a tool returned in this turn.
 
-Every endpoint needs the token. `DELETE /api/accounts/me` cascades through the new tables. `openapi.json` and the frontend's types are regenerated.
+Every endpoint needs a sign-in. `DELETE /api/accounts/me` cascades through the new tables. `openapi.json` and the frontend's types are regenerated.
 
 ## The review package
 
@@ -183,7 +183,7 @@ On a branch of its own, in steps that each leave the app working. Steps 1 and 2 
 - A trial started in a session shows as a card on the home page; "needed" adds a note; keep and part end it with the item kept; extend moves the date.
 - Deleting a note changes the next session's reasoning, shown with scripted turns.
 - Every discovery and session call writes a usage record of the kind `review`, and Settings shows it.
-- No review endpoint answers without a token, and deleting the account removes its notes, analyses, sessions and trials.
+- No review endpoint answers without a sign-in, and deleting the account removes its notes, analyses, sessions and trials.
 - The known limits are written down: no limit on runs, text-only replay between turns, English only.
 
 ## Documents to update with the work

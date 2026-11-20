@@ -12,7 +12,7 @@ Each entry says what it blocks. Going live is an instance that people other than
 - **Why it is open:**
   - The PRD kept all data in the browser "to avoid legal issues".
   - From Stage 3a the server stores catalogs and their photos ([ADR-0008](adr/0008-server-catalog.md)).
-  - Token accounts hold no names or emails, but the data is pseudonymous rather than anonymous ([ADR-0006](adr/0006-token-accounts.md)).
+  - An account holds a name that the person picks and no email, so the data is pseudonymous rather than anonymous, and whoever runs an instance holds its key and can read every catalog on it ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)).
 - **To resolve:** write an ADR that covers:
   - what is stored, and for how long, the logs included. uvicorn's access log records client IPs next to the request paths, and from Stage 3a the paths hold item IDs. The assistant's conversation is stored too, the account's last ten exchanges with the names of the items the answers cite, until the person clears it or newer exchanges push them out ([ADR-0024](adr/0024-assistant-conversation-on-the-server.md)).
   - how deletion works in backups. Since Stage 3b, `DELETE /api/accounts/me` deletes an account with everything it owns, but a copy of the data directory taken before still holds it ([architecture.md](architecture.md#accounts-and-backups)).
@@ -31,7 +31,7 @@ Each entry says what it blocks. Going live is an instance that people other than
   - The sign-up password is shared. It cannot be revoked per person, and nothing limits the guesses at it.
 - **To resolve:** nothing plans the limits beyond the pace. The daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in [A daily limit per account](#a-daily-limit-per-account) below, and the key's small prepaid balance is the hard cap on spending. A sign-up for anyone needs at least:
   - sign-up per IP address, and an invite code per person instead of the shared password
-  - items and photo storage per account. The size of a request body is already capped, before the token check, and so is the upload's.
+  - items and photo storage per account. The size of a request body is already capped, before the sign-in check, and so is the upload's.
   - a daily spending budget for the server's OpenRouter key
   - 429 for each exceeded limit, as `rate_limited` answers the pace's
 - **Until then:** on the author's machine, the backend binds to `127.0.0.1` ([backend/AGENTS.md](../backend/AGENTS.md)). On an instance that others reach, the sign-up password closes sign-up, the credit limit of the instance's own OpenRouter key caps the spending, and the password goes only to people the operator trusts with the credits.
@@ -65,14 +65,14 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
   - **The install guide:** Compose, the hosts of ADR-0033, HTTPS in front with Caddy or a private network, the first catalog and the sign-up password.
   - **The settings:** each one with its default, an example and what it changes, from `.env.example`.
   - **Running it:** upgrading, backing up and restoring, a forgotten password, a new instance key, and the errors that people meet first.
-  - **The help in the app,** `backend/knowledge/help/`, with the new name and the new sign-in.
+  - **The help in the app,** `backend/knowledge/help/`, with the new name.
   - **The documents for a developer,** `AGENTS.md`, [architecture.md](architecture.md) and [testing.md](testing.md), follow the three ADRs. What was written for the course's review goes: the roadmap's stages and the README's table of what to check. The demo script stays, as the tour of the app from a clone.
 
 ### The README as a portfolio page
 
 - **Why:** the repository is also the author's portfolio. A visitor decides on the README's first screen whether to read on, and it opens with two paragraphs of text and shows no picture of the app.
 - **Where to start:**
-  - **When:** after the rename and the new sign-in, so that no picture shows *Minifull* or a start screen that is gone.
+  - **When:** after the rename, so that no picture shows *Minifull*.
   - **The pictures:** from the seed catalog, in the light theme, at a phone's width and a desktop's: the chat with an answer that cites items, the capture review, *Your things*, a decluttering session and Before you buy. One short recording of a photo becoming items. They live in `docs/screenshots/`, and a script takes them, so that a restyle takes them again.
   - **The first screen:** one line of what the app is, a picture, the start with Compose, then the features, each with its picture.
   - **Around the README:** badges of the release, the license and the checks, once [ADR-0035](adr/0035-releases-and-versions.md) gives them something to show, and the repository's description, topics and social preview on GitHub.
@@ -206,8 +206,8 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 - **Blocks:** nothing. A screen or a state that no board draws is built from the guide's components alone, and its board then draws what the app shows.
 - **What:** these screens and states of the app are not drawn yet, in either theme:
-  - the start screen, with the sign-up password, the step *Your new catalog* with *Create with a passkey* and *Create with a token instead*, the new catalog's token shown once, *Sign in with a passkey* and *Your sign-in expired*
-  - Settings' *Passkeys*, with the list, *Add a passkey*, the last passkey's rule and *Sign out everywhere*, and *Account* on a catalog without a token, with *Make a backup token*, and with one, *New token* and *Remove the token*, each with its confirmation and the token shown once
+  - the start screen, with *Sign in*, *Create a new catalog* with the sign-up password, *Sign in with a passkey*, the wait after too many wrong passwords and *Your sign-in expired*
+  - Settings' *Account*, with the name, *Change password*, *Sign out* and *Sign out everywhere*, and *Passkeys*, with the list, *Add a passkey* and *Remove*, each change with the dialog that asks for the password
   - the item's editor and the photo's editor
   - the capture before its photo, while it analyses, after a failure and when it found nothing
   - the decluttering page before the first session, while a start is pending, when nothing stands out and after a failure, the list of sessions, and the session on one item with its replacements and the assessment, open, in a trial and closed; the canvas drew the groups of the earlier decluttering ([style-guide.md](style-guide.md#decluttering))
@@ -364,16 +364,13 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 ### The functions in the embedding template
 
 - **Why:** the item's embedding is made from its name, category, colors and notes, template version 3, and not from its functions, which have vectors of their own. In the template, the functions would give `search_catalog` and the duplicate check the capabilities too: "something to boil water" would find the kettle.
-- **Where to start:** version 4 of the template in `backend/app/search/template.py`, one line per function after the notes, the backfill of each account whose token the author holds, the other accounts' items embedded again by their saves, and the duplicate threshold calibrated again ([its entry](#duplicate-threshold-not-calibrated-for-template-version-3), [architecture.md](architecture.md#item-embeddings)).
+- **Where to start:** version 4 of the template in `backend/app/search/template.py`, one line per function after the notes, the backfill of every account on the instance, and the duplicate threshold calibrated again ([its entry](#duplicate-threshold-not-calibrated-for-template-version-3), [architecture.md](architecture.md#item-embeddings)).
 
 ### Passkeys on real devices
 
-- **Why:** passkey sign-in ([ADR-0030](adr/0030-passkey-sign-in.md)), the creation of a catalog with a passkey and the confirmation of a change of the keys ([ADR-0031](adr/0031-passkeys-first.md)) rest on tests with a fake authenticator and on one Playwright spec with Chromium's virtual authenticator, and nothing has run them with a real authenticator or browser:
-  - **PRF on the author's devices and browsers.** As the vendors' tables stood in 2026-09: iCloud Keychain from iOS 18.4 and macOS 15, in Safari 18, Chrome 132 and Firefox 139 and later; Google Password Manager on Android, in Chrome and in Firefox 149 and later; Windows Hello from the update of 2026-02 of Windows 11 24H2 and 25H2, in Chrome and Edge 147 and Firefox 148 and later, where Chrome and Edge 146 give it at a sign-in alone. Third-party password managers differ: 1Password gives it, Dashlane and NordPass none, and Bitwarden not on every platform.
-  - **The sign-in by QR code from a phone,** which gives PRF by the same tables, with iOS 18.4 or later on the phone.
-  - **An export between password managers.** The Credential Exchange Format carries a passkey's PRF secret, `hmacCredentials` under `fido2Extensions`, which the importing manager must use as it is. Which managers carry it over in practice is unchecked; a passkey imported without it signs, but its PRF bytes open no seal, and its sign-in gets 401.
-- **The domain:** an instance's passkeys belong to its host, its `PASSKEY_RP_ID`, and a move to another domain orphans every one of them. The token recovers from that: a sign-in with it, and a new passkey from Settings, so a catalog without a token makes a backup token first.
-- **Where to start:** on an instance served over HTTPS, from each of the author's devices: create a catalog with a passkey, make a backup token, confirming with the passkey, sign out, sign in with the passkey, then sign in on another device through the synced passkey and through the QR code, and add a passkey from a passkey sign-in, three prompts. A browser without PRF must make no passkey and say so. Going live with the creation and the confirmation waits for this check on at least one real device.
+- **Why:** a passkey's adding and removal in Settings and the sign-in with it ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)) rest on tests with a fake authenticator and on one Playwright spec with Chromium's virtual authenticator, and nothing has run them with a real authenticator or browser: the passkeys of the author's devices and password managers, a passkey synced to another device, and the sign-in by QR code from a phone. A passkey seals nothing, so any that signs serves, and a failure costs only the quicker way in: the password signs in all the same.
+- **The domain:** an instance's passkeys belong to its host, its `PASSKEY_RP_ID`, and a move to another domain orphans every one of them. The password signs in, and a new passkey comes from Settings.
+- **Where to start:** on an instance served over HTTPS, from each of the author's devices: add a passkey in Settings with the password, sign out, sign in with the passkey, then sign in on another device through the synced passkey and through the QR code, and remove a passkey.
 - **Locally:** `npm run dev-https` serves the dev server over HTTPS under the Mac's `.local` name, with a certificate of mkcert, so that a phone on the same network adds and uses passkeys against the local backend, with the name as its `PASSKEY_RP_ID` ([frontend README](../frontend/README.md#https-on-the-local-network)). Nothing has run it from a real phone yet: the HTTPS server, its proxy and the backend's settings were checked from the Mac, and the ceremonies with the fake authenticator.
 
 ## Operations
@@ -382,7 +379,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 - **Why:** the pictures that a device keeps are unsealed there, and whoever has the device and its browser profile reads them while the catalog is open ([ADR-0029](adr/0029-pictures-on-the-device.md)).
 - **Trigger:** a device that others share.
-- **Where to start:** the store's files are sealed in WebCrypto's format ([ADR-0028](adr/0028-encryption-at-rest.md)), so the browser could keep the ciphertext and open it with the account key, unwrapped from the token or a sign-in as the server unwraps it. The device would then hold no image. It needs the account's ID and wrapped key in the browser, the thumbnails as files in the store beside the photos, and a revision of ADR-0028 and ADR-0029.
+- **Where to start:** the store's files are sealed in WebCrypto's format ([ADR-0028](adr/0028-encryption-at-rest.md)), so the browser could keep the ciphertext and open it with the account key, which the server unwraps with the instance key and would give the device at a sign-in. The device would then hold no image. It needs the account key in the browser, the thumbnails as files in the store beside the photos, and a revision of ADR-0028 and ADR-0029.
 
 ### The searches' vectors, cached in the process
 
