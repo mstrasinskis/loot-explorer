@@ -14,7 +14,7 @@
 | [demo.md](demo.md) | The demo script: from a fresh clone to the demonstration, with the expected outcome and the cost of each step | The setup or the user journey changes |
 | [deployment.md](deployment.md) | The runbook of the cloud deployment: going live, Supabase, Render, the checks, the seed, operations, backups and taking it down | The deployment, its settings or a provider's steps change |
 
-The root [README.md](../README.md) is the short overview for a reviewer: it links to these documents, which hold the details. Agent instructions live in `AGENTS.md` files, starting with [the one at the repository root](../AGENTS.md) ([ADR-0004](adr/0004-agents-md.md)).
+The root [README.md](../README.md) is the short overview: it links to these documents, which hold the details. Agent instructions live in `AGENTS.md` files, starting with [the one at the repository root](../AGENTS.md) ([ADR-0004](adr/0004-agents-md.md)).
 
 ## Conventions
 

@@ -282,14 +282,14 @@ Fixed by the queue of SR-11. The number stays, because the backlog and the commi
   - The database's certificate is not verified, [an entry of its own](backlog.md#verify-the-databases-certificate).
 - **Evidence:** code reading of `render.yaml`, `vite.config.ts` and `main.py`
 
-### O-9 · Low · Accepted · The demo credentials in the repository
+### O-9 · Low · Accepted · The demo credentials in the history
 
 - **Where:**
   - commit `f188cc22`, README.md, which added a token, masked as `loot_36a3…`. Commit `79f9608e` removed it, and both are on `origin`.
-  - `README.md:23`, the cloud's sign-up password
-- **Why it is accepted:** the author's decision. The repository is private, and the README gives its reviewers the password on purpose, so that they can try the cloud, as the token once did.
-- **What they open:** to whoever reads the repository, accounts that spend the cloud key's credits, within the limit of SR-4, and the demo account's catalog while that account exists.
-- **Evidence:** the history scan below found one distinct account token and no other secret.
+  - commit `96d0fdb6`, README.md, which added the cloud's sign-up password. The README holds it no more, and the history does.
+- **Why it is accepted:** the author's decision, while the repository is private. The README gave the two to the course's reviewers on purpose, so that they could try the cloud.
+- **What they open:** to whoever reads the history, accounts that spend the cloud key's credits, within the limit of SR-4, and the demo account's catalog while that account exists. Both end before the repository is published.
+- **Evidence:** the history scan below found one distinct account token and no other secret. The sign-up password has no format that a scan finds.
 
 ## Verified properties
 
