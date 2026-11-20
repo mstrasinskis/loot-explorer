@@ -1,9 +1,6 @@
 import httpx
-import pytest
 import respx
 from fastapi.testclient import TestClient
-
-FRONTEND_ORIGIN = "http://localhost:5173"
 
 
 def preflight(client: TestClient, origin: str, method: str = "POST") -> httpx.Response:
@@ -26,21 +23,11 @@ def test_health_returns_ok_without_outbound_calls(client: TestClient) -> None:
     assert response.json() == {"status": "ok"}
 
 
-@pytest.mark.parametrize("method", ["GET", "POST", "PUT", "DELETE"])
-def test_preflight_from_allowed_origin_succeeds(client: TestClient, method: str) -> None:
-    response = preflight(client, FRONTEND_ORIGIN, method)
+def test_the_api_allows_no_other_origin(client: TestClient) -> None:
+    # The frontend comes from the API's origin, so no CORS header lets another one in (ADR-0033).
+    response = preflight(client, "http://localhost:5173")
+    request = client.get("/api/health", headers={"Origin": "http://localhost:5173"})
 
-    assert response.status_code == 200
-    assert response.headers["access-control-allow-origin"] == FRONTEND_ORIGIN
-    assert method in response.headers["access-control-allow-methods"]
-    allowed = response.headers["access-control-allow-headers"].lower()
-    assert "authorization" in allowed
-    assert "content-type" in allowed
-    assert "x-requested-with" in allowed
-
-
-def test_preflight_from_other_origin_is_rejected(client: TestClient) -> None:
-    response = preflight(client, "https://example.com")
-
-    assert response.status_code == 400
     assert "access-control-allow-origin" not in response.headers
+    assert "access-control-allow-origin" not in request.headers
+    assert request.status_code == 200

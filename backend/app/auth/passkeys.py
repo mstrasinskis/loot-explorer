@@ -128,7 +128,7 @@ def _verify_assertion(
             credential=assertion,
             expected_challenge=challenge,
             expected_rp_id=settings.passkey_rp_id,
-            expected_origin=settings.cors_allowed_origins,
+            expected_origin=settings.base_url,
             credential_public_key=passkey.public_key,
             credential_current_sign_count=passkey.sign_count,
             require_user_verification=True,
@@ -187,7 +187,7 @@ async def register(
             credential=registration,
             expected_challenge=client_data.challenge,
             expected_rp_id=settings.passkey_rp_id,
-            expected_origin=settings.cors_allowed_origins,
+            expected_origin=settings.base_url,
             require_user_verification=True,
         )
     except (InvalidRegistrationResponse, WebAuthnException):

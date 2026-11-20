@@ -24,7 +24,10 @@ def test_defaults() -> None:
     assert settings.openrouter_base_url == "https://openrouter.ai/api/v1"
     assert settings.openrouter_timeout_seconds == 60
     assert settings.max_upload_bytes == 8_388_608
-    assert settings.cors_allowed_origins == ["http://localhost:5173"]
+    assert settings.base_url == "http://localhost:8000"
+    assert settings.passkey_rp_id == "localhost"
+    assert settings.static_dir is None
+    assert settings.port == 8000
     assert settings.data_dir == config.BACKEND_DIR / "data"
     assert settings.database_file == config.BACKEND_DIR / "data" / "loot-explorer.db"
     assert settings.photo_dir == config.BACKEND_DIR / "data" / "photos"
@@ -36,12 +39,57 @@ def test_defaults() -> None:
     assert settings.langsmith_endpoint == "https://eu.api.smith.langchain.com"
 
 
-def test_cors_origins_are_comma_separated(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", " http://localhost:5173 ,http://127.0.0.1:5173,")
+@pytest.mark.parametrize(
+    ("value", "origin", "rp_id"),
+    [
+        ("http://localhost:8000", "http://localhost:8000", "localhost"),
+        ("http://localhost:5173/", "http://localhost:5173", "localhost"),
+        (" HTTPS://Loot.Example.com:443/ ", "https://loot.example.com", "loot.example.com"),
+        ("http://loot.example.com:80", "http://loot.example.com", "loot.example.com"),
+        ("https://my-mac.local:5173", "https://my-mac.local:5173", "my-mac.local"),
+        ("http://192.168.1.20:8000", "http://192.168.1.20:8000", "192.168.1.20"),
+        ("http://[::1]:8000", "http://[::1]:8000", "::1"),
+    ],
+)
+def test_base_url_is_kept_as_its_origin_and_its_host_is_the_relying_party(
+    monkeypatch: pytest.MonkeyPatch, value: str, origin: str, rp_id: str
+) -> None:
+    monkeypatch.setenv("BASE_URL", value)
 
     settings = Settings(_env_file=None)
 
-    assert settings.cors_allowed_origins == ["http://localhost:5173", "http://127.0.0.1:5173"]
+    assert settings.base_url == origin
+    assert settings.passkey_rp_id == rp_id
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "localhost:8000",
+        "ftp://loot.example.com",
+        "https://",
+        "https://loot.example.com/loot",
+        "https://loot.example.com/?a=1",
+        "https://loot.example.com/#top",
+        "https://person@loot.example.com",
+        "https://loot.example.com:99999",
+    ],
+)
+def test_base_url_of_another_shape_is_refused(
+    make_settings: Callable[..., Settings], value: str
+) -> None:
+    with pytest.raises(ValidationError, match="must be the address that people open"):
+        make_settings(base_url=value)
+
+
+def test_relative_static_dir_is_resolved_from_the_backend_directory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("STATIC_DIR", "../frontend/dist")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.static_dir == config.BACKEND_DIR / ".." / "frontend" / "dist"
 
 
 def test_env_file_values_are_read_and_empty_values_fall_back(tmp_path: Path) -> None:

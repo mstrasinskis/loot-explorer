@@ -33,8 +33,8 @@ def require_client_header(
         Header(description=f"Must be `{CLIENT_HEADER_VALUE}`. Requests without it get 403."),
     ] = None,
 ) -> None:
-    # A custom header makes the browser send a CORS preflight, which the allowlist rejects,
-    # so other sites cannot post forms here and spend the OpenRouter credits.
+    # A custom header makes the browser send a CORS preflight, which nothing admits, since the
+    # API allows no other origin, so other sites cannot post forms here and spend the credits.
     if x_requested_with != CLIENT_HEADER_VALUE:
         raise ApiError("forbidden", f"Send the X-Requested-With: {CLIENT_HEADER_VALUE} header.")
 
