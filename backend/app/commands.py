@@ -1,13 +1,16 @@
 """What the commands share. `uv run python -m app.seed`, `app.search.backfill` and
 `app.knowledge.ingest` open the same resources, count their embedding requests the same way and
 report a failure in the same words, and the commands that take a name or a password read them
-the same way."""
+the same way. In the image, every command runs as the image's user."""
 
 import getpass
+import os
+import pwd
 import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from pathlib import Path
 
 import httpx
 from sqlalchemy.exc import SQLAlchemyError
@@ -19,6 +22,30 @@ from app.db import create_engine
 from app.errors import ApiError
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.schemas import Usage
+
+# The user that the image's server and commands run as, which the Dockerfile creates
+IMAGE_USER = "loot-explorer"
+
+
+def run_as_image_user(data_dir: Path) -> None:
+    """In the image, as root, give the data directory to the image's user and run the rest of
+    the process as that user. The image starts as root, because some hosts mount a volume as
+    root's (ADR-0033), and `docker compose exec` runs a command as root, whose new files the
+    server could not write. Anywhere else, or as another user, it does nothing."""
+    if os.geteuid() != 0:
+        return
+    try:
+        user = pwd.getpwnam(IMAGE_USER)
+    except KeyError:
+        return
+    data_dir.mkdir(parents=True, exist_ok=True)
+    for path in (data_dir, *data_dir.rglob("*")):
+        owner = path.lstat()
+        if (owner.st_uid, owner.st_gid) != (user.pw_uid, user.pw_gid):
+            os.lchown(path, user.pw_uid, user.pw_gid)
+    os.setgroups([])
+    os.setgid(user.pw_gid)
+    os.setuid(user.pw_uid)
 
 
 @dataclass
@@ -44,6 +71,7 @@ async def open_command() -> AsyncIterator[Command]:
     """Open a command's resources from the environment and `backend/.env`, and dispose of the
     engine at the end."""
     settings = Settings()
+    run_as_image_user(settings.data_dir)
     engine = create_engine(settings)
     try:
         async with httpx.AsyncClient() as http_client:
