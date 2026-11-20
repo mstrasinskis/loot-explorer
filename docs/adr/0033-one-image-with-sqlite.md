@@ -1,6 +1,6 @@
 # ADR-0033: One image runs the whole app, with SQLite and the photos in one data directory
 
-**Status:** Accepted · 2026-11-20
+**Status:** Accepted · 2026-11-20 · Updated 2026-11-21
 
 [Stage 9](../roadmap.md#stage-9-the-self-hosted-release) builds this ADR step by step. The database, the data directory, the knowledge base's search, the image with its `compose.yaml`, the frontend served by the backend, the start that migrates and ingests, and the settings of an instance with `BASE_URL` are built. The export, the name and the image's publishing are not, and until their steps land the code follows there the ADRs that this one replaces. It supersedes [ADR-0007](0007-postgres-pgvector.md) and [ADR-0013](0013-render-and-supabase.md), and revises where the built frontend comes from in [ADR-0001](0001-monorepo-layout.md), the knowledge base's store in [ADR-0005](0005-langchain-for-search-and-the-assistant.md), and who sets the sign-up password and what an instance without one lets in, in [ADR-0014](0014-signup-password.md). [ADR-0034](0034-password-accounts-and-an-instance-key.md) decides the accounts of an instance and the key that seals its data, and [ADR-0035](0035-releases-and-versions.md) its releases.
 
@@ -87,7 +87,7 @@
   - **It alters a table by copying it,** which Alembic's batch mode does.
   - **It locks the database, not a row.**
 - **The knowledge base's ranking may shift.** Porter's stemmer is not Postgres's English one, and FTS5 drops no stop words, so the query drops them by a list of its own. The assistant's two smoke checks over the knowledge base ([testing.md](../testing.md)) compare the answers, and they are a paid run. If the full-text side changes none, it can go, as the catalog's did.
-- **FTS5 is checked in the project's Python,** on SQLite 3.47, with the Porter tokenizer. In the image's Python it is not checked yet.
+- **FTS5 with the Porter tokenizer works** in the project's Python, on SQLite 3.47, and in the image's, on SQLite 3.46.1.
 - **A passkey belongs to its host name.** With another host in `BASE_URL`, no passkey signs in until the name returns, and the password signs in meanwhile ([ADR-0034](0034-password-accounts-and-an-instance-key.md)).
 - **A copy of the data directory opens only with the instance key** ([ADR-0034](0034-password-accounts-and-an-instance-key.md)). A backup is of use with the key, which is kept apart from it.
 - **An export is the person's to guard:** it holds a catalog in the clear. It leaves behind the sessions, the trials, the conversation and the usage.

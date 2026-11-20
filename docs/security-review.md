@@ -46,9 +46,10 @@ The review of the whole app after the photo privacy check, run on 2026-10-20 on 
   - the start read for what its log holds, and for the order in which it gives the data directory away and drops root
   - the build's context read against `.dockerignore`, for a `.env`, the data or a key
   - the app served by `python -m app.start` with `STATIC_DIR`, over a data directory of its own with a made-up OpenRouter key, and opened in a browser: the start screen, a new catalog, the pages loaded by their address, a sign-out and a sign-in with the password, and no error of the policy in the console
+  - the image built from the root `Dockerfile` and run by `compose.yaml` with a made-up OpenRouter key and an instance key of its own, over a data directory of its own: the log of the start for a secret, the headers of the served pages, a catalog and a sealed note kept across a new container, the commands through `docker compose exec`, the files in the image, and the owner of the data directory; and its amd64 build, under emulation, on a Docker volume
 - **Not covered:**
   - a real host, HTTPS in front of the image, and the passkeys on its address
-  - the image on amd64, since the author's machine is arm64
+  - an amd64 machine and a Linux host: the amd64 image ran under emulation on the author's arm64 machine, and on Docker Desktop the files of the data directory belong to the Mac's user whatever the container does, so the owner 1000 was seen only on a Docker volume
   - a page that loads every feature under the policy: the catalog with pictures, the camera, the dictation and the weather ran in the specs on the dev server, which sends no policy
 
 ## Trust boundaries
@@ -410,7 +411,7 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 - **The browsers:** that every supported browser drops EXIF when it re-encodes through a canvas, as the canvas API specifies. The specs run in Chromium, and none of them checks EXIF.
 - **The models' resistance to injection:** see O-3. Only the server's bounds were tested, not the models' behavior.
 - **Passkeys on real devices:** that a real authenticator and password manager make and use a passkey as the tests' fake authenticator and Chromium's virtual one do. No real device has run the ceremonies.
-- **Argon2id in the image:** that a hash at 19 MiB, two passes and one lane costs in the release's image about what it costs in the project's environment, 16 to 25 ms in two measurements on the author's machine, and about 128 checks a second through the two hash threads. O-10's figures rest on these measurements.
+- **Argon2id on the host that runs the image:** that a hash at 19 MiB, two passes and one lane costs there about what it costs on the author's machine: 16 to 25 ms in two measurements in the project's environment, 13 ms in the arm64 image under Docker Desktop and 25 ms in the amd64 image under emulation, and about 128 checks a second through the two hash threads. O-10's figures rest on these measurements; a slower core makes each check longer.
 - **The instance key kept apart:** that whoever runs the instance keeps `ENCRYPTION_KEY` out of the data directory and its backups. The seal of a copy rests on it, and nothing in the code can check it.
 
 ## Checks run
@@ -438,6 +439,13 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | The fix of O-10: a flood in the process, by a test file that was not committed: 64 tasks sending sign-ins with random names for five seconds through the ASGI transport, beside a health check every 20 ms and a wrong password for a real name every 250 ms | 360 tries checked, 68 a second, and 6,588 refused with 429 and `Retry-After: 1`; 361 names counted, the real name with only its 3 checked tries and none of its 14 refused ones; at most two hash threads; the health check answered in 17 ms at the median and 87 ms at most, with the flood's own client on the same event loop |
 | The fix of O-10: a flood over the loopback interface, by scripts that were not committed, against the app under uvicorn on a data directory of its own: 500 connections, opened one after another, sending sign-ins with random names for eight seconds, beside a second process with a health check every 20 ms, `GET /api/accounts/me` every 100 ms and a sign-in with the right password every second, tried again a second after each 429 | about 2,000 tries a second: 584 checked, 73 a second, and 15,430 refused with 429 and `Retry-After: 1`; no stage of a sign-in and no turn of the event loop took 200 ms; the health check answered in 1 ms at the median, 139 ms at the 99th percentile and 179 ms at most, and the signed-in request in 3 ms at the median and 217 ms at most; the right password opened its sign-in after six refusals, in 7 s; the server's memory was 230 MiB at most across the floods, against 204 MiB before them. Opened all at once, the 500 connections overflow the machine's listen queue of 128, and the tries then wait in TCP's retransmissions, not in the app |
 | The fix of O-10: 3,000 sign-ins sent over the loopback interface and hung up within a second, without reading the answer, beside the same second process | no error; the health check answered in 72 ms at most, and the right password opened its sign-ins after one refusal at most |
+| The pass over the image: `uv run pytest` in `backend/`, at `5d701e0` | 1,364 passed |
+| The pass over the image: the image built from the root `Dockerfile` without the cache at `2692d58`, and with it at `5d701e0`; its amd64 build under emulation | built, 434 MB on arm64 and 416 MB on amd64 |
+| The pass over the image: `docker compose up` over a new data directory, with a made-up OpenRouter key and an instance key made for it | serving 6 seconds after the start and healthy at the first check; the ingestion refused with 401 after one request at no cost, and the server started all the same; no line of the log holds either key |
+| The pass over the image: the files in it | no `.env`, no data directory, no tests or evals, no pytest, respx or Ruff |
+| The pass over the image: a catalog with a sealed note, the container removed and made again | the note read back, the old sign-in still valid, and the note's text nowhere in the database's file |
+| The pass over the image: `python -m app.auth.accounts` and `python -m app.auth.reset_password` through `docker compose exec`, the new password from stdin | the catalog listed; the reset ended the sign-ins, and the new password signed in |
+| The pass over the image: the owner of the data directory | the start's process 1000; on a Docker volume, the directory and its files 1000 |
 
 ## Demo: the protections in action
 

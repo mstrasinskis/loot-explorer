@@ -1353,7 +1353,8 @@ The image of an instance comes from the root `Dockerfile`, in two stages, and `c
 
   The migrations and the ingestion run in processes of their own, because Alembic's setup of the logging would silence the app's loggers.
 - **The user,** `loot-explorer`, with the IDs 1000, owns nothing in the image. The container starts as root only so that the start, and every command through `open_command()`, can give the user the data directory, since some hosts mount a volume as root's, and both drop root before they open anything. On Linux the directory beside `compose.yaml` stays readable and copyable by the machine's first user, whose IDs these usually are.
-- **The health check** asks `/api/health` every 30 seconds, after a start period of a minute for the migrations and the ingestion.
+- **The health check** asks `/api/health` every 30 seconds, after a start period of a minute for the migrations and the ingestion, within which Docker asks every 5 seconds, so that a container is healthy a few seconds after the start serves.
+- **A stop** ends at once while the server serves: uvicorn shuts down on SIGTERM, in under a second. Before that, while the start migrates or ingests, the start is the container's first process, without an init, and has no handler for SIGTERM, which the kernel then drops: Docker waits for its timeout and kills the container, even if the server has started meanwhile. SQLite rolls back what the killed process left unfinished, and the next start runs the step again.
 - **`compose.yaml`** runs one service, `loot-explorer`, built from the repository and so named as an image and a container, on port 8000, with its data in `./data`, which git ignores, and its settings in `.env`, restarted unless stopped.
 
 ```mermaid
