@@ -5,7 +5,6 @@ from datetime import date, datetime
 
 from sqlalchemy import (
     JSON,
-    CheckConstraint,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
@@ -22,22 +21,21 @@ EMBEDDING_DIMENSION = 1024
 
 
 class Account(Base):
-    """An account. It has no personal data, and its token, when it has one, is stored only as a
-    SHA-256 digest. An account created with a passkey has none, until Settings makes a backup
-    token, so the two columns of the token are NULL together."""
+    """An account (ADR-0034): its name, the Argon2id hash of its password, and its account key,
+    which seals its content, wrapped by the instance's key."""
 
     __tablename__ = "accounts"
-    __table_args__ = (
-        CheckConstraint(
-            "(token_hash IS NULL) = (wrapped_key IS NULL)", name="ck_accounts_token_with_its_key"
-        ),
-    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
-    token_hash: Mapped[bytes | None] = mapped_column(unique=True)
-    # The account key, which seals the account's data, sealed by a key that only the token
+    # The name as the person chose it, which Settings shows and a passkey carries
+    name: Mapped[str]
+    # The name as the instance compares it, whatever its case (app/auth/passwords.py)
+    name_key: Mapped[str] = mapped_column(unique=True)
+    # A PHC string, with its parameters and its salt
+    password_hash: Mapped[str]
+    # The account key, which seals the account's data, sealed by the key that ENCRYPTION_KEY
     # derives (app/auth/keys.py, ADR-0028)
-    wrapped_key: Mapped[bytes | None]
+    wrapped_key: Mapped[bytes]
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     # The number of the item created last, from which `save_item()` counts on. A number is never
     # reused, so a deleted item's number stays free.
@@ -45,9 +43,8 @@ class Account(Base):
 
 
 class Passkey(Base):
-    """A passkey of an account (ADR-0030): the credential's public key, by which the server
-    verifies what the passkey signs, and the account key sealed by a key that only the passkey's
-    PRF bytes derive, which the browser with the passkey gets at each sign-in."""
+    """A passkey of an account (ADR-0034): the credential's public key, by which the server
+    verifies what the passkey signs at a sign-in. It seals nothing."""
 
     __tablename__ = "passkeys"
 
@@ -62,15 +59,13 @@ class Passkey(Base):
     sign_count: Mapped[int]
     # What the person named it, to tell it from the others in Settings
     label: Mapped[str]
-    wrapped_key: Mapped[bytes]
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     last_used_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
 
 class SignIn(Base):
-    """A sign-in (ADR-0030): a device's credential, which a passkey opened and which expires. Its
-    secret is stored only as a SHA-256 digest, and the account key sealed by a key derived from
-    it, as the token's in `accounts`."""
+    """A sign-in (ADR-0034): a device's credential, which the password or a passkey opened and
+    which expires. Its secret is stored only as a SHA-256 digest."""
 
     __tablename__ = "sign_ins"
 
@@ -79,7 +74,8 @@ class SignIn(Base):
         ForeignKey("accounts.id", ondelete="CASCADE"), index=True
     )
     secret_hash: Mapped[bytes] = mapped_column(unique=True)
-    wrapped_key: Mapped[bytes]
+    # What opened it: `password` or `passkey`
+    signed_in_by: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     expires_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
@@ -87,9 +83,8 @@ class SignIn(Base):
 class PasskeyChallenge(Base):
     """A challenge that the server issued for a passkey ceremony, until the response spends it
     or it expires. Its purpose says which ceremony, so that no response spends another
-    ceremony's: a registration's names the account that asked for it, a creation's names the
-    ID that the new account will get, and a sign-in's names none, because the account is not
-    known before the passkey answers."""
+    ceremony's: a registration's names the account that asked for it, and a sign-in's names
+    none, because the account is not known before the passkey answers."""
 
     __tablename__ = "passkey_challenges"
 
@@ -99,8 +94,6 @@ class PasskeyChallenge(Base):
     account_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("accounts.id", ondelete="CASCADE")
     )
-    # No foreign key: the account does not exist until the creation's response verifies.
-    new_account_id: Mapped[uuid.UUID | None]
     expires_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 

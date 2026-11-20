@@ -1,3 +1,4 @@
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
@@ -12,6 +13,10 @@ ENV_FILE = BACKEND_DIR / ".env"
 # must fit in the body of POST /api/accounts, which checks the upper bound too.
 MIN_SIGNUP_PASSWORD_LENGTH = 16
 MAX_SIGNUP_PASSWORD_LENGTH = 128
+
+# How to make an ENCRYPTION_KEY, which the errors about it give
+MAKE_ENCRYPTION_KEY = "openssl rand -hex 32"
+_ENCRYPTION_KEY = re.compile(r"[0-9a-fA-F]{64}")
 
 
 class Settings(BaseSettings):
@@ -50,18 +55,26 @@ class Settings(BaseSettings):
     max_upload_bytes: int = Field(default=8 * 1024 * 1024, gt=0)
     # The requests that call a model that an account may send in a minute, beyond which they get
     # 429 rate_limited (app/request_limit.py): a person's use stays well under, and a script that
-    # holds a token spends at that pace at most.
+    # holds a sign-in spends at that pace at most.
     model_requests_per_minute: int = Field(default=20, gt=0)
     cors_allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
     # The relying party ID of the passkeys: the site's host, such as loot.example.com, to which
-    # every passkey belongs (docs/adr/0030-passkey-sign-in.md). The origins that may
-    # answer a passkey ceremony are the CORS origins.
+    # every passkey belongs (docs/adr/0034-password-accounts-and-an-instance-key.md). The origins
+    # that may answer a passkey ceremony are the CORS origins.
     passkey_rp_id: str = "localhost"
     # The data directory, which holds the database and the photos
     # (docs/adr/0033-one-image-with-sqlite.md). A relative path is relative to backend/.
     data_dir: Path = Path("data")
-    # The password that POST /api/accounts asks for. Unset, anyone who reaches the API can sign
-    # up, as on the author's machine and in the tests.
+    # The key of the instance, 32 random bytes as 64 hex characters, which wraps each account's
+    # key (docs/adr/0034-password-accounts-and-an-instance-key.md). Required: the server does not
+    # start without it (app/auth/keys.py). A command that opens no account's content, such as
+    # the migrations, needs none.
+    encryption_key: SecretStr | None = None
+    # The key before a change of ENCRYPTION_KEY: a start wraps the account keys again under the
+    # new one, after which the setting is removed.
+    encryption_key_previous: SecretStr | None = None
+    # The password that POST /api/accounts asks for. Unset, the instance takes its first catalog
+    # from anyone who reaches it, and no other (docs/adr/0033-one-image-with-sqlite.md).
     signup_password: SecretStr | None = None
     # With a key, LangSmith traces the assistant's runs into the project, through the endpoint,
     # the EU region by default (docs/adr/0015-langsmith-tracing.md). Unset, nothing is traced.
@@ -85,6 +98,13 @@ class Settings(BaseSettings):
     def resolve_data_dir(cls, value: Path) -> Path:
         # Relative to backend/, wherever the server starts.
         return value if value.is_absolute() else BACKEND_DIR / value
+
+    @field_validator("encryption_key", "encryption_key_previous")
+    @classmethod
+    def check_encryption_key(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and not _ENCRYPTION_KEY.fullmatch(value.get_secret_value()):
+            raise ValueError(f"must be 64 hex characters, which `{MAKE_ENCRYPTION_KEY}` makes")
+        return value
 
     @field_validator("signup_password")
     @classmethod

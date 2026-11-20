@@ -14,7 +14,7 @@ from sqlalchemy import delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.auth.tokens import hash_token
-from app.models import Account, UsageRecord
+from app.models import Account, SignIn, UsageRecord
 from app.schemas import unix_ms
 from tests.conftest import bearer, create_account
 from tests.helpers import (
@@ -73,7 +73,7 @@ async def read_usage(api: httpx.AsyncClient, token: str) -> dict[str, Any]:
 
 async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID:
     account_id = await db_connection.scalar(
-        select(Account.id).where(Account.token_hash == hash_token(token))
+        select(SignIn.account_id).where(SignIn.secret_hash == hash_token(token))
     )
     assert account_id is not None
     return account_id

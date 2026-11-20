@@ -23,6 +23,7 @@ from app import seed
 from app.assistant.schemas import AssistantResponse, Location
 from app.assistant.tools import ToolContext, Trace
 from app.assistant.weather import WeatherClient
+from app.auth.keys import unwrap_account_key
 from app.catalog.handles import handle
 from app.catalog.photos import DirectoryPhotoStore
 from app.config import Settings
@@ -32,11 +33,11 @@ from app.knowledge.chunking import chunk_library
 from app.knowledge.store import KnowledgeStore
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.schemas import Usage
-from tests.conftest import db_session
+from tests.conftest import db_session, new_name
 from tests.helpers import CHAT_MODEL, EMBEDDING_MODEL, USAGE
 from tests.knowledge import LIBRARY, SETTING, embed_with_fake_vectors
 from tests.transactions import transactions
-from tests.vectors import KeyedAccount, keyed_account
+from tests.vectors import KeyedAccount, wrapping_key_of_tests
 
 # Each seed item's number and handle by its ID, in an account that `load_seed()` filled: the
 # items are numbered in the seed's order, and the models name them by their handles.
@@ -62,8 +63,17 @@ async def load_seed_account(db_connection: AsyncConnection, settings: Settings) 
     """The seed catalog in a new account, embedded by the mocked route of `embeddings_route`."""
     async with db_session(db_connection) as session, httpx.AsyncClient() as http_client:
         embeddings = OpenRouterEmbeddings(http_client, settings)
-        token = await seed.load_seed(session, DirectoryPhotoStore(settings.photo_dir), embeddings)
-        return await keyed_account(session, token)
+        account = await seed.load_seed(
+            session,
+            DirectoryPhotoStore(settings.photo_dir),
+            embeddings,
+            wrapping_key_of_tests(),
+            new_name(),
+            "",
+        )
+        return KeyedAccount(
+            account.id, unwrap_account_key(wrapping_key_of_tests(), account.id, account.wrapped_key)
+        )
 
 
 def stranger() -> KeyedAccount:

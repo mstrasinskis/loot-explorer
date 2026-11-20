@@ -34,6 +34,15 @@ LIMITED_ROUTES = {
     ("POST", "/api/before-you-buy/sessions"),
     ("POST", "/api/before-you-buy/sessions/{session_id}/messages"),
 }
+# The routes that take a password, whose wrong guesses a name's own limit refuses with 429
+# (tests/test_accounts.py)
+PASSWORD_ROUTES = {
+    ("POST", "/api/sign-ins/password"),
+    ("PUT", "/api/accounts/me/password"),
+    ("DELETE", "/api/accounts/me"),
+    ("POST", "/api/passkeys"),
+    ("DELETE", "/api/passkeys/{passkey_id}"),
+}
 
 
 class Clock:
@@ -98,7 +107,7 @@ def test_every_route_that_calls_a_model_shares_the_accounts_minute(
             assert 1 <= int(response.headers["Retry-After"]) <= 60
 
 
-def test_the_contract_documents_429_on_the_limited_routes_alone(
+def test_the_contract_documents_429_on_the_limited_routes_and_the_password_routes_alone(
     make_settings: Callable[..., Settings],
 ) -> None:
     paths = create_app(make_settings()).openapi()["paths"]
@@ -109,7 +118,7 @@ def test_the_contract_documents_429_on_the_limited_routes_alone(
         if "429" in operation["responses"]
     }
 
-    assert documented == LIMITED_ROUTES
+    assert documented == LIMITED_ROUTES | PASSWORD_ROUTES
 
 
 @pytest.fixture

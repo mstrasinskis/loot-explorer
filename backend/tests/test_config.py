@@ -29,6 +29,8 @@ def test_defaults() -> None:
     assert settings.database_file == config.BACKEND_DIR / "data" / "loot-explorer.db"
     assert settings.photo_dir == config.BACKEND_DIR / "data" / "photos"
     assert settings.signup_password is None
+    assert settings.encryption_key is None
+    assert settings.encryption_key_previous is None
     assert settings.langsmith_api_key is None
     assert settings.langsmith_project == "loot-explorer"
     assert settings.langsmith_endpoint == "https://eu.api.smith.langchain.com"
@@ -137,6 +139,35 @@ def test_signup_password_of_the_bounds_is_accepted(make_settings: Callable[..., 
 
         assert settings.signup_password is not None
         assert settings.signup_password.get_secret_value() == password
+
+
+@pytest.mark.parametrize("name", ["encryption_key", "encryption_key_previous"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        "0f" * 31,
+        "0f" * 33,
+        "0g" + "0f" * 31,
+        " " + "0f" * 32,
+        "0f" * 16 + "-" + "0f" * 16,
+    ],
+)
+def test_an_instance_key_of_another_shape_is_refused_without_echoing_it(
+    make_settings: Callable[..., Settings], name: str, value: str
+) -> None:
+    with pytest.raises(ValidationError, match="openssl rand -hex 32") as error:
+        make_settings(**{name: value})
+
+    assert "0f0f0f0f" not in str(error.value)
+
+
+def test_an_instance_key_is_kept_secret(make_settings: Callable[..., Settings]) -> None:
+    key = "A1" * 32
+    settings = make_settings(encryption_key=key, encryption_key_previous="b2" * 32)
+
+    assert key not in repr(settings)
+    assert settings.encryption_key is not None
+    assert settings.encryption_key.get_secret_value() == key
 
 
 def test_relative_data_dir_is_resolved_from_the_backend_directory(

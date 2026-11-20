@@ -1,0 +1,142 @@
+"""Passwords and names: their bounds, the Argon2id hashes of the passwords, and the limit of the
+wrong guesses per name (ADR-0034)."""
+
+import asyncio
+import math
+import os
+import re
+import time
+import unicodedata
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import cache
+
+from cryptography.exceptions import InvalidKey
+from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
+
+MIN_NAME_LENGTH = 3
+MAX_NAME_LENGTH = 40
+MIN_PASSWORD_LENGTH = 12
+MAX_PASSWORD_LENGTH = 128
+
+# Argon2id at 19 MiB, two passes and one lane, OWASP's first choice, about 25 ms on the author's
+# machine. A hash with other parameters is replaced at its next sign-in.
+MEMORY_KIB = 19 * 1024
+ITERATIONS = 2
+LANES = 1
+SALT_BYTES = 16
+HASH_BYTES = 32
+
+_PARAMETERS = re.compile(r"^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$")
+
+# The wrong passwords in a row for a name after which the next ones are refused, the first
+# refusal's length, which doubles with each further wrong password, and its longest
+WRONG_GUESSES = 5
+FIRST_WAIT_SECONDS = 60
+LONGEST_WAIT_SECONDS = 15 * 60
+# A name whose last wrong password is older than this is forgotten, once the counts hold more
+# names than the second
+FORGET_AFTER_SECONDS = 60 * 60
+FORGET_FROM_NAMES = 1000
+
+
+def name_key(name: str) -> str:
+    """The name as the instance compares it, whatever its case: `Ana` and `ana` are one name."""
+    return unicodedata.normalize("NFKC", name).casefold()
+
+
+def _hash(password: str) -> str:
+    kdf = Argon2id(
+        salt=os.urandom(SALT_BYTES),
+        length=HASH_BYTES,
+        iterations=ITERATIONS,
+        lanes=LANES,
+        memory_cost=MEMORY_KIB,
+    )
+    return kdf.derive_phc_encoded(password.encode())
+
+
+def _verify(password: str, password_hash: str) -> bool:
+    try:
+        Argon2id.verify_phc_encoded(password.encode(), password_hash)
+    except (InvalidKey, ValueError):
+        return False
+    return True
+
+
+async def hash_password(password: str) -> str:
+    """The password's Argon2id hash, a PHC string with a salt of its own, made in a thread, so
+    that the event loop serves other requests meanwhile."""
+    return await asyncio.to_thread(_hash, password)
+
+
+async def verify_password(password: str, password_hash: str) -> bool:
+    """Whether `password` is the one that `password_hash` was made from, checked in a thread."""
+    return await asyncio.to_thread(_verify, password, password_hash)
+
+
+@cache
+def unknown_name_hash() -> str:
+    """A hash that no request's password matches, which a sign-in with an unknown name checks,
+    so that it takes the same work as one with a wrong password."""
+    return _hash(os.urandom(32).hex())
+
+
+def needs_new_hash(password_hash: str) -> bool:
+    """Whether the hash was made with other parameters than today's."""
+    found = _PARAMETERS.match(password_hash)
+    return found is None or tuple(int(group) for group in found.groups()) != (
+        MEMORY_KIB,
+        ITERATIONS,
+        LANES,
+    )
+
+
+@dataclass
+class _Guesses:
+    wrong: int = 0
+    refused_until: float = 0.0
+    last: float = 0.0
+
+
+class PasswordGuesses:
+    """The wrong passwords in a row for each name, which the sign-in with a password and the
+    confirmations count. After five, the next ones are refused for a minute, and for twice as
+    long after each further one, up to fifteen minutes, until a right password. It lives in the
+    process, as the request limit does, and a restart forgets it."""
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self._clock = clock
+        self._names: dict[str, _Guesses] = {}
+
+    def try_password(self, key: str) -> int | None:
+        """The seconds until the name takes a password again, with nothing counted, or None, with
+        this password counted as wrong until `right()` says otherwise: counted before the check,
+        so that guesses sent at once cannot pass the limit together."""
+        now = self._clock()
+        guesses = self._names.get(key)
+        if guesses is not None and guesses.refused_until > now:
+            return max(1, math.ceil(guesses.refused_until - now))
+        self._forget_old(now)
+        guesses = self._names.setdefault(key, _Guesses())
+        guesses.wrong += 1
+        guesses.last = now
+        if guesses.wrong >= WRONG_GUESSES:
+            wait = FIRST_WAIT_SECONDS * 2 ** min(guesses.wrong - WRONG_GUESSES, 10)
+            guesses.refused_until = now + min(wait, LONGEST_WAIT_SECONDS)
+        return None
+
+    def right(self, key: str) -> None:
+        """A right password: the name's count starts again."""
+        self._names.pop(key, None)
+
+    def _forget_old(self, now: float) -> None:
+        if len(self._names) < FORGET_FROM_NAMES:
+            return
+        stale = [
+            key
+            for key, guesses in self._names.items()
+            if guesses.last <= now - FORGET_AFTER_SECONDS and guesses.refused_until <= now
+        ]
+        for key in stale:
+            del self._names[key]

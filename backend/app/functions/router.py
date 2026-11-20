@@ -46,7 +46,7 @@ def _billed_in_all(usages: Sequence[Usage], model: str) -> Usage | None:
 
 def require_key(settings: SettingsDep) -> None:
     """The 503 of a missing key, before the stream starts: once the route's generator runs, the
-    response is 200. It runs after the token check, so that a client without a token learns
+    response is 200. It runs after the sign-in's check, so that a client without a sign-in learns
     nothing of the server's configuration."""
     api_key(settings)
 

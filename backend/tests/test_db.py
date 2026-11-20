@@ -72,11 +72,24 @@ async def test_database_errors_hold_no_query_parameters(db_connection: AsyncConn
     assert "parameter-value" not in str(caught.value)
 
 
+def new_account(created_at: datetime) -> Account:
+    """An account row with nothing but what the database requires."""
+    account_id = uuid.uuid4()
+    return Account(
+        id=account_id,
+        name=str(account_id),
+        name_key=str(account_id),
+        password_hash="",
+        wrapped_key=b"",
+        created_at=created_at,
+    )
+
+
 async def test_a_time_comes_back_as_an_aware_utc_time(db_connection: AsyncConnection) -> None:
     riga = timezone(timedelta(hours=2))
     created_at = datetime(2026, 11, 20, 14, 30, 15, 123456, tzinfo=riga)
     async with db_session(db_connection) as session:
-        account = Account(id=uuid.uuid4(), created_at=created_at)
+        account = new_account(created_at)
         session.add(account)
         await session.commit()
 
@@ -94,7 +107,7 @@ async def test_a_time_comes_back_as_an_aware_utc_time(db_connection: AsyncConnec
 
 async def test_a_time_without_its_zone_is_refused(db_connection: AsyncConnection) -> None:
     async with db_session(db_connection) as session:
-        session.add(Account(id=uuid.uuid4(), created_at=datetime(2026, 11, 20, 14, 30)))
+        session.add(new_account(datetime(2026, 11, 20, 14, 30)))
 
         with pytest.raises(StatementError, match="needs its time zone"):
             await session.commit()
@@ -104,7 +117,7 @@ async def test_a_locked_transaction_makes_every_other_write_wait(
     db_connection: AsyncConnection,
 ) -> None:
     async with db_session(db_connection) as session:
-        session.add(Account(id=uuid.uuid4(), created_at=datetime(2026, 11, 20, tzinfo=UTC)))
+        session.add(new_account(datetime(2026, 11, 20, tzinfo=UTC)))
         await session.commit()
 
     async def add_one() -> None:
@@ -125,7 +138,7 @@ async def test_the_lock_is_taken_once_in_a_transaction_that_has_written(
     db_connection: AsyncConnection,
 ) -> None:
     async with db_session(db_connection) as session:
-        session.add(Account(id=uuid.uuid4(), created_at=datetime(2026, 11, 20, tzinfo=UTC)))
+        session.add(new_account(datetime(2026, 11, 20, tzinfo=UTC)))
         await session.flush()
         await lock_database(session)
         await lock_database(session)

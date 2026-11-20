@@ -52,7 +52,7 @@ def create_engine(settings: Settings) -> AsyncEngine:
     """The engine over the database file, in the data directory, which it creates."""
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     # The server logs the message of an unhandled error, and a query's parameters can be account
-    # IDs, token hashes or image bytes.
+    # IDs, secrets' hashes or image bytes.
     engine = create_async_engine(
         URL.create("sqlite+aiosqlite", database=str(settings.database_file)), hide_parameters=True
     )

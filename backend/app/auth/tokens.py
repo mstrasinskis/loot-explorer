@@ -1,11 +1,12 @@
-"""Account tokens: making them, hashing them, and keeping them out of the logs."""
+"""The secrets of the sign-ins, in the format of the former account tokens: making them, hashing
+them, and keeping them out of the logs (ADR-0034)."""
 
 import hashlib
 import logging
 import re
 import secrets
 
-# The prefix lets log filters and secret scanners find a token in any text.
+# The prefix lets log filters and secret scanners find a secret in any text.
 _TOKEN = re.compile(r"loot_[0-9a-f]{32}")
 REDACTED_TOKEN = "loot_<redacted>"
 
@@ -20,7 +21,7 @@ def is_well_formed(value: str) -> bool:
 
 
 def hash_token(token: str) -> bytes:
-    # A fast hash is enough, because the token is random, unlike a password.
+    # A fast hash is enough, because the secret is random, unlike a password.
     return hashlib.sha256(token.encode()).digest()
 
 
@@ -29,9 +30,9 @@ def redact_tokens(text: str) -> str:
 
 
 class RedactTokens(logging.Filter):
-    """Replaces tokens in log records.
+    """Replaces the sign-ins' secrets in log records.
 
-    The first defense is that tokens never reach a URL or a log message. This filter is the
+    The first defense is that secrets never reach a URL or a log message. This filter is the
     second.
     """
 
@@ -44,7 +45,7 @@ class RedactTokens(logging.Filter):
             )
         message = record.getMessage()
         if _TOKEN.search(message):
-            # The format string, or an argument that is not a string, holds a token.
+            # The format string, or an argument that is not a string, holds a secret.
             record.msg, record.args = redact_tokens(message), ()
         if record.exc_info and not record.exc_text:
             record.exc_text = logging.Formatter().formatException(record.exc_info)

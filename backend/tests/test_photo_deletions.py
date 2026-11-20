@@ -19,7 +19,7 @@ from app.auth.tokens import hash_token
 from app.catalog.photo_deletions import delete_queued_photos, queue_photo_deletion
 from app.catalog.photos import DirectoryPhotoStore, get_photo_store
 from app.crypto import Key
-from app.models import Account, PhotoDeletion
+from app.models import PhotoDeletion, SignIn
 from tests.conftest import bearer, create_account, db_session
 from tests.photos import create_item, get_photo, jpeg, open_photo_file, put_photo
 from tests.vectors import keyed_account
@@ -57,7 +57,7 @@ def store(app: FastAPI, tmp_path: Path) -> FailingDeletions:
 
 async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID | None:
     return await db_connection.scalar(
-        select(Account.id).where(Account.token_hash == hash_token(token))
+        select(SignIn.account_id).where(SignIn.secret_hash == hash_token(token))
     )
 
 

@@ -20,6 +20,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.assistant.router import router as assistant_router
+from app.auth.keys import check_instance_key
+from app.auth.passwords import PasswordGuesses
 from app.auth.router import router as auth_router
 from app.auth.tokens import REDACT_TOKENS
 from app.before_you_buy.agent import build_before_you_buy_model
@@ -141,8 +143,8 @@ class BodyTooLarge(StarletteHTTPException):
 class BodyLimit:
     """Refuses a request body larger than `max_bytes`: at once by its Content-Length, and by the
     bytes received for a body sent without one. FastAPI reads and parses the whole body before
-    a route's dependencies run, the client header's and the token's checks among them, so
-    without this a caller with no token could make the server hold a body of any size in
+    a route's dependencies run, the client header's and the sign-in's checks among them, so
+    without this a caller with no sign-in could make the server hold a body of any size in
     memory, or spool a multipart one to disk."""
 
     def __init__(self, app: ASGIApp, max_bytes: int) -> None:
@@ -270,6 +272,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Async sessions cannot lazy-load, so queries load what they need explicitly, and
         # loaded objects stay readable after a commit.
         app.state.sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
+        try:
+            # The server does not start without ENCRYPTION_KEY, or with another key than the one
+            # that sealed the data (ADR-0034).
+            await check_instance_key(app.state.sessionmaker, settings)
+        except BaseException:
+            await engine.dispose()
+            raise
         app.state.knowledge_store = KnowledgeStore(engine)
         # With LANGSMITH_API_KEY, the client that the assistant's traces go through. It sends
         # from a thread of its own, and never fails a request (ADR-0015).
@@ -319,6 +328,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.request_limit = RequestLimit(settings.model_requests_per_minute)
+    app.state.password_guesses = PasswordGuesses()
     generate_openapi = app.openapi
 
     def openapi() -> dict[str, Any]:

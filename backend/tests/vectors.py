@@ -1,24 +1,26 @@
 """Helpers for the tests of the items' sealed content and vectors, which the account's key seals in
-the item's row (app/catalog/content.py, app/search/vectors.py): the key of an account from its
-token, the account's items and vectors opened, as a test compares them, and an item's vectors
+the item's row (app/catalog/content.py, app/search/vectors.py): the key of an account from a
+sign-in's secret, the account's items and vectors opened, as a test compares them, and an item's vectors
 changed in place, as a test makes one stale."""
 
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
+from pydantic import SecretStr
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
-from app.auth.accounts import create_account
-from app.auth.keys import unwrap_key
-from app.auth.sign_ins import unwrap_sign_in_key
+from app.auth.accounts import add_account
+from app.auth.keys import unwrap_account_key, wrapping_key
 from app.auth.tokens import hash_token
 from app.catalog.content import ItemContent, open_content
 from app.crypto import Key
 from app.models import Account, Item, SignIn
 from app.search.vectors import ItemVectors, SealedVectors, open_vectors, quantize, seal_vectors
+from tests.conftest import TEST_ENCRYPTION_KEY
 from tests.helpers import EMBEDDING_MODEL
 
 Database = AsyncConnection | AsyncSession
@@ -41,30 +43,36 @@ class KeyedAccount:
     key: Key
 
 
+def wrapping_key_of_tests() -> Key:
+    """The wrapping key of the tests' instance key, which the app of `api` wraps with."""
+    return wrapping_key(SecretStr(TEST_ENCRYPTION_KEY))
+
+
 async def keyed_account(db: Database, secret: str) -> KeyedAccount:
-    """The account that `secret` belongs to, by its token or by a sign-in, with its key."""
+    """The account of the sign-in that `secret` opens, with its key."""
     row = (
         await db.execute(
-            select(Account.id, Account.wrapped_key).where(Account.token_hash == hash_token(secret))
-        )
-    ).first()
-    if row is not None:
-        return KeyedAccount(row.id, unwrap_key(secret, row.id, row.wrapped_key))
-    found = (
-        await db.execute(
-            select(SignIn.id, SignIn.account_id, SignIn.wrapped_key).where(
-                SignIn.secret_hash == hash_token(secret)
-            )
+            select(Account.id, Account.wrapped_key)
+            .join(SignIn, SignIn.account_id == Account.id)
+            .where(SignIn.secret_hash == hash_token(secret))
         )
     ).one()
-    sign_in = SignIn(id=found.id, account_id=found.account_id, wrapped_key=found.wrapped_key)
-    return KeyedAccount(found.account_id, unwrap_sign_in_key(secret, sign_in))
+    return KeyedAccount(
+        row.id, unwrap_account_key(wrapping_key_of_tests(), row.id, row.wrapped_key)
+    )
 
 
 async def new_keyed_account(session: AsyncSession) -> KeyedAccount:
-    """A new account, created as the account API creates one, with its key."""
-    account, token = await create_account(session)
-    return KeyedAccount(account.id, unwrap_key(token, account.id, account.wrapped_key))
+    """A new account, created as the seed creates one, with its key."""
+    account, key = add_account(
+        session,
+        wrapping_key_of_tests(),
+        f"person-{uuid.uuid4().hex[:12]}",
+        "",
+        datetime.now(UTC),
+    )
+    await session.commit()
+    return KeyedAccount(account.id, key)
 
 
 async def stored_contents(db: Database, account: KeyedAccount) -> dict[uuid.UUID, ItemContent]:

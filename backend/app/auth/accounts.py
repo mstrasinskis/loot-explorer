@@ -1,39 +1,58 @@
-"""Creating accounts with a token, finding them by their credentials, making and removing the
-token, and deleting them."""
+"""Accounts with a name and a password (ADR-0034): creating them under the rules of sign-up,
+finding them by a sign-in's secret, the sign-in with the password, the confirmation by the
+current password, a new password, and deleting them.
 
+`uv run python -m app.auth.accounts` lists the instance's accounts, each name with its creation
+date, for whoever runs the instance.
+"""
+
+import asyncio
 import hashlib
 import hmac
+import sys
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 
 from pydantic import SecretStr
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.keys import new_wrapped_key, rewrap_key
-from app.auth.sign_ins import find_sign_in
-from app.auth.tokens import hash_token, is_well_formed, new_token
+from app.auth.keys import new_account_key, wrap_account_key
+from app.auth.passwords import (
+    PasswordGuesses,
+    hash_password,
+    name_key,
+    needs_new_hash,
+    unknown_name_hash,
+    verify_password,
+)
+from app.auth.sign_ins import (
+    create_sign_in,
+    delete_expired_sign_ins,
+    delete_sign_ins,
+    find_sign_in,
+)
+from app.auth.tokens import is_well_formed
 from app.catalog.photo_deletions import queue_photo_deletion
+from app.config import Settings
 from app.crypto import Key
 from app.db import lock_database
 from app.errors import ApiError
-from app.models import Account, Passkey, SignIn
+from app.models import Account, SignIn
 
 
 @dataclass(frozen=True)
 class Credential:
-    """What a request's Bearer secret turned out to be: the account's token, or a sign-in of
-    the account that a passkey opened (ADR-0030)."""
+    """The sign-in that a request's Bearer secret opened, with its account."""
 
     account: Account
-    sign_in: SignIn | None
+    sign_in: SignIn
 
 
-def signup_password_matches(signup_password: SecretStr | None, given: str | None) -> bool:
-    """Whether `given` lets a request create an account. Without a sign-up password, anyone may."""
-    if signup_password is None:
-        return True
+def signup_password_matches(signup_password: SecretStr, given: str | None) -> bool:
+    """Whether `given` is the instance's sign-up password."""
     if given is None:
         return False
     # Digests of equal length, so that the comparison takes as long for any guess.
@@ -43,76 +62,184 @@ def signup_password_matches(signup_password: SecretStr | None, given: str | None
     )
 
 
-async def create_account(session: AsyncSession) -> tuple[Account, str]:
-    """Create an account, and return it with its token, which the database never holds."""
-    token, account_id = new_token(), uuid.uuid4()
+def _too_many_guesses(wait: int) -> ApiError:
+    return ApiError(
+        "rate_limited",
+        f"Too many wrong passwords for this name. Try again in {wait} seconds.",
+        retry_after_seconds=wait,
+    )
+
+
+async def _check_signup(session: AsyncSession, settings: Settings, given: str | None) -> None:
+    """The rules of sign-up (ADR-0033): with a sign-up password, a creation sends it, the first
+    one too; without one, the instance takes its first catalog and no other."""
+    if settings.signup_password is not None:
+        if not signup_password_matches(settings.signup_password, given):
+            message = (
+                "Send the sign-up password." if given is None else "The sign-up password is wrong."
+            )
+            raise ApiError("invalid_signup_password", message)
+        return
+    count = await session.scalar(select(func.count()).select_from(Account))
+    if count:
+        raise ApiError("signup_closed", "This instance takes no new catalogs.")
+
+
+def add_account(
+    session: AsyncSession, wrapping: Key, name: str, password_hash: str, now: datetime
+) -> tuple[Account, Key]:
+    """Add an account to the session, with a new account key wrapped by the instance's key, and
+    return it with that key. The caller commits, and a name that is taken fails the commit."""
+    account_id, account_key = uuid.uuid4(), new_account_key()
     account = Account(
         id=account_id,
-        token_hash=hash_token(token),
-        wrapped_key=new_wrapped_key(token, account_id),
-        created_at=datetime.now(UTC),
+        name=name,
+        name_key=name_key(name),
+        password_hash=password_hash,
+        wrapped_key=wrap_account_key(account_key, wrapping, account_id),
+        created_at=now,
     )
     session.add(account)
+    return account, account_key
+
+
+async def name_is_taken(session: AsyncSession, name: str) -> bool:
+    found = await session.scalar(select(Account.id).where(Account.name_key == name_key(name)))
+    return found is not None
+
+
+async def create_account(
+    session: AsyncSession,
+    settings: Settings,
+    wrapping: Key,
+    name: str,
+    password: str,
+    signup_password: str | None,
+    now: datetime,
+) -> tuple[SignIn, str]:
+    """Create an account with its key and a sign-in of the device, under the rules of sign-up,
+    and return the sign-in with its secret. A name that is taken is refused with 409."""
+    # The rules first, and then the hash, outside the write lock, which the creation then takes
+    # to check them again: the count and the creation are one transaction, so that no two
+    # requests are both the first catalog.
+    await _check_signup(session, settings, signup_password)
     await session.commit()
-    return account, token
-
-
-async def find_account(session: AsyncSession, token: str) -> Account | None:
-    """The account that `token` belongs to. A malformed token is rejected without a query."""
-    if not is_well_formed(token):
-        return None
-    return await session.scalar(select(Account).where(Account.token_hash == hash_token(token)))
+    password_hash = await hash_password(password)
+    await lock_database(session)
+    try:
+        await _check_signup(session, settings, signup_password)
+        if await name_is_taken(session, name):
+            raise ApiError("name_taken", "This name is taken.")
+    except ApiError:
+        await session.rollback()
+        raise
+    account, _ = add_account(session, wrapping, name, password_hash, now)
+    sign_in, secret = create_sign_in(session, account.id, "password", now)
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise ApiError("name_taken", "This name is taken.") from None
+    return sign_in, secret
 
 
 async def find_credential(session: AsyncSession, secret: str, now: datetime) -> Credential | None:
-    """The account that `secret` opens, by its token or by a sign-in that has not expired."""
-    account = await find_account(session, secret)
-    if account is not None:
-        return Credential(account, None)
+    """The sign-in that `secret` opens, with its account, unless it has expired. A malformed
+    secret is rejected without a query."""
     if not is_well_formed(secret):
         return None
     found = await find_sign_in(session, secret, now)
     return None if found is None else Credential(found[1], found[0])
 
 
-async def make_token(session: AsyncSession, account: Account, account_key: Key) -> str:
-    """Give the account a token, which seals the same account key, and return it: a backup key
-    for an account created with a passkey, or a new token in place of the one it had, which stops
-    working at once. The passkeys and the sign-ins stay."""
-    token = new_token()
-    account.token_hash = hash_token(token)
-    account.wrapped_key = rewrap_key(account_key, token, account.id)
+async def find_account(session: AsyncSession, name: str) -> Account | None:
+    """The account of the name, whatever its case."""
+    return await session.scalar(select(Account).where(Account.name_key == name_key(name)))
+
+
+async def sign_in_with_password(
+    session: AsyncSession, guesses: PasswordGuesses, name: str, password: str, now: datetime
+) -> tuple[SignIn, str]:
+    """Open a sign-in of the device with the name and the password, and return it with its
+    secret. An unknown name and a wrong password get the same 401 after the same work, and
+    the guesses of a name are limited."""
+    key = name_key(name)
+    wait = guesses.try_password(key)
+    if wait is not None:
+        raise _too_many_guesses(wait)
+    account = await find_account(session, name)
+    # Ends the read, so that no connection waits for the hash.
     await session.commit()
-    return token
+    password_hash = unknown_name_hash() if account is None else account.password_hash
+    if not await verify_password(password, password_hash) or account is None:
+        raise ApiError("unauthorized", "The name or the password is wrong.")
+    guesses.right(key)
+    if needs_new_hash(account.password_hash):
+        account.password_hash = await hash_password(password)
+    await delete_expired_sign_ins(session, account.id, now)
+    sign_in, secret = create_sign_in(session, account.id, "password", now)
+    await session.commit()
+    return sign_in, secret
 
 
-async def delete_token(session: AsyncSession, account: Account) -> None:
-    """Take the account's token away, so that its passkeys alone open the catalog. An account
-    without a passkey keeps it: the token is its only key."""
-    # Under the write lock, so that a removal of the last passkey in parallel cannot leave the
-    # account without a key (app/auth/passkeys.py takes it too).
-    await lock_database(session)
-    await session.refresh(account)
-    if account.token_hash is None:
-        await session.rollback()
-        raise ApiError("invalid_request", "The account has no token.")
-    has_passkey = await session.scalar(
-        select(Passkey.id).where(Passkey.account_id == account.id).limit(1)
-    )
-    if has_passkey is None:
-        await session.rollback()
-        raise ApiError(
-            "invalid_request", "The token is the only key to this catalog. Add a passkey first."
-        )
-    account.token_hash = None
-    account.wrapped_key = None
+async def confirm_password(
+    guesses: PasswordGuesses, account: Account, password: str | None
+) -> None:
+    """The check of the current password, which a new password, a passkey's adding and removal
+    and the catalog's deletion carry, whichever way the sign-in opened: 403 `invalid_password`
+    without it or with a wrong one. The wrong ones count against the name's limit, so that a
+    leaked sign-in cannot guess the password either."""
+    if password is None:
+        raise ApiError("invalid_password", "Send the current password.")
+    key = account.name_key
+    wait = guesses.try_password(key)
+    if wait is not None:
+        raise _too_many_guesses(wait)
+    if not await verify_password(password, account.password_hash):
+        raise ApiError("invalid_password", "The password is wrong.")
+    guesses.right(key)
+
+
+async def set_password(
+    session: AsyncSession, account_id: uuid.UUID, password_hash: str, *, keep: uuid.UUID | None
+) -> None:
+    """Store a new password's hash, and end every sign-in of the account but `keep`."""
+    account = await session.get(Account, account_id)
+    if account is None:
+        raise ApiError("not_found", "No such account.")
+    account.password_hash = password_hash
+    await delete_sign_ins(session, account_id, keep=keep)
     await session.commit()
 
 
 async def delete_account(session: AsyncSession, account_id: uuid.UUID) -> None:
     """Delete the account, with every row of it through the cascades, and queue its photos, in one
-    commit. The token stops working at once, and the photos go with the queue
+    commit. Its sign-ins stop working at once, and the photos go with the queue
     (app/catalog/photo_deletions.py), so a failure of the store leaves them queued, not lost."""
     queue_photo_deletion(session, account_id, None)
     await session.execute(delete(Account).where(Account.id == account_id))
     await session.commit()
+
+
+async def list_accounts(session: AsyncSession) -> list[tuple[str, datetime]]:
+    """Every account's name with its creation time, oldest first."""
+    rows = await session.execute(
+        select(Account.name, Account.created_at).order_by(Account.created_at)
+    )
+    return [(name, created_at) for name, created_at in rows]
+
+
+async def main() -> int:
+    from app.commands import open_command
+
+    async with open_command() as command, command.session() as session:
+        accounts = await list_accounts(session)
+    if not accounts:
+        print("The instance has no accounts.", file=sys.stderr)
+    for name, created_at in accounts:
+        print(f"{created_at.date().isoformat()}  {name}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))
