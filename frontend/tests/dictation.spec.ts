@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, type Request, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
-import { makeToken, storeAccountToken } from './utils/account-utils';
+import { makeSignInSecret, storeSignIn } from './utils/account-utils';
 import { mockEmptyConversation } from './utils/assistant-utils';
 import { makeApiItem } from './utils/item-utils';
 import { mockNoTrials } from './utils/trial-utils';
@@ -23,7 +23,7 @@ test.use({
   permissions: ['microphone'],
 });
 
-const TOKEN = makeToken();
+const SECRET = makeSignInSecret();
 const COAT = makeApiItem('Grey wool coat', { category: 'clothing', colors: ['gray'] });
 const PARKA = makeApiItem('Green parka', { category: 'clothing', colors: ['green'] });
 const USAGE = {
@@ -195,7 +195,7 @@ const dictate = async (page: Page) => {
 };
 
 test.beforeEach(async ({ page }) => {
-  await storeAccountToken(page, TOKEN);
+  await storeSignIn(page, SECRET);
   await watchMicrophone(page);
   const catalog: ItemListResponse = { items: [COAT, PARKA] };
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));

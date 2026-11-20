@@ -2,7 +2,7 @@
 
 **Status:** Accepted · 2026-11-20
 
-Nothing implements this ADR yet: [Stage 9](../roadmap.md#stage-9-the-self-hosted-release) builds it, and until its steps land the code follows the ADRs that this one replaces. It stands on who runs the app in [ADR-0033](0033-one-image-with-sqlite.md), and needs neither its image nor SQLite. It supersedes [ADR-0006](0006-token-accounts.md), [ADR-0030](0030-passkey-sign-in.md) and [ADR-0031](0031-passkeys-first.md), and revises what wraps the account key and who can open it in [ADR-0028](0028-encryption-at-rest.md) and what a creation takes in [ADR-0014](0014-signup-password.md).
+The code implements this ADR, from step 3 of [Stage 9](../roadmap.md#stage-9-the-self-hosted-release); the container and `BASE_URL` that it names come with the image, a later step. It stands on who runs the app in [ADR-0033](0033-one-image-with-sqlite.md), and needs neither its image nor SQLite. It supersedes [ADR-0006](0006-token-accounts.md), [ADR-0030](0030-passkey-sign-in.md) and [ADR-0031](0031-passkeys-first.md), and revises what wraps the account key and who can open it in [ADR-0028](0028-encryption-at-rest.md) and what a creation takes in [ADR-0014](0014-signup-password.md).
 
 ## Context
 

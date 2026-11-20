@@ -2,7 +2,7 @@
 
 **Status:** Accepted · 2026-09-29 · Updated 2026-11-20
 
-This ADR amends [ADR-0006](0006-token-accounts.md) on one point: a server may ask for a password before it creates an account. The account itself stays a token, with no password of its own.
+A server may ask for a password before it creates an account. The account itself has a name and a password of its own ([ADR-0034](0034-password-accounts-and-an-instance-key.md)), and the sign-up password only opens the way to one.
 
 ## Context
 
@@ -17,8 +17,8 @@ This ADR amends [ADR-0006](0006-token-accounts.md) on one point: a server may as
 ## Decision
 
 - **`SIGNUP_PASSWORD`,** a backend setting.
-  - Unset, sign-up is open, as before: on the author's machine and in the tests.
-  - Set, `POST /api/accounts` creates an account only when its body carries the password, as `{"signupPassword": "…"}`. A request without it, or with another, gets 403 `invalid_signup_password`, and nothing is created.
+  - Unset, the instance takes its first catalog from anyone who reaches it, and no other: a creation after the first gets 403 `signup_closed` ([ADR-0033](0033-one-image-with-sqlite.md)).
+  - Set, `POST /api/accounts` creates an account only when its body carries the password beside the name and the account's password, as `"signupPassword": "…"`, the first account included. A request without it, or with another, gets 403 `invalid_signup_password`, and nothing is created.
 - **The password is a secret,** with the rules of the OpenRouter key. It lives only in the backend's environment. It travels only in the request body, never in a URL, and no log line or error message holds it.
 - **The comparison takes as long for any guess:** the backend compares the SHA-256 digests of the two with `hmac.compare_digest`.
 - **It must be long:** 16 to 128 characters, without whitespace at either end, or the backend does not start. Nothing limits the guesses, so its length and randomness are what protect it.
@@ -27,8 +27,8 @@ This ADR amends [ADR-0006](0006-token-accounts.md) on one point: a server may as
 
 ## Consequences
 
-- **One password for everyone.** It cannot be revoked per person. A new value stops new sign-ups with the old one, but never an account made with it: accounts hold no names, so not even the operator can tell whose an account is.
+- **One password for everyone.** It cannot be revoked per person. A new value stops new sign-ups with the old one, but never an account made with it. The operator sees the accounts' names with `app.auth.accounts` ([ADR-0034](0034-password-accounts-and-an-instance-key.md)).
 - **Everyone who has the password can spend the key's credits,** with no daily limit of their own, at the pace of 20 requests that call a model a minute. The credit limit of the instance's own key stays the only cap, and the daily limit per account waits in the [backlog](../backlog.md#a-daily-limit-per-account). The abuse and spending limits now block only a sign-up open to people the author does not know ([backlog.md](../backlog.md#abuse-and-spending-limits)).
 - **Guesses show in the logs.** Each refusal is a request log line with `"error_code": "invalid_signup_password"`, and without the password.
 - **A guess costs one request.** A generated value, such as one from `openssl rand -base64 24`, is out of reach. A common phrase is not, even at 16 characters.
-- **The seed command needs no password,** because it creates its account through the service functions, not through the API.
+- **The seed command needs no sign-up password,** because it creates its account through the service functions, not through the API, for whoever runs the instance.

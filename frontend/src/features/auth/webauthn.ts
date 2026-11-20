@@ -56,11 +56,6 @@ const toDescriptor = ({ id, type, transports }: DescriptorJson): PublicKeyCreden
   transports,
 });
 
-// The salt of the PRF extension, whose output seals the account key for the passkey.
-const prfExtension = (prfSalt: string): AuthenticationExtensionsClientInputs => ({
-  prf: { eval: { first: fromBase64Url(prfSalt) } },
-});
-
 /**
  * Whether this browser can make and use passkeys. An insecure context, such as plain HTTP on the
  * local network, has no `navigator.credentials`.
@@ -82,18 +77,8 @@ export const isCeremonyCancelled = (error: unknown): boolean =>
 export const isCeremonyRefusal = (error: unknown, name: string): boolean =>
   error instanceof DOMException && error.name === name;
 
-type NewPasskey = {
-  /** The creation's credential, as `POST /api/passkeys` reads it. */
-  registration: WebAuthnJson;
-  /** The new passkey's ID, base64url, for the `get()` with it alone. */
-  credentialId: string;
-};
-
-/** Make a passkey from the creation's options, asking for the PRF extension. */
-export const createPasskey = async (
-  creation: WebAuthnJson,
-  prfSalt: string,
-): Promise<NewPasskey> => {
+/** Make a passkey from the creation's options, and return its credential as `POST /api/passkeys` reads it. */
+export const createPasskey = async (creation: WebAuthnJson): Promise<WebAuthnJson> => {
   const options = creation as CreationOptionsJson;
   const credential = (await navigator.credentials.create({
     publicKey: {
@@ -105,83 +90,53 @@ export const createPasskey = async (
       excludeCredentials: options.excludeCredentials?.map(toDescriptor),
       authenticatorSelection: options.authenticatorSelection,
       attestation: options.attestation,
-      extensions: prfExtension(prfSalt),
     },
   })) as PublicKeyCredential | null;
   if (credential === null) throw new Error('The browser made no passkey.');
   const response = credential.response as AuthenticatorAttestationResponse;
-  const credentialId = toBase64Url(credential.rawId);
   return {
-    registration: {
-      id: credential.id,
-      rawId: credentialId,
-      type: credential.type,
-      response: {
-        clientDataJSON: toBase64Url(response.clientDataJSON),
-        attestationObject: toBase64Url(response.attestationObject),
-        transports: response.getTransports?.() ?? [],
-      },
-      // The server reads none of them, and a PRF output among them would travel where nothing
-      // expects it.
-      clientExtensionResults: {},
-      authenticatorAttachment: credential.authenticatorAttachment,
+    id: credential.id,
+    rawId: toBase64Url(credential.rawId),
+    type: credential.type,
+    response: {
+      clientDataJSON: toBase64Url(response.clientDataJSON),
+      attestationObject: toBase64Url(response.attestationObject),
+      transports: response.getTransports?.() ?? [],
     },
-    credentialId,
+    // The server reads none of them.
+    clientExtensionResults: {},
+    authenticatorAttachment: credential.authenticatorAttachment,
   };
 };
 
-type PasskeyAssertion = {
-  /**
-   * The credential of the `get()`, as `POST /api/passkeys` and `POST /api/sign-ins` read it, and a
-   * confirmation of a change of the keys.
-   */
-  assertion: WebAuthnJson;
-  /** The PRF output, base64url, or null when the browser gave none or none was asked for. */
-  prf: string | null;
-};
-
 /**
- * Sign the request's challenge with a passkey, asking for the PRF output of `prfSalt` when it is
- * given: one of `allowCredentialIds` when given, or else one of the request's, or any passkey of
- * the site, which the browser lists.
+ * Sign the request's challenge with a passkey, one of the request's or else any passkey of the
+ * site, which the browser lists, and return its credential as `POST /api/sign-ins` reads it.
  */
-export const getAssertion = async (
-  request: WebAuthnJson,
-  prfSalt?: string,
-  allowCredentialIds?: string[],
-): Promise<PasskeyAssertion> => {
+export const getAssertion = async (request: WebAuthnJson): Promise<WebAuthnJson> => {
   const options = request as RequestOptionsJson;
-  const allowCredentials = allowCredentialIds
-    ? allowCredentialIds.map((id) => toDescriptor({ id, type: 'public-key' }))
-    : options.allowCredentials?.map(toDescriptor);
   const credential = (await navigator.credentials.get({
     publicKey: {
       challenge: fromBase64Url(options.challenge),
       timeout: options.timeout,
       rpId: options.rpId,
-      allowCredentials,
+      allowCredentials: options.allowCredentials?.map(toDescriptor),
       userVerification: options.userVerification,
-      extensions: prfSalt === undefined ? undefined : prfExtension(prfSalt),
     },
   })) as PublicKeyCredential | null;
   if (credential === null) throw new Error('The browser gave no passkey.');
   const response = credential.response as AuthenticatorAssertionResponse;
-  const prf = credential.getClientExtensionResults().prf?.results?.first;
   return {
-    assertion: {
-      id: credential.id,
-      rawId: toBase64Url(credential.rawId),
-      type: credential.type,
-      response: {
-        clientDataJSON: toBase64Url(response.clientDataJSON),
-        authenticatorData: toBase64Url(response.authenticatorData),
-        signature: toBase64Url(response.signature),
-        ...(response.userHandle === null ? {} : { userHandle: toBase64Url(response.userHandle) }),
-      },
-      // The PRF output travels apart, as `prf`.
-      clientExtensionResults: {},
-      authenticatorAttachment: credential.authenticatorAttachment,
+    id: credential.id,
+    rawId: toBase64Url(credential.rawId),
+    type: credential.type,
+    response: {
+      clientDataJSON: toBase64Url(response.clientDataJSON),
+      authenticatorData: toBase64Url(response.authenticatorData),
+      signature: toBase64Url(response.signature),
+      ...(response.userHandle === null ? {} : { userHandle: toBase64Url(response.userHandle) }),
     },
-    prf: prf === undefined ? null : toBase64Url(prf),
+    clientExtensionResults: {},
+    authenticatorAttachment: credential.authenticatorAttachment,
   };
 };

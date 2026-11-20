@@ -19,7 +19,7 @@ from app.auth.tokens import hash_token
 from app.catalog.fields import MAX_NOTES_PER_ITEM
 from app.decluttering.schemas import MAX_NEED_LENGTH
 from app.decluttering.trials import MAX_TRIAL_DAYS, TrialProblem, start_trial
-from app.models import Account, Trial
+from app.models import SignIn, Trial
 from tests.conftest import bearer, create_account, db_session
 from tests.items import ITEM, get_item, new_id, note, put_item
 from tests.vectors import KeyedAccount, keyed_account
@@ -65,7 +65,7 @@ def actions() -> list[tuple[str, dict[str, Any]]]:
 
 async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID:
     account_id = await db_connection.scalar(
-        select(Account.id).where(Account.token_hash == hash_token(token))
+        select(SignIn.account_id).where(SignIn.secret_hash == hash_token(token))
     )
     assert account_id is not None
     return account_id

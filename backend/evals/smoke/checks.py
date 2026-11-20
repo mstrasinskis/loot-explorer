@@ -7,6 +7,7 @@ route is checked the same way.
 """
 
 import json
+import secrets
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -69,13 +70,15 @@ class Failed(Exception):
 
 @dataclass
 class Smoke:
-    """What the checks share: a client for the app, which sends the seed account's token, the
-    date of today where the person is, and the tokens of every account the checks use, whose
-    spend the run counts."""
+    """What the checks share: a client for the app, which sends the secret of the seed account's
+    sign-in, the date of today where the person is, the secrets of the sign-ins of every account
+    the checks use, whose spend the run counts, and the instance's sign-up password, with which a
+    check creates an account of its own."""
 
     api: httpx.AsyncClient
     today: date
-    tokens: list[str]
+    secrets: list[str]
+    signup_password: str
 
 
 @dataclass
@@ -141,8 +144,8 @@ def image(path: Path) -> dict[str, tuple[str, bytes, str]]:
     return {"image": ("photo", path.read_bytes(), content_type)}
 
 
-def bearer(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}"}
+def bearer(secret: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {secret}"}
 
 
 async def privacy_check(smoke: Smoke) -> Outcome:
@@ -347,21 +350,26 @@ async def before_you_buy_session(smoke: Smoke) -> Outcome:
 async def functions_refresh(smoke: Smoke) -> Outcome:
     """The refresh in an account of its own with one item, because the seed's every item would
     take a call."""
-    account = await call(smoke.api, "POST", "/api/accounts", expect=(201,), json={})
-    token = account.json()["token"]
-    smoke.tokens.append(token)
+    created = {
+        "name": f"smoke-functions-{uuid.uuid4().hex[:8]}",
+        "password": secrets.token_urlsafe(24),
+        "signupPassword": smoke.signup_password,
+    }
+    account = await call(smoke.api, "POST", "/api/accounts", expect=(201,), json=created)
+    secret = account.json()["secret"]
+    smoke.secrets.append(secret)
     item_id = uuid.uuid4()
     await call(
         smoke.api,
         "PUT",
         f"/api/items/{item_id}",
         expect=(200, 201),
-        headers=bearer(token),
+        headers=bearer(secret),
         json=KETTLE,
     )
-    response = await call(smoke.api, "POST", "/api/functions/refresh", headers=bearer(token))
+    response = await call(smoke.api, "POST", "/api/functions/refresh", headers=bearer(secret))
     done = last_event(response, "done")
-    item = (await call(smoke.api, "GET", f"/api/items/{item_id}", headers=bearer(token))).json()
+    item = (await call(smoke.api, "GET", f"/api/items/{item_id}", headers=bearer(secret))).json()
     functions = [function["text"] for function in item["functions"]]
     failures = []
     if done["generated"] != 1:

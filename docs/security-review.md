@@ -1,6 +1,6 @@
 # Security review
 
-The review of the whole app after the photo privacy check, run on 2026-10-20 on branches `security-review` and `account-deletion-order`, from `613feb9` to `9b4f565`. It covers the code and the behavior that the checks below exercised, on the author's machine, with synthetic data. It does not show that the app is secure: it lists what was checked, what was found and fixed, and what stays open or unverified. The seal of the data at rest ([ADR-0028](adr/0028-encryption-at-rest.md)) came after it: its boundary, [A breach of the stores](#a-breach-of-the-stores), and its properties below rest on that change's tests, not on this review's checks. Passkey sign-in ([ADR-0030](adr/0030-passkey-sign-in.md)) came after it too: its wrappings of the account key, its sign-ins and its routes rest on the tests of `backend/tests/test_passkeys.py`, with a fake authenticator, not on this review's checks. The move to SQLite and the data directory ([ADR-0033](adr/0033-one-image-with-sqlite.md)) came after it as well, and took the cloud with it: the boundaries below describe the app without the cloud, and the findings keep the evidence of the code they were found in.
+The review of the whole app after the photo privacy check, run on 2026-10-20 on branches `security-review` and `account-deletion-order`, from `613feb9` to `9b4f565`. It covers the code and the behavior that the checks below exercised, on the author's machine, with synthetic data. It does not show that the app is secure: it lists what was checked, what was found and fixed, and what stays open or unverified. The seal of the data at rest ([ADR-0028](adr/0028-encryption-at-rest.md)) came after it, and its properties below rest on that change's tests, not on this review's checks. The move to SQLite and the data directory ([ADR-0033](adr/0033-one-image-with-sqlite.md)) came after it as well, and took the cloud with it: the boundaries below describe the app without the cloud, and the findings keep the evidence of the code they were found in. Accounts with a name and a password, whose keys a key of the instance wraps ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)), came last: [the pass over the accounts](#the-pass-over-the-accounts) reread every boundary and property that rested on a key only an account's credentials open, and the boundaries, [A breach of the stores](#a-breach-of-the-stores), the properties of the accounts and the keys, and the findings O-10 and O-11 are that pass's.
 
 ## Scope and method
 
@@ -18,31 +18,45 @@ The review of the whole app after the photo privacy check, run on 2026-10-20 on 
   - a reproduction for each fixed finding, which is now a regression test that fails without its fix
   - the existing suites run before and after the fixes
 - **Severity:**
-  - **High:** another account's data, or a working token, reachable by someone without it
+  - **High:** another account's data, a working sign-in or a password reachable by someone without it
   - **Medium:** a guard bypassed, data sent where the design says it never goes, or a cheap way to exhaust the server
   - **Low:** a bypass that needs the account holder's own action or an unlikely model output, or a leak of little value
   - **Info:** a wrong statement, or a missing test of a property that holds
+
+### The pass over the accounts
+
+- **What:** the code of `04ebf69` and `4c21a3a`, which build [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md): `backend/app/auth/`, with the account key's wrapping in `keys.py`, the passwords and the limit of the guesses in `passwords.py`, the accounts in `accounts.py` and the routes in `router.py`; the settings in `backend/app/config.py`; the start in `backend/app/main.py`; the schema in `backend/app/models.py` and `backend/migrations/`; the commands; and `frontend/src/features/auth/`.
+- **How:**
+  - every boundary, finding and property of this review that named the token, a passkey's PRF bytes, the sign-ins' wrappings of the account key, the confirmation by a passkey or a catalog's last key, read against that code and its tests, then rewritten, kept or dropped
+  - each new route and rule read for what it lets a client do without a sign-in, with a sign-in but without the password, or with a copy of the data directory
+  - the tests of the accounts, the keys, the passwords, the passkeys, sign-up and the commands run again, and the demo's new creation of two catalogs run against a server of its own
+- **Not covered:**
+  - real devices: a passkey's ceremonies ran only against the fake authenticator of `backend/tests/passkeys.py` and Chromium's virtual authenticator in the specs
+  - Argon2id's cost in the release's image, measured only in the project's environment
+  - load: no request was sent across a network at a rate, so the fix of O-10 rests on its tests, a flood in the process and a flood over the loopback interface of the author's machine
+  - paid calls, as before
 
 ## Trust boundaries
 
 ```mermaid
 flowchart LR
   subgraph untrusted["Untrusted: anyone who reaches the API"]
-    browser["The app in a browser<br/>token or sign-in in localStorage,<br/>pictures in Cache Storage"]
+    browser["The app in a browser<br/>a sign-in's secret in localStorage,<br/>pictures in Cache Storage"]
     direct["Any HTTP client"]
   end
   subgraph backend["The backend"]
     edge["BodyLimit, RequestLog, CORS"]
-    auth["client header, token or sign-in"]
+    auth["client header, sign-in;<br/>name and password, passkeys"]
     routes["routes: validation,<br/>magic bytes, privacy check"]
     agents["three agents:<br/>tools bound to the account"]
+    key["ENCRYPTION_KEY<br/>in the settings"]
   end
   subgraph stores["Stores"]
     db[("SQLite<br/>rows by account,<br/>the content sealed")]
     photos[("Photo store<br/>a folder per account,<br/>every photo sealed")]
   end
   subgraph copies["Untrusted: a copy of the stores"]
-    leak["a copy of the data directory,<br/>a backup, the disk"]
+    leak["a copy of the data directory,<br/>a backup, the disk,<br/>without the instance key"]
   end
   subgraph third["Third parties"]
     or["OpenRouter and<br/>the model providers"]
@@ -59,35 +73,40 @@ flowchart LR
   or -. "untrusted output" .-> routes
   agents -- "a place or a rounded location" --> om
   agents -. "traces" .-> ls
-  leak -. "ciphertext and<br/>the open columns" .-> db
+  key -. "wraps each account key" .-> db
+  leak -. "ciphertext, the open columns,<br/>names and password hashes" .-> db
   leak -.-> photos
 ```
 
 | Boundary | What crosses it | What guards it |
 |----------|-----------------|----------------|
-| Client to API | requests with a Bearer token or a sign-in's secret, the PRF bytes of a passkey's ceremony, and a passkey's confirmation of a change of the keys | `BodyLimit` before anything reads the body; the client header; the token and the sign-ins, stored as their SHA-256, in `backend/app/auth/`, the one package that decides who a request is, with `frontend/src/features/auth/` its counterpart; a passkey's responses verified with user verification against the site's relying party and origins, each challenge spent by its response and only by its own ceremony's; a confirmation by a passkey of the catalog before a sign-in makes or removes a token, adds or removes a passkey or deletes the catalog ([ADR-0031](adr/0031-passkeys-first.md)); 20 requests that call a model a minute per account; `StrictApiModel` bodies; uploads checked by their magic bytes; CORS with explicit origins and no credentials |
-| API to SQLite | every query | an `account_id` filter on every query, and composite foreign keys `(account_id, id)`, so that a row cannot point into another account; the account's content sealed by its key, with the value's table, column and row in the associated data |
+| Client to API | requests with a sign-in's secret as the Bearer; a name and a password at a creation and a sign-in, and the current password in the confirmations; a passkey's responses | `BodyLimit` before anything reads the body; the client header; the sign-ins, stored as their SHA-256, in `backend/app/auth/`, the one package that decides who a request is, with `frontend/src/features/auth/` its counterpart; the passwords stored as Argon2id hashes, with the same 401 after the same work for an unknown name and a wrong password, and a wait after five wrong passwords in a row for a name, a minute that doubles up to fifteen; the current password before a new password, a passkey's adding or removal and the catalog's deletion, whichever way the sign-in opened; a passkey's responses verified with user verification against the site's relying party and origins, each challenge spent by its response and only by its own ceremony's; sign-up closed once the instance has a catalog, unless a sign-up password lets more people in; 20 requests that call a model a minute per account; `StrictApiModel` bodies; uploads checked by their magic bytes; CORS with explicit origins and no credentials |
+| API to SQLite | every query | an `account_id` filter on every query, and composite foreign keys `(account_id, id)`, so that a row cannot point into another account; the account's content sealed by its key, with the value's table, column and row in the associated data; the account key wrapped by the instance's wrapping key, bound to its account's row |
 | API to the photo store | photos under the account's folder | names made by the server; every photo sealed by the account's key under its path; files in the data directory, which only the backend reads |
-| A copy of the stores | the database's file, a copy or a backup of it, the photos' files | the content sealed by each account's key, which only its credentials unwrap, its passkeys' PRF bytes, its sign-ins' secrets and its token, when it has one, and the token and the sign-ins stored only as their SHA-256; the open columns stay readable ([A breach of the stores](#a-breach-of-the-stores)) |
+| A copy of the stores | the database's file, a copy or a backup of it, the photos' files | the content sealed by each account's key, which the database holds only wrapped by a key derived from `ENCRYPTION_KEY`, a setting that the data directory does not hold; the sign-ins stored only as their SHA-256, and the passwords as Argon2id hashes; the open columns stay readable ([A breach of the stores](#a-breach-of-the-stores)) |
+| Settings to API | `ENCRYPTION_KEY`, and `ENCRYPTION_KEY_PREVIOUS` while the key changes | required: the server does not start without it, with a value of another shape than 64 hex characters, or with a key that opens no account key of the data; a `SecretStr`, which no error echoes; kept apart from the data directory by whoever runs the instance, which nothing in the code can check |
 | API to the models | photos, recordings, prompts | the privacy check before any other model sees a photo; a recording of a minute at most, counted from its audio; a cap on the tokens of every answer; only the server's key |
 | Models to the app | answers, tool calls | strict JSON schemas; parsers that repair or drop; handles grounded in what the tools returned; tool arguments validated by the server, never by the prompt; call limits |
 | Catalog text to the models | names, notes, functions, the text on photos | the prompts mark it as data; what injected text can make the tools do is bounded by the row above |
 | API to Open-Meteo | a place name, or a location rounded to two decimals | the place's length, since this review; nothing stores or logs either |
 | API to LangSmith | whole agent runs | off unless `LANGSMITH_API_KEY` is set |
-| API to the logs | one line per request | `RedactTokens`; no bodies, no model output, the privacy check's decision and categories only; a key whose repr hides its bytes |
+| API to the logs | one line per request | `RedactTokens`, which finds the sign-ins' secrets; no bodies, so no password and no name; no model output; the privacy check's decision and categories only; a key whose repr hides its bytes |
 
 ### A breach of the stores
 
-Whoever gets a copy of the database or the photos, a backup or the disk, without an account's credentials ([ADR-0028](adr/0028-encryption-at-rest.md), [ADR-0030](adr/0030-passkey-sign-in.md)):
+Whoever gets a copy of the database or the photos, a backup or the disk, without the instance key ([ADR-0028](adr/0028-encryption-at-rest.md), [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)):
 
-- **Reads nothing of the content:** no item, note, function, vector, decluttering or Before you buy session, trial's substitutes, exchange with the assistant, thumbnail or photo. Each is AES-256-GCM under the account's key, which the database holds only sealed by keys derived from its credentials, each passkey's PRF bytes, each sign-in's secret and the token, when the account has one, and the token and the sign-ins only as their SHA-256.
-- **Reads what stays open:** the accounts, when they were created and which have a token; how many items each has, their numbers and when they changed; which have photos, with the photos' types; the tree of the containers and the links between notes; the sources and the positions of the notes; the days and the outcomes of the trials; the statuses and the outcomes of the sessions, and the items near a Before you buy thing; the model of the vectors; what each model call cost; the queue of the photo deletions; the passkeys, with their credential IDs, public keys, sign counts, names and times, and when the sign-ins and the challenges expire; and the knowledge base, which all accounts share.
-- **Cannot move a value to open it elsewhere:** a value's associated data name its table, column and row, or its photo's path, so a value copied into another row, column or account does not open.
+- **Reads nothing of the content:** no item, note, function, vector, decluttering or Before you buy session, trial's substitutes, exchange with the assistant, thumbnail or photo. Each is AES-256-GCM under the account's key, which the database holds only in `accounts.wrapped_key`, sealed by a key that HKDF-SHA256 derives from `ENCRYPTION_KEY`, and the sign-ins only as their SHA-256.
+- **Reads what stays open:** the accounts, with their names and when they were created; the password hashes; how many items each has, their numbers and when they changed; which have photos, with the photos' types; the tree of the containers and the links between notes; the sources and the positions of the notes; the days and the outcomes of the trials; the statuses and the outcomes of the sessions, and the items near a Before you buy thing; the model of the vectors; what each model call cost; the queue of the photo deletions; the passkeys, with their credential IDs, public keys, sign counts, labels and times; the sign-ins, with what opened each, the password or a passkey, when it was opened and when it expires, and when the challenges expire; and the knowledge base, which all accounts share.
+- **Can guess at the passwords,** offline and with no limit, at Argon2id's pace: 19 MiB, two passes and one lane for each guess, with a salt of each hash's own. A guessed password opens nothing in the copy. It signs in to the instance, if its holder reaches it, and anywhere else the person used it.
+- **Cannot move a value to open it elsewhere:** a value's associated data name its table, column and row, or its photo's path, so a value copied into another row, column or account does not open, and an account key's wrapping opens only in its own account's row.
 - **Is not stopped by the seal when it has more:**
-  - **A leaked token** opens its account until it is replaced, and a leaked sign-in reads and edits it until it expires or is ended, and changes none of its keys without a passkey's confirmation ([ADR-0031](adr/0031-passkeys-first.md)).
-  - **A compromised server or deploy** sees the plaintext of the requests it serves, and the key of each.
+  - **The instance key with the data** opens every account key, and so every catalog of the instance. Whoever runs the instance holds both, and so does a host, or a backup, that keeps the settings beside the data directory, such as one folder with `.env` beside `data/`.
+  - **A leaked sign-in** reads and edits its account until it expires or is ended, and can sign every device out. It sets no new password, adds or removes no passkey and deletes no catalog without the current password, and its wrong guesses count against the name's limit.
+  - **A leaked password** signs in until it is changed. A new password ends every other sign-in.
+  - **A compromised server** sees the plaintext of the requests it serves, and the instance key.
   - **The providers** get the plaintext they got before: OpenRouter, and LangSmith when its key is set.
-- **Costs the operator the same view:** the `sqlite3` shell shows ciphertext, and only the backfill, which takes an account's token on stdin, reads an account's content outside a request, so it reaches only an account with a token. A lost token loses its catalog for good, unless the account has a passkey, and lost passkeys unless it has a token.
+- **Does not keep the operator out:** the `sqlite3` shell shows ciphertext, but whoever runs the instance holds the instance key, and a command opens any account's content with it, as the backfill does, by a name or over every account. The seal answers a copy of the data directory without the key, and not the person who runs the instance. A lost instance key loses every catalog on the instance, and a forgotten password loses nothing: `python -m app.auth.reset_password` sets a new one and ends the account's sign-ins.
 
 ## Findings fixed in this review
 
@@ -186,7 +205,7 @@ The finding was in a component that the app no longer has. The number stays, so 
   - `test_a_failed_photo_removal_leaves_the_photos_queued_for_the_next_run`, on the database and the directory store: the token dies, the folder stays queued, the log holds the error's type and no account ID, and the next run deletes the folder and leaves the other account's photos
   - in `test_photo_deletions.py`, a deleted item's photo and a replaced photo kept in the queue while the store fails, a run for one account that leaves the others' queued, and a failed read of the queue that is logged by its type and never raised
   - in `test_periodic.py`, the job's runs, a failed run logged by its type, and the app that runs the job only with `PERIODIC_JOBS` on
-  - the Playwright spec `keeps the token after a failed deletion, so that a second try deletes the catalog`, whose API is mocked, now a control for a deletion that the database fails
+  - the Playwright spec `deletes the catalog with its password, after a wrong one and a failure`, whose API is mocked, a control for a deletion that the database fails: the sign-in stays, and the next try deletes the catalog
 - **Not closed:**
   - A photo waits in the queue while the store fails, up to five minutes after it recovers, and while the server is stopped. Nothing tells the person.
   - A replacement whose commit fails deletes its new photo directly. When that deletion fails too, the photo has neither a row nor a queue entry.
@@ -203,7 +222,7 @@ These were found and confirmed, by code reading or by a check, and are not fixed
   - The cap on an answer bounds a call's output, not its input, which grows with the catalog in a session's prompt.
   - The saves of the items and the needs of the trials, whose background tasks embed, count against no limit.
   - The count lives in the process. A restart forgets it, and a second instance would keep a count of its own.
-- **Mitigation now:** the sign-up password, which goes only to people the operator trusts with the credits, and the credit limit of the instance's own key. The gate [Abuse and spending limits](backlog.md#abuse-and-spending-limits) blocks an open sign-up, and [A daily limit per account](backlog.md#a-daily-limit-per-account) holds the design of a daily count.
+- **Mitigation now:** sign-up, which takes the instance's first catalog and no other unless a sign-up password lets more people in, a password that goes only to people the operator trusts with the credits, and the credit limit of the instance's own key. The gate [Abuse and spending limits](backlog.md#abuse-and-spending-limits) blocks an open sign-up, and [A daily limit per account](backlog.md#a-daily-limit-per-account) holds the design of a daily count.
 - **Evidence:** code reading, and the tests of SR-4
 
 ### O-2 · Medium · Accepted · The item photos are cut finer than the check saw
@@ -240,7 +259,7 @@ These were found and confirmed, by code reading or by a check, and are not fixed
   - `PUT /api/items/{id}/photo` stores what it is sent, and the Before you buy session stores its crop's thumbnail unchecked. Both follow [ADR-0026](adr/0026-photo-privacy-check.md): the app's paths check, and a direct client is the account holder.
   - The server strips no metadata. Pillow drops EXIF from a thumbnail, but keeps a JPEG comment, which a check here confirmed. The app's canvas drops both before upload. A direct client's stored photo keeps all of it.
   - The photo as taken, with its EXIF and GPS, and the checked 1,024 px photo stay in the browser's history entry. Going back to the page runs the check and the recognition again, which costs a call each.
-  - The items' thumbnails and photos stay unsealed in the browser's Cache Storage while the catalog is open there, until they change or *Sign out*, the deletion of the catalog or a rejected token empties it ([ADR-0029](adr/0029-pictures-on-the-device.md)). Whoever has the device and its browser profile reads them, as they can read the token, which opens them all.
+  - The items' thumbnails and photos stay unsealed in the browser's Cache Storage while the catalog is open there, until they change or *Sign out*, *Sign out everywhere*, the deletion of the catalog or a rejected sign-in empties it ([ADR-0029](adr/0029-pictures-on-the-device.md)). Whoever has the device and its browser profile reads them, as they can read the sign-in's secret, which opens them all until it expires or is ended.
 - **Evidence:** code reading, and a Pillow check of a thumbnail
 
 ### O-5 · Fixed · Photos left behind by a failed item deletion or photo replacement
@@ -270,14 +289,15 @@ Fixed by the queue of SR-11. The number stays, because the backlog and the commi
 
 - **On the author's machine:**
   - Vite answers any Host (`allowedHosts: true` in `frontend/vite.config.ts`), and the backend checks none.
-  - Sign-up is open without `SIGNUP_PASSWORD`.
-  - So a web page that rebinds its DNS to 127.0.0.1 could create an account through the dev server's proxy and spend the author's key.
+  - Without `SIGNUP_PASSWORD`, sign-up takes the instance's first catalog from anyone who reaches it.
+  - So a web page that rebinds its DNS to 127.0.0.1 could, through the dev server's proxy, create the first catalog of an instance that has none and spend the author's key, or try passwords against a name it guesses, within the limit by name, and hold the password sign-in busy (O-10).
   - **Not verified in a browser.**
 - **On an instance that others reach:**
-  - Sign-up opens if `SIGNUP_PASSWORD` is ever unset, and nothing limits the guesses at it.
+  - Without `SIGNUP_PASSWORD`, sign-up opens again when the instance's only catalog is deleted. Where it is set, nothing limits the guesses at it.
+  - On an address over plain HTTP, beyond `localhost`, the password crosses the network in the clear at each creation, sign-in and confirmation, and a sign-in's secret with every request. The browsers offer no passkey there.
   - `/docs` and `/openapi.json` are public.
   - The API sends no HSTS, no Permissions-Policy, and no `Cache-Control: no-store` on JSON that holds the catalog.
-- **Evidence:** code reading of `vite.config.ts` and `main.py`
+- **Evidence:** code reading of `vite.config.ts`, `main.py` and `backend/app/auth/accounts.py`
 
 ### O-9 · Low · Accepted · The demo credentials in the history
 
@@ -285,8 +305,41 @@ Fixed by the queue of SR-11. The number stays, because the backlog and the commi
   - commit `f188cc22`, README.md, which added a token, masked as `loot_36a3…`. Commit `79f9608e` removed it, and both are on `origin`.
   - commit `96d0fdb6`, README.md, which added the cloud's sign-up password. The README holds it no more, and the history does.
 - **Why it is accepted:** the author's decision, while the repository is private. The README gave the two to the course's reviewers on purpose, so that they could try the cloud.
-- **What they open:** to whoever reads the history, accounts that spend the cloud key's credits, within the limit of SR-4, and the demo account's catalog while that account exists. Both end before the repository is published ([backlog](backlog.md#a-history-without-secrets)).
+- **What they open:** to whoever reads the history, wherever the code they were made for still runs, accounts that spend its key's credits, within the limit of SR-4, and the demo account's catalog while that account exists. The code since [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md) takes no token, so the token opens nothing in it. Both end before the repository is published ([backlog](backlog.md#a-history-without-secrets)).
 - **Evidence:** the history scan below found one distinct account token and no other secret. The sign-up password has no format that a scan finds.
+
+### O-10 · Medium · Anyone who reaches the API can hold the password sign-in busy
+
+- **Where:** `backend/app/auth/accounts.py`, `sign_in_with_password()`; `backend/app/auth/passwords.py`, `PasswordGuesses`, `SignInChecks` and the hash threads; `backend/app/auth/passkeys.py`, `_new_challenge()`
+- **Facts:**
+  - `POST /api/sign-ins/password` needs no sign-in, and each try that is not refused runs one Argon2id check, 19 MiB and about 16 to 25 ms of a core on the author's machine, an unknown name's included, so that it takes the work of a wrong password.
+  - The limit counts by name: five wrong passwords, then a wait. A client that sends another name with each try, a random one, is never refused by it.
+- **Fixed by `7ac0e8c`:**
+  - **The cores, the threads and the memory:** every Argon2id hash, the sign-in's, a confirmation's, a new password's and a creation's, runs in two threads of its own, `HASH_THREADS`. A flood keeps two cores busy at most, holds 38 MiB of hashes at most, and takes none of the default thread pool, which the other requests' calls to a thread share.
+  - **The queue:** at most four sign-ins with a password are checked at once across the instance, `SIGN_IN_CHECKS`, waiting for a hash thread or in one. The next get 429 `rate_limited` with `Retry-After: 1` at once, before their name's count: a try that was never checked is no wrong guess, so a person caught in a flood is not locked out by it.
+  - **The count:** the names are kept in the order of their last wrong password and forgotten from the old end, a name an hour after its last wrong one and, beyond 100,000 names, `MOST_NAMES`, the oldest for a new one. A try does no work that grows with the names, and the counts take about 25 MiB at most. The limit of a name is unchanged.
+  - **The hash of an unknown name** is made by the start, in a hash thread, and no longer on the event loop by the first unknown name.
+- **Still open:**
+  - **The limit counts by name, not by address,** and nothing counts a client's tries. Only the cap refuses a client that sends another name with each try.
+  - **A flood closes the password sign-in for everyone while it lasts.** A client that keeps more than four tries in flight takes nearly every check, and the others' tries get 429 with `Retry-After: 1`. The start screen shows them the text of the name's limit, "Too many wrong passwords in a row. Wait a few minutes and try again.", which overstates the wait. Passkeys sign in meanwhile, and the sign-ins that exist keep working.
+  - **The bound forgets a name's count early, on purpose.** Once 100,000 names are counted, the choice was to forget the oldest or to refuse new names. Refusing would let a flood of new names close the password sign-in to every name not yet counted, for as long as the flood keeps the table full, past any retry. Forgetting lets a guesser reset a name's count by flooding 100,000 other names after its five wrong passwords. At the cap's pace, at most about 128 checks a second on the author's machine, such a flood takes about 13 minutes, so about 23 guesses an hour at one name, against 12 in the limit's first hour and 4 an hour after it. The flood holds the password sign-in busy, as above, the whole time.
+  - **The other hashes are not capped:** a confirmation, a new password and a creation queue for the same two threads. They need a sign-in, or the rules of sign-up first, and a signed-in client that floods them slows everyone's sign-ins with a password.
+  - **`POST /api/sign-ins/options`** needs no sign-in either, and each call stores a challenge for five minutes, so the same client grows `passkey_challenges` by five minutes of its requests.
+  - The creation adds nothing to it: without a sign-up password it hashes only while the instance has no catalog, and with one only after the sign-up password matched.
+- **Mitigation now:** an instance is reached by its owner and the people they know ([ADR-0033](adr/0033-one-image-with-sqlite.md)), behind whatever its host puts in front of it, and SR-3 bounds each request's body.
+- **Evidence:** `test_the_counts_keep_their_bound_and_forget_the_oldest_wrong_password_first`, `test_a_try_takes_no_time_that_grows_with_the_names`, `test_the_sign_ins_checked_at_once_are_capped` and `test_sign_ins_beyond_the_checks_at_once_get_429_and_count_as_no_guess`, each failing without its fix; a flood in the process and one over the loopback interface against the running server ([Checks run](#checks-run)); code reading for the rest. No load was sent across a network.
+
+### O-11 · Low · Accepted · A password is an account's one factor, and its limit can hold it back
+
+- **Where:** `backend/app/auth/passwords.py`, `PasswordGuesses`, and `confirm_password()` in `backend/app/auth/accounts.py`
+- **Facts:**
+  - A name and its password open a catalog from anywhere that reaches the instance. There is no second factor, and a passkey is optional.
+  - Whoever knows a name keeps its password refused: five wrong ones, then one each time the wait ends, a wait that grows to fifteen minutes. The person's passkeys and their sign-ins keep working, and a restart clears the count.
+  - The count lives in the process: a restart forgets it, and several worker processes would each keep one, so that a name would take five wrong passwords in each. The image runs one ([ADR-0033](adr/0033-one-image-with-sqlite.md)).
+  - `python -m app.auth.reset_password` runs in a process of its own and leaves the server's count as it was: a name refused at that moment takes the new password once its wait ends.
+  - A creation tells a taken name by its 409, after the rules of sign-up: to the holders of the sign-up password, and to whoever creates the first catalog, on an instance that has none.
+- **Why it is accepted:** [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md) chose a password with a limit by name, and states these consequences.
+- **Evidence:** code reading, `test_a_name_takes_no_password_for_a_while_after_five_wrong_ones` and `test_wrong_confirmations_count_against_the_names_limit`
 
 ## Verified properties
 
@@ -294,15 +347,23 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 
 | Property | Evidence |
 |----------|----------|
-| An account's items, photos, notes, functions, sessions, trials and exchanges are reached only with its credentials; another account's, a deleted and a missing object get the same 404 | `test_accounts_cannot_reach_each_others_items`, `test_another_account_gets_the_404_of_a_missing_item`, `test_another_account_sees_none_of_the_sessions`; composite foreign keys and their schema tests (`test_a_note_cannot_point_into_another_account` and its siblings) |
-| Every route but the three of sign-up, the health check and the two that sign in with a passkey needs a valid token or sign-in | `backend/tests/test_accounts.py`, which collects the routes from the app and lists the public ones in `PUBLIC_ROUTES`: `test_every_protected_route_rejects_a_request_without_a_valid_token` |
-| From a sign-in, no token is made or removed, no passkey added or removed and no catalog deleted without a passkey's confirmation, which is spent once and is no other ceremony's challenge; the token needs none | `test_a_sign_in_changes_the_keys_only_with_a_confirmation`, `test_a_confirmation_is_one_assertion_of_a_passkey_of_the_catalog`, `test_a_creation_spends_only_its_own_challenges` in `backend/tests/test_passkeys.py` |
-| No catalog loses its last key: the token stays while it is the only key, and so does the last passkey of a catalog without a token | `test_the_token_stays_while_it_is_the_only_key`, `test_the_last_passkey_of_a_catalog_without_a_token_stays` |
+| An account's items, photos, notes, functions, sessions, trials and exchanges are reached only with a sign-in of the account; another account's, a deleted and a missing object get the same 404 | `test_accounts_cannot_reach_each_others_items`, `test_another_account_gets_the_404_of_a_missing_item`, `test_another_account_sees_none_of_the_sessions`; composite foreign keys and their schema tests (`test_a_note_cannot_point_into_another_account` and its siblings) |
+| Every route but the creation of a catalog, the three of the sign-in, with the password, the passkey's options and the passkey's, and the health check needs a valid sign-in | `backend/tests/test_accounts.py`, which collects the routes from the app and lists the public ones in `PUBLIC_ROUTES`: `test_every_protected_route_rejects_a_request_without_a_valid_sign_in`, `test_contract_shows_which_routes_need_a_sign_in`, `test_a_malformed_secret_is_rejected_without_a_query` |
+| A password is stored only as an Argon2id hash, a PHC string at 19 MiB, two passes and one lane, with a salt of its own; a hash with older parameters is replaced at the next sign-in, only over the hash that was checked, so a password changed meanwhile stays; a string that is no hash verifies nothing | `test_a_hash_is_argon2id_with_todays_parameters_and_a_salt_of_its_own`, `test_a_hash_with_older_parameters_is_replaced_at_the_sign_in`, `test_the_new_hash_of_a_sign_in_keeps_a_password_changed_meanwhile`, `test_a_hash_with_other_parameters_needs_a_new_one`, `test_a_hash_that_is_no_hash_verifies_nothing` |
+| An unknown name and a wrong password get the same 401 after one Argon2id check each, against hashes of the same parameters; the limit counts an unknown name too, so its 429 tells no name apart. The start makes the hash that an unknown name is checked against, in a hash thread | `test_an_unknown_name_and_a_wrong_password_get_the_same_401_after_the_same_work`, `test_the_hash_of_an_unknown_name_takes_no_password`; code reading of `unknown_name_hash()`, the lifespan in `main.py` and `sign_in_with_password()` |
+| After five wrong passwords in a row for a name, its sign-ins and confirmations get 429 `rate_limited` with `Retry-After` for a minute, and twice as long after each further one, up to fifteen minutes, until a right password; a refused try counts nothing; guesses sent at once cannot pass the limit together; a name is one name whatever its case and its Unicode form; a passkey signs in all the same | `test_a_name_takes_no_password_for_a_while_after_five_wrong_ones`, `test_guesses_sent_at_once_cannot_pass_the_limit_together`, `test_wrong_confirmations_count_against_the_names_limit`, `test_the_wait_doubles_with_each_wrong_password_up_to_fifteen_minutes`, `test_a_refused_try_counts_nothing_and_a_right_one_starts_again`, `test_a_name_is_compared_whatever_its_case_and_its_unicode_form`; the passkey's part by code reading of `passkeys.sign_in()`, which reads no count |
+| The counts of the names take a bounded memory and a time per try that does not grow with them: a name is forgotten an hour after its last wrong password, and beyond 100,000 names the one whose last wrong password is the oldest | `test_a_name_is_forgotten_an_hour_after_its_last_wrong_password`, `test_the_counts_keep_their_bound_and_forget_the_oldest_wrong_password_first`, `test_a_try_takes_no_time_that_grows_with_the_names` |
+| At most four sign-ins with a password are checked at once across the instance; the next get 429 `rate_limited` with `Retry-After: 1` before their name's count, and count as no wrong guess; every Argon2id hash runs in two threads of its own | `test_the_sign_ins_checked_at_once_are_capped`, `test_sign_ins_beyond_the_checks_at_once_get_429_and_count_as_no_guess`; the threads by code reading of `passwords.py` and by the flood in the process ([Checks run](#checks-run)) |
+| The current password confirms a new password, a passkey's adding and removal and the catalog's deletion, whichever way the sign-in opened: without it, or with a wrong one, 403 `invalid_password`, and nothing changes; the passkey's adding checks it before it spends the challenge | `test_a_new_password_needs_the_current_one_and_ends_every_other_sign_in`, `test_a_passkeys_sign_in_confirms_with_the_password_too`, `test_adding_a_passkey_needs_the_password`, `test_removing_a_passkey_needs_the_password_and_takes_the_last_one_too`, `test_deleting_the_account_needs_the_current_password` |
+| A new password ends every other sign-in of the account and keeps the device's; the reset command ends them all; signing out ends the device's sign-in, and signing out everywhere every one, the device's included | `test_a_new_password_needs_the_current_one_and_ends_every_other_sign_in`, `test_the_new_password_signs_in_and_every_sign_in_ends`, `test_signing_out_ends_this_sign_in_or_every_one`, `test_a_sign_in_ends_on_its_device_or_everywhere`, `test_an_expired_sign_in_is_rejected_and_dropped_by_the_next_sign_in` |
+| A name is the instance's once, whatever its case; without a sign-up password, the instance takes its first catalog and no other, and creations sent at once make one; with one, every creation needs it, the first included; a creation checks these rules before the name, so a refused one tells nothing about the names | `test_a_name_is_the_instances_once_whatever_its_case`, `test_the_first_catalog_is_taken_and_no_other`, `test_creations_sent_at_once_make_one_catalog`, `test_a_creation_without_the_sign_up_password_is_refused_the_first_too`, `test_the_sign_up_password_creates_every_catalog`, `test_the_catalogs_deletion_opens_sign_up_again`; the order by code reading of `create_account()` |
+| A passkey signs in only with user verification, a sign count that grows and a user handle that is its account's ID; each challenge is spent by its response, only by its own ceremony's and, for an addition, only by its account's; a passkey's removal, the last one included, leaves the password | `test_a_signature_of_another_key_or_without_user_verification_is_refused`, `test_a_sign_count_that_does_not_grow_is_refused`, `test_the_user_handle_of_a_passkey_is_its_accounts_id`, `test_a_challenge_is_spent_by_its_response_and_expires`, `test_a_registration_challenge_is_the_accounts_own`, `test_a_passkey_the_server_does_not_know_cannot_sign_in`, `test_removing_a_passkey_needs_the_password_and_takes_the_last_one_too` |
 | Deleting an account removes its rows from every table and its photos, and photos that the store failed to delete stay queued until a later run deletes them, while the other accounts keep theirs | `test_deleting_the_account_removes_its_records_and_files_and_rejects_its_token`, over every table with an `account_id`; `test_a_failed_photo_removal_leaves_the_photos_queued_for_the_next_run`; `test_photo_deletions.py` |
 | An account's content is stored only sealed: an item's fields, functions, thumbnail and vectors, a note's text, a trial's substitutes, the sessions' targets, things, thumbnails and turns, the assistant's exchanges, and the photos | `test_the_rows_hold_the_items_content_only_sealed`, `test_the_row_holds_the_vectors_sealed_and_none_of_the_texts`, `test_the_text_is_sealed_in_the_notes_row`, `test_the_rows_hold_the_exchange_only_sealed`, the row checks in `test_decluttering_trials.py`, `test_decluttering_sessions.py` and `test_before_you_buy_sessions.py`, `test_a_stored_photo_opens_only_with_its_accounts_key_under_its_name` |
-| A sealed value opens only with its account's key and in its own place; the account key unwraps only with its credentials and its account; a key's repr hides its bytes; a row whose key does not unwrap gets 401 | `backend/tests/test_crypto.py`, `backend/tests/test_auth_keys.py`, `test_new_account_gets_a_key_that_only_its_token_unwraps`, `test_a_key_that_does_not_unwrap_is_refused_as_an_invalid_token`, `test_a_passkey_sign_in_needs_the_prf_bytes_that_sealed_the_account_key` |
-| A token is stored only as its hash, travels only in the Authorization header, and is redacted from the logs | `test_new_account_gets_a_token_that_the_database_holds_only_as_a_hash` and the `RedactTokens` tests |
-| A validation error carries no input value | `FieldError` in `backend/app/errors.py` has the field, the rule and a message, and no input; `test_database_url_with_a_password_is_rejected_without_echoing_it`, `test_signup_password_is_checked_without_echoing_it` |
+| A sealed value opens only with its account's key and in its own place; the account key is wrapped by HKDF-SHA256 of the instance key under the info `loot-explorer account key wrapping v1`, and opens only with that key and in its own account's row; a key's repr hides its bytes; a row whose key does not unwrap gets 401 | `backend/tests/test_crypto.py`, `test_the_account_key_unwraps_with_the_instance_key_and_its_account_alone`, `test_the_wrapping_key_is_hkdf_sha256_of_the_instance_key_under_its_label`, `test_every_account_gets_a_key_of_its_own`, `test_a_new_accounts_key_is_wrapped_by_the_instance_key_alone`, `test_a_key_that_does_not_unwrap_is_refused_as_an_invalid_sign_in` |
+| The server does not start without `ENCRYPTION_KEY`, with a value that is not 64 hex characters, or with a key that opens no account key of the data; with `ENCRYPTION_KEY_PREVIOUS`, a start wraps every account key again in one transaction, and a previous key that opens nothing changes nothing; the commands that open content stop on another key | `test_a_start_without_the_instance_key_stops_and_says_how_to_make_one`, `test_an_instance_key_of_another_shape_is_refused_without_echoing_it`, `test_an_instance_key_is_kept_secret`, `test_a_start_with_another_key_stops_once_the_data_has_an_account`, `test_a_start_with_the_previous_key_wraps_every_account_key_again`, `test_a_previous_key_that_opens_nothing_stops_the_start_and_changes_nothing`, `test_a_previous_key_left_set_after_the_change_only_gets_a_warning`, `test_another_instance_key_stops_the_backfill_before_any_request`, `test_the_command_stops_on_another_instance_key` |
+| A sign-in's secret is stored only as its hash, travels only in the Authorization header, and is redacted from the logs; no log line holds a password, a name or an account's ID | `test_a_new_account_gets_a_sign_in_whose_secret_the_database_holds_only_as_a_hash`, `test_logs_hold_no_secret_no_password_and_no_account_id`, `test_the_passwords_stay_out_of_the_logs`, `test_log_filter_redacts_tokens_in_the_output_of_the_app_and_uvicorn` |
+| A validation error carries no input value | `FieldError` in `backend/app/errors.py` has the field, the rule and a message, and no input; `test_signup_password_is_checked_without_echoing_it`, `test_an_instance_key_of_another_shape_is_refused_without_echoing_it`, `test_a_malformed_body_is_rejected_without_echoing_it` |
 | The privacy check fails closed for every failure: a timeout, a provider error, a refusal, an answer outside the schema, an undecided or contradictory answer; a turned-away photo reaches no other model and replaces no stored photo | `backend/tests/test_privacy.py`, 61 tests, among them `test_a_turned_away_replacement_leaves_the_stored_photo` |
 | The app's photos reach the server re-encoded by a canvas, without EXIF | code reading of `resizeImage()` and `cropImage()` in `frontend/src/utils/imageUtils.ts`; the browsers' part is an assumption below |
 | An account's requests that call a model are bounded to 20 a minute, on every route that calls one, and a refused request reaches no model | `backend/tests/test_request_limit.py`, which also checks that the contract documents 429 on those routes alone |
@@ -312,10 +373,10 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | A cited handle that no tool returned is dropped from an answer | `test_invented_and_miscopied_ids_are_dropped`, `test_the_item_to_open_stands_only_when_a_tool_returned_it_and_is_cited` |
 | Uploads are typed by their bytes, not their name or declared type, and bounded before any route reads them | `detect_image_type()`, `detect_audio_format()` and their tests; `test_body_limit.py` |
 | The server fetches no URL that a client or a model supplies: its outbound hosts are OpenRouter, Open-Meteo and LangSmith | code reading of every `httpx` call; the Before you buy photo is a data URL decoded locally |
-| CORS lists its origins and allows no credentials, and the token never travels in a cookie | `CORSMiddleware` in `backend/app/main.py`, without `allow_credentials`; `test_preflight_from_allowed_origin_succeeds`, `test_preflight_from_other_origin_is_rejected` |
-| The sign-up password is compared in constant time | `signup_password_matches()`, `hmac.compare_digest` |
+| CORS lists its origins and allows no credentials, and a sign-in's secret never travels in a cookie | `CORSMiddleware` in `backend/app/main.py`, without `allow_credentials`; `test_preflight_from_allowed_origin_succeeds`, `test_preflight_from_other_origin_is_rejected` |
+| The sign-up password is compared in constant time | `signup_password_matches()`, `hmac.compare_digest` over SHA-256 digests of equal length |
 | The frontend renders no HTML from data | no `dangerouslySetInnerHTML` or `innerHTML` in `frontend/src` |
-| No secret is in the tree at `9b4f565` | the secret scan of `AGENTS.md` over `HEAD` prints nothing |
+| No secret is in the tree at `9b4f565`, nor at `9e72680` | the secret scan of `AGENTS.md` over `HEAD` prints nothing. It cannot find `ENCRYPTION_KEY`, the sign-up password or a password, which have no format of their own |
 
 ## Unverified assumptions
 
@@ -327,6 +388,9 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 - **The providers:** that OpenRouter and the providers behind it honour strict structured output, and keep what their policies say. Neither was tested here.
 - **The browsers:** that every supported browser drops EXIF when it re-encodes through a canvas, as the canvas API specifies. The specs run in Chromium, and none of them checks EXIF.
 - **The models' resistance to injection:** see O-3. Only the server's bounds were tested, not the models' behavior.
+- **Passkeys on real devices:** that a real authenticator and password manager make and use a passkey as the tests' fake authenticator and Chromium's virtual one do. No real device has run the ceremonies.
+- **Argon2id in the image:** that a hash at 19 MiB, two passes and one lane costs in the release's image about what it costs in the project's environment, 16 to 25 ms in two measurements on the author's machine, and about 128 checks a second through the two hash threads. O-10's figures rest on these measurements.
+- **The instance key kept apart:** that whoever runs the instance keeps `ENCRYPTION_KEY` out of the data directory and its backups. The seal of a copy rests on it, and nothing in the code can check it.
 
 ## Checks run
 
@@ -342,6 +406,17 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | The secret scan over `HEAD`, and the same patterns over the whole history | nothing in `HEAD`; in the history, one account token (O-9) and no other secret |
 | Each fix's test without its fix | fails, for SR-1 to SR-8 and SR-11. The controls pass without their fix too: SR-3's body at the limit, SR-4's unit tests of the count, since the check on the routes was the part removed, and SR-11's Playwright spec, since the app already kept the token after a failed deletion, and the failed read of SR-11's queue, which needs no queue to be logged. For SR-11, with `queue_photo_deletion()` doing nothing, five of its tests fail. |
 | After the fixes, `uv run pytest` | 1,304 passed |
+| The pass over the accounts: `uv run pytest` in `backend/`, at `04ebf69` | 1,285 passed |
+| The pass over the accounts: the tests of the accounts, the keys, the passwords, the reset, the settings, the passkeys, sign-up, the seed, the backfill and the seal, at `9e72680` | 166 passed |
+| The pass over the accounts: Playwright specs in `frontend/tests/`, at `4c21a3a` | 71 passed |
+| The pass over the accounts: the demo's creation of two catalogs, against a server with a data directory, an instance key and a sign-up password of its own | both created, each opened by its secret, and the other's missing item 404 |
+| The pass over the accounts: the secret scan over `HEAD`, at `9e72680` | nothing |
+| The fix of O-10: `uv run pytest` in `backend/`, at `7ac0e8c` | 1,290 passed. In one of the runs, `test_a_start_finds_the_items_near_the_thing_and_runs_the_opening_turn` of Before you buy failed once, on two times a millisecond apart, and passed alone and in the next full run. |
+| The fix of O-10: `uv run ruff check`, `uv run ruff format --check`; `npm run api:types`, `npx tsc -b`, `npm run lint` in `frontend/` | clean, and the generated types match the contract |
+| The fix of O-10: each new test without its fix | fails: the two tests of the bound with no name forgotten for a new one, and the two of the cap with every sign-in admitted. So does the test of `df3ac03`, the new hash written only over the one that was checked, with the write over whatever the row holds |
+| The fix of O-10: a flood in the process, by a test file that was not committed: 64 tasks sending sign-ins with random names for five seconds through the ASGI transport, beside a health check every 20 ms and a wrong password for a real name every 250 ms | 360 tries checked, 68 a second, and 6,588 refused with 429 and `Retry-After: 1`; 361 names counted, the real name with only its 3 checked tries and none of its 14 refused ones; at most two hash threads; the health check answered in 17 ms at the median and 87 ms at most, with the flood's own client on the same event loop |
+| The fix of O-10: a flood over the loopback interface, by scripts that were not committed, against the app under uvicorn on a data directory of its own: 500 connections, opened one after another, sending sign-ins with random names for eight seconds, beside a second process with a health check every 20 ms, `GET /api/accounts/me` every 100 ms and a sign-in with the right password every second, tried again a second after each 429 | about 2,000 tries a second: 584 checked, 73 a second, and 15,430 refused with 429 and `Retry-After: 1`; no stage of a sign-in and no turn of the event loop took 200 ms; the health check answered in 1 ms at the median, 139 ms at the 99th percentile and 179 ms at most, and the signed-in request in 3 ms at the median and 217 ms at most; the right password opened its sign-in after six refusals, in 7 s; the server's memory was 230 MiB at most across the floods, against 204 MiB before them. Opened all at once, the 500 connections overflow the machine's listen queue of 128, and the tries then wait in TCP's retransmissions, not in the app |
+| The fix of O-10: 3,000 sign-ins sent over the loopback interface and hung up within a second, without reading the answer, beside the same second process | no error; the health check answered in 72 ms at most, and the right password opened its sign-ins after one refusal at most |
 
 ## Demo: the protections in action
 
@@ -355,13 +430,23 @@ The tests, each on a SQLite database of its own:
 cd backend && uv run pytest -v tests/test_items.py::test_accounts_cannot_reach_each_others_items tests/test_photos.py::test_another_account_gets_the_404_of_a_missing_item
 ```
 
-Live, against the local backend (`uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000`). The tokens stay in shell variables and are never printed:
+Live, against a backend of its own, so that sign-up takes two catalogs: a new data directory, an instance key and a sign-up password, each made in the shell and never printed. In one terminal, from the repository's root, prepare it and start it in the background:
 
 ```bash
-cd backend && API=http://127.0.0.1:8000 && H='X-Requested-With: loot-explorer' && A=$(curl -s -X POST -H "$H" $API/api/accounts | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])') && B=$(curl -s -X POST -H "$H" $API/api/accounts | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])') && ID=$(python3 -c 'import uuid; print(uuid.uuid4())') && uv run python -c 'import json; from tests.items import ITEM; print(json.dumps(ITEM))' | curl -s -o /dev/null -w 'A saves: %{http_code}\n' -X PUT -H "$H" -H "Authorization: Bearer $A" -H 'Content-Type: application/json' --data @- $API/api/items/$ID && curl -s -w '  B reads it: %{http_code}\n' -H "$H" -H "Authorization: Bearer $B" $API/api/items/$ID && curl -s -w '  B reads a missing item: %{http_code}\n' -H "$H" -H "Authorization: Bearer $B" $API/api/items/$(python3 -c 'import uuid; print(uuid.uuid4())')
+cd backend && export DATA_DIR=$(mktemp -d) ENCRYPTION_KEY=$(openssl rand -hex 32) SIGNUP_PASSWORD=$(openssl rand -hex 16) && uv run alembic upgrade head
 ```
 
-A saves the item, 201. B gets the same 404 `not_found` body for A's item as for an item that does not exist, so B cannot even learn that the item exists. With a key in `backend/.env`, the save embeds the item, a fraction of a cent.
+```bash
+uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 &
+```
+
+Then create two catalogs, A and B, whose sign-ins' secrets stay in shell variables:
+
+```bash
+API=http://127.0.0.1:8000 && H='X-Requested-With: loot-explorer' && catalog() { python3 -c 'import json,os,sys; print(json.dumps({"name": sys.argv[1], "password": "a demo password", "signupPassword": os.environ["SIGNUP_PASSWORD"]}))' "$1" | curl -s -X POST -H "$H" -H 'Content-Type: application/json' --data @- $API/api/accounts | python3 -c 'import json,sys; print(json.load(sys.stdin)["secret"])'; } && A=$(catalog 'Demo A') && B=$(catalog 'Demo B') && ID=$(python3 -c 'import uuid; print(uuid.uuid4())') && uv run python -c 'import json; from tests.items import ITEM; print(json.dumps(ITEM))' | curl -s -o /dev/null -w 'A saves: %{http_code}\n' -X PUT -H "$H" -H "Authorization: Bearer $A" -H 'Content-Type: application/json' --data @- $API/api/items/$ID && curl -s -w '  B reads it: %{http_code}\n' -H "$H" -H "Authorization: Bearer $B" $API/api/items/$ID && curl -s -w '  B reads a missing item: %{http_code}\n' -H "$H" -H "Authorization: Bearer $B" $API/api/items/$(python3 -c 'import uuid; print(uuid.uuid4())')
+```
+
+`kill %1` stops the server, and the data directory is a temporary one. A saves the item, 201. B gets the same 404 `not_found` body for A's item as for an item that does not exist, so B cannot even learn that the item exists. With a key in `backend/.env`, the save embeds the item, a fraction of a cent.
 
 ### 2. An invalid tool argument
 

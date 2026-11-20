@@ -1,4 +1,4 @@
-# ADR-0028: The account's data is sealed at rest with a key that only its credentials open
+# ADR-0028: The account's data is sealed at rest under a key of its own
 
 **Status:** Accepted · 2026-10-25 · Updated 2026-11-20
 
@@ -19,10 +19,8 @@
 
 ## Decision
 
-- **The account key and its wrappings:**
-  - **The token key:** HKDF-SHA256 of the token, with the account's ID as the salt and `minifull token key v1` as the info, 256 bits. It is derived for each request and never stored.
-  - **The account key:** 256 random bits, made with the account. It is stored only sealed: by the token key, in `accounts.wrapped_key`, and by the key of each passkey and of each sign-in, in their own rows ([ADR-0030](0030-passkey-sign-in.md)). A new token seals the same 32 bytes again, and no data changes.
-- **The request unwraps the account key** in `account_key`, from the credential that `current_credential` already looks up: the token, or a sign-in that a passkey opened. The key lives in the request's memory and in the closures of its background tasks. No log line, error, response or stored row holds it.
+- **The account key:** 256 random bits, made with the account. It is stored only sealed, once, in `accounts.wrapped_key`, by a key that HKDF-SHA256 derives from the instance key, `ENCRYPTION_KEY`, with the info `loot-explorer account key wrapping v1` ([ADR-0034](0034-password-accounts-and-an-instance-key.md)). A new instance key seals the same 32 bytes again, and no data changes.
+- **The request unwraps the account key** in `account_key`, with the instance key, once `current_credential` has found the account by its sign-in. The key lives in the request's memory and in the closures of its background tasks. No log line, error, response or stored row holds it.
 - **A sealed value** is AES-256-GCM: a version byte, a random 96-bit nonce, the ciphertext and the 128-bit tag. Its associated data name the table, the column and the row, so a value moved to another row or column does not open. An account's values open only with its own key. The format is WebCrypto's, so a browser could open it with the same keys.
 - **What is sealed:**
   - **`items`:** one `payload`, which holds the fields of the item, its functions with their sources, and the hash of the text that the refresh of the functions read; the thumbnail; `embedding`, the item's embedding with the hash of the text it was made from; and `function_embeddings`, the embedding of each function, by the function's text.
@@ -42,21 +40,22 @@
   - **The measures and the thresholds do not change:** the cosine similarity, with the ties broken by the name.
   - **The knowledge base keeps its own search,** over vectors and a full-text index that nothing seals, because they hold no account's content ([ADR-0033](0033-one-image-with-sqlite.md)).
 - **The queries over the content move to Python:** the filters and the order of `list_items`, the groups and sums of `summarize_items`, and every other reader that filtered or sorted by a field that is now sealed. A catalog has hundreds of rows, and reading it whole is cheap.
-- **No data is migrated.** The server has no tokens, so it cannot seal the rows that exist. One migration replaces the old ones and creates the sealed schema, and a database that exists is recreated, with its photos ([backend/README.md](../../backend/README.md#database)). The seed makes the demo account again, sealed.
+- **No data is migrated.** One migration creates the sealed schema, and a database from before the seal is recreated, with its photos ([backend/README.md](../../backend/README.md#database)). The seed makes the demo account again, sealed.
 
 ## Consequences
 
-- **A breach of the database, its backups or the bucket, without a token, reads no item, note, function, vector, session, trial's substitutes, conversation, thumbnail or photo.** It still reads how many items each account has and when they changed, which have photos, the tree of the containers, the days and outcomes of the trials, the statuses of the sessions, and what the models cost.
+- **A copy of the database or the photos, without the instance key, reads no item, note, function, vector, session, trial's substitutes, conversation, thumbnail or photo.** It still reads how many items each account has and when they changed, which have photos, the tree of the containers, the days and outcomes of the trials, the statuses of the sessions, what the models cost, and the accounts' names, password hashes and passkeys ([ADR-0034](0034-password-accounts-and-an-instance-key.md)).
 - **What it does not protect against:**
-  - **A leaked token** opens its account, as before, until it is replaced ([ADR-0030](0030-passkey-sign-in.md)).
-  - **A compromised server or deploy** sees the plaintext of the requests it serves.
+  - **Whoever holds the instance key and the data,** the person who runs the instance included, reads every catalog on it.
+  - **A leaked sign-in or password** opens its account, until the sign-in ends or the password changes.
+  - **A compromised server** sees the plaintext of the requests it serves.
   - **The providers** get the plaintext they got before: OpenRouter, and LangSmith when its key is set.
-- **Nothing reads an account's data without its credentials,** its token or a passkey, the operator included:
-  - **`app.search.backfill`** embeds one account, whose token it reads from stdin. A scheduled backfill over every account is no longer possible.
-  - **A change of the embedding model** reaches an account through the backfill with its token, or through the account's next saves.
+- **The instance key opens every account's data, outside a request too,** with no credential of an account:
+  - **`app.search.backfill`** embeds the items of one account, by its name, or of every account.
+  - **A change of the embedding model** reaches every account through the backfill, or an account through its next saves.
   - **The periodic deletion of photos** needs no content and keeps running.
-  - **The `sqlite3` shell** shows ciphertext. Looking into an account's data needs its token.
-- **A lost token loses the data for good,** unless the account has a passkey ([ADR-0030](0030-passkey-sign-in.md)). No one can recover a token, and no one else can read the data.
+  - **The `sqlite3` shell** shows ciphertext.
+- **A lost instance key loses every catalog on the instance,** and nobody recovers it. A forgotten password loses nothing: whoever runs the instance sets a new one.
 - **The backups taken before the database was recreated** keep the old plaintext until they expire.
 - **Each search reads the account's vectors from the database,** 1 KB per item, or for decluttering 1 KB per function: at 1,000 items with three functions each, 1 MB for a search by the item and 3 MB for decluttering. That traffic counts against the database plan's egress. A larger catalog may want the sealed vectors cached in the process.
 - **The schema is smaller:** two tables fewer, and the item's fields in one column, which a new field joins without a migration.

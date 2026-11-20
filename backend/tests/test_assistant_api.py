@@ -41,7 +41,7 @@ from app.llm.chat import get_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import Tracing
 from app.main import create_app
-from app.models import Account, UsageRecord
+from app.models import Account, SignIn, UsageRecord
 from tests.assistant import (
     PacedChatModel,
     ScriptedChatModel,
@@ -312,7 +312,7 @@ async def test_the_answer_goes_out_when_it_cannot_be_stored(
 ) -> None:
     token = await create_account(api)
     account_id = await db_connection.scalar(
-        select(Account.id).where(Account.token_hash == hash_token(token))
+        select(SignIn.account_id).where(SignIn.secret_hash == hash_token(token))
     )
 
     class DeletingModel(ScriptedChatModel):

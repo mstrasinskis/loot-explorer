@@ -30,6 +30,11 @@ from tests.transactions import transactions
 
 # A dummy. Tests never call the real provider.
 TEST_API_KEY = "test-openrouter-key"
+# The instance key and the sign-up password of the tests' settings, which create_account() sends
+TEST_ENCRYPTION_KEY = "0123456789abcdef" * 4
+TEST_SIGNUP_PASSWORD = "test-signup-password"
+# The password of the accounts that create_account() makes
+TEST_PASSWORD = "correct horse battery"
 
 
 @pytest.fixture(autouse=True)
@@ -51,6 +56,9 @@ def make_settings(tmp_path: Path) -> Callable[..., Settings]:
     def build(**overrides: object) -> Settings:
         values: dict[str, object] = {
             "openrouter_api_key": TEST_API_KEY,
+            "encryption_key": TEST_ENCRYPTION_KEY,
+            # Sign-up stays open to every account that a test creates (ADR-0033).
+            "signup_password": TEST_SIGNUP_PASSWORD,
             "data_dir": tmp_path / "data",
             # A job would run beside the test, and most tests' data directory has no database.
             "periodic_jobs": False,
@@ -66,11 +74,16 @@ async def record_no_usage(kind: UsageKind, usage: Usage, error_code: ErrorCode |
 
 
 def without_accounts(app: FastAPI) -> FastAPI:
-    """Let requests in without a token, with a key of zeros, and record no usage, so that tests
+    """Let requests in without a sign-in, with a key of zeros, and record no usage, so that tests
     of the routes that store nothing else need no database. tests/test_accounts.py tests the
     authentication itself, and tests/test_usage.py the usage records."""
     app.dependency_overrides[current_account] = lambda: Account(
-        id=uuid.UUID(int=1), token_hash=bytes(32), created_at=datetime(2026, 9, 23, tzinfo=UTC)
+        id=uuid.UUID(int=1),
+        name="test",
+        name_key="test",
+        password_hash="",
+        wrapped_key=b"",
+        created_at=datetime(2026, 9, 23, tzinfo=UTC),
     )
     app.dependency_overrides[account_key] = lambda: Key(bytes(32))
     app.dependency_overrides[usage_recorder] = lambda: record_no_usage
@@ -79,7 +92,7 @@ def without_accounts(app: FastAPI) -> FastAPI:
 
 @pytest.fixture
 def client(make_settings: Callable[..., Settings]) -> Iterator[TestClient]:
-    """A client for the routes that store nothing but usage. It sends no token, records no
+    """A client for the routes that store nothing but usage. It sends no sign-in, records no
     usage and needs no database."""
     with TestClient(without_accounts(create_app(make_settings()))) as test_client:
         yield test_client
@@ -173,7 +186,7 @@ def app(app_settings: Settings, db_engine: AsyncEngine) -> FastAPI:
 
 @pytest.fixture
 async def api(app: FastAPI, embeddings_route: respx.Route) -> AsyncIterator[httpx.AsyncClient]:
-    """A client for `app`. It sends the client header, but no token.
+    """A client for `app`. It sends the client header, but no sign-in.
 
     The app runs on the tests' event loop, beside the test's own engine, so this is httpx over
     ASGI rather than Starlette's TestClient. The ASGI transport returns a response only after the
@@ -200,12 +213,27 @@ async def api(app: FastAPI, embeddings_route: respx.Route) -> AsyncIterator[http
     assert transactions.open == []
 
 
-async def create_account(api: httpx.AsyncClient) -> str:
-    """Create an account through the API, and return its token."""
-    response = await api.post("/api/accounts")
-    assert response.status_code == 201
-    return response.json()["token"]
+def new_name() -> str:
+    """A name that no other account of the test has."""
+    return f"person-{uuid.uuid4().hex[:12]}"
 
 
-def bearer(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}"}
+async def create_account(
+    api: httpx.AsyncClient, name: str | None = None, password: str = TEST_PASSWORD
+) -> str:
+    """Create an account through the API, with a new name and TEST_PASSWORD unless the test gives
+    them, and return the secret of the sign-in that its creation opened."""
+    response = await api.post(
+        "/api/accounts",
+        json={
+            "name": name or new_name(),
+            "password": password,
+            "signupPassword": TEST_SIGNUP_PASSWORD,
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["secret"]
+
+
+def bearer(secret: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {secret}"}

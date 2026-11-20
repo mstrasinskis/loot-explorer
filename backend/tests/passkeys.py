@@ -1,9 +1,8 @@
 """A fake authenticator for the passkey tests: it answers the server's options as a browser with
-a passkey would, with a key pair of its own, and derives PRF bytes as an authenticator does, the
-same for the same salt. The helpers run the browser's steps of each ceremony."""
+a passkey would, with a key pair of its own. The helpers run the browser's steps of each
+ceremony."""
 
 import hashlib
-import hmac
 import json
 import os
 import struct
@@ -14,7 +13,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from webauthn.helpers import base64url_to_bytes, bytes_to_base64url, encode_cbor
 
-from tests.conftest import bearer
+from tests.conftest import TEST_PASSWORD, bearer
 
 RP_ID = "localhost"
 ORIGIN = "http://localhost:5173"
@@ -44,12 +43,6 @@ class FakeAuthenticator:
         self.credential_id = os.urandom(16)
         self.user_handle: bytes | None = None
         self._private_key = ec.generate_private_key(ec.SECP256R1())
-        self._prf_key = os.urandom(32)
-
-    def prf(self, salt: str) -> str:
-        """`prf.results.first` for the salt, base64url: 32 bytes of this passkey's own."""
-        digest = hmac.new(self._prf_key, base64url_to_bytes(salt), hashlib.sha256).digest()
-        return bytes_to_base64url(digest)
 
     def register(self, creation: dict[str, Any]) -> dict[str, Any]:
         """The `PublicKeyCredential` of `navigator.credentials.create()` as JSON."""
@@ -82,7 +75,7 @@ class FakeAuthenticator:
                 "attestationObject": bytes_to_base64url(attestation),
                 "transports": ["internal", "hybrid"],
             },
-            "clientExtensionResults": {"prf": {"enabled": True}},
+            "clientExtensionResults": {},
             "authenticatorAttachment": "platform",
         }
 
@@ -129,89 +122,25 @@ async def add_passkey(
     authenticator: FakeAuthenticator | None = None,
     *,
     label: str = "This Mac",
-    prf: str | None = None,
-    confirmation: dict[str, Any] | None = None,
+    password: str | None = TEST_PASSWORD,
 ) -> tuple[httpx.Response, FakeAuthenticator]:
-    """Add a passkey to the account of `secret`, as the browser does: the options, the creation,
-    the assertion with the new passkey, and the request with the PRF bytes, or with `prf`, and
-    from a sign-in with the `confirmation` by a passkey of the account."""
+    """Add a passkey to the account of `secret`, as Settings does: the options, the creation, and
+    the request with the account's password, or without one for None."""
     authenticator = authenticator or FakeAuthenticator()
-    options = (await api.post("/api/passkeys/options", headers=bearer(secret))).json()
-    body = {
+    options = await api.post("/api/passkeys/options", headers=bearer(secret))
+    assert options.status_code == 200, options.text
+    body: dict[str, Any] = {
         "label": label,
-        "registration": authenticator.register(options["creation"]),
-        "assertion": authenticator.assert_(options["assertion"]),
-        "prf": prf if prf is not None else authenticator.prf(options["prfSalt"]),
+        "registration": authenticator.register(options.json()["creation"]),
     }
-    if confirmation is not None:
-        body["confirmation"] = confirmation
+    if password is not None:
+        body["password"] = password
     return await api.post("/api/passkeys", json=body, headers=bearer(secret)), authenticator
 
 
-async def confirmation_by(
-    api: httpx.AsyncClient, secret: str, authenticator: FakeAuthenticator
-) -> dict[str, Any]:
-    """A confirmation of a request from the sign-in `secret`, as the browser makes it: the
-    options, then the `get()` with the passkey, with no PRF."""
-    options = await api.post("/api/passkeys/confirmations/options", headers=bearer(secret))
+async def sign_in_with(api: httpx.AsyncClient, authenticator: FakeAuthenticator) -> httpx.Response:
+    """Sign in with the passkey, as the start screen does: the options, then the `get()`."""
+    options = await api.post("/api/sign-ins/options")
     assert options.status_code == 200, options.text
-    return authenticator.assert_(options.json()["request"])
-
-
-async def sign_in_with(
-    api: httpx.AsyncClient, authenticator: FakeAuthenticator, *, prf: str | None = None
-) -> httpx.Response:
-    """Sign in with the passkey, as the browser does, with its PRF bytes or with `prf`."""
-    options = (await api.post("/api/sign-ins/options")).json()
-    body = {
-        "assertion": authenticator.assert_(options["request"]),
-        "prf": prf if prf is not None else authenticator.prf(options["prfSalt"]),
-    }
+    body = {"assertion": authenticator.assert_(options.json()["request"])}
     return await api.post("/api/sign-ins", json=body)
-
-
-async def creation_options(
-    api: httpx.AsyncClient, *, signup_password: str | None = None
-) -> httpx.Response:
-    """The options of creating a catalog with a passkey, as the browser asks for them."""
-    body = None if signup_password is None else {"signupPassword": signup_password}
-    return await api.post("/api/accounts/with-passkey/options", json=body)
-
-
-def creation_body(
-    authenticator: FakeAuthenticator,
-    options: dict[str, Any],
-    *,
-    label: str = "This device",
-    prf: str | None = None,
-    signup_password: str | None = None,
-) -> dict[str, Any]:
-    """The body of a creation, as the browser makes it from the options: the creation's response,
-    the assertion with the new passkey and its PRF bytes, or `prf`."""
-    body: dict[str, Any] = {
-        "label": label,
-        "registration": authenticator.register(options["creation"]),
-        "assertion": authenticator.assert_(options["assertion"]),
-        "prf": prf if prf is not None else authenticator.prf(options["prfSalt"]),
-    }
-    if signup_password is not None:
-        body["signupPassword"] = signup_password
-    return body
-
-
-async def create_with_passkey(
-    api: httpx.AsyncClient,
-    authenticator: FakeAuthenticator | None = None,
-    *,
-    label: str = "This device",
-    signup_password: str | None = None,
-) -> tuple[httpx.Response, FakeAuthenticator]:
-    """Create a catalog with a passkey, as the browser does: the options, the creation, the
-    assertion with the new passkey, and the request with the PRF bytes."""
-    authenticator = authenticator or FakeAuthenticator()
-    options = await creation_options(api, signup_password=signup_password)
-    assert options.status_code == 200, options.text
-    body = creation_body(
-        authenticator, options.json(), label=label, signup_password=signup_password
-    )
-    return await api.post("/api/accounts/with-passkey", json=body), authenticator

@@ -1,43 +1,38 @@
-"""Sign-ins: a device's credential, which a passkey opens and which expires (ADR-0030).
+"""Sign-ins: a device's credential, which the password or a passkey opens and which expires
+(ADR-0034).
 
-A sign-in's secret has the token's format and travels as the token does, in the Bearer header of
-every request. The database holds its SHA-256 digest and the account key sealed by a key derived
-from it, so an expired or deleted sign-in opens nothing, and a leak from a device loses a sign-in,
-not the account.
+A sign-in's secret is `loot_` and 128 random bits, and travels in the Bearer header of every
+request. The database holds its SHA-256 digest, so an expired or deleted sign-in opens nothing,
+and a leak from a device loses a sign-in, not the password.
 """
 
 import uuid
 from datetime import datetime, timedelta
+from typing import Literal
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.keys import sign_in_key
 from app.auth.tokens import hash_token, new_token
-from app.crypto import Key, place, unwrap_with, wrap_key
 from app.models import Account, SignIn
 
-# How long a sign-in lasts, and so how often the passkey prompt comes back on a device
+# How long a sign-in lasts, and so how often a device asks for the password or a passkey again
 SIGN_IN_DAYS = 30
 
-
-def _wrapped_key_place(sign_in_id: uuid.UUID) -> bytes:
-    return place("sign_ins", "wrapped_key", sign_in_id)
+SignedInBy = Literal["password", "passkey"]
 
 
 def create_sign_in(
-    session: AsyncSession, account_id: uuid.UUID, account_key: Key, now: datetime
+    session: AsyncSession, account_id: uuid.UUID, signed_in_by: SignedInBy, now: datetime
 ) -> tuple[SignIn, str]:
     """Add a sign-in of the account to the session, and return it with its secret, which the
     database never holds."""
-    secret, sign_in_id = new_token(), uuid.uuid4()
+    secret = new_token()
     sign_in = SignIn(
-        id=sign_in_id,
+        id=uuid.uuid4(),
         account_id=account_id,
         secret_hash=hash_token(secret),
-        wrapped_key=wrap_key(
-            account_key, sign_in_key(secret, account_id), _wrapped_key_place(sign_in_id)
-        ),
+        signed_in_by=signed_in_by,
         created_at=now,
         expires_at=now + timedelta(days=SIGN_IN_DAYS),
     )
@@ -59,20 +54,18 @@ async def find_sign_in(
     return None if row is None else (row[0], row[1])
 
 
-def unwrap_sign_in_key(secret: str, sign_in: SignIn) -> Key:
-    """The account key, which only the sign-in's secret unwraps."""
-    return unwrap_with(
-        sign_in_key(secret, sign_in.account_id), sign_in.wrapped_key, _wrapped_key_place(sign_in.id)
-    )
-
-
 async def delete_sign_in(session: AsyncSession, sign_in_id: uuid.UUID) -> None:
     await session.execute(delete(SignIn).where(SignIn.id == sign_in_id))
 
 
-async def delete_sign_ins(session: AsyncSession, account_id: uuid.UUID) -> None:
-    """End every sign-in of the account: sign out everywhere."""
-    await session.execute(delete(SignIn).where(SignIn.account_id == account_id))
+async def delete_sign_ins(
+    session: AsyncSession, account_id: uuid.UUID, *, keep: uuid.UUID | None = None
+) -> None:
+    """End every sign-in of the account, but `keep`: sign out everywhere, or everywhere else."""
+    condition = [SignIn.account_id == account_id]
+    if keep is not None:
+        condition.append(SignIn.id != keep)
+    await session.execute(delete(SignIn).where(*condition))
 
 
 async def delete_expired_sign_ins(

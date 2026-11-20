@@ -1,5 +1,7 @@
-"""Accounts and authentication: creating and deleting an account, the token check on every
-route, and keeping tokens out of the logs."""
+"""Accounts and authentication: creating an account with a name and a password, the sign-in with
+the password and its limit of wrong guesses, the confirmations by the current password, a new
+password, signing out, deleting an account, the sign-in check on every route, and keeping the
+secrets out of the logs (ADR-0034)."""
 
 import errno
 import hashlib
@@ -9,28 +11,41 @@ import logging
 import logging.config
 import os
 import shutil
-import time
+import threading
 import uuid
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 
+import anyio
 import httpx
 import pytest
 import respx
 import uvicorn.config
 from fastapi import FastAPI
-from fastapi.security import HTTPAuthorizationCredentials
 from PIL import Image
-from sqlalchemy import Table, event, select
-from sqlalchemy.ext.asyncio import AsyncConnection
+from pydantic import SecretStr
+from sqlalchemy import Table, event, select, update
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from starlette.routing import Route
 
 from app.assistant.history import append_message
-from app.auth.accounts import Credential
+from app.auth import accounts as accounts_service
+from app.auth import passwords
 from app.auth.dependencies import account_key
-from app.auth.keys import unwrap_key
+from app.auth.keys import unwrap_account_key, wrapping_key
+from app.auth.passwords import (
+    FIRST_WAIT_SECONDS,
+    SIGN_IN_CHECKS,
+    SIGN_IN_RETRY_SECONDS,
+    WRONG_GUESSES,
+    PasswordGuesses,
+    SignInChecks,
+    hash_password,
+)
+from app.auth.sign_ins import SIGN_IN_DAYS
 from app.auth.tokens import (
     REDACTED_TOKEN,
     hash_token,
@@ -49,12 +64,18 @@ from app.decluttering.sessions import create_session
 from app.decluttering.trials import start_trial
 from app.errors import ApiError
 from app.main import create_app
-from app.models import (
-    Account,
-    PhotoDeletion,
-)
+from app.models import Account, PhotoDeletion, SignIn
 from tests.assistant import plain_answer
-from tests.conftest import bearer, create_account, db_session
+from tests.commands import run_on
+from tests.conftest import (
+    TEST_ENCRYPTION_KEY,
+    TEST_PASSWORD,
+    TEST_SIGNUP_PASSWORD,
+    bearer,
+    create_account,
+    db_session,
+    new_name,
+)
 from tests.helpers import (
     ITEM_OUTPUT,
     OPENROUTER_URL,
@@ -65,13 +86,7 @@ from tests.helpers import (
     privacy_check,
 )
 from tests.items import ITEM, function, new_id, note, put_item
-from tests.passkeys import (
-    FakeAuthenticator,
-    add_passkey,
-    confirmation_by,
-    create_with_passkey,
-    sign_in_with,
-)
+from tests.passkeys import FakeAuthenticator, add_passkey, sign_in_with
 from tests.vectors import keyed_account
 
 pytestmark = pytest.mark.anyio
@@ -88,34 +103,35 @@ THING = BeforeYouBuyThing(
 HEALTH = ("GET", "/api/health")
 # The routes of FastAPI's own docs, outside the contract
 FASTAPI_DOCS = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
-# The routes that need no token: the health check, creating an account, with a token or with a
-# passkey, and the sign-in by a passkey, which names the account itself (ADR-0030)
+# The routes that need no sign-in: the health check, creating an account, and the two sign-ins,
+# with the password and with a passkey, which names the account itself (ADR-0034)
 PUBLIC_ROUTES = {
     HEALTH,
     ("POST", "/api/accounts"),
-    ("POST", "/api/accounts/with-passkey/options"),
-    ("POST", "/api/accounts/with-passkey"),
+    ("POST", "/api/sign-ins/password"),
     ("POST", "/api/sign-ins/options"),
     ("POST", "/api/sign-ins"),
 }
-MISSING_TOKEN = "Send the account token in an Authorization: Bearer header."
-INVALID_TOKEN = "The account token is not valid."
+MISSING_SIGN_IN = "Send the sign-in's secret in an Authorization: Bearer header."
+INVALID_SIGN_IN = "The sign-in is not valid. Sign in again."
+WRONG_NAME_OR_PASSWORD = "The name or the password is wrong."
+NEW_PASSWORD = "a new pass phrase"
 
 # Authorization headers that must get 401, or None for no header, with the message that each
-# gets. The tokens are made at run time.
+# gets. The secrets are made at run time.
 REJECTED_AUTHORIZATION: dict[str, tuple[Callable[[], str | None], str]] = {
-    "missing": (lambda: None, MISSING_TOKEN),
-    "other_scheme": (lambda: f"Token {new_token()}", MISSING_TOKEN),
-    "empty": (lambda: "Bearer", MISSING_TOKEN),
-    "malformed": (lambda: "Bearer not-a-token", INVALID_TOKEN),
-    "uppercase": (lambda: "Bearer loot_" + "A" * 32, INVALID_TOKEN),
-    "too_long": (lambda: f"Bearer {new_token()}0", INVALID_TOKEN),
-    "unknown": (lambda: f"Bearer {new_token()}", INVALID_TOKEN),
+    "missing": (lambda: None, MISSING_SIGN_IN),
+    "other_scheme": (lambda: f"Token {new_token()}", MISSING_SIGN_IN),
+    "empty": (lambda: "Bearer", MISSING_SIGN_IN),
+    "malformed": (lambda: "Bearer not-a-secret", INVALID_SIGN_IN),
+    "uppercase": (lambda: "Bearer loot_" + "A" * 32, INVALID_SIGN_IN),
+    "too_long": (lambda: f"Bearer {new_token()}0", INVALID_SIGN_IN),
+    "unknown": (lambda: f"Bearer {new_token()}", INVALID_SIGN_IN),
 }
 
 
 def now_ms() -> int:
-    return time.time_ns() // 1_000_000
+    return int(datetime.now(UTC).timestamp() * 1000)
 
 
 def error(code: str, message: str) -> dict[str, object]:
@@ -154,31 +170,68 @@ async def recognize(api: httpx.AsyncClient, token: str) -> httpx.Response:
     )
 
 
-async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID:
-    """The ID of the account that `token` belongs to."""
+async def account_id_of(db_connection: AsyncConnection, secret: str) -> uuid.UUID:
+    """The ID of the account of the sign-in that `secret` opens."""
     account_id = await db_connection.scalar(
-        select(Account.id).where(Account.token_hash == hash_token(token))
+        select(SignIn.account_id).where(SignIn.secret_hash == hash_token(secret))
     )
     assert account_id is not None
     return account_id
 
 
-async def fill_account(
-    api: httpx.AsyncClient,
-    db_connection: AsyncConnection,
-    token: str,
-    *,
-    confirmed_by: FakeAuthenticator | None = None,
-) -> None:
-    """Give the account of `token`, or of a sign-in's secret, whose passkey `confirmed_by` is, a
-    row in every table that holds an account's rows: an item with its note and its function, a photo, a note about the person, a
-    usage record, a decluttering session on the item, a trial, a Before you buy session, an
-    exchange of the assistant chat, a passkey, a sign-in and the challenges of a registration not
+async def sign_in(
+    api: httpx.AsyncClient, name: str, password: str = TEST_PASSWORD
+) -> httpx.Response:
+    return await api.post("/api/sign-ins/password", json={"name": name, "password": password})
+
+
+async def change_password(
+    api: httpx.AsyncClient, secret: str, password: str | None, new_password: str = NEW_PASSWORD
+) -> httpx.Response:
+    body: dict[str, str] = {"newPassword": new_password}
+    if password is not None:
+        body["password"] = password
+    return await api.put("/api/accounts/me/password", json=body, headers=bearer(secret))
+
+
+async def delete_account(
+    api: httpx.AsyncClient, secret: str, password: str | None = TEST_PASSWORD
+) -> httpx.Response:
+    body = None if password is None else {"password": password}
+    return await api.request("DELETE", "/api/accounts/me", json=body, headers=bearer(secret))
+
+
+async def is_signed_in(api: httpx.AsyncClient, secret: str) -> bool:
+    response = await api.get("/api/accounts/me", headers=bearer(secret))
+    assert response.status_code in (200, 401), response.text
+    return response.status_code == 200
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+def clock(app: FastAPI) -> Clock:
+    """The clock of the app's count of wrong passwords, which a test moves."""
+    clock = Clock()
+    app.state.password_guesses = PasswordGuesses(clock)
+    return clock
+
+
+async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, token: str) -> None:
+    """Give the account of the sign-in `token` a row in every table that holds an account's rows:
+    an item with its note and its function, a photo, a note about the person, a usage record, a
+    decluttering session on the item, a trial, a Before you buy session, an exchange of the
+    assistant chat, a passkey, a second sign-in and the challenge of a registration not
     finished."""
     item_id = new_id()
     authenticator = FakeAuthenticator()
-    confirmation = None if confirmed_by is None else await confirmation_by(api, token, confirmed_by)
-    added, _ = await add_passkey(api, token, authenticator, confirmation=confirmation)
+    added, _ = await add_passkey(api, token, authenticator)
     assert added.status_code == 201, added.text
     assert (await sign_in_with(api, authenticator)).status_code == 201
     assert (await api.post("/api/passkeys/options", headers=bearer(token))).status_code == 200
@@ -228,81 +281,408 @@ def photo_files(tmp_path: Path) -> list[Path]:
     return sorted(path for path in (tmp_path / "data" / "photos").rglob("*") if path.is_file())
 
 
-async def test_new_account_gets_a_token_that_the_database_holds_only_as_a_hash(
+async def test_a_new_account_gets_a_sign_in_whose_secret_the_database_holds_only_as_a_hash(
     api: httpx.AsyncClient, db_connection: AsyncConnection
 ) -> None:
+    name = new_name()
     before = now_ms()
-    response = await api.post("/api/accounts")
-    after = now_ms()
+    response = await api.post(
+        "/api/accounts",
+        json={"name": name, "password": TEST_PASSWORD, "signupPassword": TEST_SIGNUP_PASSWORD},
+    )
 
-    assert response.status_code == 201
+    assert response.status_code == 201, response.text
     body = response.json()
-    assert set(body) == {"token", "createdAt"}
-    assert is_well_formed(body["token"])
-    assert before <= body["createdAt"] <= after
-    [stored] = (await db_connection.scalars(select(Account.token_hash))).all()
-    assert stored == hashlib.sha256(body["token"].encode()).digest()
+    assert set(body) == {"secret", "expiresAt"}
+    assert is_well_formed(body["secret"])
+    expected_expiry = before + SIGN_IN_DAYS * 24 * 3600 * 1000
+    assert abs(body["expiresAt"] - expected_expiry) < 60_000
+    [sign_in] = (await db_connection.execute(select(SignIn))).all()
+    assert sign_in.secret_hash == hashlib.sha256(body["secret"].encode()).digest()
+    assert sign_in.signed_in_by == "password"
+    [account] = (await db_connection.execute(select(Account))).all()
+    assert (account.name, account.name_key) == (name, name)
+    # Argon2id with today's parameters, the password itself nowhere
+    assert account.password_hash.startswith("$argon2id$v=19$m=19456,t=2,p=1$")
+    assert TEST_PASSWORD not in account.password_hash
 
 
-async def test_new_account_gets_a_key_that_only_its_token_unwraps(
-    api: httpx.AsyncClient, db_connection: AsyncConnection
+async def test_a_new_accounts_key_is_wrapped_by_the_instance_key_alone(
+    api: httpx.AsyncClient, db_connection: AsyncConnection, app_settings: Settings
 ) -> None:
-    token = await create_account(api)
+    await create_account(api)
     async with db_session(db_connection) as session:
         account = (await session.scalars(select(Account))).one()
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(settings=app_settings)))
 
-    key = await account_key(
-        HTTPAuthorizationCredentials(scheme="Bearer", credentials=token), Credential(account, None)
-    )
+    key = await account_key(request, account)  # type: ignore[arg-type]
 
     where = place("items", "payload", uuid.UUID(int=1))
     sealed = seal(key, b"a kettle", where)
-    assert unseal(unwrap_key(token, account.id, account.wrapped_key), sealed, where) == b"a kettle"
+    wrapping = wrapping_key(SecretStr(TEST_ENCRYPTION_KEY))
+    assert unseal(unwrap_account_key(wrapping, account.id, account.wrapped_key), sealed, where) == (
+        b"a kettle"
+    )
+    other = wrapping_key(SecretStr(uuid.uuid4().hex * 2))
     with pytest.raises(SealError):
-        unwrap_key(new_token(), account.id, account.wrapped_key)
+        unwrap_account_key(other, account.id, account.wrapped_key)
 
 
-async def test_a_key_that_does_not_unwrap_is_refused_as_an_invalid_token(
-    api: httpx.AsyncClient, db_connection: AsyncConnection
+async def test_a_key_that_does_not_unwrap_is_refused_as_an_invalid_sign_in(
+    api: httpx.AsyncClient, db_connection: AsyncConnection, app_settings: Settings
 ) -> None:
-    token = await create_account(api)
+    await create_account(api)
     async with db_session(db_connection) as session:
         account = (await session.scalars(select(Account))).one()
     changed = bytearray(account.wrapped_key)
     changed[-1] ^= 1
     account.wrapped_key = bytes(changed)
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(settings=app_settings)))
 
     with pytest.raises(ApiError) as raised:
-        await account_key(
-            HTTPAuthorizationCredentials(scheme="Bearer", credentials=token),
-            Credential(account, None),
-        )
+        await account_key(request, account)  # type: ignore[arg-type]
 
     assert raised.value.code == "unauthorized"
 
 
-async def test_open_sign_up_ignores_a_sign_up_password(api: httpx.AsyncClient) -> None:
-    # A server without SIGNUP_PASSWORD, as on the author's machine. tests/test_signup_password.py
-    # has one.
-    response = await api.post("/api/accounts", json={"signupPassword": "any-signup-password"})
+async def test_a_name_is_the_instances_once_whatever_its_case(api: httpx.AsyncClient) -> None:
+    await create_account(api, "Ana Lee")
 
-    assert response.status_code == 201
-    assert is_well_formed(response.json()["token"])
+    for name in ("Ana Lee", "ana lee", "ANA LEE"):
+        response = await api.post(
+            "/api/accounts",
+            json={"name": name, "password": TEST_PASSWORD, "signupPassword": TEST_SIGNUP_PASSWORD},
+        )
+        assert response.status_code == 409, name
+        assert response.json() == error("name_taken", "This name is taken.")
+
+    assert (await sign_in(api, "ana LEE")).status_code == 201
 
 
-async def test_me_returns_the_account_that_the_token_belongs_to(api: httpx.AsyncClient) -> None:
-    created = (await api.post("/api/accounts")).json()
+@pytest.mark.parametrize(
+    ("field", "value", "code"),
+    [
+        ("name", "ab", "string_too_short"),
+        ("name", "x" * 41, "string_too_long"),
+        ("name", " Ana", "untrimmed_name"),
+        ("name", "Ana ", "untrimmed_name"),
+        ("name", "Ana\x00", "nul_character"),
+        ("password", "x" * 11, "string_too_short"),
+        ("password", "x" * 129, "string_too_long"),
+    ],
+)
+async def test_a_name_or_a_password_out_of_bounds_is_refused(
+    api: httpx.AsyncClient, field: str, value: str, code: str
+) -> None:
+    body = {"name": new_name(), "password": TEST_PASSWORD, "signupPassword": TEST_SIGNUP_PASSWORD}
+    body[field] = value
+
+    response = await api.post("/api/accounts", json=body)
+
+    assert response.status_code == 400
+    [problem] = response.json()["error"]["details"]
+    assert (problem["field"], problem["code"]) == (f"body.{field}", code)
+
+
+async def test_the_bounds_of_a_name_and_a_password_are_accepted(api: httpx.AsyncClient) -> None:
+    for name, password in [("Ana", "x" * 12), ("x" * 40, "y" * 128), ("Мария", "пароль из слов")]:
+        await create_account(api, name, password)
+
+        assert (await sign_in(api, name, password)).status_code == 201
+
+
+async def test_me_returns_the_name_and_what_opened_the_sign_in(api: httpx.AsyncClient) -> None:
+    name = new_name()
+    before = now_ms()
+    secret = await create_account(api, name)
     await create_account(api)
 
-    response = await api.get("/api/accounts/me", headers=bearer(created["token"]))
+    response = await api.get("/api/accounts/me", headers=bearer(secret))
 
     assert response.status_code == 200
-    assert response.json() == {
-        "createdAt": created["createdAt"],
-        "itemCount": 0,
-        "signedInBy": "token",
-        "hasToken": True,
-    }
+    body = response.json()
+    assert set(body) == {"name", "createdAt", "itemCount", "signedInBy"}
+    assert (body["name"], body["itemCount"], body["signedInBy"]) == (name, 0, "password")
+    assert before <= body["createdAt"] <= now_ms()
+
+
+async def test_the_password_signs_in_whatever_the_names_case(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    created = await create_account(api, "Ana Lee")
+    assert (await put_item(api, created, new_id(), ITEM)).status_code == 201
+
+    response = await sign_in(api, "ANA LEE")
+
+    assert response.status_code == 201
+    secret = response.json()["secret"]
+    assert set(response.json()) == {"secret", "expiresAt"}
+    assert secret != created
+    me = (await api.get("/api/accounts/me", headers=bearer(secret))).json()
+    assert (me["name"], me["itemCount"], me["signedInBy"]) == ("Ana Lee", 1, "password")
+    assert len((await db_connection.scalars(select(SignIn.id))).all()) == 2
+
+
+async def test_an_unknown_name_and_a_wrong_password_get_the_same_401_after_the_same_work(
+    api: httpx.AsyncClient, db_connection: AsyncConnection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await create_account(api, "Ana Lee")
+    checked: list[str] = []
+    verify = accounts_service.verify_password
+
+    async def counting(password: str, password_hash: str) -> bool:
+        checked.append(password_hash)
+        return await verify(password, password_hash)
+
+    monkeypatch.setattr(accounts_service, "verify_password", counting)
+
+    unknown = await sign_in(api, "Bo Chen")
+    wrong = await sign_in(api, "Ana Lee", "not the password")
+
+    assert unknown.status_code == wrong.status_code == 401
+    assert unknown.json() == wrong.json() == error("unauthorized", WRONG_NAME_OR_PASSWORD)
+    # One Argon2id check each, against a hash of the same parameters
+    assert len(checked) == 2
+    assert checked[0] != checked[1]
+    assert checked[0].split("$")[:4] == checked[1].split("$")[:4]
+    assert len((await db_connection.scalars(select(SignIn.id))).all()) == 1
+
+
+async def test_a_name_takes_no_password_for_a_while_after_five_wrong_ones(
+    api: httpx.AsyncClient, clock: Clock
+) -> None:
+    await create_account(api, "Ana Lee")
+    for _ in range(WRONG_GUESSES):
+        assert (await sign_in(api, "Ana Lee", "not the password")).status_code == 401
+
+    # Refused for a minute, the right password too, and whatever the name's case
+    refused = await sign_in(api, "ana lee")
+    assert refused.status_code == 429
+    assert refused.json()["error"]["code"] == "rate_limited"
+    assert refused.headers["Retry-After"] == str(FIRST_WAIT_SECONDS)
+    # Another name is not refused.
+    assert (await sign_in(api, "Bo Chen", "not the password")).status_code == 401
+
+    clock.now += FIRST_WAIT_SECONDS
+    # One more wrong password refuses the name for twice as long.
+    assert (await sign_in(api, "Ana Lee", "not the password")).status_code == 401
+    refused = await sign_in(api, "Ana Lee")
+    assert refused.status_code == 429
+    assert refused.headers["Retry-After"] == str(2 * FIRST_WAIT_SECONDS)
+
+    clock.now += 2 * FIRST_WAIT_SECONDS
+    assert (await sign_in(api, "Ana Lee")).status_code == 201
+    # A right password starts the count again.
+    for _ in range(WRONG_GUESSES - 1):
+        assert (await sign_in(api, "Ana Lee", "not the password")).status_code == 401
+    assert (await sign_in(api, "Ana Lee")).status_code == 201
+
+
+async def test_guesses_sent_at_once_cannot_pass_the_limit_together(
+    api: httpx.AsyncClient, app: FastAPI, clock: Clock
+) -> None:
+    await create_account(api, "Ana Lee")
+    # Every guess is checked, so that the name's limit alone refuses.
+    app.state.sign_in_checks = SignInChecks(WRONG_GUESSES * 2)
+    statuses: list[int] = []
+
+    async def guess(number: int) -> None:
+        statuses.append((await sign_in(api, "Ana Lee", f"guess number {number}")).status_code)
+
+    async with anyio.create_task_group() as group:
+        for number in range(WRONG_GUESSES * 2):
+            group.start_soon(guess, number)
+
+    assert sorted(statuses) == [401] * WRONG_GUESSES + [429] * WRONG_GUESSES
+
+
+async def test_sign_ins_beyond_the_checks_at_once_get_429_and_count_as_no_guess(
+    api: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await create_account(api, "Ana Lee")
+    release = threading.Event()
+    verify = passwords._verify
+
+    def held(password: str, password_hash: str) -> bool:
+        release.wait(10)
+        return verify(password, password_hash)
+
+    monkeypatch.setattr(passwords, "_verify", held)
+    statuses: list[int] = []
+
+    async def guess(number: int) -> None:
+        statuses.append((await sign_in(api, "Bo Chen", f"guess number {number}")).status_code)
+
+    try:
+        async with anyio.create_task_group() as group:
+            for number in range(SIGN_IN_CHECKS):
+                group.start_soon(guess, number)
+            with anyio.fail_after(5):
+                while api_checking(api) < SIGN_IN_CHECKS:
+                    await anyio.sleep(0.01)
+
+            # The checks at once are full: the right password and the wrong ones are refused
+            # before the name's count.
+            for _ in range(WRONG_GUESSES + 1):
+                refused = await sign_in(api, "Ana Lee", "not the password")
+                assert refused.status_code == 429
+                assert refused.json()["error"]["code"] == "rate_limited"
+                assert refused.headers["Retry-After"] == str(SIGN_IN_RETRY_SECONDS)
+            assert (await sign_in(api, "Ana Lee")).status_code == 429
+            release.set()
+    finally:
+        release.set()
+
+    assert statuses == [401] * SIGN_IN_CHECKS
+    # None of the refused tries counted against the name.
+    for _ in range(WRONG_GUESSES - 1):
+        assert (await sign_in(api, "Ana Lee", "not the password")).status_code == 401
+    assert (await sign_in(api, "Ana Lee")).status_code == 201
+    assert api_checking(api) == 0
+
+
+def api_checking(api: httpx.AsyncClient) -> int:
+    """The sign-ins that the app of `api` is checking."""
+    transport = api._transport
+    assert isinstance(transport, httpx.ASGITransport)
+    return transport.app.state.sign_in_checks._checking  # type: ignore[attr-defined]
+
+
+async def test_wrong_confirmations_count_against_the_names_limit(
+    api: httpx.AsyncClient, clock: Clock
+) -> None:
+    secret = await create_account(api, "Ana Lee")
+    for _ in range(WRONG_GUESSES):
+        response = await change_password(api, secret, "not the password")
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "invalid_password"
+
+    assert (await change_password(api, secret, TEST_PASSWORD)).status_code == 429
+    assert (await delete_account(api, secret)).status_code == 429
+    assert (await sign_in(api, "Ana Lee")).status_code == 429
+    clock.now += FIRST_WAIT_SECONDS
+    assert (await sign_in(api, "Ana Lee")).status_code == 201
+
+
+async def test_a_hash_with_older_parameters_is_replaced_at_the_sign_in(
+    api: httpx.AsyncClient, db_connection: AsyncConnection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await create_account(api, "Ana Lee")
+    monkeypatch.setattr("app.auth.passwords.ITERATIONS", 1)
+    older = await hash_password(TEST_PASSWORD)
+    monkeypatch.undo()
+    await db_connection.execute(update(Account).values(password_hash=older))
+
+    assert (await sign_in(api, "Ana Lee")).status_code == 201
+
+    stored = await db_connection.scalar(select(Account.password_hash))
+    assert stored is not None
+    assert stored.startswith("$argon2id$v=19$m=19456,t=2,p=1$")
+    assert (await sign_in(api, "Ana Lee")).status_code == 201
+
+
+async def test_the_new_hash_of_a_sign_in_keeps_a_password_changed_meanwhile(
+    api: httpx.AsyncClient, db_connection: AsyncConnection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await create_account(api, "Ana Lee")
+    monkeypatch.setattr("app.auth.passwords.ITERATIONS", 1)
+    older = await hash_password(TEST_PASSWORD)
+    monkeypatch.undo()
+    await db_connection.execute(update(Account).values(password_hash=older))
+    changed = await hash_password(NEW_PASSWORD)
+    rehash = accounts_service.hash_password
+
+    async def changing_meanwhile(password: str) -> str:
+        # A new password from another device, while the sign-in hashes the old one again.
+        await db_connection.execute(update(Account).values(password_hash=changed))
+        return await rehash(password)
+
+    monkeypatch.setattr(accounts_service, "hash_password", changing_meanwhile)
+
+    assert (await sign_in(api, "Ana Lee")).status_code == 201
+
+    assert await db_connection.scalar(select(Account.password_hash)) == changed
+    assert (await sign_in(api, "Ana Lee", NEW_PASSWORD)).status_code == 201
+
+
+async def test_a_new_password_needs_the_current_one_and_ends_every_other_sign_in(
+    api: httpx.AsyncClient,
+) -> None:
+    here = await create_account(api, "Ana Lee")
+    there = (await sign_in(api, "Ana Lee")).json()["secret"]
+    stranger = await create_account(api)
+
+    for password, message in [
+        (None, "Send the current password."),
+        ("not the password", "The password is wrong."),
+    ]:
+        response = await change_password(api, here, password)
+        assert response.status_code == 403
+        assert response.json() == error("invalid_password", message)
+    assert await is_signed_in(api, there)
+
+    response = await change_password(api, here, TEST_PASSWORD)
+
+    assert response.status_code == 204
+    assert await is_signed_in(api, here)
+    assert not await is_signed_in(api, there)
+    assert await is_signed_in(api, stranger)
+    assert (await sign_in(api, "Ana Lee")).status_code == 401
+    assert (await sign_in(api, "Ana Lee", NEW_PASSWORD)).status_code == 201
+
+
+async def test_a_new_password_out_of_bounds_is_refused(api: httpx.AsyncClient) -> None:
+    secret = await create_account(api)
+
+    for new_password in ("x" * 11, "x" * 129):
+        response = await change_password(api, secret, TEST_PASSWORD, new_password)
+        assert response.status_code == 400
+        [problem] = response.json()["error"]["details"]
+        assert problem["field"] == "body.newPassword"
+
+
+async def test_a_passkeys_sign_in_confirms_with_the_password_too(api: httpx.AsyncClient) -> None:
+    created = await create_account(api, "Ana Lee")
+    added, authenticator = await add_passkey(api, created)
+    assert added.status_code == 201
+    signed_in = (await sign_in_with(api, authenticator)).json()["secret"]
+
+    assert (await change_password(api, signed_in, None)).status_code == 403
+    assert (await change_password(api, signed_in, TEST_PASSWORD)).status_code == 204
+    assert not await is_signed_in(api, created)
+    assert await is_signed_in(api, signed_in)
+
+
+async def test_signing_out_ends_this_sign_in_or_every_one(api: httpx.AsyncClient) -> None:
+    first = await create_account(api, "Ana Lee")
+    second = (await sign_in(api, "Ana Lee")).json()["secret"]
+    third = (await sign_in(api, "Ana Lee")).json()["secret"]
+    stranger = await create_account(api)
+
+    response = await api.delete("/api/sign-ins/current", headers=bearer(first))
+
+    assert response.status_code == 204
+    assert not await is_signed_in(api, first)
+    assert await is_signed_in(api, second)
+
+    response = await api.delete("/api/sign-ins", headers=bearer(second))
+
+    assert response.status_code == 204
+    assert not await is_signed_in(api, second)
+    assert not await is_signed_in(api, third)
+    assert await is_signed_in(api, stranger)
+    # The password stays.
+    assert (await sign_in(api, "Ana Lee")).status_code == 201
+
+
+async def test_deleting_the_account_needs_the_current_password(api: httpx.AsyncClient) -> None:
+    secret = await create_account(api)
+
+    for password in (None, "not the password"):
+        response = await delete_account(api, secret, password)
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "invalid_password"
+    assert await is_signed_in(api, secret)
 
 
 async def test_deleting_the_account_removes_its_records_and_files_and_rejects_its_token(
@@ -315,7 +695,7 @@ async def test_deleting_the_account_removes_its_records_and_files_and_rejects_it
     other_id = await account_id_of(db_connection, other_token)
     assert len(photo_files(tmp_path)) == 2
 
-    response = await api.delete("/api/accounts/me", headers=bearer(token))
+    response = await delete_account(api, token)
 
     assert response.status_code == 204
     assert response.content == b""
@@ -327,43 +707,44 @@ async def test_deleting_the_account_removes_its_records_and_files_and_rejects_it
     assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]
     assert not (tmp_path / "data" / "photos" / str(account_id)).exists()
     assert (await db_connection.scalars(select(PhotoDeletion))).all() == []
-    # The token stops working at once.
+    # The sign-ins stop working at once, and so do the name and the password.
     response = await api.get("/api/accounts/me", headers=bearer(token))
     assert response.status_code == 401
-    assert response.json() == error("unauthorized", INVALID_TOKEN)
+    assert response.json() == error("unauthorized", INVALID_SIGN_IN)
     response = await api.get("/api/accounts/me", headers=bearer(other_token))
     assert response.json()["itemCount"] == 1
 
 
-async def test_deleting_a_catalog_created_with_a_passkey_removes_its_rows(
+async def test_deleting_the_account_from_a_passkeys_sign_in_frees_its_name(
     api: httpx.AsyncClient, db_connection: AsyncConnection, tmp_path: Path
 ) -> None:
-    created, authenticator = await create_with_passkey(api)
-    secret = created.json()["secret"]
-    other_token = await create_account(api)
-    await fill_account(api, db_connection, secret, confirmed_by=authenticator)
-    await fill_account(api, db_connection, other_token)
-    other_id = await account_id_of(db_connection, other_token)
-    assert len(photo_files(tmp_path)) == 2
+    created = await create_account(api, "Ana Lee")
+    other_secret = await create_account(api)
+    added, authenticator = await add_passkey(api, created)
+    assert added.status_code == 201
+    secret = (await sign_in_with(api, authenticator)).json()["secret"]
+    await fill_account(api, db_connection, secret)
+    await fill_account(api, db_connection, other_secret)
+    other_id = await account_id_of(db_connection, other_secret)
 
-    # From a sign-in, with a confirmation by a passkey of the catalog
-    confirmation = await confirmation_by(api, secret, authenticator)
-    response = await api.request(
-        "DELETE", "/api/accounts/me", json={"confirmation": confirmation}, headers=bearer(secret)
-    )
+    response = await delete_account(api, secret)
 
     assert response.status_code == 204
     columns = [Account.id] + [table.c.account_id for table in account_tables()]
     for column in columns:
         assert set(await db_connection.scalars(select(column))) == {other_id}, column
     assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]
-    assert (await api.get("/api/accounts/me", headers=bearer(secret))).status_code == 401
+    assert not await is_signed_in(api, created)
+    assert (await sign_in(api, "Ana Lee")).status_code == 401
+    assert (await sign_in_with(api, authenticator)).status_code == 401
+    # The name is free again.
+    await create_account(api, "Ana Lee")
 
 
 async def test_deleting_an_account_without_photos_is_no_error(api: httpx.AsyncClient) -> None:
     token = await create_account(api)
 
-    response = await api.delete("/api/accounts/me", headers=bearer(token))
+    response = await delete_account(api, token)
 
     assert response.status_code == 204
     assert (await api.get("/api/accounts/me", headers=bearer(token))).status_code == 401
@@ -413,7 +794,7 @@ async def test_a_failed_photo_removal_leaves_the_photos_queued_for_the_next_run(
 
     monkeypatch.setattr(shutil, "rmtree", fail)
     with caplog.at_level(logging.WARNING, logger="app.catalog.photo_deletions"):
-        response = await api.delete("/api/accounts/me", headers=bearer(token))
+        response = await delete_account(api, token)
     monkeypatch.undo()
 
     # The deletion stands, and its photos wait in the queue.
@@ -437,7 +818,7 @@ async def test_a_failed_photo_removal_leaves_the_photos_queued_for_the_next_run(
     assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]
 
 
-async def test_recognize_accepts_an_account_token(api: httpx.AsyncClient) -> None:
+async def test_recognize_accepts_a_sign_in(api: httpx.AsyncClient) -> None:
     token = await create_account(api)
     with respx.mock:
         answer_with_an_item()
@@ -475,7 +856,7 @@ async def test_no_transaction_is_open_while_a_route_waits_for_a_model(
 
 
 @pytest.mark.parametrize("case", REJECTED_AUTHORIZATION)
-async def test_every_protected_route_rejects_a_request_without_a_valid_token(
+async def test_every_protected_route_rejects_a_request_without_a_valid_sign_in(
     api: httpx.AsyncClient, make_settings: Callable[..., Settings], case: str
 ) -> None:
     build_authorization, message = REJECTED_AUTHORIZATION[case]
@@ -494,7 +875,9 @@ async def test_every_protected_route_rejects_a_request_without_a_valid_token(
         assert response.headers["www-authenticate"] == "Bearer", f"{method} {path}"
 
 
-def test_contract_shows_which_routes_need_a_token(make_settings: Callable[..., Settings]) -> None:
+def test_contract_shows_which_routes_need_a_sign_in(
+    make_settings: Callable[..., Settings],
+) -> None:
     app = create_app(make_settings())
     paths = app.openapi()["paths"]
 
@@ -503,7 +886,7 @@ def test_contract_shows_which_routes_need_a_token(make_settings: Callable[..., S
         if (method, path) in PUBLIC_ROUTES:
             assert "security" not in operation, f"{method} {path}"
         else:
-            assert operation["security"] == [{"AccountToken": []}], f"{method} {path}"
+            assert operation["security"] == [{"SignIn": []}], f"{method} {path}"
             assert "401" in operation["responses"], f"{method} {path}"
 
 
@@ -516,7 +899,7 @@ def test_every_route_is_in_the_contract(make_settings: Callable[..., Settings]) 
     assert paths - documented - FASTAPI_DOCS == set()
 
 
-async def test_every_route_but_health_checks_the_client_header_before_the_token(
+async def test_every_route_but_health_checks_the_client_header_before_the_sign_in(
     api: httpx.AsyncClient, make_settings: Callable[..., Settings]
 ) -> None:
     routes = sorted(api_operations(create_app(make_settings())) - {HEALTH})
@@ -529,7 +912,7 @@ async def test_every_route_but_health_checks_the_client_header_before_the_token(
         assert response.json()["error"]["code"] == "forbidden", f"{method} {path}"
 
 
-async def test_malformed_token_is_rejected_without_a_query(
+async def test_a_malformed_secret_is_rejected_without_a_query(
     app: FastAPI, api: httpx.AsyncClient
 ) -> None:
     statements: list[str] = []
@@ -539,7 +922,7 @@ async def test_malformed_token_is_rejected_without_a_query(
 
     event.listen(app.state.engine.sync_engine, "before_cursor_execute", record, named=True)
     try:
-        malformed = await api.get("/api/accounts/me", headers=bearer("not-a-token"))
+        malformed = await api.get("/api/accounts/me", headers=bearer("not-a-secret"))
         statements_for_malformed = list(statements)
         unknown = await api.get("/api/accounts/me", headers=bearer(new_token()))
     finally:
@@ -547,26 +930,33 @@ async def test_malformed_token_is_rejected_without_a_query(
 
     assert malformed.status_code == unknown.status_code == 401
     assert statements_for_malformed == []
-    # The unknown token shows that the listener sees the lookup.
-    assert any("FROM accounts" in statement for statement in statements)
+    # The unknown secret shows that the listener sees the lookup.
+    assert any("FROM sign_ins" in statement for statement in statements)
 
 
-async def test_logs_hold_no_token_and_no_account_id(
+async def test_logs_hold_no_secret_no_password_and_no_account_id(
     api: httpx.AsyncClient, db_connection: AsyncConnection, caplog: pytest.LogCaptureFixture
 ) -> None:
     with caplog.at_level(logging.INFO), respx.mock:
         answer_with_an_item()
-        token = await create_account(api)
+        token = await create_account(api, "Ana Lee")
         await api.get("/api/accounts/me", headers=bearer(token))
         await recognize(api, token)
         await api.get("/api/accounts/me", headers=bearer(f"{token}0"))
         await api.get("/api/accounts/me", headers=bearer(new_token()))
+        signed_in = (await sign_in(api, "Ana Lee")).json()["secret"]
+        await sign_in(api, "Ana Lee", "a wrong password")
+        await change_password(api, signed_in, TEST_PASSWORD)
 
-    account_id = await account_id_of(db_connection, token)
-    assert len([record for record in caplog.records if record.name == "app.main"]) == 5
+    # The new password ended the creation's sign-in.
+    account_id = await account_id_of(db_connection, signed_in)
+    assert len([record for record in caplog.records if record.name == "app.main"]) == 8
     # Not even redacted.
     assert redact_tokens(caplog.text) == caplog.text
     assert REDACTED_TOKEN not in caplog.text
+    for password in (TEST_PASSWORD, TEST_SIGNUP_PASSWORD, NEW_PASSWORD, "a wrong password"):
+        assert password not in caplog.text
+    assert "Ana Lee" not in caplog.text
     assert str(account_id) not in caplog.text
     assert account_id.hex not in caplog.text
 
@@ -626,3 +1016,23 @@ def test_log_filter_redacts_tokens_in_the_output_of_the_app_and_uvicorn(
     assert text.count(REDACTED_TOKEN) == 4
     # The access formatter still got its arguments. uvicorn may colour the request line.
     assert f"GET /api/health?t={REDACTED_TOKEN} HTTP/1.1" in text
+
+
+async def test_the_command_lists_the_names_with_their_creation_dates(
+    api: httpx.AsyncClient,
+    db_engine: AsyncEngine,
+    make_settings: Callable[..., Settings],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run_on(monkeypatch, accounts_service, make_settings(), db_engine, [], "")
+    assert await accounts_service.main() == 0
+    assert capsys.readouterr() == ("", "The instance has no accounts.\n")
+    names = ["Ana Lee", "bo-1"]
+    for name in names:
+        await create_account(api, name)
+
+    assert await accounts_service.main() == 0
+
+    today = datetime.now(UTC).date().isoformat()
+    assert capsys.readouterr().out.splitlines() == [f"{today}  {name}" for name in names]

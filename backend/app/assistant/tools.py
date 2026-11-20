@@ -268,7 +268,7 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
     async def search_help(question: str) -> str:
         """Search the help with this app, Minifull: what it can do, how to add things from a
         photo, open, edit or delete a thing, its functions and notes, what the app remembers,
-        decluttering and trials, Before you buy, the settings, the token and the theme. Use it
+        decluttering and trials, Before you buy, the settings, the password, the passkeys and the theme. Use it
         for "how do I", "what can you do", "where is" and "why doesn't it work" questions about
         the app. It returns the 5 chunks that match best, each with its ID, document title,
         section and text, which name the buttons and menu items as the app shows them. Put the

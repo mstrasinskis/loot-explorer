@@ -13,6 +13,7 @@ from typing import Any
 
 import httpx
 import pytest
+import respx
 from pydantic import BaseModel
 
 from app.assistant.schemas import AssistantRequest
@@ -22,16 +23,20 @@ from app.catalog.schemas import ItemInput
 from app.config import Settings
 from app.decluttering.schemas import DeclutteringMessageInput
 from app.search.schemas import DuplicatesRequest
+from app.seed import read_seed_items
 from app.transcription.duration import audio_seconds
 from app.transcription.service import MAX_AUDIO_SECONDS, detect_audio_format
 from app.uploads import detect_image_type
 from evals.smoke import checks
 from evals.smoke import run as smoke_run
 from evals.smoke.checks import CHECKS, KINDLE, Outcome, Smoke
+from tests.conftest import TEST_ENCRYPTION_KEY
 
 pytestmark = pytest.mark.anyio
 
 TARGET = "5eed0000-0000-4000-8000-000000000057"
+SIGNUP_PASSWORD = "the run's sign-up password"
+SEED_ITEMS = read_seed_items()
 TRANSCRIPTS = {
     checks.ENGLISH_RECORDING.read_bytes(): "Where is my Kindle?",
     checks.RUSSIAN_RECORDING.read_bytes(): "Что мне надеть завтра?",
@@ -141,8 +146,9 @@ class FakeApp:
                 body(request, BeforeYouBuyMessageInput)
                 return httpx.Response(200, json={"reply": "Your yellow one keeps you dry."})
             case "POST /api/accounts":
-                body(request, CreateAccountRequest)
-                return httpx.Response(201, json={"token": f"loot_{secrets.token_hex(16)}"})
+                created = body(request, CreateAccountRequest)
+                assert created.signup_password == SIGNUP_PASSWORD
+                return httpx.Response(201, json={"secret": f"loot_{secrets.token_hex(16)}"})
             case "PUT /api/items/{id}":
                 item = body(request, ItemInput)
                 self.items[request.url.path.rsplit("/", 1)[1]] = {
@@ -188,7 +194,7 @@ class FakeApp:
 
 def smoke_on(app: FakeApp) -> Smoke:
     api = httpx.AsyncClient(transport=httpx.MockTransport(app), base_url="http://smoke")
-    return Smoke(api, date(2026, 10, 20), ["loot_seed"])
+    return Smoke(api, date(2026, 10, 20), ["loot_seed"], SIGNUP_PASSWORD)
 
 
 @pytest.mark.parametrize("name", CHECKS)
@@ -287,3 +293,51 @@ def test_the_recordings_and_the_photos_are_what_the_app_accepts() -> None:
 
 def test_the_checks_need_the_key(make_settings: Callable[..., Settings]) -> None:
     assert smoke_run.main([], settings=make_settings(openrouter_api_key=None)) == 1
+
+
+def test_the_instance_of_a_run_gets_a_key_and_a_sign_up_password_of_its_own(
+    make_settings: Callable[..., Settings], tmp_path: Path
+) -> None:
+    configured = make_settings(encryption_key_previous=TEST_ENCRYPTION_KEY)
+
+    first, second = (smoke_run.smoke_settings(configured, tmp_path) for _ in range(2))
+
+    for settings in (first, second):
+        # As the settings would check them from the environment
+        Settings(
+            _env_file=None,
+            encryption_key=settings.encryption_key,
+            signup_password=settings.signup_password,
+        )
+        assert settings.encryption_key_previous is None
+    assert first.encryption_key != configured.encryption_key
+    assert first.encryption_key != second.encryption_key
+    assert first.signup_password != second.signup_password
+
+
+async def test_the_setup_signs_in_to_the_seed_account(
+    embeddings_route: respx.Route,
+    make_settings: Callable[..., Settings],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The setup offline, with the embeddings mocked and no check run: the seed and the library
+    in a new database, and the app served on it with the seed account signed in."""
+    settings = smoke_run.smoke_settings(make_settings(), tmp_path / "smoke")
+    seen: list[Smoke] = []
+    listed: list[httpx.Response] = []
+
+    async def no_checks(smoke: Smoke, *args: object) -> smoke_run.Results:
+        seen.append(smoke)
+        listed.append(await smoke.api.get("/api/items"))
+        return smoke_run.Results(0.0)
+
+    monkeypatch.setattr(smoke_run, "run_all", no_checks)
+
+    await smoke_run.run_smoke(settings, 0.30, lambda line: None)
+
+    [smoke] = seen
+    assert listed[0].status_code == 200
+    assert len(listed[0].json()["items"]) == len(SEED_ITEMS)
+    assert smoke.signup_password == settings.signup_password.get_secret_value()
+    assert len(smoke.secrets) == 1

@@ -8,19 +8,18 @@
             "title": "Createdat",
             "type": "integer"
           },
-          "hasToken": {
-            "description": "Whether the account has a token: the one it was created with, or the backup token that Settings made. Without one, its passkeys alone open it.",
-            "title": "Hastoken",
-            "type": "boolean"
-          },
           "itemCount": {
             "title": "Itemcount",
             "type": "integer"
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "signedInBy": {
-            "description": "What the request's Bearer secret is: the account's token, or a sign-in that a passkey opened, which expires.",
+            "description": "What opened the request's sign-in: the password or a passkey",
             "enum": [
-              "token",
+              "password",
               "passkey"
             ],
             "title": "Signedinby",
@@ -28,10 +27,10 @@
           }
         },
         "required": [
+          "name",
           "createdAt",
           "itemCount",
-          "signedInBy",
-          "hasToken"
+          "signedInBy"
         ],
         "title": "AccountResponse",
         "type": "object"
@@ -1007,6 +1006,35 @@
         "title": "Body_transcribe",
         "type": "object"
       },
+      "ChangePasswordRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "newPassword": {
+            "maxLength": 128,
+            "minLength": 12,
+            "title": "Newpassword",
+            "type": "string"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account's current password, whichever way the sign-in opened. Without it, or with a wrong one, the request gets 403 `invalid_password`.",
+            "title": "Password"
+          }
+        },
+        "required": [
+          "newPassword"
+        ],
+        "title": "ChangePasswordRequest",
+        "type": "object"
+      },
       "CitedItem": {
         "properties": {
           "id": {
@@ -1026,37 +1054,22 @@
         "title": "CitedItem",
         "type": "object"
       },
-      "ConfirmationOptions": {
-        "properties": {
-          "request": {
-            "additionalProperties": true,
-            "description": "`PublicKeyCredentialRequestOptions` as JSON, for `navigator.credentials.get()` with the catalog's passkeys alone and no PRF, with a challenge that lasts five minutes",
-            "title": "Request",
-            "type": "object"
-          }
-        },
-        "required": [
-          "request"
-        ],
-        "title": "ConfirmationOptions",
-        "type": "object"
-      },
       "ConfirmedRequest": {
         "additionalProperties": false,
-        "description": "A request that changes the keys of the catalog: from a sign-in, it carries a confirmation\nby a passkey of the catalog.",
+        "description": "A request that outlives a sign-in: it carries the current password.",
         "properties": {
-          "confirmation": {
+          "password": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "maxLength": 128,
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "From a sign-in, the `PublicKeyCredential` of the `get()` over the options of `POST /api/passkeys/confirmations/options`, as JSON, which confirms this request with a passkey of the catalog. A request with the token needs none. Without one, a request from a sign-in gets 403 `confirmation_required`.",
-            "title": "Confirmation"
+            "description": "The account's current password, whichever way the sign-in opened. Without it, or with a wrong one, the request gets 403 `invalid_password`.",
+            "title": "Password"
           }
         },
         "title": "ConfirmedRequest",
@@ -1090,68 +1103,18 @@
       "CreateAccountRequest": {
         "additionalProperties": false,
         "properties": {
-          "signupPassword": {
-            "anyOf": [
-              {
-                "maxLength": 128,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The server's sign-up password, if it has one. A server without one ignores it.",
-            "title": "Signuppassword"
-          }
-        },
-        "title": "CreateAccountRequest",
-        "type": "object"
-      },
-      "CreateAccountResponse": {
-        "properties": {
-          "createdAt": {
-            "description": "Unix milliseconds",
-            "title": "Createdat",
-            "type": "integer"
-          },
-          "token": {
-            "description": "The account's token, which only this response holds, beside the passkeys that Settings adds. Only `POST /api/accounts/me/token` answers with another, and a lost token cannot be recovered.",
-            "title": "Token",
-            "type": "string"
-          }
-        },
-        "required": [
-          "token",
-          "createdAt"
-        ],
-        "title": "CreateAccountResponse",
-        "type": "object"
-      },
-      "CreateAccountWithPasskeyRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "assertion": {
-            "additionalProperties": true,
-            "description": "The `PublicKeyCredential` of the `get()` with the new passkey as JSON: `id`, `rawId`, `type` and `response` with `clientDataJSON`, `authenticatorData`, `signature` and `userHandle`",
-            "title": "Assertion",
-            "type": "object"
-          },
-          "label": {
-            "description": "What the person calls it, such as the device",
+          "name": {
+            "description": "The person's choice, unique on the instance whatever its case. No email address: nothing sends mail.",
             "maxLength": 40,
-            "title": "Label",
+            "minLength": 3,
+            "title": "Name",
             "type": "string"
           },
-          "prf": {
-            "description": "`prf.results.first` of that `get()`, base64url: 32 bytes that only the passkey derives, which seal the account key for this passkey",
-            "title": "Prf",
+          "password": {
+            "maxLength": 128,
+            "minLength": 12,
+            "title": "Password",
             "type": "string"
-          },
-          "registration": {
-            "additionalProperties": true,
-            "description": "The `PublicKeyCredential` of the creation as JSON: `id`, `rawId`, `type` and `response` with `clientDataJSON` and `attestationObject`",
-            "title": "Registration",
-            "type": "object"
           },
           "signupPassword": {
             "anyOf": [
@@ -1163,43 +1126,15 @@
                 "type": "null"
               }
             ],
-            "description": "The server's sign-up password, if it has one, as the options route took it. A server without one ignores it.",
+            "description": "The instance's sign-up password, if it has one. An instance without one ignores it.",
             "title": "Signuppassword"
           }
         },
         "required": [
-          "label",
-          "registration",
-          "assertion",
-          "prf"
+          "name",
+          "password"
         ],
-        "title": "CreateAccountWithPasskeyRequest",
-        "type": "object"
-      },
-      "CreateAccountWithPasskeyResponse": {
-        "properties": {
-          "createdAt": {
-            "description": "Unix milliseconds",
-            "title": "Createdat",
-            "type": "integer"
-          },
-          "expiresAt": {
-            "description": "Unix milliseconds",
-            "title": "Expiresat",
-            "type": "integer"
-          },
-          "secret": {
-            "description": "The sign-in's secret of this device, in the token's format: the Bearer of every request from it until it expires or is ended, as `POST /api/sign-ins` gives one. The account has no token: `POST /api/accounts/me/token` makes a backup token.",
-            "title": "Secret",
-            "type": "string"
-          }
-        },
-        "required": [
-          "secret",
-          "expiresAt",
-          "createdAt"
-        ],
-        "title": "CreateAccountWithPasskeyResponse",
+        "title": "CreateAccountRequest",
         "type": "object"
       },
       "DeclutteringErrorEvent": {
@@ -1944,8 +1879,10 @@
               "unauthorized",
               "forbidden",
               "invalid_signup_password",
-              "confirmation_required",
+              "signup_closed",
+              "invalid_password",
               "not_found",
+              "name_taken",
               "unsupported_image",
               "image_too_large",
               "unsupported_audio",
@@ -2728,28 +2665,15 @@
       },
       "PasskeyRegistrationOptions": {
         "properties": {
-          "assertion": {
-            "additionalProperties": true,
-            "description": "`PublicKeyCredentialRequestOptions` as JSON, for the `get()` with the new passkey that follows the creation at once, with a challenge of its own",
-            "title": "Assertion",
-            "type": "object"
-          },
           "creation": {
             "additionalProperties": true,
             "description": "`PublicKeyCredentialCreationOptions` as JSON, for `navigator.credentials.create()`, with a challenge that lasts five minutes",
             "title": "Creation",
             "type": "object"
-          },
-          "prfSalt": {
-            "description": "The input of the PRF extension, base64url, the same for every passkey: `prf.eval.first` of the `get()`",
-            "title": "Prfsalt",
-            "type": "string"
           }
         },
         "required": [
-          "creation",
-          "assertion",
-          "prfSalt"
+          "creation"
         ],
         "title": "PasskeyRegistrationOptions",
         "type": "object"
@@ -2789,6 +2713,27 @@
           "lastUsedAt"
         ],
         "title": "PasskeyResponse",
+        "type": "object"
+      },
+      "PasswordSignInRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 40,
+            "title": "Name",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "password"
+        ],
+        "title": "PasswordSignInRequest",
         "type": "object"
       },
       "PhotoCheckResponse": {
@@ -2892,35 +2837,24 @@
       "RegisterPasskeyRequest": {
         "additionalProperties": false,
         "properties": {
-          "assertion": {
-            "additionalProperties": true,
-            "description": "The `PublicKeyCredential` of the `get()` with the new passkey as JSON: `id`, `rawId`, `type` and `response` with `clientDataJSON`, `authenticatorData`, `signature` and `userHandle`",
-            "title": "Assertion",
-            "type": "object"
-          },
-          "confirmation": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "From a sign-in, the `PublicKeyCredential` of the `get()` over the options of `POST /api/passkeys/confirmations/options`, as JSON, which confirms this request with a passkey of the catalog. A request with the token needs none. Without one, a request from a sign-in gets 403 `confirmation_required`.",
-            "title": "Confirmation"
-          },
           "label": {
             "description": "What the person calls it, such as the device",
             "maxLength": 40,
             "title": "Label",
             "type": "string"
           },
-          "prf": {
-            "description": "`prf.results.first` of that `get()`, base64url: 32 bytes that only the passkey derives, which seal the account key for this passkey",
-            "title": "Prf",
-            "type": "string"
+          "password": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account's current password, whichever way the sign-in opened. Without it, or with a wrong one, the request gets 403 `invalid_password`.",
+            "title": "Password"
           },
           "registration": {
             "additionalProperties": true,
@@ -2931,9 +2865,7 @@
         },
         "required": [
           "label",
-          "registration",
-          "assertion",
-          "prf"
+          "registration"
         ],
         "title": "RegisterPasskeyRequest",
         "type": "object"
@@ -3006,11 +2938,6 @@
       },
       "SignInOptions": {
         "properties": {
-          "prfSalt": {
-            "description": "The input of the PRF extension, base64url",
-            "title": "Prfsalt",
-            "type": "string"
-          },
           "request": {
             "additionalProperties": true,
             "description": "`PublicKeyCredentialRequestOptions` as JSON, for `navigator.credentials.get()` with any passkey of the site, with a challenge that lasts five minutes",
@@ -3019,8 +2946,7 @@
           }
         },
         "required": [
-          "request",
-          "prfSalt"
+          "request"
         ],
         "title": "SignInOptions",
         "type": "object"
@@ -3030,19 +2956,13 @@
         "properties": {
           "assertion": {
             "additionalProperties": true,
-            "description": "The `PublicKeyCredential` of the `get()` as JSON, as in a registration",
+            "description": "The `PublicKeyCredential` of the `get()` as JSON: `id`, `rawId`, `type` and `response` with `clientDataJSON`, `authenticatorData`, `signature` and `userHandle`",
             "title": "Assertion",
             "type": "object"
-          },
-          "prf": {
-            "description": "`prf.results.first` of the `get()`, base64url",
-            "title": "Prf",
-            "type": "string"
           }
         },
         "required": [
-          "assertion",
-          "prf"
+          "assertion"
         ],
         "title": "SignInRequest",
         "type": "object"
@@ -3055,7 +2975,7 @@
             "type": "integer"
           },
           "secret": {
-            "description": "The sign-in's secret, in the token's format: the Bearer of every request from this device until it expires or is ended. No other response holds it.",
+            "description": "The sign-in's secret, `loot_` and 32 hex characters: the Bearer of every request from this device until it expires or is ended. No other response holds it.",
             "title": "Secret",
             "type": "string"
           }
@@ -3160,20 +3080,6 @@
           "assessment"
         ],
         "title": "Target",
-        "type": "object"
-      },
-      "TokenResponse": {
-        "properties": {
-          "token": {
-            "description": "The account's token, which only this response holds: its backup key, or the new token in place of the one it had, which stopped working. The passkeys and the sign-ins stay.",
-            "title": "Token",
-            "type": "string"
-          }
-        },
-        "required": [
-          "token"
-        ],
-        "title": "TokenResponse",
         "type": "object"
       },
       "ToolCall": {
@@ -3587,8 +3493,8 @@
       }
     },
     "securitySchemes": {
-      "AccountToken": {
-        "description": "The account's token, or the secret of a sign-in that a passkey opened",
+      "SignIn": {
+        "description": "The secret of a sign-in, which the password or a passkey opened",
         "scheme": "bearer",
         "type": "http"
       }
@@ -3602,7 +3508,7 @@
   "paths": {
     "/api/accounts": {
       "post": {
-        "description": "Create an account with a token. It needs no token, and its response holds the new one.\n\nA server with a sign-up password creates an account only for a request that sends it, and\nanswers any other with 403 `invalid_signup_password`.",
+        "description": "Create a catalog with a name and a password: the account, its account key and a sign-in\nof this device, whose secret the response holds, so the catalog opens. It needs no sign-in.\n\nSign-up closes once the instance has a catalog: without a sign-up password, a creation after\nthe first gets 403 `signup_closed`; with one, every creation sends it, or gets 403\n`invalid_signup_password`. 409 `name_taken` for a name that the instance has, whatever its\ncase.",
         "operationId": "create_account",
         "parameters": [
           {
@@ -3628,25 +3534,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/CreateAccountRequest"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Body"
+                "$ref": "#/components/schemas/CreateAccountRequest"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "201": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreateAccountResponse"
+                  "$ref": "#/components/schemas/SignInResponse"
                 }
               }
             },
@@ -3670,7 +3569,17 @@
                 }
               }
             },
-            "description": "forbidden, invalid_signup_password"
+            "description": "forbidden, invalid_signup_password, signup_closed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "name_taken"
           }
         },
         "summary": "Create Account"
@@ -3678,7 +3587,7 @@
     },
     "/api/accounts/me": {
       "delete": {
-        "description": "Delete the account with its key, items, notes, photos, vectors, sessions and usage records.\n\nThe token, the passkeys and the sign-ins stop working at once. There is no way back. From a\nsign-in, the request carries a `confirmation` by a passkey of the catalog, or gets 403\n`confirmation_required`; with the token, it needs none.",
+        "description": "Delete the account with its key, items, notes, photos, vectors, sessions and usage records,\nwith the current password in `password`, or 403 `invalid_password`.\n\nThe password, the passkeys and the sign-ins stop working at once. There is no way back.",
         "operationId": "delete_account",
         "parameters": [
           {
@@ -3749,18 +3658,28 @@
                 }
               }
             },
-            "description": "forbidden, confirmation_required"
+            "description": "forbidden, invalid_password"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "rate_limited"
           }
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Delete Account"
       },
       "get": {
-        "description": "The account that the token or the sign-in belongs to.",
+        "description": "The account that the sign-in belongs to, and what opened the sign-in.",
         "operationId": "read_account",
         "parameters": [
           {
@@ -3816,16 +3735,16 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Read Account"
       }
     },
-    "/api/accounts/me/token": {
-      "delete": {
-        "description": "Remove the account's token, so that its passkeys alone open the catalog, from a sign-in\nwith a `confirmation` by a passkey of the catalog, or 403 `confirmation_required`. 400\n`invalid_request` when the request carries the token itself, which cannot remove itself, or\nwhen the account has no passkey, so that the token is its only key.",
-        "operationId": "delete_token",
+    "/api/accounts/me/password": {
+      "put": {
+        "description": "Set a new password, with the current one in `password`, and end every other sign-in of\nthe account. This device stays signed in. 403 `invalid_password` without the current\npassword or with a wrong one, which counts against the name's limit of wrong passwords.",
+        "operationId": "change_password",
         "parameters": [
           {
             "description": "Must be `loot-explorer`. Requests without it get 403.",
@@ -3850,18 +3769,11 @@
           "content": {
             "application/json": {
               "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/ConfirmedRequest"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Body"
+                "$ref": "#/components/schemas/ChangePasswordRequest"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "204": {
@@ -3895,249 +3807,25 @@
                 }
               }
             },
-            "description": "forbidden, confirmation_required"
+            "description": "forbidden, invalid_password"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "rate_limited"
           }
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
-        "summary": "Delete Token"
-      },
-      "post": {
-        "description": "Make a token for the account, which seals the same account key, so no data changes: a\nbackup key for a catalog created with a passkey, or a new token in place of the one the\naccount had, which stops working at once, on every device. Only this response holds it. The\npasskeys and the sign-ins stay: a leaked token is replaced, not the account.\n\nFrom a sign-in, the request carries a `confirmation` by a passkey of the catalog, or gets\n403 `confirmation_required`; with the token, it needs none.",
-        "operationId": "make_token",
-        "parameters": [
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/ConfirmedRequest"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Body"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TokenResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden, confirmation_required"
-          }
-        },
-        "security": [
-          {
-            "AccountToken": []
-          }
-        ],
-        "summary": "Make Token"
-      }
-    },
-    "/api/accounts/with-passkey": {
-      "post": {
-        "description": "Create a catalog with a passkey, from the creation's response, the response of the `get()`\nwith it, the PRF bytes that the `get()` gave, which seal the new account key for this\npasskey, and the passkey's name. The account has no token: its passkeys open it, and\n`POST /api/accounts/me/token` makes a backup token. The response holds the sign-in's secret\nof this device, as `POST /api/sign-ins` does.\n\n400 `invalid_request` for a challenge that is unknown, spent, expired or another ceremony's,\na response that does not verify, a `get()` of another passkey, a user handle that is not the\nID the options gave, or a passkey already added to an account. A server with a sign-up\npassword needs it here too.",
-        "operationId": "create_account_with_passkey",
-        "parameters": [
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateAccountWithPasskeyRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateAccountWithPasskeyResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_request"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden, invalid_signup_password"
-          }
-        },
-        "summary": "Create Account With Passkey"
-      }
-    },
-    "/api/accounts/with-passkey/options": {
-      "post": {
-        "description": "The options of creating a catalog with a passkey, which needs no token: `creation` for\n`navigator.credentials.create()` with the PRF extension asked for, then `assertion` for a\n`get()` with the new passkey alone and `prf.eval.first` set to `prfSalt`, whose result\n`POST /api/accounts/with-passkey` takes. The user handle is the ID that the account will get.\nBoth challenges last five minutes.\n\nA server with a sign-up password gives the options only for a request that sends it, and\nanswers any other with 403 `invalid_signup_password`, so that no stranger starts a ceremony.",
-        "operationId": "account_creation_options",
-        "parameters": [
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/CreateAccountRequest"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Body"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PasskeyRegistrationOptions"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_request"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden, invalid_signup_password"
-          }
-        },
-        "summary": "Account Creation Options"
+        "summary": "Change Password"
       }
     },
     "/api/assistant/messages": {
@@ -4191,7 +3879,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Clear Conversation"
@@ -4253,7 +3941,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Read Conversation"
@@ -4396,7 +4084,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Send Message"
@@ -4550,7 +4238,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Recognize Before You Buy"
@@ -4694,7 +4382,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Start Before You Buy Session"
@@ -4780,7 +4468,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Read Before You Buy Session"
@@ -4879,7 +4567,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Close Before You Buy Session"
@@ -5025,7 +4713,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Send Before You Buy Message"
@@ -5089,7 +4777,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "List Decluttering Sessions"
@@ -5243,7 +4931,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Start Decluttering Session"
@@ -5329,7 +5017,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Read Decluttering Session"
@@ -5435,7 +5123,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Close Decluttering Session"
@@ -5581,7 +5269,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Send Decluttering Message"
@@ -5645,7 +5333,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "List Trials"
@@ -5744,7 +5432,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Finish Trial"
@@ -5850,7 +5538,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Move Trial End"
@@ -5956,7 +5644,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Record Trial Need"
@@ -6081,7 +5769,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Refresh Item Functions"
@@ -6163,7 +5851,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "List Items"
@@ -6287,7 +5975,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Check Duplicates"
@@ -6366,7 +6054,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Delete Item"
@@ -6460,7 +6148,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Read Item"
@@ -6564,7 +6252,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Save Item"
@@ -6661,7 +6349,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Read Photo"
@@ -6785,7 +6473,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Save Photo"
@@ -6882,7 +6570,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Read Thumbnail"
@@ -6946,13 +6634,13 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "List Passkeys"
       },
       "post": {
-        "description": "Add a passkey to the account, from the creation's response, the response of the `get()`\nwith it, and the PRF bytes that the `get()` gave, which seal the account key for this\npasskey. A `get()` that gives no PRF bytes has nothing to send here: that device's passkeys\ncannot open the catalog. From a sign-in, the request carries a `confirmation` by a passkey\nthe catalog has, or gets 403 `confirmation_required`; with the token, it needs none.\n\n400 `invalid_request` for a challenge that is unknown, spent or expired, a response that\ndoes not verify, a `get()` of another passkey, or a passkey already added.",
+        "description": "Add a passkey to the account, from the creation's response and a label, with the current\npassword in `password`, or 403 `invalid_password`.\n\n400 `invalid_request` for a challenge that is unknown, spent or expired, a response that\ndoes not verify, or a passkey already added.",
         "operationId": "register_passkey",
         "parameters": [
           {
@@ -7023,94 +6711,30 @@
                 }
               }
             },
-            "description": "forbidden, confirmation_required"
+            "description": "forbidden, invalid_password"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "rate_limited"
           }
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Register Passkey"
       }
     },
-    "/api/passkeys/confirmations/options": {
-      "post": {
-        "description": "The options of confirming a request from a sign-in with a passkey of the catalog:\n`request` for `navigator.credentials.get()` with the catalog's passkeys alone and no PRF,\nwhose `PublicKeyCredential` as JSON goes as `confirmation` in the request it confirms, within\nfive minutes, once. The requests that need one from a sign-in: `POST` and `DELETE\n/api/accounts/me/token`, `DELETE /api/accounts/me`, `POST /api/passkeys` and `DELETE\n/api/passkeys/{passkey_id}`; the token needs none.\n\n400 `invalid_request` for a catalog without a passkey, whose token alone changes its keys.",
-        "operationId": "confirmation_options",
-        "parameters": [
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConfirmationOptions"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          }
-        },
-        "security": [
-          {
-            "AccountToken": []
-          }
-        ],
-        "summary": "Confirmation Options"
-      }
-    },
     "/api/passkeys/options": {
       "post": {
-        "description": "The options of adding a passkey: `creation` for `navigator.credentials.create()` with the\nPRF extension asked for, then `assertion` for a `get()` with the new passkey alone and\n`prf.eval.first` set to `prfSalt`, whose result `POST /api/passkeys` takes. Both challenges\nlast five minutes.",
+        "description": "The options of adding a passkey, `creation` for `navigator.credentials.create()`, with a\nresident key and user verification required, the account's passkeys excluded, the account's\nID as the user handle and its name as the user's name. The challenge lasts five minutes.",
         "operationId": "passkey_options",
         "parameters": [
           {
@@ -7166,7 +6790,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Passkey Options"
@@ -7174,7 +6798,7 @@
     },
     "/api/passkeys/{passkey_id}": {
       "delete": {
-        "description": "Remove a passkey. The sign-ins it opened stay until they expire or are ended. From a\nsign-in, the request carries a `confirmation` by a passkey of the catalog, this one\nincluded, or gets 403 `confirmation_required`; with the token, it needs none. 400\n`invalid_request` for the last passkey of an account without a token, the only key to the\ncatalog.",
+        "description": "Remove a passkey, the last one included, with the current password in `password`, or\n403 `invalid_password`. The sign-ins it opened stay until they expire or are ended.",
         "operationId": "delete_passkey",
         "parameters": [
           {
@@ -7255,7 +6879,7 @@
                 }
               }
             },
-            "description": "forbidden, confirmation_required"
+            "description": "forbidden, invalid_password"
           },
           "404": {
             "content": {
@@ -7266,11 +6890,21 @@
               }
             },
             "description": "not_found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "rate_limited"
           }
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Delete Passkey"
@@ -7424,7 +7058,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Check Photo Privacy"
@@ -7488,7 +7122,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Read Profile"
@@ -7570,7 +7204,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Save Profile"
@@ -7724,7 +7358,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Recognize"
@@ -7732,7 +7366,7 @@
     },
     "/api/sign-ins": {
       "delete": {
-        "description": "End every sign-in of the account: sign out everywhere. The token and the passkeys stay.",
+        "description": "End every sign-in of the account, this one included: sign out everywhere. The password and\nthe passkeys stay.",
         "operationId": "end_sign_ins",
         "parameters": [
           {
@@ -7781,13 +7415,13 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "End Sign Ins"
       },
       "post": {
-        "description": "Sign in with a passkey: open a sign-in of this device, whose secret the response holds and\nevery request then carries as the Bearer, until it expires or is ended. It needs no token.\n\n401 `unauthorized` for a passkey the server does not know, a signature that does not verify\nor PRF bytes that do not open the account key; 400 `invalid_request` for a challenge that is\nunknown, spent or expired.",
+        "description": "Sign in with a passkey: open a sign-in of this device, whose secret the response holds and\nevery request then carries as the Bearer, until it expires or is ended.\n\n401 `unauthorized` for a passkey the server does not know or a signature that does not\nverify; 400 `invalid_request` for a challenge that is unknown, spent or expired.",
         "operationId": "sign_in",
         "parameters": [
           {
@@ -7866,7 +7500,7 @@
     },
     "/api/sign-ins/current": {
       "delete": {
-        "description": "End the sign-in that the request carries: sign out on this device. A request that carries\nthe token ends nothing.",
+        "description": "End the sign-in that the request carries: sign out on this device.",
         "operationId": "end_sign_in",
         "parameters": [
           {
@@ -7915,7 +7549,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "End Sign In"
@@ -7923,7 +7557,7 @@
     },
     "/api/sign-ins/options": {
       "post": {
-        "description": "The options of a sign-in by a passkey, for `navigator.credentials.get()` with\n`prf.eval.first` set to `prfSalt`. It needs no token: the passkey names the account. The\nchallenge lasts five minutes.",
+        "description": "The options of a sign-in by a passkey, for `navigator.credentials.get()`. It needs no\nsign-in: the passkey names the account. The challenge lasts five minutes.",
         "operationId": "sign_in_options",
         "parameters": [
           {
@@ -7968,6 +7602,95 @@
           }
         },
         "summary": "Sign In Options"
+      }
+    },
+    "/api/sign-ins/password": {
+      "post": {
+        "description": "Sign in with the name and the password: open a sign-in of this device, whose secret the\nresponse holds and every request then carries as the Bearer, until it expires or is ended.\n\n401 `unauthorized` for an unknown name and for a wrong password alike. After five wrong\npasswords in a row for a name, the next ones get 429 `rate_limited` for a minute, and twice\nas long after each further one, up to fifteen minutes, until a right password. While the\nserver checks four other sign-ins with a password, the next get 429 `rate_limited` too, with\n`Retry-After: 1`, and count as no wrong password.",
+        "operationId": "sign_in_with_password",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordSignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "rate_limited"
+          }
+        },
+        "summary": "Sign In With Password"
       }
     },
     "/api/transcribe": {
@@ -8108,7 +7831,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Transcribe"
@@ -8172,7 +7895,7 @@
         },
         "security": [
           {
-            "AccountToken": []
+            "SignIn": []
           }
         ],
         "summary": "Read Usage"

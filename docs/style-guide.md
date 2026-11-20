@@ -183,7 +183,7 @@ The bar is WCAG 2.1 AA, the level that EN 301 549 sets for web content: 4.5:1 fo
 ## Themes
 
 - **Light, dark and Auto, which is the default.** Auto follows the system's `prefers-color-scheme`. The ⋮ menu offers the three as a segmented control.
-- **The choice belongs to the device,** not to the account: it is a setting in `useUserStore`, beside the token.
+- **The choice belongs to the device,** not to the account: it is a setting in `useUserStore`, beside the sign-in.
 - **The `dark` class on `<html>` switches the tokens,** and `color-scheme` follows, so that the native controls and scrollbars match.
 - **A script file in the head applies the choice before the first paint,** so the page never flashes the other theme. It is a file of its own, because the Content Security Policy admits no inline script. It reads the choice from the store's persisted JSON in `localStorage`, under the key `user-storage`, and a test guards that the key and the field match between `store.ts` and the script.
 - **The `theme-color` meta follows the background:** there is one per scheme, and the script leaves only the theme's own in force, so that the browser's frame matches a choice that differs from the system's.
@@ -257,7 +257,6 @@ Four radii, Tailwind's own. shadcn's `--radius` and the steps computed from it g
   | Close | `X` |
   | Edit, delete | `Pencil`, `Trash2` |
   | Add a note | `Plus` |
-  | Show the token, hide it, copy it | `Eye`, `EyeOff`, `Copy` |
   | The weather line | the icon of the weather code, such as `CloudRain` |
 
 ## Focus and motion
@@ -465,7 +464,7 @@ The renders show the decluttering of groups, which the app had before the sessio
 | <a href="style-guide/settings-phone-light.png"><img src="style-guide/settings-phone-light.png" width="240" alt="Settings on the phone, light"></a> | <a href="style-guide/settings-phone-dark.png"><img src="style-guide/settings-phone-dark.png" width="240" alt="Settings on the phone, dark"></a> |
 | <a href="style-guide/settings-desktop-light.png"><img src="style-guide/settings-desktop-light.png" width="400" alt="Settings on the desktop, light"></a> | <a href="style-guide/settings-desktop-dark.png"><img src="style-guide/settings-desktop-dark.png" width="400" alt="Settings on the desktop, dark"></a> |
 
-The account with the token, the notes about the person, the AI use, which ends with the checkbox that shows what each request cost, and the functions: *Refresh functions*, a secondary button, with the run's progress and then its result under it in Small. The renders show a Currency section with an exchange rate, which the app does not have, because its prices are in US dollars, and predate the Functions section. The notes keep a *Save* button, which the renders leave out, because the list is saved as a whole; it waits until the list changes.
+The account with its name, *Change password* and the sign-outs, the passkeys, the notes about the person, the AI use, which ends with the checkbox that shows what each request cost, and the functions: *Refresh functions*, a secondary button, with the run's progress and then its result under it in Small. The renders show an account token and a Currency section with an exchange rate, which the app does not have: an account has a name and a password, and the prices are in US dollars. They predate the Passkeys and Functions sections. The notes keep a *Save* button, which the renders leave out, because the list is saved as a whole; it waits until the list changes.
 
 ### The logo
 

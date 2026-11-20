@@ -1,135 +1,183 @@
 import type React from 'react';
 import { useState } from 'react';
 import { storeSignIn } from './authState';
-import { userMessage } from '../../api/errors';
+import { ApiRequestError, userMessage } from '../../api/errors';
 import { TextField } from '../../components/fields/TextField';
 import { Button } from '../../components/ui/button';
-import { createAccountWithPasskey, readPasskeyCreationOptions } from './accountApi';
-import StartLayout from './StartLayout';
-import { CREATE_FAILED_MESSAGE, useCatalogCreation } from './useCatalogCreation';
-import { createPasskey, getAssertion, isCeremonyCancelled, isCeremonyRefusal } from './webauthn';
+import { createAccount } from './accountApi';
+import {
+  MAX_NAME_LENGTH,
+  MAX_PASSWORD_LENGTH,
+  nameProblem,
+  newPasswordProblem,
+  repeatProblem,
+} from './passwords';
 
-// The API's limit of a passkey's name.
-const MAX_LABEL_LENGTH = 40;
+const CREATE_FAILED_MESSAGE = "Couldn't create a catalog right now. Try again later.";
+const NAME_TAKEN_MESSAGE = 'Another catalog has this name. Choose another one.';
+const SIGNUP_CLOSED_MESSAGE =
+  'This Minifull server already holds its catalog and creates no more. Sign in to it instead.';
+const SIGNUP_PASSWORD_MISSING_MESSAGE = 'Enter the sign-up password.';
+const SIGNUP_PASSWORD_WRONG_MESSAGE =
+  "This isn't the server's sign-up password. Check it and try again.";
 
-const WITHOUT_PRF_MESSAGE =
-  "This device's passkeys can't open a catalog. Create it with a token instead.";
-const ALREADY_HELD_MESSAGE = 'This device already holds a passkey for a catalog.';
-const PASSKEY_REFUSED_MESSAGE = 'The passkey could not be made. Try again.';
+type Problems = { name: string; password: string; again: string; signupPassword: string };
 
-/** The text of a failed creation with a passkey, or null when the person dismissed the prompt. */
-const passkeyFailureMessage = (failure: unknown): string | null => {
-  if (isCeremonyCancelled(failure)) return null;
-  if (isCeremonyRefusal(failure, 'InvalidStateError')) return ALREADY_HELD_MESSAGE;
-  return userMessage(failure, CREATE_FAILED_MESSAGE, { invalid_request: PASSKEY_REFUSED_MESSAGE });
-};
+const NO_PROBLEMS: Problems = { name: '', password: '', again: '', signupPassword: '' };
 
 /**
- * The step "Your new catalog": the creation with this device's passkey, named by the person, or
- * with a token instead.
+ * *Create a new catalog*: its name and password, typed twice, and the server's sign-up password,
+ * whose field appears once the server asks for it. A server without one never asks. The catalog
+ * opens with this device signed in.
  */
-const NewCatalogForm: React.FC<{ onBack: () => void }> = ({ onBack }) => {
-  const [label, setLabel] = useState('This device');
-  const { creating, error, signupPasswordField, create, createWithToken } = useCatalogCreation();
-  const name = label.trim();
+const NewCatalogForm: React.FC<{ onSignIn: () => void }> = ({ onSignIn }) => {
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
+  const [needsSignupPassword, setNeedsSignupPassword] = useState(false);
+  const [signupPassword, setSignupPassword] = useState('');
+  const [problems, setProblems] = useState<Problems>(NO_PROBLEMS);
+  const [error, setError] = useState('');
+  const [creating, setCreating] = useState(false);
 
-  // Two prompts on some devices: the creation, then the sign-in with the new passkey, whose PRF
-  // output seals the catalog's key for it.
-  const createWithPasskey = () =>
-    create(
-      'passkey',
-      async (signupPassword) => {
-        const options = await readPasskeyCreationOptions(signupPassword);
-        const { registration, credentialId } = await createPasskey(
-          options.creation,
-          options.prfSalt,
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    // The name is trimmed, as the server wants it; a password is sent as it was typed.
+    const trimmedName = name.trim();
+    const sentSignupPassword = signupPassword.trim();
+    const found: Problems = {
+      name: nameProblem(trimmedName),
+      password: newPasswordProblem(password),
+      again: repeatProblem(password, again),
+      signupPassword:
+        needsSignupPassword && sentSignupPassword === '' ? SIGNUP_PASSWORD_MISSING_MESSAGE : '',
+    };
+    setProblems(found);
+    setError('');
+    if (Object.values(found).some((problem) => problem !== '')) return;
+
+    setCreating(true);
+    let secret: string;
+    try {
+      ({ secret } = await createAccount({
+        name: trimmedName,
+        password,
+        signupPassword: needsSignupPassword ? sentSignupPassword : undefined,
+      }));
+    } catch (failure) {
+      setCreating(false);
+      if (failure instanceof ApiRequestError && failure.code === 'invalid_signup_password') {
+        // The first refusal only asks for the password, because none was sent.
+        if (needsSignupPassword) {
+          setProblems({ ...NO_PROBLEMS, signupPassword: SIGNUP_PASSWORD_WRONG_MESSAGE });
+        }
+        setNeedsSignupPassword(true);
+      } else if (failure instanceof ApiRequestError && failure.code === 'name_taken') {
+        setProblems({ ...NO_PROBLEMS, name: NAME_TAKEN_MESSAGE });
+      } else {
+        setError(
+          userMessage(failure, CREATE_FAILED_MESSAGE, { signup_closed: SIGNUP_CLOSED_MESSAGE }),
         );
-        const { assertion, prf } = await getAssertion(options.assertion, options.prfSalt, [
-          credentialId,
-        ]);
-        // Nothing to send: the server stored nothing yet.
-        if (prf === null) return WITHOUT_PRF_MESSAGE;
-        const { secret } = await createAccountWithPasskey({
-          label: name,
-          registration,
-          assertion,
-          prf,
-          signupPassword,
-        });
-        // The catalog opens once the secret is stored.
-        storeSignIn(secret);
-        return undefined;
-      },
-      passkeyFailureMessage,
-    );
+      }
+      return;
+    }
+    // The catalog opens once the secret is stored.
+    storeSignIn(secret);
+  };
 
   return (
-    <StartLayout>
-      <form
-        data-test-id="account-new-catalog-form"
-        className="flex flex-col gap-6"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (name !== '') void createWithPasskey();
-        }}
-      >
-        <div>
-          <h2 className="font-heading text-2xl font-medium">Your new catalog</h2>
-          <p className="mt-2 text-muted-foreground">
-            This device's passkey becomes the key to your catalog, with the device's unlock, and
-            syncs through your password manager. Settings adds a backup token and more passkeys
-            later.
-          </p>
-        </div>
+    <form
+      data-test-id="account-new-catalog-form"
+      className="flex flex-col gap-6"
+      onSubmit={(event) => void handleSubmit(event)}
+    >
+      <div>
+        <h2 className="font-heading text-2xl font-medium">Create a new catalog</h2>
+        <p className="mt-2 text-muted-foreground">
+          The name and the password sign you in on every device. No email: nothing is sent to you,
+          and nobody can reset the password but the server's owner.
+        </p>
+      </div>
+      <TextField
+        label="Name"
+        value={name}
+        onChange={setName}
+        autoComplete="username"
+        maxLength={MAX_NAME_LENGTH}
+        disabled={creating}
+        invalid={Boolean(problems.name)}
+        errorMessage={problems.name}
+        testId="account-new-name-input"
+      />
+      <TextField
+        label="Password"
+        description="12 characters or more. A phrase of a few words is easy to remember."
+        type="password"
+        value={password}
+        onChange={setPassword}
+        autoComplete="new-password"
+        maxLength={MAX_PASSWORD_LENGTH}
+        disabled={creating}
+        invalid={Boolean(problems.password)}
+        errorMessage={problems.password}
+        testId="account-new-password-input"
+      />
+      <TextField
+        label="Password again"
+        type="password"
+        value={again}
+        onChange={setAgain}
+        autoComplete="new-password"
+        maxLength={MAX_PASSWORD_LENGTH}
+        disabled={creating}
+        invalid={Boolean(problems.again)}
+        errorMessage={problems.again}
+        testId="account-new-password-again-input"
+      />
+      {needsSignupPassword && (
         <TextField
-          label="Name of this device"
-          value={label}
-          onChange={setLabel}
-          maxLength={MAX_LABEL_LENGTH}
+          label="Sign-up password"
+          description="This server creates catalogs only with its sign-up password. Ask the server's owner for it."
+          type="password"
+          value={signupPassword}
+          onChange={setSignupPassword}
           autoComplete="off"
-          disabled={creating !== null}
-          testId="account-device-name-input"
+          autoFocus
+          disabled={creating}
+          invalid={Boolean(problems.signupPassword)}
+          errorMessage={problems.signupPassword}
+          testId="account-signup-password-input"
         />
-        {signupPasswordField}
-        <div className="flex flex-col gap-3">
-          <Button
-            type="submit"
-            variant="heather"
-            disabled={creating !== null || name === ''}
-            data-test-id="account-create-passkey-button"
-          >
-            {creating === 'passkey' ? 'Creating…' : 'Create with a passkey'}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void createWithToken()}
-            disabled={creating !== null}
-            data-test-id="account-create-token-button"
-          >
-            {creating === 'token' ? 'Creating…' : 'Create with a token instead'}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onBack}
-            disabled={creating !== null}
-            data-test-id="account-new-catalog-back-button"
-          >
-            Back
-          </Button>
-        </div>
-        {error && (
-          <p
-            role="alert"
-            className="text-sm text-destructive"
-            data-test-id="account-new-catalog-error"
-          >
-            {error}
-          </p>
-        )}
-      </form>
-    </StartLayout>
+      )}
+      <div className="flex flex-col gap-3">
+        <Button
+          type="submit"
+          variant="heather"
+          disabled={creating}
+          data-test-id="account-new-catalog-button"
+        >
+          {creating ? 'Creating…' : 'Create catalog'}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={onSignIn}
+          disabled={creating}
+          data-test-id="account-new-catalog-back-button"
+        >
+          Back to sign in
+        </Button>
+      </div>
+      {error && (
+        <p
+          role="alert"
+          className="text-sm text-destructive"
+          data-test-id="account-new-catalog-error"
+        >
+          {error}
+        </p>
+      )}
+    </form>
   );
 };
 

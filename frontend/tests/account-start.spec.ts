@@ -2,46 +2,50 @@ import { randomBytes } from 'node:crypto';
 import { expect, type Page, type Route, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
 import { mockEmptyConversation } from './utils/assistant-utils';
-import { makeToken, storeAccountToken } from './utils/account-utils';
+import { makeSignInSecret, storeSignIn } from './utils/account-utils';
 import { mockNoTrials } from './utils/trial-utils';
 
 type AccountResponse = components['schemas']['AccountResponse'];
-type ConfirmationOptions = components['schemas']['ConfirmationOptions'];
-type ConfirmedRequest = components['schemas']['ConfirmedRequest'];
-type CreateAccountResponse = components['schemas']['CreateAccountResponse'];
-type CreateAccountWithPasskeyRequest = components['schemas']['CreateAccountWithPasskeyRequest'];
-type CreateAccountWithPasskeyResponse = components['schemas']['CreateAccountWithPasskeyResponse'];
+type CreateAccountRequest = components['schemas']['CreateAccountRequest'];
+type ErrorCode = components['schemas']['ErrorDetail']['code'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
 type PasskeyList = components['schemas']['PasskeyList'];
 type PasskeyRegistrationOptions = components['schemas']['PasskeyRegistrationOptions'];
+type PasskeyResponse = components['schemas']['PasskeyResponse'];
 type Profile = components['schemas']['Profile'];
-type TokenResponse = components['schemas']['TokenResponse'];
+type RegisterPasskeyRequest = components['schemas']['RegisterPasskeyRequest'];
+type SignInOptions = components['schemas']['SignInOptions'];
+type SignInRequest = components['schemas']['SignInRequest'];
+type SignInResponse = components['schemas']['SignInResponse'];
 type UsageResponse = components['schemas']['UsageResponse'];
 
 const CREATED_AT = Date.UTC(2026, 8, 24, 12);
-const UNAUTHORIZED: ErrorResponse = {
-  error: { code: 'unauthorized', message: 'Developer text that the UI never shows.' },
+const NAME = 'Sam';
+const PASSWORD = 'a long pass phrase';
+
+const apiError = (code: ErrorCode): ErrorResponse => ({
+  error: { code, message: 'Developer text that the UI never shows.' },
   usage: null,
-};
+});
+
+const signInResponse = (secret: string): SignInResponse => ({
+  secret,
+  expiresAt: CREATED_AT + 30 * 24 * 60 * 60 * 1000,
+});
 
 /**
  * Answer the reads of Settings, GET /api/accounts/me, /api/usage, /api/profile and
- * /api/passkeys, for `token`, and 401 for any other token. The profile holds one note. The account
- * is signed in by its token and has no passkey, unless `signedIn` says that a passkey signed it in,
- * with the passkeys and whether it has a token.
+ * /api/passkeys, for `secret`, and 401 for any other secret. The profile holds one note, and the
+ * passkeys are `passkeys` as they are at each read.
  */
 const mockAccount = async (
   page: Page,
-  token: string,
-  signedIn: { hasToken: boolean; passkeys: PasskeyList['passkeys'] } | null = null,
+  secret: string,
+  passkeys: PasskeyResponse[] = [],
+  signedInBy: AccountResponse['signedInBy'] = 'password',
 ): Promise<void> => {
-  const account: AccountResponse = {
-    createdAt: CREATED_AT,
-    itemCount: 3,
-    signedInBy: signedIn === null ? 'token' : 'passkey',
-    hasToken: signedIn?.hasToken ?? true,
-  };
+  const account: AccountResponse = { createdAt: CREATED_AT, itemCount: 3, name: NAME, signedInBy };
   const usage: UsageResponse = {
     requestCount: 0,
     totalTokens: 0,
@@ -56,27 +60,48 @@ const mockAccount = async (
       { text: 'I cycle to work.', source: 'user', relatedItemId: null, createdAt: CREATED_AT },
     ],
   };
-  const passkeys: PasskeyList = { passkeys: signedIn?.passkeys ?? [] };
   const answer = (route: Route, json: AccountResponse | UsageResponse | Profile | PasskeyList) =>
-    route.request().headers().authorization === `Bearer ${token}`
+    route.request().headers().authorization === `Bearer ${secret}`
       ? route.fulfill({ json })
-      : route.fulfill({ status: 401, json: UNAUTHORIZED });
+      : route.fulfill({ status: 401, json: apiError('unauthorized') });
   await page.route('**/api/accounts/me', (route) => answer(route, account));
   await page.route('**/api/usage', (route) => answer(route, usage));
   await page.route('**/api/profile', (route) => answer(route, profile));
-  await page.route('**/api/passkeys', (route) => answer(route, passkeys));
+  await page.route('**/api/passkeys', (route) => answer(route, { passkeys: [...passkeys] }));
 };
 
-const mockAccountCreation = async (page: Page, token: string): Promise<void> => {
-  const created: CreateAccountResponse = { token, createdAt: CREATED_AT };
-  await page.route('**/api/accounts', (route) => route.fulfill({ status: 201, json: created }));
+/**
+ * Answer the requests of `path` in turn with `answers`, a status and a body, keeping them, and
+ * call `onAnswer` with each one's count before it is answered.
+ */
+const answerInTurn = async (
+  page: Page,
+  path: string,
+  method: string,
+  answers: { status: number; json?: unknown }[],
+  onAnswer: (count: number) => void = () => undefined,
+) => {
+  const requests: { body: unknown; authorization: string | undefined }[] = [];
+  await page.route(`**${path}`, (route) => {
+    if (route.request().method() !== method) return route.fallback();
+    requests.push({
+      body: route.request().postDataJSON(),
+      authorization: route.request().headers().authorization,
+    });
+    onAnswer(requests.length);
+    const { status, json } = answers[Math.min(requests.length, answers.length) - 1];
+    return route.fulfill({ status, json });
+  });
+  return requests;
 };
+
+const storedState = (page: Page) => page.evaluate(() => localStorage.getItem('user-storage') ?? '');
 
 const base64Url = (bytes: Buffer): string => bytes.toString('base64url');
 
 /**
- * Give the page Chromium's virtual authenticator, a platform authenticator with resident keys,
- * user verification and the PRF extension, which keeps the passkeys it makes for the test.
+ * Give the page Chromium's virtual authenticator, a platform authenticator with resident keys and
+ * user verification, which keeps the passkeys it makes for the test.
  */
 const addVirtualAuthenticator = async (page: Page): Promise<void> => {
   const client = await page.context().newCDPSession(page);
@@ -88,15 +113,22 @@ const addVirtualAuthenticator = async (page: Page): Promise<void> => {
       hasResidentKey: true,
       hasUserVerification: true,
       isUserVerified: true,
-      hasPrf: true,
       automaticPresenceSimulation: true,
     },
   });
 };
 
-const enterToken = async (page: Page, token: string): Promise<void> => {
-  await page.getByTestId('account-token-input').fill(token);
-  await page.getByTestId('account-token-submit-button').click();
+const fillNewCatalog = async (page: Page, name: string, password: string, again = password) => {
+  await page.getByTestId('account-new-name-input').fill(name);
+  await page.getByTestId('account-new-password-input').fill(password);
+  await page.getByTestId('account-new-password-again-input').fill(again);
+  await page.getByTestId('account-new-catalog-button').click();
+};
+
+const signIn = async (page: Page, name: string, password: string) => {
+  await page.getByTestId('account-sign-in-name-input').fill(name);
+  await page.getByTestId('account-sign-in-password-input').fill(password);
+  await page.getByTestId('account-sign-in-button').click();
 };
 
 test.beforeEach(async ({ page }) => {
@@ -107,56 +139,159 @@ test.beforeEach(async ({ page }) => {
   await mockEmptyConversation(page);
 });
 
-test('creates a catalog, and opens it once the user saved the token', async ({ page }) => {
-  const token = makeToken();
-  await mockAccountCreation(page, token);
+test('creates a catalog with a name and a password, and opens it signed in', async ({ page }) => {
+  const secret = makeSignInSecret();
+  const creations = await answerInTurn(page, '/api/accounts', 'POST', [
+    { status: 201, json: signInResponse(secret) },
+  ]);
+  await mockAccount(page, secret);
   const sentRequest = page.waitForRequest('**/api/accounts');
 
   await page.goto('/');
   await page.getByTestId('account-create-button').click();
-  await page.getByTestId('account-create-token-button').click();
-
-  const tokenInput = page.getByTestId('account-new-token-input');
-  await expect(tokenInput).toHaveValue(token);
-  await expect(tokenInput).toHaveAttribute('type', 'password');
-  await expect(tokenInput).toHaveAttribute('autocomplete', 'new-password');
-  await page.getByTestId('account-new-token-show-button').click();
-  await expect(tokenInput).toHaveAttribute('type', 'text');
-
-  const request = await sentRequest;
-  expect(request.method()).toBe('POST');
-  expect(await request.headerValue('x-requested-with')).toBe('loot-explorer');
-  expect(await request.headerValue('authorization')).toBeNull();
-
-  const continueButton = page.getByTestId('account-new-token-continue-button');
-  await expect(continueButton).toBeDisabled();
-  await page.getByTestId('account-new-token-saved-checkbox').click();
-  await continueButton.click();
+  await expect(page.getByTestId('account-new-password-input')).toHaveAttribute(
+    'autocomplete',
+    'new-password',
+  );
+  await fillNewCatalog(page, `  ${NAME} `, ` ${PASSWORD} `);
 
   await expect(page.getByTestId('assistant-input')).toBeVisible();
+  const request = await sentRequest;
+  expect(await request.headerValue('x-requested-with')).toBe('loot-explorer');
+  expect(await request.headerValue('authorization')).toBeNull();
+  // The name trimmed, and the password as it was typed.
+  expect(creations.map(({ body }) => body)).toEqual([
+    { name: NAME, password: ` ${PASSWORD} ` } satisfies CreateAccountRequest,
+  ]);
+
+  await page.goto('/settings');
+  await expect(page.getByTestId('settings-account-name')).toHaveText(NAME);
+  await expect(page.getByTestId('settings-account-item-count')).toHaveText('3 things');
 });
 
-test('stores a new token before the user confirms saving it', async ({ page }) => {
-  await mockAccountCreation(page, makeToken());
+test('checks a new catalog before it sends it, and says when the name is taken', async ({
+  page,
+}) => {
+  const creations = await answerInTurn(page, '/api/accounts', 'POST', [
+    { status: 409, json: apiError('name_taken') },
+  ]);
+  const form = page.getByTestId('account-new-catalog-form');
 
   await page.goto('/');
   await page.getByTestId('account-create-button').click();
-  await page.getByTestId('account-create-token-button').click();
-  await expect(page.getByTestId('account-new-token-form')).toBeVisible();
-  await page.reload();
+  await fillNewCatalog(page, 'Al', 'too short');
 
-  await expect(page.getByTestId('assistant-input')).toBeVisible();
+  await expect(form).toContainText('A name has 3 to 40 characters.');
+  await expect(form).toContainText('A password has 12 to 128 characters.');
+  await fillNewCatalog(page, NAME, PASSWORD, `${PASSWORD}!`);
+  await expect(form).toContainText("The two passwords don't match.");
+  expect(creations).toEqual([]);
+
+  await fillNewCatalog(page, NAME, PASSWORD);
+
+  await expect(form).toContainText('Another catalog has this name.');
+  expect(creations).toHaveLength(1);
 });
 
-test('creates a catalog with a passkey, opens it without a token, and confirms a backup token with the passkey', async ({
+test("asks for the server's sign-up password, and says when the server creates no more", async ({
+  page,
+}) => {
+  const secret = makeSignInSecret();
+  const creations = await answerInTurn(page, '/api/accounts', 'POST', [
+    { status: 403, json: apiError('invalid_signup_password') },
+    { status: 403, json: apiError('invalid_signup_password') },
+    { status: 201, json: signInResponse(secret) },
+  ]);
+  await mockAccount(page, secret);
+  const signupPassword = page.getByTestId('account-signup-password-input');
+
+  await page.goto('/');
+  await page.getByTestId('account-create-button').click();
+  await fillNewCatalog(page, NAME, PASSWORD);
+  await expect(signupPassword).toBeFocused();
+  await signupPassword.fill('wrong one');
+  await page.getByTestId('account-new-catalog-button').click();
+  await expect(page.getByTestId('account-new-catalog-form')).toContainText(
+    "This isn't the server's sign-up password.",
+  );
+  await signupPassword.fill(' the right one ');
+  await page.getByTestId('account-new-catalog-button').click();
+
+  await expect(page.getByTestId('assistant-input')).toBeVisible();
+  expect(creations.map(({ body }) => (body as CreateAccountRequest).signupPassword)).toEqual([
+    undefined,
+    'wrong one',
+    'the right one',
+  ]);
+});
+
+test('says when the server holds its catalog and creates no more', async ({ page }) => {
+  await answerInTurn(page, '/api/accounts', 'POST', [
+    { status: 403, json: apiError('signup_closed') },
+  ]);
+
+  await page.goto('/');
+  await page.getByTestId('account-create-button').click();
+  await fillNewCatalog(page, NAME, PASSWORD);
+
+  await expect(page.getByTestId('account-new-catalog-error')).toHaveText(
+    'This Minifull server already holds its catalog and creates no more. Sign in to it instead.',
+  );
+  await page.getByTestId('account-new-catalog-back-button').click();
+  await expect(page.getByTestId('account-sign-in-form')).toBeVisible();
+});
+
+test('signs in with the name and the password, after a wrong one and too many', async ({
+  page,
+}) => {
+  const secret = makeSignInSecret();
+  const signIns = await answerInTurn(page, '/api/sign-ins/password', 'POST', [
+    { status: 401, json: apiError('unauthorized') },
+    { status: 429, json: apiError('rate_limited') },
+    { status: 201, json: signInResponse(secret) },
+  ]);
+  await mockAccount(page, secret);
+  const error = page.getByTestId('account-sign-in-error');
+
+  await page.goto('/');
+  await expect(page.getByTestId('account-sign-in-password-input')).toHaveAttribute(
+    'autocomplete',
+    'current-password',
+  );
+  await signIn(page, NAME, 'a wrong pass phrase');
+  await expect(error).toHaveText("The name or the password isn't right.");
+  await signIn(page, NAME, 'another wrong one');
+  await expect(error).toHaveText(
+    'Too many wrong passwords in a row. Wait a few minutes and try again.',
+  );
+  await signIn(page, ` ${NAME} `, PASSWORD);
+
+  await expect(page.getByTestId('assistant-input')).toBeVisible();
+  expect(signIns.map(({ body }) => body)).toEqual([
+    { name: NAME, password: 'a wrong pass phrase' },
+    { name: NAME, password: 'another wrong one' },
+    { name: NAME, password: PASSWORD },
+  ]);
+  expect(signIns.every(({ authorization }) => authorization === undefined)).toBe(true);
+  // The secret signs every request in from now on.
+  const sentRequest = page.waitForRequest('**/api/accounts/me');
+  await page.goto('/settings');
+  expect(await (await sentRequest).headerValue('authorization')).toBe(`Bearer ${secret}`);
+});
+
+test('adds a passkey with the password, after a wrong one, and signs in with it', async ({
   page,
 }) => {
   await addVirtualAuthenticator(page);
+  const secret = makeSignInSecret();
+  await storeSignIn(page, secret);
+  const passkeys: PasskeyResponse[] = [];
+  await mockAccount(page, secret, passkeys);
   const userId = base64Url(randomBytes(16));
   const options: PasskeyRegistrationOptions = {
     creation: {
       rp: { id: 'localhost', name: 'Minifull' },
-      user: { id: userId, name: 'Minifull', displayName: 'Minifull' },
+      user: { id: userId, name: NAME, displayName: NAME },
       challenge: base64Url(randomBytes(32)),
       pubKeyCredParams: [
         { type: 'public-key', alg: -7 },
@@ -166,212 +301,174 @@ test('creates a catalog with a passkey, opens it without a token, and confirms a
       timeout: 300000,
       attestation: 'none',
     },
-    assertion: {
-      challenge: base64Url(randomBytes(32)),
-      timeout: 300000,
-      rpId: 'localhost',
-      userVerification: 'required',
-    },
-    prfSalt: base64Url(randomBytes(23)),
   };
-  const secret = makeToken();
-  const created: CreateAccountWithPasskeyResponse = {
-    secret,
-    expiresAt: CREATED_AT + 30 * 24 * 60 * 60 * 1000,
+  await page.route('**/api/passkeys/options', (route) => route.fulfill({ json: options }));
+  const added: PasskeyResponse = {
+    id: 'passkey-1',
+    label: 'This Mac',
     createdAt: CREATED_AT,
+    lastUsedAt: null,
   };
-  await page.route('**/api/accounts/with-passkey/options', (route) =>
-    route.fulfill({ json: options }),
-  );
-  await page.route('**/api/accounts/with-passkey', (route) =>
-    route.fulfill({ status: 201, json: created }),
-  );
-  await mockAccount(page, secret, {
-    hasToken: false,
-    passkeys: [{ id: 'passkey-1', label: 'This device', createdAt: CREATED_AT, lastUsedAt: null }],
-  });
-  const sentRequest = page.waitForRequest((request) =>
-    request.url().endsWith('/api/accounts/with-passkey'),
-  );
-
-  await page.goto('/');
-  await page.getByTestId('account-create-button').click();
-  await expect(page.getByTestId('account-device-name-input')).toHaveValue('This device');
-  await page.getByTestId('account-create-passkey-button').click();
-
-  await expect(page.getByTestId('assistant-input')).toBeVisible();
-  const request = await sentRequest;
-  expect(await request.headerValue('authorization')).toBeNull();
-  const body = request.postDataJSON() as CreateAccountWithPasskeyRequest;
-  expect(body).toMatchObject({
-    label: 'This device',
-    registration: {
-      response: { clientDataJSON: expect.any(String), attestationObject: expect.any(String) },
+  // Registered after mockAccount, so Playwright tries it first, and it passes the reads on.
+  const registrations = await answerInTurn(
+    page,
+    '/api/passkeys',
+    'POST',
+    [
+      { status: 403, json: apiError('invalid_password') },
+      { status: 201, json: added },
+    ],
+    (count) => {
+      if (count === 2) passkeys.push(added);
     },
-    assertion: { response: { signature: expect.any(String), userHandle: userId } },
+  );
+  const dialog = page.getByTestId('password-dialog');
+
+  await page.goto('/settings');
+  await expect(page.getByTestId('settings-passkeys-empty')).toBeVisible();
+  await page.getByTestId('settings-passkey-name-input').fill(' This Mac ');
+  await page.getByTestId('settings-passkey-add-button').click();
+  await page.getByTestId('password-dialog-input').fill('a wrong pass phrase');
+  await page.getByTestId('password-dialog-confirm-button').click();
+  await expect(dialog).toContainText("This isn't the catalog's password.");
+  await page.getByTestId('password-dialog-input').fill(PASSWORD);
+  await page.getByTestId('password-dialog-confirm-button').click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('settings-passkey-label')).toHaveText(['This Mac']);
+  const [first, second] = registrations.map(({ body }) => body as RegisterPasskeyRequest);
+  expect(first).toMatchObject({ label: 'This Mac', password: 'a wrong pass phrase' });
+  // The same passkey goes again with the right password.
+  expect(second).toEqual({ ...first, password: PASSWORD });
+  expect(first.registration).toMatchObject({
+    response: { clientDataJSON: expect.any(String), attestationObject: expect.any(String) },
+    clientExtensionResults: {},
   });
-  expect(body).not.toHaveProperty('signupPassword');
-  expect(Buffer.from(body.prf, 'base64url')).toHaveLength(32);
 
-  await page.getByTestId('app-menu-button').click();
-  await page.getByTestId('settings-link').click();
-  await expect(page.getByTestId('settings-account-no-token-note')).toBeVisible();
-  await expect(page.getByTestId('settings-account-token-input')).toHaveCount(0);
-  await expect(page.getByTestId('settings-passkeys-last-key-note')).toBeVisible();
-  await expect(page.getByTestId('settings-passkey-remove-button')).toBeDisabled();
+  await page.route('**/api/sign-ins/current', (route) => route.fulfill({ status: 204 }));
+  await page.getByTestId('settings-sign-out-button').click();
+  await expect(page.getByTestId('account-sign-in-form')).toBeVisible();
+  expect(await storedState(page)).not.toContain(secret);
 
-  // The authenticator keeps the passkey that the creation made, which confirms the token.
-  const credentialId = body.registration.rawId;
-  const confirmationOptions: ConfirmationOptions = {
+  const signInOptions: SignInOptions = {
     request: {
       challenge: base64Url(randomBytes(32)),
       timeout: 300000,
       rpId: 'localhost',
-      allowCredentials: [{ id: credentialId, type: 'public-key' }],
       userVerification: 'required',
     },
   };
-  const backup: TokenResponse = { token: makeToken() };
-  await page.route('**/api/passkeys/confirmations/options', (route) =>
-    route.fulfill({ json: confirmationOptions }),
-  );
-  await page.route('**/api/accounts/me/token', (route) => route.fulfill({ json: backup }));
-  const tokenRequest = page.waitForRequest((request) =>
-    request.url().endsWith('/api/accounts/me/token'),
-  );
+  const next = makeSignInSecret();
+  await page.route('**/api/sign-ins/options', (route) => route.fulfill({ json: signInOptions }));
+  const signIns = await answerInTurn(page, '/api/sign-ins', 'POST', [
+    { status: 201, json: signInResponse(next) },
+  ]);
+  await mockAccount(page, next, passkeys, 'passkey');
 
-  await page.getByTestId('settings-make-token-button').click();
-  await expect(page.getByTestId('app-dialog-message')).toHaveText(
-    "The token opens the catalog beside your passkeys, in any browser. You'll need to save it. Your passkey confirms it.",
-  );
-  await page.getByTestId('app-dialog-confirm-button').click();
+  await page.getByTestId('account-passkey-button').click();
 
-  await expect(page.getByTestId('settings-new-token-input')).toHaveValue(backup.token);
-  const sentToken = await tokenRequest;
-  expect(sentToken.method()).toBe('POST');
-  expect(await sentToken.headerValue('authorization')).toBe(`Bearer ${secret}`);
-  expect((sentToken.postDataJSON() as ConfirmedRequest).confirmation).toMatchObject({
-    rawId: credentialId,
-    response: { signature: expect.any(String) },
+  await expect(page.getByTestId('settings-account-name')).toHaveText(NAME);
+  const { assertion } = signIns[0].body as SignInRequest;
+  expect(assertion).toMatchObject({
+    rawId: first.registration.rawId,
+    response: { signature: expect.any(String), userHandle: userId },
   });
+  expect(signIns[0].authorization).toBeUndefined();
 });
 
-test('opens the catalog of a token that the server knows', async ({ page }) => {
-  const token = makeToken();
-  await mockAccount(page, token);
-  const sentRequest = page.waitForRequest('**/api/accounts/me');
-
-  await page.goto('/');
-  await page.getByTestId('account-have-token-button').click();
-  await expect(page.getByTestId('account-token-input')).toHaveAttribute(
-    'autocomplete',
-    'current-password',
-  );
-  // Pasted with the whitespace around it.
-  await enterToken(page, ` ${token}\n`);
-
-  await expect(page.getByTestId('assistant-input')).toBeVisible();
-  expect(await (await sentRequest).headerValue('authorization')).toBe(`Bearer ${token}`);
+test('changes the password, confirmed by the current one', async ({ page }) => {
+  const secret = makeSignInSecret();
+  await storeSignIn(page, secret);
+  await mockAccount(page, secret);
+  const changes = await answerInTurn(page, '/api/accounts/me/password', 'PUT', [
+    { status: 403, json: apiError('invalid_password') },
+    { status: 204 },
+  ]);
+  const form = page.getByTestId('settings-change-password-form');
+  const save = () => page.getByTestId('settings-change-password-save-button').click();
 
   await page.goto('/settings');
-  await expect(page.getByTestId('settings-account-item-count')).toHaveText('3 things');
+  await page.getByTestId('settings-change-password-button').click();
+  await page.getByTestId('settings-current-password-input').fill('a wrong pass phrase');
+  await page.getByTestId('settings-new-password-input').fill('a new pass phrase');
+  await page.getByTestId('settings-new-password-again-input').fill('a new pass phrase!');
+  await save();
+  await expect(form).toContainText("The two passwords don't match.");
+  expect(changes).toEqual([]);
+
+  await page.getByTestId('settings-new-password-again-input').fill('a new pass phrase');
+  await save();
+  await expect(form).toContainText("This isn't the catalog's password.");
+  await page.getByTestId('settings-current-password-input').fill(PASSWORD);
+  await save();
+
+  await expect(page.getByTestId('settings-password-changed')).toBeVisible();
+  expect(changes.map(({ body }) => body)).toEqual([
+    { password: 'a wrong pass phrase', newPassword: 'a new pass phrase' },
+    { password: PASSWORD, newPassword: 'a new pass phrase' },
+  ]);
+  // This device stays signed in.
+  expect(await storedState(page)).toContain(secret);
 });
 
-test('keeps the start screen for a malformed or unknown token', async ({ page }) => {
-  await mockAccount(page, makeToken());
-  const checkedTokens: string[] = [];
-  page.on('request', (request) => {
-    if (request.url().endsWith('/api/accounts/me')) {
-      checkedTokens.push(request.headers().authorization ?? '');
-    }
-  });
-  const form = page.getByTestId('account-token-form');
-
-  await page.goto('/');
-  await page.getByTestId('account-have-token-button').click();
-  await enterToken(page, 'loot_123');
-
-  await expect(form).toContainText("This isn't a Minifull token.");
-  expect(checkedTokens).toEqual([]);
-
-  const unknownToken = makeToken();
-  await enterToken(page, unknownToken);
-
-  await expect(form).toContainText("The server doesn't know this token.");
-  expect(checkedTokens).toEqual([`Bearer ${unknownToken}`]);
-  await page.reload();
-  await expect(page.getByTestId('account-create-button')).toBeVisible();
-});
-
-test('deletes the catalog and comes back to the start screen', async ({ page }) => {
-  const token = makeToken();
-  await storeAccountToken(page, token);
-  await mockAccount(page, token);
-  // Registered after mockAccount, so Playwright tries it first, and it passes the reads on.
-  await page.route('**/api/accounts/me', (route) =>
-    route.request().method() === 'DELETE' ? route.fulfill({ status: 204 }) : route.fallback(),
-  );
-  const sentRequest = page.waitForRequest(
-    (request) => request.method() === 'DELETE' && request.url().endsWith('/api/accounts/me'),
-  );
-
-  await page.goto('/settings');
-  await page.getByTestId('settings-delete-account-button').click();
-  await expect(page.getByTestId('app-dialog-message')).toContainText('3 things');
-  await page.getByTestId('app-dialog-confirm-button').click();
-
-  await expect(page.getByTestId('account-create-button')).toBeVisible();
-  const request = await sentRequest;
-  expect(await request.headerValue('authorization')).toBe(`Bearer ${token}`);
-  // The token needs no passkey's confirmation.
-  expect(request.postData()).toBeNull();
-  // Read in place: a reload would store the token again.
-  const stored = await page.evaluate(() => localStorage.getItem('user-storage') ?? '');
-  expect(stored).not.toContain(token);
-});
-
-test('keeps the token after a failed deletion, so that a second try deletes the catalog', async ({
-  page,
-}) => {
-  const token = makeToken();
-  await storeAccountToken(page, token);
-  await mockAccount(page, token);
-  // The first deletion fails as one does while the database is down, and changes nothing.
-  let deletions = 0;
-  await page.route('**/api/accounts/me', (route) => {
-    if (route.request().method() !== 'DELETE') return route.fallback();
-    deletions += 1;
-    return deletions === 1
-      ? route.fulfill({ status: 500, contentType: 'text/plain', body: 'Internal Server Error' })
-      : route.fulfill({ status: 204 });
-  });
-  const deleteCatalog = async () => {
-    await page.getByTestId('settings-delete-account-button').click();
-    await page.getByTestId('app-dialog-confirm-button').click();
+test('deletes the catalog with its password, after a wrong one and a failure', async ({ page }) => {
+  const secret = makeSignInSecret();
+  await storeSignIn(page, secret);
+  await mockAccount(page, secret);
+  // Registered after mockAccount, so Playwright tries it first, and it passes the reads on. The
+  // second deletion fails as one does while the database is down, and changes nothing.
+  const deletions = await answerInTurn(page, '/api/accounts/me', 'DELETE', [
+    { status: 403, json: apiError('invalid_password') },
+    { status: 500 },
+    { status: 204 },
+  ]);
+  const dialog = page.getByTestId('password-dialog');
+  const confirm = async (password: string) => {
+    await page.getByTestId('password-dialog-input').fill(password);
+    await page.getByTestId('password-dialog-confirm-button').click();
   };
 
   await page.goto('/settings');
-  await deleteCatalog();
+  await page.getByTestId('settings-delete-account-button').click();
+  await expect(page.getByTestId('password-dialog-message')).toContainText('3 things');
+  await confirm('a wrong pass phrase');
+  await expect(dialog).toContainText("This isn't the catalog's password.");
+  await confirm(PASSWORD);
+  await expect(dialog).toContainText('The catalog could not be deleted. Please try again.');
+  expect(await storedState(page)).toContain(secret);
+  await confirm(PASSWORD);
 
-  await expect(page.getByTestId('app-dialog-title')).toHaveText('Delete failed');
-  await expect(page.getByTestId('app-dialog-message')).toHaveText(
-    'The catalog could not be deleted. Please try again.',
-  );
+  await expect(page.getByTestId('account-sign-in-form')).toBeVisible();
+  expect(deletions.map(({ body }) => body)).toEqual([
+    { password: 'a wrong pass phrase' },
+    { password: PASSWORD },
+    { password: PASSWORD },
+  ]);
+  expect(deletions.every(({ authorization }) => authorization === `Bearer ${secret}`)).toBe(true);
+  // Read in place: a reload would store the secret again.
+  expect(await storedState(page)).not.toContain(secret);
+});
+
+test('signs out everywhere, this device too', async ({ page }) => {
+  const secret = makeSignInSecret();
+  await storeSignIn(page, secret);
+  await mockAccount(page, secret);
+  const endings = await answerInTurn(page, '/api/sign-ins', 'DELETE', [{ status: 204 }]);
+
+  await page.goto('/settings');
+  await page.getByTestId('settings-sign-out-everywhere-button').click();
   await page.getByTestId('app-dialog-confirm-button').click();
-  const stored = () => page.evaluate(() => localStorage.getItem('user-storage') ?? '');
-  expect(await stored()).toContain(token);
 
-  await deleteCatalog();
-
-  await expect(page.getByTestId('account-create-button')).toBeVisible();
-  expect(deletions).toBe(2);
-  expect(await stored()).not.toContain(token);
+  await expect(page.getByTestId('account-sign-in-form')).toBeVisible();
+  await expect(page).toHaveURL('/');
+  expect(endings).toHaveLength(1);
+  expect(await storedState(page)).not.toContain(secret);
 });
 
 test('saves the notes about the person from Settings', async ({ page }) => {
-  const token = makeToken();
-  await storeAccountToken(page, token);
-  await mockAccount(page, token);
+  const secret = makeSignInSecret();
+  await storeSignIn(page, secret);
+  await mockAccount(page, secret);
   // Registered after mockAccount, so Playwright tries it first, and it passes the read on. The
   // answer is the request's notes, each as old as the save.
   await page.route('**/api/profile', (route) => {
@@ -405,15 +502,18 @@ test('saves the notes about the person from Settings', async ({ page }) => {
   await expect(page.getByTestId('settings-profile-note-input-2')).toHaveValue('I swim on Mondays.');
 });
 
-test('brings back the start screen when the server rejects the stored token', async ({ page }) => {
-  const token = makeToken();
-  await storeAccountToken(page, token);
+test('brings back the start screen when the server rejects the stored sign-in', async ({
+  page,
+}) => {
+  await storeSignIn(page, makeSignInSecret());
   for (const url of ['**/api/accounts/me', '**/api/usage', '**/api/profile', '**/api/passkeys']) {
-    await page.route(url, (route) => route.fulfill({ status: 401, json: UNAUTHORIZED }));
+    await page.route(url, (route) =>
+      route.fulfill({ status: 401, json: apiError('unauthorized') }),
+    );
   }
 
   await page.goto('/settings');
 
-  await expect(page.getByTestId('account-rejected-notice')).toBeVisible();
-  await expect(page.getByTestId('account-token-input')).toHaveValue(token);
+  await expect(page.getByTestId('account-rejected-notice')).toContainText('Your sign-in expired');
+  await expect(page.getByTestId('account-sign-in-form')).toBeVisible();
 });

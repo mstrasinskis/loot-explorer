@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
 import { mockEmptyConversation } from './utils/assistant-utils';
-import { makeToken, storeAccountToken } from './utils/account-utils';
+import { makeSignInSecret, storeSignIn } from './utils/account-utils';
 import { mockNoTrials } from './utils/trial-utils';
 
 type ItemListResponse = components['schemas']['ItemListResponse'];
@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
   await mockNoTrials(page);
   await mockEmptyConversation(page);
-  await storeAccountToken(page, makeToken());
+  await storeSignIn(page, makeSignInSecret());
 });
 
 test('follows the system scheme in Auto', async ({ page }) => {

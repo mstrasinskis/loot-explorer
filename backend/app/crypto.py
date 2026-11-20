@@ -36,7 +36,7 @@ class Key:
         if len(raw) != KEY_BYTES:
             raise ValueError(f"A key has {KEY_BYTES} bytes.")
         self._aead = AESGCM(raw)
-        # Kept for `wrap_key()` alone, which seals it under another credential's key
+        # Kept for `wrap_key()` alone, which seals an account key under the instance's key
         self._raw = raw
 
     def __repr__(self) -> str:
@@ -72,11 +72,10 @@ def unseal_json(key: Key, sealed: bytes, where: bytes) -> Any:
 
 
 def wrap_key(account_key: Key, wrapping: Key, where: bytes) -> bytes:
-    """The account key sealed by a credential's key at `where`, as the credential's row holds
-    it."""
+    """The account key sealed by the wrapping key at `where`, as the account's row holds it."""
     return seal(wrapping, account_key._raw, where)
 
 
 def unwrap_with(wrapping: Key, wrapped: bytes, where: bytes) -> Key:
-    """The account key that `wrapped` holds, which only the credential's key opens."""
+    """The account key that `wrapped` holds, which only the wrapping key opens."""
     return Key(unseal(wrapping, wrapped, where))
