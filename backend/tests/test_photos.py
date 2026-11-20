@@ -6,6 +6,7 @@ import io
 import os
 import re
 import struct
+import uuid
 import zlib
 from pathlib import Path
 
@@ -13,12 +14,13 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from PIL import ExifTags, Image
-from sqlalchemy import event, select
+from sqlalchemy import delete, event, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
+from app.catalog.photos import DirectoryPhotoStore, get_photo_store
 from app.config import Settings
-from app.crypto import SealError
-from app.models import Account
+from app.crypto import Key, SealError
+from app.models import Account, Item
 from tests.conftest import bearer, create_account
 from tests.items import ITEM, get_item, list_items, new_id, put_item
 from tests.photos import (
@@ -400,6 +402,26 @@ async def test_a_failed_commit_deletes_the_new_file(
     assert photo_files(tmp_path) == files
     assert (await get_item(api, token, item_id)).json() == saved
     assert (await get_photo(api, token, item_id)).content == upload
+
+
+async def test_an_item_deleted_while_its_photo_is_written_gets_404_and_keeps_no_file(
+    app: FastAPI, api: httpx.AsyncClient, db_connection: AsyncConnection, tmp_path: Path
+) -> None:
+    token = await create_account(api)
+    item_id, _ = await create_item(api, token)
+
+    class DeletingStore(DirectoryPhotoStore):
+        async def write(self, key: Key, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
+            name = await super().write(key, account_id, data, mime_type)
+            # A write of another connection, which would wait on a write lock that the upload held
+            await db_connection.execute(delete(Item).where(Item.id == uuid.UUID(item_id)))
+            return name
+
+    app.dependency_overrides[get_photo_store] = lambda: DeletingStore(tmp_path / "data" / "photos")
+    response = await put_photo(api, token, item_id, jpeg(40, 30))
+
+    assert (response.status_code, response.json()["error"]["code"]) == (404, "not_found")
+    assert photo_files(tmp_path) == []
 
 
 async def test_a_failed_write_leaves_no_file_and_no_path_in_the_error(

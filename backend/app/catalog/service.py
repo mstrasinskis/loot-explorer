@@ -200,14 +200,24 @@ async def save_photo(
     commit (app/catalog/photo_deletions.py), so a row never names a missing photo. A failed
     commit deletes the new photo instead.
     """
-    # The write lock keeps a concurrent upload or delete from orphaning a photo.
-    await lock_database(session)
-    item = await session.get(Item, (account_id, item_id), populate_existing=True)
-    if item is None:
+    if await session.get(Item, (account_id, item_id)) is None:
         return None
+    # The thumbnail and the file come before the write lock, which every other write would wait
+    # on while the image is decoded and written.
     thumbnail = await make_thumbnail(data)
-    old_file = item.photo_file
     new_file = await photos.write(key, account_id, data, mime_type)
+    try:
+        # The lock keeps a concurrent upload or delete from orphaning a photo.
+        await lock_database(session)
+        item = await session.get(Item, (account_id, item_id), populate_existing=True)
+    except Exception:
+        await photos.delete(account_id, new_file)
+        raise
+    if item is None:
+        # Deleted while the photo was written
+        await photos.delete(account_id, new_file)
+        return None
+    old_file = item.photo_file
     item.thumbnail = seal_thumbnail(key, item_id, thumbnail)
     item.photo_file, item.photo_type = new_file, mime_type
     if old_file is not None:
