@@ -49,6 +49,14 @@ def test_defaults() -> None:
         ("https://my-mac.local:5173", "https://my-mac.local:5173", "my-mac.local"),
         ("http://192.168.1.20:8000", "http://192.168.1.20:8000", "192.168.1.20"),
         ("http://[::1]:8000", "http://[::1]:8000", "::1"),
+        ("http://[0:0:0:0:0:0:0:1]", "http://[::1]", "::1"),
+        # A browser writes an international name in its IDNA form, and compares the relying
+        # party in it too.
+        ("http://пример.рф", "http://xn--e1afmkfd.xn--p1ai", "xn--e1afmkfd.xn--p1ai"),
+        ("https://ПРИМЕР.рф:8443", "https://xn--e1afmkfd.xn--p1ai:8443", "xn--e1afmkfd.xn--p1ai"),
+        ("https://xn--e1afmkfd.xn--p1ai", "https://xn--e1afmkfd.xn--p1ai", "xn--e1afmkfd.xn--p1ai"),
+        # Without transitional processing, as browsers map it: ß stays, rather than becoming ss.
+        ("https://straße.example", "https://xn--strae-oqa.example", "xn--strae-oqa.example"),
     ],
 )
 def test_base_url_is_kept_as_its_origin_and_its_host_is_the_relying_party(
@@ -76,6 +84,33 @@ def test_base_url_is_kept_as_its_origin_and_its_host_is_the_relying_party(
     ],
 )
 def test_base_url_of_another_shape_is_refused(
+    make_settings: Callable[..., Settings], value: str
+) -> None:
+    with pytest.raises(ValidationError, match="must be the address that people open"):
+        make_settings(base_url=value)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "http://exa mple.com",
+        "http://exa%20mple.com",
+        "http://loot_box.example.com",
+        "http://-loot.example.com",
+        "http://loot-.example.com",
+        "http://loot.example.com.",
+        "http://loot..example.com",
+        f"http://{'a' * 64}.example.com",
+        "http://xn--zz.example.com",
+        "http://1.2.3.256",
+        "http://192.168.1",
+        "http://010.0.0.1",
+        "http://loot.0x7f",
+        "http://[fe80::1%25en0]",
+        "http://[::ffff:192.168.1.20]",
+    ],
+)
+def test_base_url_whose_host_is_no_name_and_no_address_is_refused(
     make_settings: Callable[..., Settings], value: str
 ) -> None:
     with pytest.raises(ValidationError, match="must be the address that people open"):

@@ -22,7 +22,7 @@ What each release changes for the people who run the app and use it. The format 
 - One image runs the whole app. Beside `compose.yaml`, with the two required settings in `.env`, which the root's `.env.example` lists with every other, `docker compose up` builds it and serves the app at `http://localhost:8000`, with its data in `data/` beside the file. Nothing publishes the image yet.
 - The image's start, `python -m app.start`, names the settings in effect in the log, without a secret, applies the migrations, makes the knowledge base match the library and serves. It stops on a missing or wrong setting, by its name, and on a failed migration; a failed ingestion leaves the knowledge base behind and the server starts all the same.
 - The backend serves the built frontend beside the API when `STATIC_DIR` names it, as in the image, with a strict Content Security Policy on every response.
-- `BASE_URL`, the address that people open, `http://localhost:8000` by default, to whose host the passkeys belong, and `PORT`, the port of the image's start.
+- `BASE_URL`, the address that people open, `http://localhost:8000` by default, to whose host the passkeys belong, which stops the start when it has a path or a host that is neither a domain name nor an IP address, and `PORT`, the port of the image's start.
 
 ### Changed
 

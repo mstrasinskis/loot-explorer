@@ -1,8 +1,10 @@
+import ipaddress
 import re
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import idna
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -17,6 +19,40 @@ MAX_SIGNUP_PASSWORD_LENGTH = 128
 # How to make an ENCRYPTION_KEY, which the errors about it give
 MAKE_ENCRYPTION_KEY = "openssl rand -hex 32"
 _ENCRYPTION_KEY = re.compile(r"[0-9a-fA-F]{64}")
+
+# A host name in ASCII: labels of letters, digits and hyphens, 1 to 63 characters, that neither
+# begin nor end with a hyphen, with no empty label and so no dot at the end
+_HOST_NAME = re.compile(r"(?!-)[a-z0-9-]{1,63}(?<!-)(?:\.(?!-)[a-z0-9-]{1,63}(?<!-))*")
+# A last label that makes a browser read the host as an IPv4 address
+_NUMERIC_LABEL = re.compile(r"[0-9]+|0x[0-9a-f]*")
+
+
+def _origin_host(hostname: str, *, bracketed: bool) -> str | None:
+    """The host of BASE_URL as a browser writes it in an origin and compares it as a passkey's
+    relying party, or None when it is no host name and no IP address.
+
+    A name is in lower case, with each international label in its IDNA form, xn--, as UTS 46
+    maps it without transitional processing, as browsers do. An IPv4 address has four decimal
+    parts, and an IPv6 address is in brackets, compressed."""
+    if bracketed:
+        try:
+            address = ipaddress.IPv6Address(hostname)
+        except ValueError:
+            return None
+        # A browser refuses a zone, and writes an IPv4-mapped address in hex, which Python doesn't.
+        if address.scope_id is not None or address.ipv4_mapped is not None:
+            return None
+        return f"[{address.compressed}]"
+    try:
+        host = idna.encode(hostname, uts46=True).decode("ascii")
+    except idna.IDNAError:
+        return None
+    if _NUMERIC_LABEL.fullmatch(host.rpartition(".")[2]):
+        try:
+            return str(ipaddress.IPv4Address(host))
+        except ValueError:
+            return None
+    return host if _HOST_NAME.fullmatch(host) else None
 
 
 class Settings(BaseSettings):
@@ -115,8 +151,8 @@ class Settings(BaseSettings):
     @field_validator("base_url")
     @classmethod
     def check_base_url(cls, value: str) -> str:
-        """The address as its origin, as a browser writes it: the host in lower case, and the
-        port only when it is not the scheme's own."""
+        """The address as its origin, as a browser writes it: the host as `_origin_host()`
+        writes it, and the port only when it is not the scheme's own."""
         problem = "must be the address that people open, such as https://loot.example.com"
         try:
             parts = urlsplit(value.strip())
@@ -133,7 +169,9 @@ class Settings(BaseSettings):
         ):
             # The app's paths begin at the root, such as /api and /assets.
             raise ValueError(f"{problem}, with no path")
-        host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+        host = _origin_host(parts.hostname, bracketed=parts.netloc.startswith("["))
+        if host is None:
+            raise ValueError(f"{problem}, with a host that is a domain name or an IP address")
         default_port = 443 if parts.scheme == "https" else 80
         return f"{parts.scheme}://{host}" + (f":{port}" if port not in (None, default_port) else "")
 
