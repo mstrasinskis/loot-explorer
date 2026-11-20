@@ -117,7 +117,7 @@ flowchart LR
 
 | Layer | What runs | Cost |
 |-------|-----------|------|
-| Backend tests | 1,364 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
+| Backend tests | 1,372 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
 | Frontend checks | the type check, the lint, the build, and 71 Playwright tests in 7 specs, with the API mocked | free |
 | Smoke checks | 16 checks through the app's API on the real models, to tell a working app from a broken one | about $0.04 a run |
 | Recognition eval | a candidate model beside the configured one on two synthetic photos, with an HTML report | about $0.08, plus the candidate's |

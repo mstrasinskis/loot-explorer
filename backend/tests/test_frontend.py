@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+import starlette.responses
 from fastapi.testclient import TestClient
 
 from app.config import Settings
@@ -46,6 +47,38 @@ def test_the_files_of_the_build_are_served(site: TestClient) -> None:
     assert page.headers["content-type"].startswith("text/html")
     assert (script.status_code, script.text) == (200, SCRIPT)
     assert icon.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("path", "content_type"),
+    [
+        ("/", "text/html; charset=utf-8"),
+        ("/things", "text/html; charset=utf-8"),
+        (SCRIPT_PATH, "text/javascript; charset=utf-8"),
+        ("/assets/index-Cx2d3e4f.css", "text/css; charset=utf-8"),
+        ("/favicon.svg", "image/svg+xml"),
+        ("/manifest.webmanifest", "application/manifest+json"),
+        ("/assets/onest-latin-wght-normal-Dx3e4f5a.woff2", "font/woff2"),
+        ("/assets/onest-latin-400-normal-Ex4f5a6b.woff", "font/woff"),
+    ],
+)
+def test_each_kind_of_file_of_the_build_gets_its_type_whatever_the_hosts_table(
+    site: TestClient,
+    build: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    path: str,
+    content_type: str,
+) -> None:
+    # A host that knows no type at all; python:3.13-slim knows only Python's own, without fonts.
+    monkeypatch.setattr(starlette.responses, "guess_type", lambda *args, **kwargs: (None, None))
+    file = build / path.lstrip("/")
+    if path != "/things" and not file.exists():
+        file.write_bytes(b"\x00")
+
+    response = site.get(path)
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == content_type
 
 
 def test_the_hashed_assets_are_cached_for_good_and_the_rest_is_asked_again(

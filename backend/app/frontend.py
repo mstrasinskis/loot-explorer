@@ -8,11 +8,11 @@ Without STATIC_DIR, as in development, where the dev server serves the frontend 
 import os
 
 from fastapi import FastAPI
-from starlette.datastructures import MutableHeaders
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
-from starlette.responses import Response
+from starlette.responses import FileResponse, Response
 from starlette.routing import get_route_path
-from starlette.staticfiles import StaticFiles
+from starlette.staticfiles import NotModifiedResponse, StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 # A sign-in's secret is the catalog's key and sits in localStorage, so only the site's own scripts
@@ -41,6 +41,18 @@ HASHED_ASSETS_CACHE = "public, max-age=31536000, immutable"
 # index.html and the files of public/ keep their names, so a browser asks again each time, and an
 # unchanged file comes back as 304.
 UNHASHED_CACHE = "no-cache"
+# The content types of the kinds of file that the build holds, named here rather than left to
+# the host's table: python:3.13-slim has none, and Python's own lacks the fonts. With nosniff, a
+# browser refuses a script or a style sheet of another type. Any other file gets the host's.
+MEDIA_TYPES = {
+    ".html": "text/html",
+    ".js": "text/javascript",
+    ".css": "text/css",
+    ".svg": "image/svg+xml",
+    ".webmanifest": "application/manifest+json",
+    ".woff2": "font/woff2",
+    ".woff": "font/woff",
+}
 
 
 def is_api_path(path: str) -> bool:
@@ -71,6 +83,22 @@ class Frontend(StaticFiles):
         response.headers["Cache-Control"] = (
             HASHED_ASSETS_CACHE if path.startswith("assets" + os.sep) else UNHASHED_CACHE
         )
+        return response
+
+    def file_response(
+        self,
+        full_path: os.PathLike[str] | str,
+        stat_result: os.stat_result,
+        scope: Scope,
+        status_code: int = 200,
+    ) -> Response:
+        # StaticFiles' own, with the type of the build's kinds of file named
+        media_type = MEDIA_TYPES.get(os.path.splitext(full_path)[1].lower())
+        response = FileResponse(
+            full_path, status_code=status_code, stat_result=stat_result, media_type=media_type
+        )
+        if self.is_not_modified(response.headers, Headers(scope=scope)):
+            return NotModifiedResponse(response.headers)
         return response
 
 
