@@ -16,6 +16,7 @@ from app.auth.sign_ins import find_sign_in
 from app.auth.tokens import hash_token, is_well_formed, new_token
 from app.catalog.photo_deletions import queue_photo_deletion
 from app.crypto import Key
+from app.db import lock_database
 from app.errors import ApiError
 from app.models import Account, Passkey, SignIn
 
@@ -88,9 +89,10 @@ async def make_token(session: AsyncSession, account: Account, account_key: Key) 
 async def delete_token(session: AsyncSession, account: Account) -> None:
     """Take the account's token away, so that its passkeys alone open the catalog. An account
     without a passkey keeps it: the token is its only key."""
-    # Under the account's row lock, so that a removal of the last passkey in parallel cannot
-    # leave the account without a key (app/auth/passkeys.py locks it too).
-    await session.refresh(account, with_for_update=True)
+    # Under the write lock, so that a removal of the last passkey in parallel cannot leave the
+    # account without a key (app/auth/passkeys.py takes it too).
+    await lock_database(session)
+    await session.refresh(account)
     if account.token_hash is None:
         await session.rollback()
         raise ApiError("invalid_request", "The account has no token.")

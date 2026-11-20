@@ -22,7 +22,7 @@ from app.models import UsageRecord
 from app.search import backfill, index
 from app.search.template import render, text_hash
 from app.search.vectors import ItemVectors
-from tests.conftest import bearer, create_account, joined_session
+from tests.conftest import bearer, create_account, db_session
 from tests.helpers import (
     EMBEDDING_MODEL,
     EMBEDDING_USAGE,
@@ -86,7 +86,7 @@ async def drop_embeddings(db_connection: AsyncConnection, token: str) -> None:
 async def run_backfill(
     db_connection: AsyncConnection, settings: Settings, token: str, *, everything: bool = False
 ) -> int:
-    async with joined_session(db_connection) as session, httpx.AsyncClient() as http_client:
+    async with db_session(db_connection) as session, httpx.AsyncClient() as http_client:
         embeddings = OpenRouterEmbeddings(http_client, settings)
         return await backfill.backfill(session, embeddings, token, everything=everything)
 

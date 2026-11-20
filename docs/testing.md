@@ -6,7 +6,7 @@ Minifull is checked in three layers. The tests, free and offline, run on every c
 
 | Layer | What runs | What it shows | Cost |
 |-------|-----------|---------------|------|
-| Backend tests | 1,228 tests in `backend/tests/`, with pytest, one file per feature, on a throwaway Postgres in Docker, every outbound request mocked, the models played by scripts and the passkeys by a fake authenticator | the API and its errors, the isolation of the accounts, the seal of their data, the passkeys, the sign-ins and the confirmations, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the migrations against the models, the seed | free |
+| Backend tests | 1,231 tests in `backend/tests/`, with pytest, one file per feature, each on a SQLite database of its own in a temporary directory, every outbound request mocked, the models played by scripts and the passkeys by a fake authenticator | the API and its errors, the isolation of the accounts, the seal of their data, the passkeys, the sign-ins and the confirmations, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the migrations against the models, the seed, and that no request calls out while it holds a transaction | free |
 | Frontend checks | the type check, the lint, the build, and 68 Playwright tests in 7 specs in `frontend/tests/`, in Chromium, with the API mocked | the screens and their flows: the start screen and Settings, the chat, the capture review, the catalog page, the item dialog, dictation and the theme | free |
 | [Smoke checks](#smoke-checks) | 16 checks through the app's API on the real models, over the seed catalog, judged by loose rules | that each feature that calls a model still works after a change to a prompt, a model or the code, and nothing about quality | about $0.04 a run |
 | [Recognition eval](#recognition-eval) | a candidate model beside the configured one on two synthetic photos, two rounds each, with an HTML report | whether a candidate is worse than the configured model, judged by eye | about $0.08, plus the candidate's |
@@ -21,22 +21,22 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 
 | Area | Backend tests | Playwright | Smoke checks | Eval |
 |------|---------------|------------|--------------|------|
-| Accounts, the token and the guards of every request | 77: `accounts`, `signup_password`, `app`, `body_limit`, `request_limit`, `config` | `account-start` | | |
+| Accounts, the token and the guards of every request | 73: `accounts`, `signup_password`, `app`, `body_limit`, `request_limit`, `config` | `account-start` | | |
 | Passkeys and sign-ins: creating a catalog with a passkey, adding a passkey, signing in with it, the sign-ins of the devices, the backup token, its replacement and removal, the last key's rules, and the confirmation that a sign-in gives to change the keys | 22: `passkeys`, with the fake authenticator of `tests/passkeys.py` | `account-start`, one test on Chromium's virtual authenticator | | |
 | The keys and the sealed values | 17: `crypto`, with the values that WebCrypto sealed, and `auth_keys`, the keys that the credentials derive; each area's file checks that its rows hold the content only sealed | | | |
-| The catalog: items, photos, notes, handles, the notes about the person, photo deletions | 152: `items`, `photos`, `catalog_*`, `profile`, `photo_deletions`, `periodic`, `supabase_photos` | `item-dialog`, `account-start` | | |
+| The catalog: items, photos, notes, handles, the notes about the person, photo deletions | 140: `items`, `photos`, `catalog_*`, `profile`, `photo_deletions`, `periodic` | `item-dialog`, `account-start` | | |
 | The catalog page: the grid, the search, the categories and the orders, the pictures kept on the device | | `catalog` | | |
 | The privacy check of photos | 61: `privacy` | `capture-recognition`, `item-dialog` | 1 | privacy |
 | Recognition | 93: `recognize`, `recognition_validation` | `capture-recognition` | 2 | recognition |
 | The catalog search, the sealed vectors, the embeddings and the duplicate check | 122: `search_*`, `embeddings` | `capture-recognition` | 1 | in git, vectors |
-| The knowledge base (RAG) | 36: `knowledge_*` | | 2, of the assistant's | in git |
+| The knowledge base (RAG) | 49: `knowledge_*`, the store's FTS5 and numpy rankings in `knowledge_store` | | 2, of the assistant's | in git |
 | The assistant | 165: `assistant_*`, `chat_model` | `assistant-chat` | 7 | in git |
 | Decluttering | 109: `decluttering_*` | | 1 | in git |
 | Before you buy | 36: `before_you_buy_*` | | 1 | |
 | The refresh of the functions | 11: `functions_refresh` | | 1 | |
 | Dictation | 65: `transcribe`, `audio_duration` | `dictation` | 2 | |
 | Usage records and tracing | 18: `usage`, `tracing` | `capture-recognition` | | |
-| The database, the API contract and the seed | 148: `db`, `openapi`, `seed`, `seed_data` | | | |
+| The database, the API contract and the seed | 154: `db`, `openapi`, `seed`, `seed_data` | | | |
 | The evals' own code | 96: `eval_*` | | | |
 | The theme | | `theme` | | |
 
@@ -44,17 +44,18 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 
 - **The quality of the agents' answers.** The smoke checks judge by loose rules, and the evals that measured the search, the assistant and decluttering are in git ([Evals in git](#evals-in-git)).
 - **The current recognition prompt,** with its notes and its functions: the recognition eval has not run on it.
+- **The knowledge base's ranking on FTS5.** The search eval measured the full text of PostgreSQL, and the tests check FTS5's matches and order on texts of their own; only the assistant's two smoke checks over the knowledge base run it on the library.
 - **Decluttering and Before you buy in the browser.** No spec opens their pages, apart from the dictation in their composers.
 - **Other browsers, phones and real recordings.** The specs run Chromium, with a fake microphone that plays a tone.
 - **Passkeys on real devices.** The backend tests sign with a fake authenticator, an EC P-256 key that answers the server's options as a browser does and derives PRF bytes as an authenticator does, and the Playwright spec with Chromium's virtual authenticator. No real authenticator or browser has run a ceremony: the PRF support of each device and browser, the sign-in by QR code from a phone and an export between password managers are untested, on the author's devices too ([backlog.md](backlog.md#passkeys-on-real-devices)).
 - **The passkey screens in the browser.** One spec creates a catalog with a passkey and makes a backup token with its confirmation. No spec covers *Sign in with a passkey*, Settings' *Passkeys* or *New token*: the specs mock `GET /api/passkeys` with no passkey.
 - **Prompt injection against a real model.** The tests check the server's bounds, with scripted turns, not what a model does with planted text ([security-review.md](security-review.md#open-findings)).
-- **The seal against a real breach.** The tests read the rows and the stored photos and find no plaintext, and open values that WebCrypto sealed. No one has read a dump of the cloud's database or its bucket to look.
-- **The cloud as deployed, and load.** Nothing runs against Render or Supabase but the runbook's checks ([deployment.md](deployment.md#checks)), and nothing loads the service.
+- **The seal against a real breach.** The tests read the rows and the stored photos and find no plaintext, and open values that WebCrypto sealed. No one has read a copy of a real data directory to look.
+- **Load, and writes at once.** Nothing loads the server, and no test sends two writes at the same time: one writer at a time rests on SQLite's lock, `lock_database()` and the rule that no transaction stays open during a call out, which the tests check one request at a time.
 
 ## Running them
 
-**Free and offline.** The backend's tests start a throwaway Postgres in Docker, mock every outbound request, and never read `.env`. In `backend/`:
+**Free and offline.** The backend's tests migrate a SQLite database once, give each test a copy of it in a temporary directory, mock every outbound request, and never read `.env`. They need no Docker. In `backend/`:
 
 ```bash
 uv run pytest
@@ -73,12 +74,12 @@ npm run test:e2e
 
 **These call OpenRouter and spend credits.** Each reads the key in `backend/.env`. The evals and the smoke checks cap their spend with `--max-cost-usd` and never overwrite a results file or folder. The evals print no model output, and the smoke checks write the app's answers into their summary. Their committed results under `backend/evals/*/results/` are the author's runs; a reviewer with a key of their own can rerun any of them. In `backend/`:
 
-| Command | What it does | Cost | Needs |
-|---------|-------------|------|-------|
-| `uv run python -m evals.smoke.run --max-cost-usd 0.30` | The smoke checks: sixteen checks through the app's API on the seed, a request or two per feature that calls a model, each judged by loose rules | $0.0365 on 2026-10-20 | Docker |
-| `uv run python -m evals.privacy.run --max-cost-usd 0.25` | The privacy check on five drawings with made-up personal data, a product's box and the two recognition photos: the decisions that matched, the false and missed rejections, and the cost per check; `--model` tries another model | $0.0128 for three rounds of its eight checks on 2026-10-21, $0.00053 a check | |
-| `uv run python -m evals.vectors.run --max-cost-usd 0.05` | Embeds the seed, the catalog queries and the recognitions, and measures the catalog search, the duplicate check and the replacements over nine formats of the stored vectors; `--from <file>.npz` measures saved vectors again without a request | $0.00027 on 2026-10-25 | |
-| `uv run python -m evals.recognition.run <model> --max-cost-usd 1` | Compares a candidate recognition model with the configured one on the two eval photos, and writes an HTML report to check by eye | about $0.08 for the configured model's two rounds, plus the candidate's | |
+| Command | What it does | Cost |
+|---------|-------------|------|
+| `uv run python -m evals.smoke.run --max-cost-usd 0.30` | The smoke checks: sixteen checks through the app's API on the seed, a request or two per feature that calls a model, each judged by loose rules | $0.0365 on 2026-10-20 |
+| `uv run python -m evals.privacy.run --max-cost-usd 0.25` | The privacy check on five drawings with made-up personal data, a product's box and the two recognition photos: the decisions that matched, the false and missed rejections, and the cost per check; `--model` tries another model | $0.0128 for three rounds of its eight checks on 2026-10-21, $0.00053 a check |
+| `uv run python -m evals.vectors.run --max-cost-usd 0.05` | Embeds the seed, the catalog queries and the recognitions, and measures the catalog search, the duplicate check and the replacements over nine formats of the stored vectors; `--from <file>.npz` measures saved vectors again without a request | $0.00027 on 2026-10-25 |
+| `uv run python -m evals.recognition.run <model> --max-cost-usd 1` | Compares a candidate recognition model with the configured one on the two eval photos, and writes an HTML report to check by eye | about $0.08 for the configured model's two rounds, plus the candidate's |
 
 [backend/README.md](../backend/README.md#smoke-checks) describes each command's options and output.
 
@@ -86,7 +87,7 @@ npm run test:e2e
 
 The smoke checks in `backend/evals/smoke/` tell a working app from a broken one after a change to a prompt, a model or the code. Each feature that calls a model gets a request or two through the app's API, as the frontend sends them, judged by loose rules. They measure no quality: the recognition and privacy evals below do that for their models.
 
-- **Setup:** `run.py` starts a throwaway Postgres from the image in `compose.yaml`, loads the seed into an account and ingests the library at the app's chunk setting. Then it serves the app in its own process, with the photos in a temporary folder, no periodic jobs, an open sign-up and no limit on the model requests a minute. The development database is never touched.
+- **Setup:** `run.py` makes a temporary data directory, migrates a new database in it, loads the seed into an account and ingests the library at the app's chunk setting. Then it serves the app in the run's own process, over that directory, with no periodic jobs, an open sign-up and no limit on the model requests a minute. The development database is never touched.
 - **Checks,** sixteen in `checks.py`, in the order they run:
   - the privacy check turns away the privacy eval's parcel label with `personal_data`
   - the recognition, and the recognition of Before you buy, find at least three things in `files/kitchen-and-tools.jpg`, a corner of the recognition eval's photo, a kettle among them, and some functions

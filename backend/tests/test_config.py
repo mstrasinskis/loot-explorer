@@ -3,7 +3,6 @@ from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
-from sqlalchemy import URL
 
 from app import config
 from app.config import Settings
@@ -26,15 +25,9 @@ def test_defaults() -> None:
     assert settings.openrouter_timeout_seconds == 60
     assert settings.max_upload_bytes == 8_388_608
     assert settings.cors_allowed_origins == ["http://localhost:5173"]
-    assert (
-        settings.database_url == "postgresql+asyncpg://loot_explorer@127.0.0.1:5432/loot_explorer"
-    )
-    assert settings.postgres_password is None
+    assert settings.data_dir == config.BACKEND_DIR / "data"
+    assert settings.database_file == config.BACKEND_DIR / "data" / "loot-explorer.db"
     assert settings.photo_dir == config.BACKEND_DIR / "data" / "photos"
-    assert settings.photo_store == "directory"
-    assert settings.supabase_url is None
-    assert settings.supabase_secret_key is None
-    assert settings.supabase_storage_bucket == "loot"
     assert settings.signup_password is None
     assert settings.langsmith_api_key is None
     assert settings.langsmith_project == "loot-explorer"
@@ -102,31 +95,6 @@ def test_api_key_is_kept_secret(make_settings: Callable[..., Settings]) -> None:
     assert settings.openrouter_api_key.get_secret_value() == "dummy-value"
 
 
-def test_database_url_with_a_password_is_rejected_without_echoing_it() -> None:
-    url = URL.create(
-        "postgresql+asyncpg", username="loot_explorer", password="dummy-value", host="db"
-    )
-
-    with pytest.raises(ValidationError, match="Set POSTGRES_PASSWORD instead") as error:
-        Settings(_env_file=None, database_url=url.render_as_string(hide_password=False))
-
-    assert "dummy-value" not in str(error.value)
-
-
-def test_postgres_password_is_kept_secret(make_settings: Callable[..., Settings]) -> None:
-    settings = make_settings(postgres_password="dummy-value")
-
-    assert "dummy-value" not in repr(settings)
-
-
-def test_supabase_secret_key_is_kept_secret(make_settings: Callable[..., Settings]) -> None:
-    settings = make_settings(supabase_secret_key="dummy-value")
-
-    assert "dummy-value" not in repr(settings)
-    assert settings.supabase_secret_key is not None
-    assert settings.supabase_secret_key.get_secret_value() == "dummy-value"
-
-
 def test_signup_password_is_kept_secret(make_settings: Callable[..., Settings]) -> None:
     settings = make_settings(signup_password="dummy-signup-password")
 
@@ -171,22 +139,21 @@ def test_signup_password_of_the_bounds_is_accepted(make_settings: Callable[..., 
         assert settings.signup_password.get_secret_value() == password
 
 
-def test_supabase_url_loses_its_trailing_slash(make_settings: Callable[..., Settings]) -> None:
-    settings = make_settings(supabase_url="https://example.supabase.co/")
-
-    assert settings.supabase_url == "https://example.supabase.co"
-
-
-def test_unknown_photo_store_is_rejected(make_settings: Callable[..., Settings]) -> None:
-    with pytest.raises(ValidationError, match="'directory' or 'supabase'"):
-        make_settings(photo_store="s3")
-
-
-def test_relative_photo_dir_is_resolved_from_the_backend_directory(
+def test_relative_data_dir_is_resolved_from_the_backend_directory(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("PHOTO_DIR", "elsewhere/photos")
+    monkeypatch.setenv("DATA_DIR", "elsewhere/data")
 
     settings = Settings(_env_file=None)
 
-    assert settings.photo_dir == config.BACKEND_DIR / "elsewhere" / "photos"
+    assert settings.data_dir == config.BACKEND_DIR / "elsewhere" / "data"
+    assert settings.database_file == config.BACKEND_DIR / "elsewhere" / "data" / "loot-explorer.db"
+    assert settings.photo_dir == config.BACKEND_DIR / "elsewhere" / "data" / "photos"
+
+
+def test_absolute_data_dir_is_kept(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+
+    settings = Settings(_env_file=None)
+
+    assert settings.data_dir == tmp_path

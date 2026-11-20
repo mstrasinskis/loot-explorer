@@ -54,7 +54,7 @@ from app.models import (
     PhotoDeletion,
 )
 from tests.assistant import plain_answer
-from tests.conftest import bearer, create_account, joined_session
+from tests.conftest import bearer, create_account, db_session
 from tests.helpers import (
     ITEM_OUTPUT,
     OPENROUTER_URL,
@@ -198,7 +198,7 @@ async def fill_account(
         answer_with_an_item()
         assert (await recognize(api, token)).status_code == 200
     # A decluttering session without its turns, and a trial it started, through the services
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         account = await keyed_account(db_connection, token)
         account_id = account.id
         now = datetime.now(UTC)
@@ -224,8 +224,8 @@ async def fill_account(
 
 
 def photo_files(tmp_path: Path) -> list[Path]:
-    """The files in the test's PHOTO_DIR."""
-    return sorted(path for path in (tmp_path / "photos").rglob("*") if path.is_file())
+    """The files of the photos in the test's data directory."""
+    return sorted(path for path in (tmp_path / "data" / "photos").rglob("*") if path.is_file())
 
 
 async def test_new_account_gets_a_token_that_the_database_holds_only_as_a_hash(
@@ -248,7 +248,7 @@ async def test_new_account_gets_a_key_that_only_its_token_unwraps(
     api: httpx.AsyncClient, db_connection: AsyncConnection
 ) -> None:
     token = await create_account(api)
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         account = (await session.scalars(select(Account))).one()
 
     key = await account_key(
@@ -266,7 +266,7 @@ async def test_a_key_that_does_not_unwrap_is_refused_as_an_invalid_token(
     api: httpx.AsyncClient, db_connection: AsyncConnection
 ) -> None:
     token = await create_account(api)
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         account = (await session.scalars(select(Account))).one()
     changed = bytearray(account.wrapped_key)
     changed[-1] ^= 1
@@ -325,7 +325,7 @@ async def test_deleting_the_account_removes_its_records_and_files_and_rejects_it
         assert set(await db_connection.scalars(select(column))) == {other_id}, column
     # The request's background task deleted the photos that it queued.
     assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]
-    assert not (tmp_path / "photos" / str(account_id)).exists()
+    assert not (tmp_path / "data" / "photos" / str(account_id)).exists()
     assert (await db_connection.scalars(select(PhotoDeletion))).all() == []
     # The token stops working at once.
     response = await api.get("/api/accounts/me", headers=bearer(token))
@@ -429,9 +429,9 @@ async def test_a_failed_photo_removal_leaves_the_photos_queued_for_the_next_run(
     assert str(account_id) not in caplog.text
 
     # The periodic job's next run
-    await delete_queued_photos(partial(joined_session, db_connection), app.state.photos)
+    await delete_queued_photos(partial(db_session, db_connection), app.state.photos)
 
-    assert not (tmp_path / "photos" / str(account_id)).exists()
+    assert not (tmp_path / "data" / "photos" / str(account_id)).exists()
     assert (await db_connection.scalars(select(PhotoDeletion))).all() == []
     assert await account_rows(db_connection, other_id) == others
     assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]
@@ -448,16 +448,16 @@ async def test_recognize_accepts_an_account_token(api: httpx.AsyncClient) -> Non
 
 
 async def test_no_transaction_is_open_while_a_route_waits_for_a_model(
-    api: httpx.AsyncClient, db_connection: AsyncConnection
+    app: FastAPI, api: httpx.AsyncClient
 ) -> None:
     token = await create_account(api)
-    # The app's sessions run in savepoints of the test's connection, so an open savepoint is an
-    # open transaction of the app.
+    # A session gives its connection back to the pool as its transaction ends, so a connection
+    # that is out of the pool of the app's engine is an open transaction of the app.
     open_during_call: list[bool] = []
 
     def answer_with(body: dict[str, object]) -> Callable[[httpx.Request], httpx.Response]:
         def answer(request: httpx.Request) -> httpx.Response:
-            open_during_call.append(db_connection.in_nested_transaction())
+            open_during_call.append(app.state.engine.pool.checkedout() > 0)
             return httpx.Response(200, json=body)
 
         return answer
@@ -530,20 +530,20 @@ async def test_every_route_but_health_checks_the_client_header_before_the_token(
 
 
 async def test_malformed_token_is_rejected_without_a_query(
-    api: httpx.AsyncClient, db_connection: AsyncConnection
+    app: FastAPI, api: httpx.AsyncClient
 ) -> None:
     statements: list[str] = []
 
     def record(**event_args: object) -> None:
         statements.append(str(event_args["statement"]))
 
-    event.listen(db_connection.sync_connection, "before_cursor_execute", record, named=True)
+    event.listen(app.state.engine.sync_engine, "before_cursor_execute", record, named=True)
     try:
         malformed = await api.get("/api/accounts/me", headers=bearer("not-a-token"))
         statements_for_malformed = list(statements)
         unknown = await api.get("/api/accounts/me", headers=bearer(new_token()))
     finally:
-        event.remove(db_connection.sync_connection, "before_cursor_execute", record)
+        event.remove(app.state.engine.sync_engine, "before_cursor_execute", record)
 
     assert malformed.status_code == unknown.status_code == 401
     assert statements_for_malformed == []

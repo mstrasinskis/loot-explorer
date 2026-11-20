@@ -6,18 +6,21 @@ import io
 import os
 import re
 import struct
+import uuid
 import zlib
 from pathlib import Path
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from PIL import ExifTags, Image
-from sqlalchemy import event, select
+from sqlalchemy import delete, event, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
+from app.catalog.photos import DirectoryPhotoStore, get_photo_store
 from app.config import Settings
-from app.crypto import SealError
-from app.models import Account
+from app.crypto import Key, SealError
+from app.models import Account, Item
 from tests.conftest import bearer, create_account
 from tests.items import ITEM, get_item, list_items, new_id, put_item
 from tests.photos import (
@@ -60,8 +63,8 @@ def truncated_jpeg() -> bytes:
 
 
 def photo_files(tmp_path: Path) -> list[Path]:
-    """The files in the test's PHOTO_DIR."""
-    return sorted(path for path in (tmp_path / "photos").rglob("*") if path.is_file())
+    """The files of the photos in the test's data directory."""
+    return sorted(path for path in (tmp_path / "data" / "photos").rglob("*") if path.is_file())
 
 
 async def thumbnail_image(api: httpx.AsyncClient, token: str, item_id: str) -> Image.Image:
@@ -107,7 +110,7 @@ async def test_put_photo_stores_the_upload_and_a_thumbnail(
 
 
 async def test_only_the_thumbnails_route_reads_the_column_of_the_thumbnails(
-    api: httpx.AsyncClient, db_connection: AsyncConnection
+    app: FastAPI, api: httpx.AsyncClient
 ) -> None:
     token = await create_account(api)
     item_id, _ = await create_item(api, token)
@@ -117,14 +120,14 @@ async def test_only_the_thumbnails_route_reads_the_column_of_the_thumbnails(
     def record(**event_args: object) -> None:
         statements.append(str(event_args["statement"]))
 
-    event.listen(db_connection.sync_connection, "before_cursor_execute", record, named=True)
+    event.listen(app.state.engine.sync_engine, "before_cursor_execute", record, named=True)
     try:
         listed = await list_items(api, token)
         read = await get_item(api, token, item_id)
         statements_of_the_items = list(statements)
         thumbnail = await get_thumbnail(api, token, item_id)
     finally:
-        event.remove(db_connection.sync_connection, "before_cursor_execute", record)
+        event.remove(app.state.engine.sync_engine, "before_cursor_execute", record)
 
     assert listed == [read.json()]
     assert thumbnail.status_code == 200
@@ -162,7 +165,9 @@ async def test_photos_live_in_their_accounts_directory_under_random_names(
         str(account_id) for account_id in await db_connection.scalars(select(Account.id))
     }
     files = photo_files(tmp_path)
-    assert {file.parent for file in files} == {tmp_path / "photos" / id for id in account_ids}
+    assert {file.parent for file in files} == {
+        tmp_path / "data" / "photos" / id for id in account_ids
+    }
     assert all(re.fullmatch(r"[0-9a-f]{32}\.jpg", file.name) for file in files)
     assert len(files) == 2
 
@@ -397,6 +402,26 @@ async def test_a_failed_commit_deletes_the_new_file(
     assert photo_files(tmp_path) == files
     assert (await get_item(api, token, item_id)).json() == saved
     assert (await get_photo(api, token, item_id)).content == upload
+
+
+async def test_an_item_deleted_while_its_photo_is_written_gets_404_and_keeps_no_file(
+    app: FastAPI, api: httpx.AsyncClient, db_connection: AsyncConnection, tmp_path: Path
+) -> None:
+    token = await create_account(api)
+    item_id, _ = await create_item(api, token)
+
+    class DeletingStore(DirectoryPhotoStore):
+        async def write(self, key: Key, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
+            name = await super().write(key, account_id, data, mime_type)
+            # A write of another connection, which would wait on a write lock that the upload held
+            await db_connection.execute(delete(Item).where(Item.id == uuid.UUID(item_id)))
+            return name
+
+    app.dependency_overrides[get_photo_store] = lambda: DeletingStore(tmp_path / "data" / "photos")
+    response = await put_photo(api, token, item_id, jpeg(40, 30))
+
+    assert (response.status_code, response.json()["error"]["code"]) == (404, "not_found")
+    assert photo_files(tmp_path) == []
 
 
 async def test_a_failed_write_leaves_no_file_and_no_path_in_the_error(

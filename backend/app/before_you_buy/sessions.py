@@ -214,7 +214,7 @@ async def run_session_turn(
     name, so that the turn may cite them, as it may cite what its tools return. The turn is not
     stored here: the caller appends it.
 
-    The read's transaction ends before the model call (ADR-0007). Raises ApiError as
+    The read's transaction ends before the model call (ADR-0033). Raises ApiError as
     `run_turn()` does.
     """
     thing = open_thing(context.key, stored)

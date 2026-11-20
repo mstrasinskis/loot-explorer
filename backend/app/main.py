@@ -25,7 +25,7 @@ from app.auth.tokens import REDACT_TOKENS
 from app.before_you_buy.agent import build_before_you_buy_model
 from app.before_you_buy.router import router as before_you_buy_router
 from app.catalog import photo_deletions
-from app.catalog.photos import build_photo_store
+from app.catalog.photos import DirectoryPhotoStore
 from app.catalog.router import router as catalog_router
 from app.config import Settings, get_settings
 from app.db import create_engine
@@ -33,6 +33,7 @@ from app.decluttering.agent import build_decluttering_model
 from app.decluttering.router import router as decluttering_router
 from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResponse, FieldError
 from app.functions.router import router as functions_router
+from app.knowledge.store import KnowledgeStore
 from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import build_tracing
@@ -263,25 +264,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        # Fails without POSTGRES_PASSWORD. The engine connects only when a query needs it.
+        # The engine opens the database file only when a query needs it.
         engine = create_engine(settings)
         app.state.engine = engine
         # Async sessions cannot lazy-load, so queries load what they need explicitly, and
         # loaded objects stay readable after a commit.
         app.state.sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
-        # The first request that needs the knowledge-base store opens it, on the engine.
-        app.state.knowledge_store = None
+        app.state.knowledge_store = KnowledgeStore(engine)
         # With LANGSMITH_API_KEY, the client that the assistant's traces go through. It sends
         # from a thread of its own, and never fails a request (ADR-0015).
         tracing = build_tracing(settings)
         app.state.tracing = tracing
         try:
-            # One client for the app's lifetime, so connections to OpenRouter, and to
-            # Supabase Storage, are reused.
+            # One client for the app's lifetime, so connections to OpenRouter are reused.
             async with httpx.AsyncClient(timeout=settings.openrouter_timeout_seconds) as client:
                 app.state.http_client = client
-                # Fails when PHOTO_STORE=supabase has no URL or key.
-                app.state.photos = build_photo_store(settings, client)
+                app.state.photos = DirectoryPhotoStore(settings.photo_dir)
                 app.state.embeddings = OpenRouterEmbeddings(client, settings)
                 try:
                     app.state.chat_model = build_chat_model(client, settings)

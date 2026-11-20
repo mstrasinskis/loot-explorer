@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.content import open_content, open_note_text
 from app.crypto import Key, place, seal, unseal
+from app.db import lock_database
 from app.models import Item, Note
 from app.search.template import TEMPLATE_VERSION, render, text_hash
 
@@ -185,9 +186,11 @@ async def read_states(
     lock: bool,
 ) -> list[ItemState]:
     """The items with `item_ids`, or every item of the account for None, in the order of their
-    IDs, without those it no longer has. With `lock`, the rows stay locked until the commit, and
-    the notes are read after the lock, so that a save cannot change the item between a writer's
-    comparison and its write."""
+    IDs, without those it no longer has. With `lock`, the transaction takes the write lock
+    first and holds it until the commit, so that a save cannot change the item between a
+    writer's comparison and its write."""
+    if lock:
+        await lock_database(session)
     query = (
         select(
             Item.id,
@@ -201,8 +204,6 @@ async def read_states(
     )
     if item_ids is not None:
         query = query.where(Item.id.in_(item_ids))
-    if lock:
-        query = query.with_for_update()
     rows = (await session.execute(query)).all()
     notes = await note_texts(session, key, account_id, item_ids)
     states = []
@@ -227,7 +228,7 @@ async def write_vectors(
     session: AsyncSession, key: Key, account_id: uuid.UUID, state: ItemState, model: str
 ) -> None:
     """Seal the state's vectors into the item's row as vectors of `model`. The caller holds the
-    row's lock, and commits."""
+    write lock, and commits."""
     sealed = seal_vectors(key, state.id, state.vectors)
     await session.execute(
         update(Item)

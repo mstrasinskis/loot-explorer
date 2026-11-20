@@ -55,6 +55,6 @@ pgvector only makes sense if the whole catalog lives in Postgres. A SQLite catal
 - **An approximate index could serve only the knowledge base,** whose vectors are open. If one is added later:
   - HNSW indexes at most 2,000 dimensions for `vector` and 4,000 for `halfvec`.
   - pgvector applies filters after the index scan, so the filter by the kind of a document can return fewer results than requested. Iterative scans (`hnsw.iterative_scan`, pgvector 0.8 or later) are then needed.
-- **Backups** use `pg_dump`, plus a copy of the photos: the directory on the author's machine, a download of the bucket in the cloud ([backlog](../backlog.md#backups-of-the-clouds-photos)).
+- **Backups** use `pg_dump`, plus a copy of the photos: the directory on the author's machine, a download of the bucket in the cloud.
 - **Async SQLAlchemy** does not lazy-load relationships, so queries must load what they need explicitly.
 - **A managed Postgres** is a new external service and needs its own ADR. ADR-0013 is the one for Supabase.

@@ -8,7 +8,6 @@ from collections.abc import AsyncIterator, Callable
 import httpx
 import pytest
 import respx
-from langchain_postgres import PGVectorStore
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.config import Settings
@@ -16,7 +15,7 @@ from app.knowledge import ingest
 from app.knowledge.chunking import chunk_library
 from app.knowledge.ingest import chunk_id
 from app.knowledge.search import KnowledgeResult, search_knowledge
-from app.knowledge.store import open_store
+from app.knowledge.store import KnowledgeStore
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.schemas import Usage
 from tests.helpers import EMBEDDING_MODEL, embeddings_body
@@ -37,20 +36,20 @@ async def embeddings(make_settings: Callable[..., Settings]) -> AsyncIterator[Op
 
 @pytest.fixture
 async def store(
-    knowledge_engine: AsyncEngine,
+    db_engine: AsyncEngine,
     embeddings: OpenRouterEmbeddings,
     embeddings_route: respx.Route,
-) -> PGVectorStore:
+) -> KnowledgeStore:
     """A store on the fixture library, ingested with fake vectors. A question gets its own fake
     vector too, which no chunk is near."""
     embeddings_route.mock(side_effect=embed_with_fake_vectors)
-    await ingest.ingest(knowledge_engine, embeddings, CHUNKS, ingest.IngestCounts())
+    await ingest.ingest(db_engine, embeddings, CHUNKS, ingest.IngestCounts())
     embeddings_route.reset()
-    return await open_store(knowledge_engine, embeddings)
+    return KnowledgeStore(db_engine)
 
 
 async def test_a_result_names_its_chunk_and_the_questions_usage_comes_back(
-    store: PGVectorStore, embeddings: OpenRouterEmbeddings, embeddings_route: respx.Route
+    store: KnowledgeStore, embeddings: OpenRouterEmbeddings, embeddings_route: respx.Route
 ) -> None:
     results, usage = await search_knowledge(store, embeddings, "mesh rack")
 
@@ -80,7 +79,7 @@ async def test_a_result_names_its_chunk_and_the_questions_usage_comes_back(
 
 
 async def test_each_search_matches_the_words_of_its_own_question(
-    store: PGVectorStore, embeddings: OpenRouterEmbeddings
+    store: KnowledgeStore, embeddings: OpenRouterEmbeddings
 ) -> None:
     # Only one chunk holds all the words of each question.
     first, _ = await search_knowledge(store, embeddings, "mesh rack")
@@ -91,7 +90,7 @@ async def test_each_search_matches_the_words_of_its_own_question(
 
 
 async def test_the_vector_channel_finds_a_chunk_without_the_words_of_the_question(
-    store: PGVectorStore, embeddings: OpenRouterEmbeddings, embeddings_route: respx.Route
+    store: KnowledgeStore, embeddings: OpenRouterEmbeddings, embeddings_route: respx.Route
 ) -> None:
     drying = BY_SECTION["wool-care.md", "Drying wool"]
     # The question's vector is the chunk's, and no chunk holds "jumper".
@@ -103,14 +102,16 @@ async def test_the_vector_channel_finds_a_chunk_without_the_words_of_the_questio
     assert results[0].chunk_id == chunk_id(drying, EMBEDDING_MODEL)
 
 
-async def test_k_limits_the_results(store: PGVectorStore, embeddings: OpenRouterEmbeddings) -> None:
+async def test_k_limits_the_results(
+    store: KnowledgeStore, embeddings: OpenRouterEmbeddings
+) -> None:
     results, _ = await search_knowledge(store, embeddings, "wool", k=2)
 
     assert len(results) == 2
 
 
 async def test_a_kind_keeps_the_search_within_its_documents(
-    store: PGVectorStore, embeddings: OpenRouterEmbeddings
+    store: KnowledgeStore, embeddings: OpenRouterEmbeddings
 ) -> None:
     # Only the help says "bin" and "deletes", and only the advice says "wool".
     help_results, _ = await search_knowledge(store, embeddings, "bin deletes", kind="help")
@@ -126,7 +127,7 @@ async def test_a_kind_keeps_the_search_within_its_documents(
 
 
 async def test_a_question_in_another_language_still_gets_the_help(
-    store: PGVectorStore, embeddings: OpenRouterEmbeddings
+    store: KnowledgeStore, embeddings: OpenRouterEmbeddings
 ) -> None:
     # The full-text channel has no word of the help to match: the vector channel alone answers,
     # and the kind still keeps the search within the help.
@@ -136,11 +137,11 @@ async def test_a_question_in_another_language_still_gets_the_help(
 
 
 async def test_a_chunk_that_the_ingestion_deleted_is_not_found(
-    knowledge_engine: AsyncEngine, store: PGVectorStore, embeddings: OpenRouterEmbeddings
+    db_engine: AsyncEngine, store: KnowledgeStore, embeddings: OpenRouterEmbeddings
 ) -> None:
     # The help document left the library: the ingestion deletes its chunks.
     advice = [chunk for chunk in CHUNKS if chunk.kind == "advice"]
-    await ingest.ingest(knowledge_engine, embeddings, advice, ingest.IngestCounts())
+    await ingest.ingest(db_engine, embeddings, advice, ingest.IngestCounts())
 
     help_results, _ = await search_knowledge(store, embeddings, "bin deletes", kind="help")
     all_results, _ = await search_knowledge(store, embeddings, "bin deletes", k=10)

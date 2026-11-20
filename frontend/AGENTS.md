@@ -31,7 +31,7 @@ Without Touch ID, passkeys on `npm run dev` work with Chrome DevTools' WebAuthn 
 
 `VITE_API_BASE_URL` in `.env` points the app at a backend on another origin instead. See `.env.example`.
 
-The Blueprint `../render.yaml` builds the app for Render the same way, `npm ci --include=dev && npm run build` on a pinned Node, and publishes `dist/` as a static site, with `VITE_API_BASE_URL` set in Render's dashboard and never in the repository. Every path is rewritten to `/index.html`, and the files are served before the rewrite. The site sends a `Content-Security-Policy` from `render.yaml`: scripts only from the site itself, styles from it and inline, images from it and data URLs, and connections only to it and the backend. A new source, such as a font or an image from another origin, needs a change there. Check such a change in a production build, because the dev server sends no policy.
+`npm run build` writes the app to `dist/`, which nothing serves yet: the backend is to serve it, with its routes rewritten to `/index.html` and a `Content-Security-Policy` that lets only the site's own scripts run ([ADR-0033](../docs/adr/0033-one-image-with-sqlite.md)). The dev server sends no policy, so code that needs a new source, such as a font or an image from another origin, needs that policy changed too.
 
 ## Stack
 
@@ -171,7 +171,7 @@ For anything not listed here, read the code rather than old notes.
 - The generated file is committed, so a copy of `frontend/` builds without `backend/`.
 - Every module that sends requests is a `*Api.ts` file: `src/item/itemApi.ts` for the item API, and `features/<feature>/<name>Api.ts` for a feature's own calls, `accountApi.ts`, `assistantApi.ts`, `profileApi.ts`, `recognitionApi.ts`, `sessionsApi.ts`, `trialsApi.ts`, `usageApi.ts`, `functionsApi.ts`, `beforeYouBuyApi.ts`, `transcriptionApi.ts`, `photoCheckApi.ts` and `passkeysApi.ts`. They send through `apiRequest()`, `apiRequestBlob()` or `apiRequestEvents()` in `src/api/client.ts`, never through `fetch`. Components call their functions and hooks, never `apiRequest()` itself.
 - The frontend owns every user-facing error text and picks it by the error `code`. Never show the API's `message` or `details`, which are for developers. A feature gives `userMessage()` the texts of the codes that mean something to it and one fallback for the rest. `ERROR_CODES` in `errors.ts` lists every code, so a new backend code fails `tsc` there.
-- The frontend calls only our API. Biome's `noRestrictedImports` rule rejects `@supabase/**` imports ([ADR-0007](../docs/adr/0007-postgres-pgvector.md)).
+- The frontend calls only our API. Biome's `noRestrictedImports` rule rejects `@supabase/**` imports, a database provider's SDK.
 
 ## Code rules
 

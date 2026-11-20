@@ -1,6 +1,6 @@
 # ADR-0012: Our own catalog search query and embeddings client
 
-**Status:** Accepted · 2026-09-25 · Updated 2026-10-25
+**Status:** Accepted · 2026-09-25 · Updated 2026-11-20
 
 This ADR settles how the item embeddings are searched and written, a point that [ADR-0007](0007-postgres-pgvector.md) had left to `PGVectorStore`, and adds a third OpenRouter client to the two of [ADR-0005](0005-langchain-for-search-and-the-assistant.md).
 
@@ -18,12 +18,12 @@ The embeddings also need a client. `langchain-openrouter` 0.2.9 has only a chat 
 
 - **The catalog search is one function,** `search_catalog()`: it reads the account's sealed item embeddings, opens them, and ranks them in numpy by their distance to a query's embedding, at most ten ([ADR-0028](0028-encryption-at-rest.md)).
 - **Our own code writes the item embeddings:** a background task after each save, and a backfill command. They are sealed in the item's row, so the item's deletion takes them ([ADR-0028](0028-encryption-at-rest.md)).
-- **The knowledge base keeps `PGVectorStore`,** over our own Alembic-managed table and on the app's `AsyncEngine`, as ADR-0007 decided. Its table holds only chunks, so the store's own filters and fusion are enough.
+- **The knowledge base has a store of its own too,** over its Alembic-managed table and a full-text index beside it ([ADR-0033](0033-one-image-with-sqlite.md)). Its table holds only chunks.
 - **Embeddings come from our own client,** `OpenRouterEmbeddings`, a LangChain `Embeddings` class over `httpx`. It returns the usage and cost with the vectors. OpenRouter stays the only AI provider ([ADR-0002](0002-recognition-on-backend.md)).
 
 ## Consequences
 
-- Search still uses LangChain ([ADR-0005](0005-langchain-for-search-and-the-assistant.md)): the `Embeddings` interface, and `PGVectorStore` and the text splitters for the knowledge base. `ChatOpenRouter` serves the assistant.
+- Search still uses LangChain ([ADR-0005](0005-langchain-for-search-and-the-assistant.md)): the `Embeddings` interface, and the text splitters for the knowledge base. `ChatOpenRouter` serves the assistant.
 - The catalog search is ours to maintain. Its tests cover the ranking, the limit and the isolation between accounts.
 - An item's embedding is still written in its own transaction, after the item commits, because the embedding call goes to an external API.
 - The backend has three OpenRouter clients: recognition's `httpx` client, `ChatOpenRouter` and the embeddings client. All three read the same key.

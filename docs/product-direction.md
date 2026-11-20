@@ -150,7 +150,7 @@ When the user says they no longer swim, update the habit and reconsider affected
 
 Forgetting information must also prevent it from resurfacing through derived summaries or retrieval indexes. Rules for retaining source conversations and prior versions need an explicit decision before implementation.
 
-Trials and session progress must be stored explicitly, not reconstructed only from model memory. All knowledge remains scoped to its account. The new storage of habits, answers and relationships must be covered by the existing privacy gate before real personal data is used in the cloud.
+Trials and session progress must be stored explicitly, not reconstructed only from model memory. All knowledge remains scoped to its account. The new storage of habits, answers and relationships must be covered by the existing privacy gate before real personal data is used on an instance that other people use.
 
 ### Start with relevant answers, not exhaustive tracking
 
@@ -236,4 +236,4 @@ The [implementation proposal](excess-review-proposal.md) answered them: the data
 - [Architecture](architecture.md#decluttering) describes the journey as it is built.
 - [Roadmap](roadmap.md) records the stages; the journey is Stage 8.
 - [Backlog](backlog.md) retains release gates and deferred work. BYOK through OpenRouter remains deferred: the author's key continues to fund AI calls. Changing who pays is independent of validating the core journey.
-- [Deployment](deployment.md) remains the operational runbook. Public-release preparation is separate from this product discovery work.
+- Public-release preparation is separate from this product discovery work.

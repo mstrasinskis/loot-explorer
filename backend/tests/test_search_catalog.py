@@ -11,7 +11,7 @@ from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item
 from app.search.catalog import search_catalog
 from app.search.index import store_embeddings
-from tests.conftest import joined_session
+from tests.conftest import db_session
 from tests.helpers import EMBEDDING_MODEL, direction
 from tests.items import ITEM
 from tests.vectors import KeyedAccount, change_vectors, new_keyed_account
@@ -21,7 +21,7 @@ pytestmark = pytest.mark.anyio
 
 @pytest.fixture
 async def session(db_connection: AsyncConnection) -> AsyncIterator[AsyncSession]:
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         yield session
 
 

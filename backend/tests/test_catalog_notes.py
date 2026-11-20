@@ -17,7 +17,7 @@ from app.catalog.schemas import ItemInput, NoteInput
 from app.catalog.service import save_item
 from app.crypto import SealError
 from app.models import Item, Note
-from tests.conftest import joined_session
+from tests.conftest import db_session
 from tests.helpers import EMBEDDING_MODEL
 from tests.items import ITEM
 from tests.vectors import KeyedAccount, new_keyed_account
@@ -30,7 +30,7 @@ LATER = NOW + timedelta(hours=1)
 
 @pytest.fixture
 async def session(db_connection: AsyncConnection) -> AsyncIterator[AsyncSession]:
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         yield session
 
 
@@ -50,7 +50,9 @@ async def add_item(session: AsyncSession, account: KeyedAccount, name: str) -> u
 async def rows(session: AsyncSession, account: KeyedAccount) -> list[SimpleNamespace]:
     """The account's notes, opened, with their positions."""
     result = await session.scalars(
-        select(Note).where(Note.account_id == account.id).order_by(Note.item_id, Note.position)
+        select(Note)
+        .where(Note.account_id == account.id)
+        .order_by(Note.item_id.nulls_last(), Note.position)
     )
     return [
         SimpleNamespace(**vars(open_note(account.key, row)), position=row.position)

@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.accounts import create_account
 from app.auth.keys import unwrap_key
 from app.catalog.notes import replace_notes
-from app.catalog.photos import PhotoStore, build_photo_store
+from app.catalog.photos import DirectoryPhotoStore, PhotoStore
 from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item, save_photo
 from app.commands import open_command
@@ -77,7 +77,7 @@ async def load_seed(
 
 async def main() -> None:
     async with open_command() as command, command.session() as session:
-        photos = build_photo_store(command.settings, command.http_client)
+        photos = DirectoryPhotoStore(command.settings.photo_dir)
         token = await load_seed(session, photos, command.embeddings)
     print("Created an account with the seed catalog. Its token:", file=sys.stderr)
     print(token)

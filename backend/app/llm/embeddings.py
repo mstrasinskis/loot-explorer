@@ -22,7 +22,7 @@ InputType = Literal["query", "document"]
 
 class _Embedding(BaseModel):
     index: int
-    # pgvector rejects NaN and infinity.
+    # NaN and infinity are no coordinates: a search could compare nothing with them.
     embedding: list[FiniteFloat]
 
 

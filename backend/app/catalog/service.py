@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from sqlalchemy import delete, func, select, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.content import (
@@ -24,6 +24,7 @@ from app.catalog.photo_deletions import queue_photo_deletion
 from app.catalog.photos import PhotoStore, make_thumbnail
 from app.catalog.schemas import ItemInput
 from app.crypto import Key
+from app.db import lock_database
 from app.models import Account, Item
 from app.schemas import unix_ms
 from app.search.index import drop_stale_vectors
@@ -83,13 +84,14 @@ async def save_item(
     embedding until `embed_functions()` in app/search/functions.py makes it.
     """
     now = datetime.now(UTC)
-    # Locked until the commit, so that a second save or a refresh of the functions waits, and
-    # the functions kept are those the row holds
+    # Under the write lock until the commit, so that a second save or a refresh of the functions
+    # waits, and the functions kept are those the row holds
+    await lock_database(session)
     existing = (
         await session.execute(
-            select(Item.number, Item.payload)
-            .where(Item.account_id == account_id, Item.id == item_id)
-            .with_for_update()
+            select(Item.number, Item.payload).where(
+                Item.account_id == account_id, Item.id == item_id
+            )
         )
     ).one_or_none()
     stored = [] if existing is None else open_content(key, item_id, existing.payload).functions
@@ -106,14 +108,10 @@ async def save_item(
     )
     columns = {"payload": seal_content(key, item_id, content), "stored_in": item.stored_in}
 
-    # Two requests that race to create one ID can both get 201. The upsert stores the right
-    # row either way.
     if existing is not None:
         number = existing.number
     else:
-        # The account's next number, which no item had before. The update locks the account's
-        # row until the commit, so two creations never share a number; the loser of a race on
-        # one ID leaves a gap, as a deleted item does.
+        # The account's next number, which no item had before: a deleted item leaves a gap.
         number = await session.scalar(
             update(Account)
             .where(Account.id == account_id)
@@ -135,7 +133,6 @@ async def save_item(
         ).returning(Item)
     )
     saved = result.scalar_one()
-    # After the upsert, whose row lock keeps a second save and an embedding task waiting
     await replace_notes(session, key, account_id, item_id, item.notes, now)
     await session.refresh(saved, ["notes"])
     text = await drop_stale_vectors(session, key, account_id, item_id, embedding_model)
@@ -203,13 +200,24 @@ async def save_photo(
     commit (app/catalog/photo_deletions.py), so a row never names a missing photo. A failed
     commit deletes the new photo instead.
     """
-    # The lock keeps a concurrent upload or delete from orphaning a photo.
-    item = await session.get(Item, (account_id, item_id), with_for_update=True)
-    if item is None:
+    if await session.get(Item, (account_id, item_id)) is None:
         return None
+    # The thumbnail and the file come before the write lock, which every other write would wait
+    # on while the image is decoded and written.
     thumbnail = await make_thumbnail(data)
-    old_file = item.photo_file
     new_file = await photos.write(key, account_id, data, mime_type)
+    try:
+        # The lock keeps a concurrent upload or delete from orphaning a photo.
+        await lock_database(session)
+        item = await session.get(Item, (account_id, item_id), populate_existing=True)
+    except Exception:
+        await photos.delete(account_id, new_file)
+        raise
+    if item is None:
+        # Deleted while the photo was written
+        await photos.delete(account_id, new_file)
+        return None
+    old_file = item.photo_file
     item.thumbnail = seal_thumbnail(key, item_id, thumbnail)
     item.photo_file, item.photo_type = new_file, mime_type
     if old_file is not None:

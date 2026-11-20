@@ -47,7 +47,7 @@ from app.llm.tracing import Tracing
 from app.main import create_app
 from app.models import DeclutteringSession, Note, Trial, UsageRecord
 from tests.assistant import PacedChatModel, ScriptedChatModel, scripted, tool_calls
-from tests.conftest import bearer, create_account, joined_session, without_accounts
+from tests.conftest import bearer, create_account, db_session, without_accounts
 from tests.helpers import (
     CHAT_MODEL,
     CLIENT_HEADERS,
@@ -262,7 +262,7 @@ async def billed_calls(db_connection: AsyncConnection) -> list[tuple[Any, ...]]:
 async def session_rows(db_connection: AsyncConnection, token: str) -> list[tuple[str, int]]:
     """Each session's status and its number of turns, all in the account of `token`."""
     account = await keyed_account(db_connection, token)
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         rows = await session.scalars(
             select(DeclutteringSession).order_by(DeclutteringSession.created_at)
         )
@@ -805,7 +805,7 @@ async def test_the_settled_items_are_those_discussed_kept_skipped_lately_or_trie
     now = datetime.now(UTC)
     # Before the items were created, so that an edit came after the decision
     before = now - timedelta(days=1)
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         await create_session(session, account.key, account_id, target(ids["discussed"]), now)
         for name, outcome, at in [
             ("kept", "keep", now),
@@ -899,7 +899,7 @@ async def test_the_tools_write_the_notes_and_the_trial_and_the_turn_reports_them
     assert "The backpack stands in for it on weekends." in embedding_call.request.content.decode()
     # The trial names the session
     account = await keyed_account(db_connection, token)
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         trial = await session.get_one(Trial, uuid.UUID(trial_id))
         assert (trial.session_id, open_substitutes(account.key, trial)) == (
             uuid.UUID(session_id),
@@ -1562,7 +1562,7 @@ async def test_a_deleted_session_leaves_its_trial_without_a_session(
     account = await keyed_account(db_connection, token)
     account_id = account.id
     now = datetime.now(UTC)
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         stored = await create_session(
             session, account.key, account_id, target(uuid.UUID(duffel)), now
         )

@@ -1,6 +1,6 @@
 # ADR-0028: The account's data is sealed at rest with a key that only its credentials open
 
-**Status:** Accepted · 2026-10-25
+**Status:** Accepted · 2026-10-25 · Updated 2026-11-20
 
 ## Context
 
@@ -36,13 +36,13 @@
 - **The functions and the vectors are part of the item.** `item_functions` and `item_embeddings` go. A function is a text, a source and a time inside the payload, and nothing outside the item names it. The hashes inside the payload and the vectors are SHA-256, which the seal hides. They need no key of their own.
 - **The vectors are read only by the searches,** each search the column it compares: the catalog search, the duplicate check and Before you buy the items' embeddings, and decluttering the functions'. The ORM defers both columns, so a read of items does not load them.
 - **A vector is kept as 8-bit integers,** scaled so that its largest value is 127, a quarter of the provider's 32-bit floats. The cosine ignores the scale, so nothing keeps it, and a query is compared at full precision. On the seed, the [vectors eval](../testing.md#vectors-eval) found that this changed no search's items, while fewer dimensions changed some.
-- **A vector never belongs to a text the item no longer has.** The save drops the stale vectors in its own transaction. The background task embeds what is missing, then writes under the item's row lock, after checking the text again.
+- **A vector never belongs to a text the item no longer has.** The save drops the stale vectors in its own transaction. The background task embeds what is missing, then writes under the database's write lock, after checking the text again.
 - **The searches run in numpy:**
   - **Every search reads its account's vectors at once,** opens them and compares them as one matrix: the catalog search, the duplicate check, the items near a Before you buy thing and the replacements of decluttering.
   - **The measures and the thresholds do not change:** the cosine similarity, with the ties broken by the name.
-  - **pgvector stays for the knowledge base,** whose hybrid search `langchain-postgres` runs.
+  - **The knowledge base keeps its own search,** over vectors and a full-text index that nothing seals, because they hold no account's content ([ADR-0033](0033-one-image-with-sqlite.md)).
 - **The queries over the content move to Python:** the filters and the order of `list_items`, the groups and sums of `summarize_items`, and every other reader that filtered or sorted by a field that is now sealed. A catalog has hundreds of rows, and reading it whole is cheap.
-- **No data is migrated.** The server has no tokens, so it cannot seal the rows that exist. One migration replaces the old ones and creates the sealed schema, and a database that exists is recreated, with its photos ([deployment.md](../deployment.md#recreating-the-database)). The seed makes the demo account again, sealed.
+- **No data is migrated.** The server has no tokens, so it cannot seal the rows that exist. One migration replaces the old ones and creates the sealed schema, and a database that exists is recreated, with its photos ([backend/README.md](../../backend/README.md#database)). The seed makes the demo account again, sealed.
 
 ## Consequences
 
@@ -55,7 +55,7 @@
   - **`app.search.backfill`** embeds one account, whose token it reads from stdin. A scheduled backfill over every account is no longer possible.
   - **A change of the embedding model** reaches an account through the backfill with its token, or through the account's next saves.
   - **The periodic deletion of photos** needs no content and keeps running.
-  - **psql and Supabase's table editor** show ciphertext. Looking into an account's data needs its token.
+  - **The `sqlite3` shell** shows ciphertext. Looking into an account's data needs its token.
 - **A lost token loses the data for good,** unless the account has a passkey ([ADR-0030](0030-passkey-sign-in.md)). No one can recover a token, and no one else can read the data.
 - **The backups taken before the database was recreated** keep the old plaintext until they expire.
 - **Each search reads the account's vectors from the database,** 1 KB per item, or for decluttering 1 KB per function: at 1,000 items with three functions each, 1 MB for a search by the item and 3 MB for decluttering. That traffic counts against the database plan's egress. A larger catalog may want the sealed vectors cached in the process.

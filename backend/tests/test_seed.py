@@ -17,7 +17,7 @@ from app.auth.tokens import REDACTED_TOKEN, redact_tokens
 from app.catalog.photos import DirectoryPhotoStore
 from app.config import Settings
 from app.llm.embeddings import OpenRouterEmbeddings
-from tests.conftest import bearer, joined_session
+from tests.conftest import bearer, db_session
 from tests.helpers import EMBEDDING_USAGE, embed_each_text
 from tests.items import list_items
 from tests.vectors import function_vectors, item_embeddings, keyed_account
@@ -29,7 +29,7 @@ SEED_PROFILE = json.loads((seed.SEED_DIR / "profile.json").read_text(encoding="u
 
 
 async def load_seed(db_connection: AsyncConnection, settings: Settings) -> str:
-    async with joined_session(db_connection) as session, httpx.AsyncClient() as http_client:
+    async with db_session(db_connection) as session, httpx.AsyncClient() as http_client:
         embeddings = OpenRouterEmbeddings(http_client, settings)
         return await seed.load_seed(session, DirectoryPhotoStore(settings.photo_dir), embeddings)
 

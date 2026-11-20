@@ -46,7 +46,7 @@ from app.llm.tracing import Tracing
 from app.main import create_app
 from app.models import BeforeYouBuySession, UsageRecord
 from tests.assistant import ScriptedChatModel, ingest_fixture_library, scripted, tool_calls
-from tests.conftest import bearer, create_account, joined_session, without_accounts
+from tests.conftest import bearer, create_account, db_session, without_accounts
 from tests.helpers import (
     CHAT_MODEL,
     CLIENT_HEADERS,
@@ -167,7 +167,7 @@ async def billed_calls(db_connection: AsyncConnection) -> list[tuple[Any, ...]]:
 async def session_rows(db_connection: AsyncConnection, token: str) -> list[tuple[str, int]]:
     """Each session's status and its number of turns, all in the account of `token`."""
     account = await keyed_account(db_connection, token)
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         rows = await session.scalars(
             select(BeforeYouBuySession).order_by(BeforeYouBuySession.created_at)
         )
@@ -435,7 +435,7 @@ async def test_a_later_turn_replays_the_turns_and_reads_the_items_as_they_are_no
 async def test_the_turn_draws_on_the_knowledge_base_and_cites_its_sources(
     app: FastAPI,
     api: httpx.AsyncClient,
-    knowledge_engine: AsyncEngine,
+    db_engine: AsyncEngine,
     embeddings_route: respx.Route,
     make_settings: Callable[..., Settings],
     use_model: Callable[[BaseChatModel], None],
@@ -444,7 +444,7 @@ async def test_the_turn_draws_on_the_knowledge_base_and_cites_its_sources(
     question = "How long should I wait before buying?"
     async with httpx.AsyncClient() as http_client:
         embeddings = OpenRouterEmbeddings(http_client, make_settings())
-        store = await ingest_fixture_library(knowledge_engine, embeddings, embeddings_route)
+        store = await ingest_fixture_library(db_engine, embeddings, embeddings_route)
         app.dependency_overrides[get_knowledge_store] = lambda: store
         [chunk] = await search_by_vector(store, question, FAKE_EMBEDDINGS.embed_query(question), 1)
         model = scripted(

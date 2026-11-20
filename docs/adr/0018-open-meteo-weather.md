@@ -1,6 +1,6 @@
 # ADR-0018: Open-Meteo is the weather provider of What to wear
 
-**Status:** Accepted · 2026-10-11
+**Status:** Accepted · 2026-10-11 · Updated 2026-11-20
 
 ## Context
 
@@ -28,4 +28,4 @@
 - **Open-Meteo's limits are far above the app's use:** one or two calls per question, the geocoding and the forecast.
 - **No uptime guarantee.** When Open-Meteo is down, the assistant says that the weather lookup failed, and everything else works.
 - **The eval cases of What to wear run on recorded responses,** so that the weather of a case never changes between runs.
-- **The cloud needs no new setting,** and the browser needs a secure context for the geolocation, HTTPS or localhost, which Render provides and a phone on the author's LAN over plain HTTP does not. There, the person names a place instead.
+- **It needs no new setting,** and the browser needs a secure context for the geolocation, HTTPS or localhost, which the author's machine has and a phone on the author's LAN over plain HTTP does not. There, the person names a place instead.

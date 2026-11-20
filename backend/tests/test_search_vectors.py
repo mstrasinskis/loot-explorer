@@ -25,7 +25,7 @@ from app.search.vectors import (
     read_item_embeddings,
     seal_vectors,
 )
-from tests.conftest import create_account, joined_session
+from tests.conftest import create_account, db_session
 from tests.helpers import EMBEDDING_MODEL, direction, embeddings_body
 from tests.items import ITEM, function, new_id, put_item
 from tests.vectors import keyed_account, stored_vectors
@@ -178,7 +178,7 @@ async def test_a_search_opens_only_the_vectors_it_compares(
     )
     await put_item(api, token, item_id, kettle)
     account = await keyed_account(db_connection, token)
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         items = await read_item_embeddings(session, account.key, account.id, EMBEDDING_MODEL)
         functions = await read_function_embeddings(
             session, account.key, account.id, EMBEDDING_MODEL

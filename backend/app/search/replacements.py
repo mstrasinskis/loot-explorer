@@ -80,7 +80,7 @@ def find_replacements(
     left out. Up to MAX_REPLACEMENTS items.
 
     One product of the item's vectors with every other function's gives all the similarities.
-    The comparison is the cosine distance's, as pgvector's was, and the ties go to the item's ID,
+    The comparison is the cosine distance's, and the ties go to the item's ID,
     then to the function's place in its item's list.
     """
     rows = vectors.function_rows.get(item_id, {})

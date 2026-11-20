@@ -1,10 +1,8 @@
 import os
-import re
-import secrets
+import shutil
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
 from datetime import UTC, datetime
-from functools import partial
 from pathlib import Path
 
 import httpx
@@ -14,26 +12,24 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import URL, Connection, delete
+from sqlalchemy import Connection
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
-from testcontainers.community.postgres import PostgresContainer
 
 from app.auth.dependencies import account_key, current_account
 from app.config import BACKEND_DIR, Settings
 from app.crypto import Key
-from app.db import create_engine, get_sessionmaker
+from app.db import create_engine
 from app.dependencies import usage_recorder
 from app.errors import ErrorCode
 from app.main import create_app
-from app.models import Account, KnowledgeChunk
+from app.models import Account
 from app.schemas import Usage
 from app.usage.service import UsageKind
 from tests.helpers import CLIENT_HEADERS, EMBEDDINGS_URL, embed_each_text
+from tests.transactions import transactions
 
-# Dummies. Tests never call the real provider, and only the database fixtures below
-# connect to a database.
+# A dummy. Tests never call the real provider.
 TEST_API_KEY = "test-openrouter-key"
-TEST_POSTGRES_PASSWORD = "test-postgres-password"
 
 
 @pytest.fixture(autouse=True)
@@ -49,14 +45,14 @@ def isolate_environment(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def make_settings(tmp_path: Path) -> Callable[..., Settings]:
-    """Build settings for a test. They never read `backend/.env`."""
+    """Build settings for a test, with a data directory of the test's own. They never read
+    `backend/.env`."""
 
     def build(**overrides: object) -> Settings:
         values: dict[str, object] = {
             "openrouter_api_key": TEST_API_KEY,
-            "postgres_password": TEST_POSTGRES_PASSWORD,
-            "photo_dir": tmp_path / "photos",
-            # A job would reach the database of DATABASE_URL, not the test's.
+            "data_dir": tmp_path / "data",
+            # A job would run beside the test, and most tests' data directory has no database.
             "periodic_jobs": False,
             **overrides,
         }
@@ -91,17 +87,8 @@ def client(make_settings: Callable[..., Settings]) -> Iterator[TestClient]:
 
 @pytest.fixture(scope="session")
 def anyio_backend() -> str:
-    # The session scope lets the database fixtures live for the whole run on one event loop,
-    # which asyncpg's connections need.
+    # The session scope lets the fixture that migrates the database once be async.
     return "asyncio"
-
-
-def compose_image() -> str:
-    """The image in compose.yaml, so that tests and development use the same database."""
-    compose = (BACKEND_DIR / "compose.yaml").read_text(encoding="utf-8")
-    match = re.search(r"^\s+image:\s*(\S+)\s*$", compose, re.MULTILINE)
-    assert match is not None, "compose.yaml names no image"
-    return match.group(1)
 
 
 def alembic_config(connection: Connection) -> Config:
@@ -112,65 +99,44 @@ def alembic_config(connection: Connection) -> Config:
 
 
 @pytest.fixture(scope="session")
-def postgres() -> Iterator[dict[str, str]]:
-    """Settings for a throwaway Postgres, which starts when the first test needs it."""
-    # A new password for each run, because Docker publishes the container's port.
-    password = secrets.token_hex(16)
-    container = PostgresContainer(
-        compose_image(),
-        username="loot_explorer",
-        password=password,
-        dbname="loot_explorer",
-        driver=None,
-    )
-    with container:
-        url = URL.create(
-            "postgresql+asyncpg",
-            username="loot_explorer",
-            host=container.get_container_host_ip(),
-            port=int(container.get_exposed_port(5432)),
-            database="loot_explorer",
-        )
-        yield {"database_url": url.render_as_string(), "postgres_password": password}
-
-
-@pytest.fixture(scope="session")
-async def db_engine(postgres: dict[str, str]) -> AsyncIterator[AsyncEngine]:
-    """An engine for the test database, which is migrated once, from empty to the latest."""
-    engine = create_engine(Settings(_env_file=None, **postgres))
-    async with engine.begin() as connection:
+async def migrated_database(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A database file, migrated once, from empty to the latest, which each test copies."""
+    settings = Settings(_env_file=None, data_dir=tmp_path_factory.mktemp("migrated"))
+    engine = create_engine(settings)
+    async with engine.connect() as connection:
         await connection.run_sync(lambda sync: command.upgrade(alembic_config(sync), "head"))
+        # Into the one file, which is all that a test copies
+        await connection.exec_driver_sql("PRAGMA wal_checkpoint(TRUNCATE)")
+    await engine.dispose()
+    return settings.database_file
+
+
+@pytest.fixture
+async def db_engine(
+    migrated_database: Path, make_settings: Callable[..., Settings]
+) -> AsyncIterator[AsyncEngine]:
+    """An engine on the test's database: a copy of the migrated one in the test's data directory,
+    where the app of `app` opens it too."""
+    settings = make_settings()
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(migrated_database, settings.database_file)
+    engine = create_engine(settings)
     yield engine
     await engine.dispose()
 
 
 @pytest.fixture
 async def db_connection(db_engine: AsyncEngine) -> AsyncIterator[AsyncConnection]:
-    """A connection in a transaction, which is rolled back after the test."""
+    """A connection for the test's own statements, each committed as it runs, so that the test
+    holds no lock while the app writes."""
     async with db_engine.connect() as connection:
-        transaction = await connection.begin()
-        try:
-            yield connection
-        finally:
-            await transaction.rollback()
+        yield await connection.execution_options(isolation_level="AUTOCOMMIT")
 
 
-@pytest.fixture
-async def knowledge_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
-    """The test database's engine, for the knowledge-base store. The store commits on
-    connections of its own, which a test's rollback cannot undo, so this empties
-    knowledge_chunks after the test."""
-    yield db_engine
-    async with db_engine.begin() as connection:
-        await connection.execute(delete(KnowledgeChunk))
-
-
-def joined_session(db_connection: AsyncConnection) -> AsyncSession:
-    """A session in the test's transaction. Its commits become savepoints, and the test's
-    rollback undoes them."""
-    return AsyncSession(
-        bind=db_connection, join_transaction_mode="create_savepoint", expire_on_commit=False
-    )
+def db_session(db_connection: AsyncConnection) -> AsyncSession:
+    """A session on the test's database, as the app's sessions are, on a connection of its own.
+    The database has one write lock: a test commits what it wrote before the app writes."""
+    return AsyncSession(db_connection.engine, expire_on_commit=False)
 
 
 @pytest.fixture
@@ -194,34 +160,44 @@ def embeddings_route(outbound: respx.MockRouter) -> respx.Route:
 @pytest.fixture
 def app_settings(make_settings: Callable[..., Settings]) -> Settings:
     """The settings of `app`. A module overrides this fixture to run the app on other settings,
-    as tests/test_supabase_photos.py does."""
+    as tests/test_signup_password.py does."""
     return make_settings()
 
 
 @pytest.fixture
-def app(app_settings: Settings, db_connection: AsyncConnection) -> FastAPI:
-    """The app on the test database. Its sessions, its background tasks' and its tools' included,
-    come from `joined_session()`. A test adds overrides of its own before its first request."""
-    app = create_app(app_settings)
-    app.dependency_overrides[get_sessionmaker] = lambda: partial(joined_session, db_connection)
-    return app
+def app(app_settings: Settings, db_engine: AsyncEngine) -> FastAPI:
+    """The app on the test's database, which its own engine opens in the data directory of its
+    settings. A test adds its overrides before its first request."""
+    return create_app(app_settings)
 
 
 @pytest.fixture
 async def api(app: FastAPI, embeddings_route: respx.Route) -> AsyncIterator[httpx.AsyncClient]:
     """A client for `app`. It sends the client header, but no token.
 
-    The app runs on the tests' event loop, which asyncpg needs, so this is httpx over ASGI
-    rather than Starlette's TestClient. The ASGI transport returns a response only after the
+    The app runs on the tests' event loop, beside the test's own engine, so this is httpx over
+    ASGI rather than Starlette's TestClient. The ASGI transport returns a response only after the
     app's background tasks, so a test sees what they wrote.
+
+    The test fails if the app called out while one of its transactions was open.
     """
+
+    async def watch(request: httpx.Request) -> None:
+        transactions.check(f"{request.method} {request.url.host}{request.url.path}")
+
     async with (
         app.router.lifespan_context(app),
         httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test", headers=CLIENT_HEADERS
         ) as client,
     ):
-        yield client
+        transactions.engine, transactions.open = app.state.engine, []
+        app.state.http_client.event_hooks["request"].append(watch)
+        try:
+            yield client
+        finally:
+            transactions.engine = None
+    assert transactions.open == []
 
 
 async def create_account(api: httpx.AsyncClient) -> str:

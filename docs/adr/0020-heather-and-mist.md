@@ -1,6 +1,6 @@
 # ADR-0020: Heather and Mist is the app's style
 
-**Status:** Accepted · 2026-10-12 · Updated 2026-10-13
+**Status:** Accepted · 2026-10-12 · Updated 2026-11-20
 
 ## Context
 
@@ -40,4 +40,4 @@
 - **Every screen is checked in both themes,** and so is every change to one.
 - **The renders are a snapshot.** A screen or a state that the canvas lacks, such as the item's editor, is built from the guide's components alone, and the canvas then draws it ([backlog.md](../backlog.md#the-boards-that-the-canvas-lacks)).
 - **The renders carry things the app does not have,** such as the figure of what was let go this year or the matrix of the decluttering. Each is a feature in the backlog, never part of a restyle.
-- **The app's name is Minifull,** the name on the canvas, with the tagline *Rethink your stuff.* The names that tokens, data or a deployment depend on keep `loot`: the tokens' prefix `loot_`, the Render services `loot-explorer` and `loot-explorer-api` with the Content Security Policy that names them, the bucket `loot`, the local database's role, database and Compose project, the client header `X-Requested-With: loot-explorer`, the LangSmith project and the repository. Changing one of them is a task of its own, with its migration or its deployment.
+- **The app's name is Minifull,** the name on the canvas, with the tagline *Rethink your stuff.* The names that tokens or data depend on keep `loot`: the tokens' prefix `loot_`, the database's file `loot-explorer.db`, the client header `X-Requested-With: loot-explorer`, the LangSmith project and the repository. Changing one of them is a task of its own, with its migration.

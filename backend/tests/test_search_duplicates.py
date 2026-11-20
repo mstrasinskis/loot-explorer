@@ -22,7 +22,7 @@ from app.search import duplicates
 from app.search.duplicates import find_candidates
 from app.search.template import TEMPLATE_VERSION
 from app.search.vectors import read_item_embeddings
-from tests.conftest import bearer, create_account, joined_session, without_accounts
+from tests.conftest import bearer, create_account, db_session, without_accounts
 from tests.helpers import (
     CLIENT_HEADERS,
     EMBEDDING_MODEL,
@@ -155,7 +155,7 @@ async def test_an_item_below_the_threshold_is_no_candidate(
 async def test_an_item_exactly_at_the_threshold_is_a_candidate(
     api: httpx.AsyncClient, embeddings_route: respx.Route, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Identical vectors are the pair whose similarity pgvector computes exactly.
+    # Identical vectors are the pair whose similarity numpy computes exactly.
     monkeypatch.setattr(duplicates, "DUPLICATE_THRESHOLD", 1.0)
     embeddings_route.mock(
         side_effect=embed_by_name(
@@ -183,7 +183,7 @@ async def test_the_candidates_carry_their_similarities(
     await add_item(api, token, "Desk lamp")
 
     account = await keyed_account(db_connection, token)
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         stored = await read_item_embeddings(session, account.key, account.id, EMBEDDING_MODEL)
     found = find_candidates(stored, TOTE, 0.5)
 
