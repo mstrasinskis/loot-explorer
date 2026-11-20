@@ -1,0 +1,14 @@
+# The app in one container (docs/adr/0033-one-image-with-sqlite.md). `docker compose up -d`
+# beside this file builds the image and serves the app at http://localhost:8000, with its data in
+# data/ beside this file and its settings in .env, a copy of .env.example.
+services:
+  loot-explorer:
+    build: .
+    image: loot-explorer
+    container_name: loot-explorer
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/data
+    env_file: .env

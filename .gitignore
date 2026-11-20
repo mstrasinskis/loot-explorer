@@ -24,6 +24,9 @@ demo
 .env.*
 !.env.example
 
+# The data directory of the instance that compose.yaml runs
+/data/
+
 # Agent tools' local files: the skills and settings of the agent tools on this machine.
 # The repository tracks none of them.
 .agents/
