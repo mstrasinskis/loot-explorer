@@ -6,8 +6,13 @@ import json
 import logging
 import os
 import pwd
+import signal
+import sys
+import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
+from types import FrameType
 from typing import Any
 
 import pytest
@@ -27,6 +32,7 @@ class Steps:
         self.results = {"migrate": migrate, "ingest": ingest}
         self.ran: list[str] = []
         self.served: dict[str, Any] | None = None
+        self.sigterm_handler_at_serve: object = None
 
     def run_step(self, command: list[str]) -> bool:
         step = "migrate" if command == start.MIGRATE else "ingest"
@@ -37,6 +43,7 @@ class Steps:
     def serve(self, app: str, **options: Any) -> None:
         self.ran.append("serve")
         self.served = {"app": app, **options}
+        self.sigterm_handler_at_serve = signal.getsignal(signal.SIGTERM)
 
 
 @pytest.fixture
@@ -181,6 +188,70 @@ def test_a_wrong_setting_stops_the_start_by_its_name_without_its_value(
     assert "ENCRYPTION_KEY must be 64 hex characters" in caplog.text
     assert "ftp://" not in caplog.text
     assert "0f0f0f0f" not in caplog.text
+
+
+def test_a_stop_during_a_step_ends_the_steps_process_and_the_start(
+    make_settings: Callable[..., Settings],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    tmp_path: Path,
+) -> None:
+    pid_file = tmp_path / "step.pid"
+    # A migration that writes its process's ID once it runs, and would run for a minute
+    slow_step = [
+        sys.executable,
+        "-c",
+        "import os, sys, time; open(sys.argv[1], 'w').write(str(os.getpid())); time.sleep(60)",
+        str(pid_file),
+    ]
+    served: list[object] = []
+    monkeypatch.setattr(start, "MIGRATE", slow_step)
+    monkeypatch.setattr(start, "get_settings", make_settings)
+    monkeypatch.setattr(start.uvicorn, "run", lambda *args, **kwargs: served.append(args))
+
+    def reached_the_test(signum: int, frame: FrameType | None) -> None:
+        raise AssertionError("the SIGTERM reached the test, not the start")
+
+    def stop_the_start_once_the_step_runs() -> None:
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline and not (pid_file.exists() and pid_file.read_text()):
+            time.sleep(0.01)
+        # To the main thread, where the start waits for the step, as in the image's process
+        signal.pthread_kill(threading.main_thread().ident or 0, signal.SIGTERM)
+
+    test_handler = signal.signal(signal.SIGTERM, reached_the_test)
+    try:
+        stopper = threading.Thread(target=stop_the_start_once_the_step_runs, daemon=True)
+        stopper.start()
+        began = time.monotonic()
+        with caplog.at_level(logging.INFO, logger="app.start"):
+            status = start.main()
+        took = time.monotonic() - began
+        stopper.join()
+        handler_after = signal.getsignal(signal.SIGTERM)
+    finally:
+        signal.signal(signal.SIGTERM, test_handler)
+
+    assert status == start.STOPPED == 143
+    assert took < 10
+    assert served == []
+    assert "the start was stopped" in caplog.text
+    # The step's process ended, and the start waited for it.
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(pid_file.read_text()), 0)
+    assert handler_after is reached_the_test
+
+
+def test_the_start_gives_sigterm_back_before_it_serves(
+    make_settings: Callable[..., Settings], run_start: Callable[..., tuple[int, Steps]]
+) -> None:
+    before = signal.getsignal(signal.SIGTERM)
+
+    status, steps = run_start(make_settings)
+
+    assert status == 0
+    assert steps.sigterm_handler_at_serve is before
+    assert signal.getsignal(signal.SIGTERM) is before
 
 
 def test_outside_the_image_the_process_keeps_its_user(

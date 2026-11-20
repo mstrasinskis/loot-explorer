@@ -4,15 +4,18 @@ match the library in the image, and then serves the app, the API and the built f
 worker on PORT.
 
 A failed migration stops the start. A failed ingestion does not: the server starts, the log says
-that the knowledge base is behind, and the next start tries again. In development the server
-runs with uvicorn's `--reload` instead, and the migrations and the ingestion are commands of
-their own.
+that the knowledge base is behind, and the next start tries again. A SIGTERM before the server
+starts, such as `docker stop`, ends the step that runs and the start; while the server serves,
+uvicorn handles it. In development the server runs with uvicorn's `--reload` instead, and the
+migrations and the ingestion are commands of their own.
 """
 
 import json
 import logging
+import signal
 import subprocess
 import sys
+from types import FrameType
 
 import uvicorn
 from pydantic import ValidationError
@@ -34,6 +37,8 @@ MIGRATE = [
     "head",
 ]
 INGEST = [sys.executable, "-m", "app.knowledge.ingest"]
+# The exit status of a start that a SIGTERM stopped, as that of a process that the signal ends
+STOPPED = 128 + signal.SIGTERM
 
 # Under "app", whose handler configure_logging() sets, as `python -m` names this module __main__
 logger = logging.getLogger("app.start")
@@ -80,28 +85,61 @@ def settings_in_effect(settings: Settings) -> dict[str, object]:
     }
 
 
+class Stopped(Exception):
+    """A SIGTERM before the server starts, such as `docker stop` sends."""
+
+
+def stop(signum: int, frame: FrameType | None) -> None:
+    raise Stopped
+
+
 def run_step(command: list[str]) -> bool:
     """Run a step of the start in a process of its own, whose output goes to the log as it is,
-    and say whether it succeeded."""
-    return subprocess.run(command, cwd=BACKEND_DIR, check=False).returncode == 0
+    and say whether it succeeded. A stop ends the step's process before it ends the start."""
+    with subprocess.Popen(command, cwd=BACKEND_DIR) as process:
+        try:
+            return process.wait() == 0
+        except Stopped:
+            process.terminate()
+            process.wait()
+            raise
 
 
-def main() -> int:
-    configure_logging()
+def prepare() -> Settings | None:
+    """What comes before the server, in order, or None when the server must not start."""
     settings = read_settings()
     if settings is None:
         logger.error("The server did not start: a setting is missing or wrong.")
-        return 1
+        return None
     run_as_image_user(settings.data_dir)
     logger.info("settings %s", json.dumps(settings_in_effect(settings)))
     if not run_step(MIGRATE):
         logger.error("The server did not start: the migrations failed.")
-        return 1
+        return None
     if not run_step(INGEST):
         logger.warning(
             "The knowledge base is behind the library in the image, because the ingestion "
             "failed. The server starts all the same, and the next start tries again."
         )
+    return settings
+
+
+def main() -> int:
+    configure_logging()
+    # In the image the start is the container's first process, for which the kernel drops a
+    # signal that has no handler: without one, a stop would go unheard until uvicorn sets its
+    # own, and Docker would kill the container at the end of its wait.
+    previous = signal.signal(signal.SIGTERM, stop)
+    try:
+        settings = prepare()
+    except Stopped:
+        logger.info("The server did not start: the start was stopped.")
+        return STOPPED
+    finally:
+        # While the server serves, uvicorn handles SIGTERM itself.
+        signal.signal(signal.SIGTERM, previous)
+    if settings is None:
+        return 1
     uvicorn.run("app.main:create_app", factory=True, host=HOST, port=settings.port)
     return 0
 
