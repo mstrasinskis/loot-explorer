@@ -1,48 +1,44 @@
 ---
-title: Settings, your passkeys, the backup token and the theme
-tags: [help, settings, passkey, backup token, token, new token, remove the token, sign in, create a catalog, account, sign out, sign out everywhere, delete catalog, costs, theme]
+title: Settings, your account, your passkeys and the theme
+tags: [help, settings, account, name, password, change password, forgot password, passkey, sign in, create a catalog, sign out, sign out everywhere, delete catalog, costs, theme]
 ---
 
 *Settings* in the menu holds your account, your passkeys, the notes about you, the statistics of the AI requests and the refresh of the functions. The theme is in the menu itself.
 
-## Your keys
+## Your name and password
 
-A catalog has no email or password. Its keys are your passkeys, which open it with your device's unlock, and a token, a long string that you keep somewhere safe. A catalog created with a passkey has no token until you make a backup token in Settings; one created with a token has that token, and your passkeys can open it too. Your things, photos, notes and chats are stored locked, so no one can read them without one of your keys, not even the server's owner. A catalog whose last key is gone is lost for good: lost passkeys without a token, or a lost token without a passkey. Keep a second key.
+A catalog has a name and a password, which you choose when you create it. The name has 3 to 40 characters and no other catalog on the server can have it, whatever its capitals; the password has 12 to 128 characters, and a password manager can make and keep it for you. There is no email: nothing is sent to you. Together they sign you in on every device, and a passkey can sign you in instead of them.
 
-*Account* in Settings shows which key opened the catalog here. When you opened it with the token, it shows the token hidden, with a button that shows it and one that copies it. After a sign-in with a passkey, it shows no token: it says that the token stays the key of last resort when the catalog has one, or that a backup token is a second key when it has none.
+If you forget the password, only the server's owner can set a new one: ask them. Your things, photos, notes and chats are stored locked on the server, so that a copy of its data opens nothing without the server's own key. Whoever runs the server holds that key.
 
-## The backup token
+## Signing in and starting a catalog
 
-*Make a backup token*, under *Account* on a catalog without a token, makes one after a confirmation. The token is shown once: save it in a password manager or another safe place, tick *I saved my token* and press *Done*. Make one before your passkeys could be lost, and for a browser that cannot use passkeys, where *I have a token* on the start screen opens the catalog.
+The start screen opens on *Sign in*: type the catalog's *Name* and *Password* and press *Sign in*. A wrong name or password says "The name or the password isn't right." After several wrong passwords in a row, the server waits a while before it takes the next one, and the screen says "Too many wrong passwords in a row. Wait a few minutes and try again."; a passkey still signs in meanwhile. In a browser that can use passkeys, *Sign in with a passkey* asks the device for its unlock instead.
 
-On a catalog with a token, *New token* replaces it after a confirmation. The old one stops working at once, on every device, and your passkeys and the devices signed in with them stay. The new token is shown once, as the backup token is. Make one when the token may have leaked, or when you lost it but can still sign in with a passkey. *Remove the token*, shown after a sign-in with a passkey, removes the token after a confirmation, so that only your passkeys open the catalog; a catalog without a passkey keeps its token.
+*Create a new catalog*, under *No catalog on this server yet?*, asks for a *Name*, a *Password* and the same password again under *Password again*, then *Create catalog* opens your new catalog. A name that another catalog has says "Another catalog has this name. Choose another one." Some servers create catalogs only with a sign-up password, and the form then asks for it under *Sign-up password*: ask the server's owner for it. A server that already holds its catalog creates no more, and says to sign in instead. *Back to sign in* returns to *Sign in*.
 
-## Starting a catalog
-
-The start screen offers *Create a new catalog*, *I have a token* and, in a browser that can use passkeys, *Sign in with a passkey*. *Create a new catalog* opens the step *Your new catalog*: check the name under *Name of this device*, *This device* unless you change it, and press *Create with a passkey*. The device asks for its unlock, sometimes twice, and the catalog opens with no token. A device whose passkeys cannot open a catalog says so, and *Create with a token instead* creates it with a token, which the screen shows once; tick *I saved my token* to go on. In a browser that cannot use passkeys, *Create a new catalog* creates it with a token at once. Some servers create catalogs only with a sign-up password, which the step then asks for: ask the server's owner for it.
+A device stays signed in for 30 days; then the start screen says *Your sign-in expired*, and your password or a passkey signs you in again.
 
 ## Account
 
-*Account* also shows the day the catalog was created and how many things it holds. *Sign out* closes the catalog on this device, after a confirmation, and keeps it on the server: a passkey opens it again, or the token if the catalog has one. The photos of your things stay on a device once they have shown there, so that they load at once, and signing out or deleting the catalog removes them from it. *Delete catalog* deletes the catalog with all its things, photos and statistics, after a confirmation that names how many things go. This cannot be undone, and no passkey or token opens it from then on.
+*Account* in Settings says *Signed in as* with the catalog's name, the day it was created and how many things it holds.
+
+- **Change password** asks for the *Current password*, then the *New password* twice, and *Save password* saves it. This device stays signed in, and every other device signs in again with the new password.
+- **Sign out** closes the catalog on this device at once and keeps it on the server: your name and password, or a passkey, open it again. The photos of your things stay on a device once they have shown there, so that they load at once, and signing out or deleting the catalog removes them from it.
+- **Sign out everywhere** signs out every device, this one too, after a confirmation. Your password and your passkeys sign in again.
+- **Delete catalog** deletes the catalog with all its things, photos and statistics. It asks for your password, and names how many things go. This cannot be undone, and nothing opens the catalog from then on.
+
+Deleting the catalog, adding a passkey and removing one each ask for your password under *Your password* before they happen. A wrong one says "This isn't the catalog's password.", and you can try again.
+
+If you think someone else can open your catalog, change the password, remove the passkeys you do not know and press *Sign out everywhere*.
 
 ## Passkeys
 
-A passkey signs you in with your device's unlock, such as a fingerprint, a face or the device's PIN, without a token. Your password manager, such as iCloud Keychain or Google Password Manager, keeps it and syncs it to your other devices.
+A passkey signs you in with your device's unlock, such as a fingerprint, a face or the device's PIN, instead of your name and password. Your password manager, such as iCloud Keychain or Google Password Manager, keeps it and syncs it to your other devices. A passkey is optional: the password always signs in.
 
-To add one, open *Passkeys* in Settings, type a *Name*, such as the device's, and press *Add a passkey*. The device asks for its unlock, sometimes twice. Some devices and browsers cannot open a catalog with a passkey: they say "This device's passkeys can't open a catalog, so none was added.", and the token stays the way in there. A browser that cannot make passkeys at all says "This browser can't make passkeys."
+To add one, open *Passkeys* in Settings, type a *Name*, such as the device's, and press *Add a passkey*. Enter your password, then the device asks for its unlock. A device that already holds a passkey for this catalog says so. A browser that cannot make passkeys says "This browser can't make passkeys.", and on the start screen it shows no *Sign in with a passkey*.
 
-The list shows each passkey's name, when it was added and when it was last used, or *Not used yet*.
-
-## Signing in with a passkey
-
-*Sign in with a passkey* on the start screen asks the device for its unlock and opens the catalog. The device stays signed in for 30 days; then the start screen says *Your sign-in expired*, and the passkey or the token opens the catalog again.
-
-When you are signed in with a passkey, the changes of the catalog's keys ask for your passkey first: making or removing the token, adding or removing a passkey and deleting the catalog each ask the device for its unlock before they happen, and their confirmation says *Your passkey confirms it.* Opened with the token, the catalog asks for no passkey.
-
-- **Remove**, beside a passkey in *Passkeys*, takes it off the list after a confirmation: it no longer opens the catalog, and the devices already signed in with it stay signed in until they sign out. Your password manager still holds it, and you can delete it there. The only passkey of a catalog without a token cannot be removed: the list says *The only key to this catalog. Make a backup token before removing it.*
-- **Sign out everywhere** signs out, after a confirmation, every device that a passkey signed in, this one too if a passkey signed it in. The token, if the catalog has one, keeps working.
-
-If you think someone else can open your catalog, remove the passkeys you do not know, press *Sign out everywhere* and, when the catalog has a token, make a *New token*.
+The list shows each passkey's name, when it was added and when it was last used, or *Not used yet*. **Remove**, beside a passkey, takes it off the list after your password: it no longer signs in, and the devices already signed in with it stay signed in until they sign out. Your password manager still holds it, and you can delete it there. A passkey that the catalog no longer knows says, on the start screen, "The server doesn't know this passkey. Sign in with your password, and check the passkeys in Settings."
 
 ## AI use
 
