@@ -2,8 +2,6 @@ import { useUserStore } from '../store';
 import { rejectSignIn } from '../features/auth/authState';
 import { ApiRequestError, ServerUnreachableError } from './errors';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
-
 // Every failed request gets its one console line here, with the request ID when there is one, so
 // that the features only word it for the user.
 const logged = (error: ApiRequestError | ServerUnreachableError) => {
@@ -28,8 +26,7 @@ type ApiRequestOptions = {
   withoutSignIn?: boolean;
 };
 
-// fetch() and the body reads reject with a TypeError when no response arrives, which includes a
-// CORS refusal.
+// fetch() and the body reads reject with a TypeError when no response arrives.
 const withUnreachableError = async <T>(read: () => Promise<T>): Promise<T> => {
   try {
     return await read();
@@ -58,7 +55,8 @@ const send = async (path: string, options: ApiRequestOptions): Promise<Response>
   if (json !== undefined) headers['Content-Type'] = 'application/json';
 
   const response = await withUnreachableError(() =>
-    fetch(`${API_BASE_URL}${path}`, {
+    // The API shares the page's origin: the backend serves both, and the dev server proxies /api.
+    fetch(path, {
       ...init,
       body: json === undefined ? body : JSON.stringify(json),
       headers,
