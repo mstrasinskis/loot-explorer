@@ -91,7 +91,7 @@ In the browser, the app asks for the microphone for dictation and for the locati
 
 ```mermaid
 flowchart LR
-    client(["Any client:<br/>the app or a script"]) --> guards["The guards: a body limit, CORS,<br/>the client header, the sign-in,<br/>20 model requests a minute"]
+    client(["Any client:<br/>the app or a script"]) --> guards["The guards: a body limit,<br/>the client header, the sign-in,<br/>20 model requests a minute"]
     guards --> routes["The routes: strict bodies,<br/>uploads by their magic bytes"]
     routes --> check{"The privacy check<br/>of every photo"}
     check -- "personal data,<br/>or no clear answer" --> refused["Refused,<br/>stored nowhere"]
@@ -109,7 +109,7 @@ flowchart LR
 - **The privacy check fails closed.** Its answer is a decision and the kinds of personal data found, with no field to copy text into, and a photo it turns away, or one it could not decide on, goes to no other model. The browser re-encodes each photo, which drops EXIF and GPS ([ADR-0026](docs/adr/0026-photo-privacy-check.md)).
 - **Model output is untrusted:** strict JSON schemas, replies as tool calls, a grounding check against what the tools returned, tool arguments validated by the server, call limits per run, and a cap on the tokens of every answer.
 - **Catalog text is data, not instructions:** the prompts mark the items' fields, the notes, the knowledge base's text and the tool results as data. The assistant's one tool that writes changes only an item that a tool returned in the request, and no model can delete anything.
-- **The web edge:** CORS admits only the site's origin. A strict Content Security Policy, with only the site's own scripts and connections, waits for the backend to serve the site, a step of Stage 9.
+- **The web edge:** the site and the API share one origin, which the backend serves, and no other origin is allowed, so another site's page cannot send the client header. Every response carries a strict Content Security Policy, with only the site's own scripts and connections ([ADR-0033](docs/adr/0033-one-image-with-sqlite.md)).
 
 [docs/security-review.md](docs/security-review.md) is the review of the whole app: the trust boundaries, the findings fixed and the ones open, the properties verified with their tests, the assumptions not verified, and a demo of the protections.
 
@@ -117,8 +117,8 @@ flowchart LR
 
 | Layer | What runs | Cost |
 |-------|-----------|------|
-| Backend tests | 1,231 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
-| Frontend checks | the type check, the lint, the build, and 68 Playwright tests in 7 specs, with the API mocked | free |
+| Backend tests | 1,344 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
+| Frontend checks | the type check, the lint, the build, and 71 Playwright tests in 7 specs, with the API mocked | free |
 | Smoke checks | 16 checks through the app's API on the real models, to tell a working app from a broken one | about $0.04 a run |
 | Recognition eval | a candidate model beside the configured one on two synthetic photos, with an HTML report | about $0.08, plus the candidate's |
 | Privacy eval | the privacy check on eight synthetic photos with a known answer, 24 of 24 matched in three rounds | $0.013 |
@@ -135,7 +135,7 @@ uv sync
 cp -n .env.example .env
 ```
 
-Set `OPENROUTER_API_KEY` in `.env`, and `ENCRYPTION_KEY` to what `openssl rand -hex 32` prints, then create the database in `data/`, embed the knowledge base for under a tenth of a cent, and run the server, bound to `127.0.0.1` only, since anyone who reaches it can spend the key's credits:
+Set `OPENROUTER_API_KEY` in `.env`, `ENCRYPTION_KEY` to what `openssl rand -hex 32` prints, and `BASE_URL` to `http://localhost:5173`, the frontend's dev server, for the passkeys, then create the database in `data/`, embed the knowledge base for under a tenth of a cent, and run the server, bound to `127.0.0.1` only, since anyone who reaches it can spend the key's credits:
 
 ```bash
 uv run alembic upgrade head

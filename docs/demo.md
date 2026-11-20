@@ -17,7 +17,7 @@ About ten minutes, most of it downloads. [backend/README.md](../backend/README.m
    cp -n .env.example .env
    ```
 
-   Then open `.env` and set `OPENROUTER_API_KEY`, and `ENCRYPTION_KEY` to what `openssl rand -hex 32` prints, the key that seals the catalogs. The file is gitignored: never commit it.
+   Then open `.env` and set `OPENROUTER_API_KEY`, `ENCRYPTION_KEY` to what `openssl rand -hex 32` prints, the key that seals the catalogs, and `BASE_URL` to `http://localhost:5173`, the address of the frontend's dev server, which the passkeys of Settings need. The file is gitignored: never commit it.
 
 2. **The database.** Still in `backend/`, apply the migrations, which create the database, a SQLite file in `backend/data/`:
 

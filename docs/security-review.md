@@ -1,6 +1,6 @@
 # Security review
 
-The review of the whole app after the photo privacy check, run on 2026-10-20 on branches `security-review` and `account-deletion-order`, from `613feb9` to `9b4f565`. It covers the code and the behavior that the checks below exercised, on the author's machine, with synthetic data. It does not show that the app is secure: it lists what was checked, what was found and fixed, and what stays open or unverified. The seal of the data at rest ([ADR-0028](adr/0028-encryption-at-rest.md)) came after it, and its properties below rest on that change's tests, not on this review's checks. The move to SQLite and the data directory ([ADR-0033](adr/0033-one-image-with-sqlite.md)) came after it as well, and took the cloud with it: the boundaries below describe the app without the cloud, and the findings keep the evidence of the code they were found in. Accounts with a name and a password, whose keys a key of the instance wraps ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)), came last: [the pass over the accounts](#the-pass-over-the-accounts) reread every boundary and property that rested on a key only an account's credentials open, and the boundaries, [A breach of the stores](#a-breach-of-the-stores), the properties of the accounts and the keys, and the findings O-10 and O-11 are that pass's.
+The review of the whole app after the photo privacy check, run on 2026-10-20 on branches `security-review` and `account-deletion-order`, from `613feb9` to `9b4f565`. It covers the code and the behavior that the checks below exercised, on the author's machine, with synthetic data. It does not show that the app is secure: it lists what was checked, what was found and fixed, and what stays open or unverified. The seal of the data at rest ([ADR-0028](adr/0028-encryption-at-rest.md)) came after it, and its properties below rest on that change's tests, not on this review's checks. The move to SQLite and the data directory ([ADR-0033](adr/0033-one-image-with-sqlite.md)) came after it as well, and took the cloud with it: the boundaries below describe the app without the cloud, and the findings keep the evidence of the code they were found in. Accounts with a name and a password, whose keys a key of the instance wraps ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)), came last: [the pass over the accounts](#the-pass-over-the-accounts) reread every boundary and property that rested on a key only an account's credentials open, and the boundaries, [A breach of the stores](#a-breach-of-the-stores), the properties of the accounts and the keys, and the findings O-10 and O-11 are that pass's. The image, with the frontend served by the backend on the API's origin, came after that: [the pass over the image](#the-pass-over-the-image-and-its-one-origin) reread the web edge, and the properties of the one origin and of the start are that pass's.
 
 ## Scope and method
 
@@ -36,6 +36,21 @@ The review of the whole app after the photo privacy check, run on 2026-10-20 on 
   - load: no request was sent across a network at a rate, so the fix of O-10 rests on its tests, a flood in the process and a flood over the loopback interface of the author's machine
   - paid calls, as before
 
+### The pass over the image and its one origin
+
+- **What:** the code that builds the image of [ADR-0033](adr/0033-one-image-with-sqlite.md): `backend/app/frontend.py`, which serves the built frontend and puts the headers on every response; the removal of CORS from `backend/app/main.py`; `BASE_URL` in `backend/app/config.py` and its use in `backend/app/auth/passkeys.py`; the start in `backend/app/start.py`; `run_as_image_user()` in `backend/app/commands.py`; `frontend/src/api/client.ts`; and the root's `Dockerfile`, `.dockerignore`, `compose.yaml` and `.env.example`.
+- **How:**
+  - every path that the frontend's fallback answers read for a way out of the build: `..`, an encoded separator, a link out of the directory, a path under `/api`
+  - the headers checked on the pages, the files and the API's answers, its errors included
+  - the passkeys' origin and relying party read from `BASE_URL`, and a ceremony answered from another address refused
+  - the start read for what its log holds, and for the order in which it gives the data directory away and drops root
+  - the build's context read against `.dockerignore`, for a `.env`, the data or a key
+  - the app served by `python -m app.start` with `STATIC_DIR`, over a data directory of its own with a made-up OpenRouter key, and opened in a browser: the start screen, a new catalog, the pages loaded by their address, a sign-out and a sign-in with the password, and no error of the policy in the console
+- **Not covered:**
+  - a real host, HTTPS in front of the image, and the passkeys on its address
+  - the image on amd64, since the author's machine is arm64
+  - a page that loads every feature under the policy: the catalog with pictures, the camera, the dictation and the weather ran in the specs on the dev server, which sends no policy
+
 ## Trust boundaries
 
 ```mermaid
@@ -45,7 +60,7 @@ flowchart LR
     direct["Any HTTP client"]
   end
   subgraph backend["The backend"]
-    edge["BodyLimit, RequestLog, CORS"]
+    edge["BodyLimit, RequestLog,<br/>the site's headers"]
     auth["client header, sign-in;<br/>name and password, passkeys"]
     routes["routes: validation,<br/>magic bytes, privacy check"]
     agents["three agents:<br/>tools bound to the account"]
@@ -80,7 +95,9 @@ flowchart LR
 
 | Boundary | What crosses it | What guards it |
 |----------|-----------------|----------------|
-| Client to API | requests with a sign-in's secret as the Bearer; a name and a password at a creation and a sign-in, and the current password in the confirmations; a passkey's responses | `BodyLimit` before anything reads the body; the client header; the sign-ins, stored as their SHA-256, in `backend/app/auth/`, the one package that decides who a request is, with `frontend/src/features/auth/` its counterpart; the passwords stored as Argon2id hashes, with the same 401 after the same work for an unknown name and a wrong password, and a wait after five wrong passwords in a row for a name, a minute that doubles up to fifteen; the current password before a new password, a passkey's adding or removal and the catalog's deletion, whichever way the sign-in opened; a passkey's responses verified with user verification against the site's relying party and origins, each challenge spent by its response and only by its own ceremony's; sign-up closed once the instance has a catalog, unless a sign-up password lets more people in; 20 requests that call a model a minute per account; `StrictApiModel` bodies; uploads checked by their magic bytes; CORS with explicit origins and no credentials |
+| Client to API | requests with a sign-in's secret as the Bearer; a name and a password at a creation and a sign-in, and the current password in the confirmations; a passkey's responses | `BodyLimit` before anything reads the body; the client header; the sign-ins, stored as their SHA-256, in `backend/app/auth/`, the one package that decides who a request is, with `frontend/src/features/auth/` its counterpart; the passwords stored as Argon2id hashes, with the same 401 after the same work for an unknown name and a wrong password, and a wait after five wrong passwords in a row for a name, a minute that doubles up to fifteen; the current password before a new password, a passkey's adding or removal and the catalog's deletion, whichever way the sign-in opened; a passkey's responses verified with user verification against the relying party and the origin of `BASE_URL`, each challenge spent by its response and only by its own ceremony's; sign-up closed once the instance has a catalog, unless a sign-up password lets more people in; 20 requests that call a model a minute per account; `StrictApiModel` bodies; uploads checked by their magic bytes; CORS with explicit origins and no credentials |
+| Browser to the site | the built frontend and the API, on one origin | no CORS, so a page of another site cannot send the client header; the Content Security Policy on every response, which lets only the site's own scripts run and the page connect to its own origin alone; only the files of the build, with no link out of it |
+| Host to the container | the data directory at `/data`, the settings from `.env`, one port | the start and the commands, as root, give the data directory to the image's user and drop root before they open anything; the image's user owns nothing in the image; `.dockerignore` keeps every `.env` and the data out of the build |
 | API to SQLite | every query | an `account_id` filter on every query, and composite foreign keys `(account_id, id)`, so that a row cannot point into another account; the account's content sealed by its key, with the value's table, column and row in the associated data; the account key wrapped by the instance's wrapping key, bound to its account's row |
 | API to the photo store | photos under the account's folder | names made by the server; every photo sealed by the account's key under its path; files in the data directory, which only the backend reads |
 | A copy of the stores | the database's file, a copy or a backup of it, the photos' files | the content sealed by each account's key, which the database holds only wrapped by a key derived from `ENCRYPTION_KEY`, a setting that the data directory does not hold; the sign-ins stored only as their SHA-256, and the passwords as Argon2id hashes; the open columns stay readable ([A breach of the stores](#a-breach-of-the-stores)) |
@@ -290,14 +307,15 @@ Fixed by the queue of SR-11. The number stays, because the backlog and the commi
 - **On the author's machine:**
   - Vite answers any Host (`allowedHosts: true` in `frontend/vite.config.ts`), and the backend checks none.
   - Without `SIGNUP_PASSWORD`, sign-up takes the instance's first catalog from anyone who reaches it.
-  - So a web page that rebinds its DNS to 127.0.0.1 could, through the dev server's proxy, create the first catalog of an instance that has none and spend the author's key, or try passwords against a name it guesses, within the limit by name, and hold the password sign-in busy (O-10).
+  - So a web page that rebinds its DNS to 127.0.0.1 could, through the dev server's proxy, or straight to the image on its port, where it shares the API's origin, create the first catalog of an instance that has none and spend the author's key, or try passwords against a name it guesses, within the limit by name, and hold the password sign-in busy (O-10).
   - **Not verified in a browser.**
 - **On an instance that others reach:**
   - Without `SIGNUP_PASSWORD`, sign-up opens again when the instance's only catalog is deleted. Where it is set, nothing limits the guesses at it.
   - On an address over plain HTTP, beyond `localhost`, the password crosses the network in the clear at each creation, sign-in and confirmation, and a sign-in's secret with every request. The browsers offer no passkey there.
-  - `/docs` and `/openapi.json` are public.
+  - `/openapi.json` is public. The pages of the docs, `/docs` and `/redoc`, are off while the backend serves the frontend, because their scripts come from a CDN that the policy refuses.
+  - `compose.yaml` maps the port on every interface of the host, and the backend checks no Host, so a page that rebinds its DNS to the instance's address reaches the API as its own origin, the client header included. A check of the Host against `BASE_URL` would close it, and would refuse an instance opened by any other name.
   - The API sends no HSTS, no Permissions-Policy, and no `Cache-Control: no-store` on JSON that holds the catalog.
-- **Evidence:** code reading of `vite.config.ts`, `main.py` and `backend/app/auth/accounts.py`
+- **Evidence:** code reading of `vite.config.ts`, `main.py`, `frontend.py`, `compose.yaml` and `backend/app/auth/accounts.py`
 
 ### O-9 · Low · Accepted · The demo credentials in the history
 
@@ -373,7 +391,10 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | A cited handle that no tool returned is dropped from an answer | `test_invented_and_miscopied_ids_are_dropped`, `test_the_item_to_open_stands_only_when_a_tool_returned_it_and_is_cited` |
 | Uploads are typed by their bytes, not their name or declared type, and bounded before any route reads them | `detect_image_type()`, `detect_audio_format()` and their tests; `test_body_limit.py` |
 | The server fetches no URL that a client or a model supplies: its outbound hosts are OpenRouter, Open-Meteo and LangSmith | code reading of every `httpx` call; the Before you buy photo is a data URL decoded locally |
-| CORS lists its origins and allows no credentials, and a sign-in's secret never travels in a cookie | `CORSMiddleware` in `backend/app/main.py`, without `allow_credentials`; `test_preflight_from_allowed_origin_succeeds`, `test_preflight_from_other_origin_is_rejected` |
+| The API allows no other origin, so a preflight from another site fails, and a sign-in's secret never travels in a cookie | no CORS middleware in `backend/app/main.py`; `test_the_api_allows_no_other_origin` |
+| With the built frontend served, every response carries the Content Security Policy, `nosniff` and the referrer policy; only the build's files are served, with no link out of it and nothing under `/api`, and an unknown API path stays a 404 in JSON; the pages of the docs are off | `test_every_response_carries_the_sites_policy`, `test_the_policy_lets_the_page_connect_to_its_own_origin_alone`, `test_nothing_outside_the_build_is_served`, `test_a_link_out_of_the_build_is_not_followed`, `test_an_unknown_api_path_stays_a_json_404`, `test_an_app_route_gets_the_page_and_the_app_routes_itself` |
+| A passkey belongs to the host of `BASE_URL`, and a ceremony answered from another origin is refused | `TestAnotherAddress` in `test_passkeys.py` |
+| The image's start logs the settings in effect with no secret, stops on a missing or wrong setting by its name without its value, and gives the data directory to the image's user before it drops root | `test_a_start_names_the_settings_in_effect_without_a_secret`, `test_a_wrong_setting_stops_the_start_by_its_name_without_its_value`, `test_as_root_in_the_image_the_data_goes_to_the_images_user_before_the_process_does` |
 | The sign-up password is compared in constant time | `signup_password_matches()`, `hmac.compare_digest` over SHA-256 digests of equal length |
 | The frontend renders no HTML from data | no `dangerouslySetInnerHTML` or `innerHTML` in `frontend/src` |
 | No secret is in the tree at `9b4f565`, nor at `9e72680` | the secret scan of `AGENTS.md` over `HEAD` prints nothing. It cannot find `ENCRYPTION_KEY`, the sign-up password or a password, which have no format of their own |

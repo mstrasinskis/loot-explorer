@@ -10,6 +10,8 @@ What each release changes for the people who run the app and use it. The format 
 
 - **Keep the instance key.** `ENCRYPTION_KEY` opens every catalog of the instance, and a copy of the data directory opens nothing without it. Keep it in a password manager, apart from the data and its copies: a lost key loses every catalog, and whoever holds both can read them all.
 
+- **`BASE_URL` replaces the address's settings.** `CORS_ALLOWED_ORIGINS` and `PASSKEY_RP_ID` in `backend/.env` are read no more. With the frontend's dev server, set `BASE_URL=http://localhost:5173`, or its HTTPS address under `npm run dev-https`, or no passkey is added or signs in there. A passkey belongs to the host of `BASE_URL`, and the password signs in wherever it does not.
+
 ### Added
 
 - Accounts with a name and a password. A catalog opens on any device with its name and password, or with a passkey added in Settings. Settings shows the name, changes the password, signs this device or every device out, and deletes the catalog with the password.
@@ -17,6 +19,10 @@ What each release changes for the people who run the app and use it. The format 
 - The server checks at most four sign-ins with a password at once and on two cores at most. Under a flood of sign-ins, the next one is turned away at once, to try again a second later, and counts as no wrong password, while the rest of the app keeps answering.
 - Two commands for whoever runs the instance: `python -m app.auth.reset_password NAME` sets a new password for a person who forgot theirs and signs their devices out, and `python -m app.auth.accounts` lists the accounts.
 - The settings `ENCRYPTION_KEY`, which the server requires, the instance key that wraps every account's key, and `ENCRYPTION_KEY_PREVIOUS`, with which the next start wraps every account key again under a new `ENCRYPTION_KEY`.
+- One image runs the whole app. Beside `compose.yaml`, with the two required settings in `.env`, which the root's `.env.example` lists with every other, `docker compose up` builds it and serves the app at `http://localhost:8000`, with its data in `data/` beside the file. Nothing publishes the image yet.
+- The image's start, `python -m app.start`, names the settings in effect in the log, without a secret, applies the migrations, makes the knowledge base match the library and serves. It stops on a missing or wrong setting, by its name, and on a failed migration; a failed ingestion leaves the knowledge base behind and the server starts all the same.
+- The backend serves the built frontend beside the API when `STATIC_DIR` names it, as in the image, with a strict Content Security Policy on every response.
+- `BASE_URL`, the address that people open, `http://localhost:8000` by default, to whose host the passkeys belong, and `PORT`, the port of the image's start.
 
 ### Changed
 
@@ -26,12 +32,15 @@ What each release changes for the people who run the app and use it. The format 
 - The seed asks for the new catalog's name and password, and the backfill embeds the items of one account, by its name, or of every account, without an account's credential.
 - The database is SQLite: one file, `loot-explorer.db`, beside the photos in one data directory, `backend/data/` unless `DATA_DIR` names another. Neither the app nor its tests need Docker or a database server any more.
 - The knowledge base ranks its full text with SQLite's FTS5, under Porter stemming, in place of Postgres's, so an answer from it may cite other advice than before.
+- The app calls the API on its own origin, and the backend allows no other: there is no CORS any more.
 
 ### Removed
 
-- The cloud deployment on Render and Supabase: `render.yaml`, the backend's Dockerfile, the predeploy script and the runbook of the deployment. One image that a person runs on a host of their own is to take its place.
+- The cloud deployment on Render and Supabase: `render.yaml`, the backend's Dockerfile, the predeploy script and the runbook of the deployment. One image that a person runs on a host of their own takes its place.
 - The account token, with its backup in Settings, the creation of a catalog with a passkey alone, and the passkeys' PRF, with the routes `/api/accounts/me/token`, `/api/accounts/with-passkey`, `/api/accounts/with-passkey/options` and `/api/passkeys/confirmations/options`.
 - The settings `DATABASE_URL`, `POSTGRES_PASSWORD`, `PHOTO_DIR`, `PHOTO_STORE`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `SUPABASE_STORAGE_BUCKET`, with `backend/compose.yaml`.
+- The settings `CORS_ALLOWED_ORIGINS` and `PASSKEY_RP_ID` of the backend, which `BASE_URL` replaces, and `VITE_API_BASE_URL` of the frontend, with `frontend/.env.example`.
+- The API's pages at `/docs` and `/redoc` while the backend serves the frontend, since they load scripts that the site's policy refuses. `/openapi.json` stays.
 
 ## [0.1.0] - 2026-11-20
 
