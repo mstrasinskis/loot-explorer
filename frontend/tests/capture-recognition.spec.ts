@@ -2,7 +2,7 @@ import path from 'node:path';
 import { expect, type Page, type Route, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
 import { mockEmptyConversation } from './utils/assistant-utils';
-import { makeToken, storeAccountToken } from './utils/account-utils';
+import { makeSignInSecret, storeSignIn } from './utils/account-utils';
 import { makeApiItem } from './utils/item-utils';
 import { uploadPhoto } from './utils/photo-utils';
 import { mockNoTrials } from './utils/trial-utils';
@@ -20,7 +20,7 @@ type RecognizeResponse = components['schemas']['RecognizeResponse'];
 type UsageResponse = components['schemas']['UsageResponse'];
 
 const DEMO_PHOTO = path.join(import.meta.dirname, 'assets', 'demo-small-stuff-01.jpg');
-const TOKEN = makeToken();
+const SECRET = makeSignInSecret();
 const UNAVAILABLE_MESSAGE = 'Photo analysis is unavailable right now. Try again later.';
 const USAGE = {
   model: 'google/gemini-3.5-flash-lite',
@@ -77,7 +77,7 @@ const mockDuplicateCheck = async (
 test.use({ locale: 'en-US' });
 
 test.beforeEach(async ({ page }) => {
-  await storeAccountToken(page, TOKEN);
+  await storeSignIn(page, SECRET);
   // The capture screen reads the catalog for names already taken and for the similar items.
   const catalog: ItemListResponse = { items: [] };
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
@@ -116,7 +116,7 @@ test('shows the recognized items as rows', async ({ page }) => {
   const request = await sentRequest;
   expect(request.method()).toBe('POST');
   expect(await request.headerValue('x-requested-with')).toBe('loot-explorer');
-  expect(await request.headerValue('authorization')).toBe(`Bearer ${TOKEN}`);
+  expect(await request.headerValue('authorization')).toBe(`Bearer ${SECRET}`);
   const multipart = request.postDataBuffer()?.toString('latin1') ?? '';
   expect(multipart).toContain('name="image"');
   expect(multipart).toContain('Content-Type: image/jpeg');
@@ -196,8 +196,8 @@ test('shows the usage that the server recorded, with dictation and privacy check
   const account: AccountResponse = {
     createdAt: Date.now(),
     itemCount: 0,
-    signedInBy: 'token',
-    hasToken: true,
+    name: 'Sam',
+    signedInBy: 'password',
   };
   const usage: UsageResponse = {
     requestCount: 4,
@@ -235,7 +235,7 @@ test('shows the usage that the server recorded, with dictation and privacy check
   );
   await expect(page.getByTestId('settings-ai-privacy-tokens')).toHaveText('2.68K');
   await expect(page.getByTestId('settings-ai-privacy-cost')).toHaveText('0.018 ¢');
-  expect(await (await sentRequest).headerValue('authorization')).toBe(`Bearer ${TOKEN}`);
+  expect(await (await sentRequest).headerValue('authorization')).toBe(`Bearer ${SECRET}`);
 });
 
 test('warns about items that the catalog may already hold', async ({ page }) => {

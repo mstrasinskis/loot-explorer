@@ -1,19 +1,15 @@
 import type React from 'react';
-import { confirmNewAccountSaved, useAuthState } from './authState';
+import { useAuthState } from './authState';
 import { useUserStore } from '../../store';
-import NewTokenForm from './NewTokenForm';
 import StartScreen from './StartScreen';
 
-/** Shows the start screen instead of `children` while no accepted token is stored. */
+/** Shows the start screen instead of `children` while no accepted sign-in is stored. */
 const AccountGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const accountToken = useUserStore((state) => state.accountToken);
-  const { tokenRejected, newAccount } = useAuthState();
+  const signInSecret = useUserStore((state) => state.signInSecret);
+  const signInRejected = useAuthState((state) => state.signInRejected);
 
-  if (newAccount !== null) {
-    return <NewTokenForm account={newAccount} onContinue={confirmNewAccountSaved} />;
-  }
-  if (accountToken === null || tokenRejected) {
-    return <StartScreen rejectedToken={tokenRejected ? accountToken : null} />;
+  if (signInSecret === null || signInRejected) {
+    return <StartScreen signInExpired={signInRejected} />;
   }
   return children;
 };

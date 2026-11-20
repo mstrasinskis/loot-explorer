@@ -62,10 +62,10 @@ export const getItemPicture = async (
 ): Promise<string> => {
   const kept = await readPicture(kind, itemId, version);
   if (kept) return fileToDataUrl(kept);
-  const token = useUserStore.getState().accountToken;
+  const secret = useUserStore.getState().signInSecret;
   const picture = await apiRequestBlob(`${itemPath(itemId)}/${kind}`);
   // A sign-out meanwhile has emptied the store, which must stay empty.
-  if (useUserStore.getState().accountToken === token) {
+  if (useUserStore.getState().signInSecret === secret) {
     await keepPicture(kind, itemId, version, picture);
   }
   return fileToDataUrl(picture);

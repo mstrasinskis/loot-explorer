@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
 import { mockEmptyConversation } from './utils/assistant-utils';
-import { makeToken, storeAccountToken } from './utils/account-utils';
+import { makeSignInSecret, storeSignIn } from './utils/account-utils';
 import { makeApiItem } from './utils/item-utils';
 import { mockNoTrials } from './utils/trial-utils';
 
@@ -9,7 +9,7 @@ type ApiItem = components['schemas']['Item'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
 
-const TOKEN = makeToken();
+const SECRET = makeSignInSecret();
 // A pixel, the kettle's photo and thumbnail
 const PIXEL = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
@@ -70,7 +70,7 @@ const tile = (page: Page, name: string) =>
   page.getByTestId('catalog-tile').filter({ hasText: name });
 
 test.beforeEach(async ({ page }) => {
-  await storeAccountToken(page, TOKEN);
+  await storeSignIn(page, SECRET);
   await mockNoTrials(page);
   await mockEmptyConversation(page);
 });
@@ -218,6 +218,7 @@ test('downloads a thumbnail once per device, and lets it go on Sign out', async 
   for (const path of ['accounts/me', 'usage', 'profile', 'passkeys']) {
     await page.route(`**/api/${path}`, (route) => route.fulfill({ status: 404, json: notFound }));
   }
+  await page.route('**/api/sign-ins/current', (route) => route.fulfill({ status: 204 }));
   const downloads: string[] = [];
   page.on('request', (request) => {
     if (/\/(thumbnail|photo)$/.test(request.url())) downloads.push(request.url());
@@ -235,9 +236,8 @@ test('downloads a thumbnail once per device, and lets it go on Sign out', async 
 
   await page.goto('/settings');
   await page.getByTestId('settings-sign-out-button').click();
-  await page.getByTestId('app-dialog-confirm-button').click();
 
-  await expect(page.getByTestId('account-create-button')).toBeVisible();
+  await expect(page.getByTestId('account-sign-in-form')).toBeVisible();
   await expect.poll(() => page.evaluate(() => caches.keys())).toEqual([]);
 });
 

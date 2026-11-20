@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
-import { makeToken, storeAccountToken } from './utils/account-utils';
+import { makeSignInSecret, storeSignIn } from './utils/account-utils';
 import { mockEmptyConversation } from './utils/assistant-utils';
 import { makeApiItem } from './utils/item-utils';
 import { mockNoTrials } from './utils/trial-utils';
@@ -16,7 +16,7 @@ type AssistantEvent =
 type ErrorResponse = components['schemas']['ErrorResponse'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
 
-const TOKEN = makeToken();
+const SECRET = makeSignInSecret();
 const BOOTS = makeApiItem('Brown Chelsea boots', { category: 'footwear', colors: ['brown'] });
 const USAGE = {
   model: 'openai/gpt-5.6-luna',
@@ -120,7 +120,7 @@ const ask = async (page: Page, text: string): Promise<void> => {
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date(2026, 9, 11, 12, 0));
-  await storeAccountToken(page, TOKEN);
+  await storeSignIn(page, SECRET);
   // The chat reads the catalog for the thumbnails of the cited items.
   const catalog: ItemListResponse = { items: [BOOTS] };
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
@@ -176,7 +176,7 @@ test('shows the answer with its items, sources and tool calls, and sends each me
   );
   const request = await sentRequest;
   expect(await request.headerValue('x-requested-with')).toBe('loot-explorer');
-  expect(await request.headerValue('authorization')).toBe(`Bearer ${TOKEN}`);
+  expect(await request.headerValue('authorization')).toBe(`Bearer ${SECRET}`);
 
   await ask(page, 'And how often?');
 

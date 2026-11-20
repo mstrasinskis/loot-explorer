@@ -2,7 +2,7 @@ import path from 'node:path';
 import { expect, type Page, type Request, type Route, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
 import { mockEmptyConversation } from './utils/assistant-utils';
-import { makeToken, storeAccountToken } from './utils/account-utils';
+import { makeSignInSecret, storeSignIn } from './utils/account-utils';
 import { makeApiItem } from './utils/item-utils';
 import { uploadPhoto } from './utils/photo-utils';
 import { mockNoTrials } from './utils/trial-utils';
@@ -14,7 +14,7 @@ type ItemListResponse = components['schemas']['ItemListResponse'];
 type PhotoCheckResponse = components['schemas']['PhotoCheckResponse'];
 
 const DEMO_PHOTO = path.join(import.meta.dirname, 'assets', 'demo-small-stuff-01.jpg');
-const TOKEN = makeToken();
+const SECRET = makeSignInSecret();
 
 const PHOTO_ACCEPTED: PhotoCheckResponse = {
   usage: {
@@ -95,7 +95,7 @@ const toItemInput = ({ id, creationTime, lastEditedTime, photoVersion, ...input 
   input;
 
 test.beforeEach(async ({ page }) => {
-  await storeAccountToken(page, TOKEN);
+  await storeSignIn(page, SECRET);
   // The chat under the dialog reads the catalog for the thumbnails of the cited items.
   const catalog: ItemListResponse = { items: [] };
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));

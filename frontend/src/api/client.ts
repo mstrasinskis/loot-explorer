@@ -1,5 +1,5 @@
 import { useUserStore } from '../store';
-import { rejectAccountToken } from '../features/auth/authState';
+import { rejectSignIn } from '../features/auth/authState';
 import { ApiRequestError, ServerUnreachableError } from './errors';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
@@ -21,8 +21,11 @@ type ApiRequestOptions = {
   /** Sent as the JSON body instead of `body`. */
   json?: unknown;
   signal?: AbortSignal;
-  /** Sent instead of the stored token, or null for none. A 401 then leaves the stored token alone. */
-  token?: string | null;
+  /**
+   * Sent without the stored sign-in, as the creation of a catalog and a sign-in are. A 401 then
+   * leaves the stored sign-in alone.
+   */
+  withoutSignIn?: boolean;
 };
 
 // fetch() and the body reads reject with a TypeError when no response arrives, which includes a
@@ -46,12 +49,12 @@ const parseJson = (text: string): unknown => {
 
 const readJson = async (response: Response): Promise<unknown> => parseJson(await response.text());
 
-/** Send a request with the client header and the account token. Only a success returns. */
+/** Send a request with the client header and the sign-in's secret. Only a success returns. */
 const send = async (path: string, options: ApiRequestOptions): Promise<Response> => {
-  const { token: explicitToken, json, body, ...init } = options;
-  const token = explicitToken === undefined ? useUserStore.getState().accountToken : explicitToken;
+  const { withoutSignIn = false, json, body, ...init } = options;
+  const secret = withoutSignIn ? null : useUserStore.getState().signInSecret;
   const headers: Record<string, string> = { 'X-Requested-With': 'loot-explorer' };
-  if (token !== null) headers.Authorization = `Bearer ${token}`;
+  if (secret !== null) headers.Authorization = `Bearer ${secret}`;
   if (json !== undefined) headers['Content-Type'] = 'application/json';
 
   const response = await withUnreachableError(() =>
@@ -64,9 +67,7 @@ const send = async (path: string, options: ApiRequestOptions): Promise<Response>
   if (response.ok) return response;
 
   const errorBody = await withUnreachableError(() => readJson(response));
-  if (response.status === 401 && explicitToken === undefined && token !== null) {
-    rejectAccountToken(token);
-  }
+  if (response.status === 401 && secret !== null) rejectSignIn(secret);
   throw logged(new ApiRequestError(path, response, errorBody));
 };
 
