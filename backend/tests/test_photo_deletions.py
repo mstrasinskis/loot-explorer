@@ -1,6 +1,6 @@
 """The queue of the photos to delete: what the deletion of an item and the replacement of a photo
 leave queued while the store fails, the runs that empty the queue, and their logs. The account's
-deletion has its tests in tests/test_accounts.py and tests/test_supabase_photos.py."""
+deletion has its tests in tests/test_accounts.py."""
 
 import errno
 import logging
@@ -20,7 +20,7 @@ from app.catalog.photo_deletions import delete_queued_photos, queue_photo_deleti
 from app.catalog.photos import DirectoryPhotoStore, get_photo_store
 from app.crypto import Key
 from app.models import Account, PhotoDeletion
-from tests.conftest import bearer, create_account, joined_session
+from tests.conftest import bearer, create_account, db_session
 from tests.photos import create_item, get_photo, jpeg, open_photo_file, put_photo
 from tests.vectors import keyed_account
 
@@ -49,8 +49,8 @@ class FailingDeletions(DirectoryPhotoStore):
 
 @pytest.fixture
 def store(app: FastAPI, tmp_path: Path) -> FailingDeletions:
-    """The store of the app's routes, in the test's PHOTO_DIR, failing its deletions at first."""
-    failing = FailingDeletions(tmp_path / "photos")
+    """The store of the app's routes, in the test's data directory, failing its deletions at first."""
+    failing = FailingDeletions(tmp_path / "data" / "photos")
     app.dependency_overrides[get_photo_store] = lambda: failing
     return failing
 
@@ -62,7 +62,7 @@ async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID
 
 
 def photo_files(tmp_path: Path) -> list[Path]:
-    return sorted(path for path in (tmp_path / "photos").rglob("*") if path.is_file())
+    return sorted(path for path in (tmp_path / "data" / "photos").rglob("*") if path.is_file())
 
 
 async def queued(db_connection: AsyncConnection) -> list[tuple[uuid.UUID, str | None]]:
@@ -96,7 +96,7 @@ async def test_a_deleted_items_photo_stays_queued_while_the_store_fails(
     assert '"errors": ["PermissionError"]' in caplog.text
 
     store.failing = False
-    await delete_queued_photos(partial(joined_session, db_connection), store)
+    await delete_queued_photos(partial(db_session, db_connection), store)
 
     assert photo_files(tmp_path) == []
     assert await queued(db_connection) == []
@@ -119,7 +119,7 @@ async def test_a_replaced_photo_stays_queued_while_the_store_fails(
     assert await queued(db_connection) == [(account.id, old_file.name)]
 
     store.failing = False
-    await delete_queued_photos(partial(joined_session, db_connection), store)
+    await delete_queued_photos(partial(db_session, db_connection), store)
 
     assert [open_photo_file(account, file) for file in photo_files(tmp_path)] == [new_photo]
     assert await queued(db_connection) == []
@@ -128,16 +128,16 @@ async def test_a_replaced_photo_stays_queued_while_the_store_fails(
 async def test_a_run_for_an_account_leaves_the_other_accounts_photos_queued(
     db_connection: AsyncConnection, tmp_path: Path
 ) -> None:
-    store = DirectoryPhotoStore(tmp_path / "photos")
+    store = DirectoryPhotoStore(tmp_path / "data" / "photos")
     account_id, other_id = uuid.uuid4(), uuid.uuid4()
     key = Key(os.urandom(32))
     photo_file = await store.write(key, account_id, jpeg(4, 4), "image/jpeg")
     other_file = await store.write(key, other_id, jpeg(4, 4), "image/jpeg")
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         queue_photo_deletion(session, account_id, photo_file)
         queue_photo_deletion(session, other_id, None)
         await session.commit()
-    open_session = partial(joined_session, db_connection)
+    open_session = partial(db_session, db_connection)
 
     await delete_queued_photos(open_session, store, account_id)
 
@@ -158,7 +158,7 @@ async def test_a_failed_read_of_the_queue_is_logged_by_its_type_and_never_raised
         raise RuntimeError(f"cannot connect for {uuid.uuid4()}")
 
     with caplog.at_level(logging.WARNING, logger="app.catalog.photo_deletions"):
-        await delete_queued_photos(open_session, DirectoryPhotoStore(tmp_path / "photos"))
+        await delete_queued_photos(open_session, DirectoryPhotoStore(tmp_path / "data" / "photos"))
 
     assert [record.getMessage() for record in caplog.records] == [
         'photo deletions {"failed": 1, "errors": ["RuntimeError"]}'

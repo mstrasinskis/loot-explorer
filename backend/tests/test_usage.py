@@ -80,8 +80,7 @@ async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID
 
 
 async def usage_records(db_connection: AsyncConnection) -> list[dict[str, Any]]:
-    """The stored records without their IDs, because the identity is not rolled back with the
-    test."""
+    """The stored records without their IDs."""
     result = await db_connection.execute(select(UsageRecord.__table__).order_by(UsageRecord.id))
     return [{key: value for key, value in row.items() if key != "id"} for row in result.mappings()]
 

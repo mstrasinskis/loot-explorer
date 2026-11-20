@@ -53,7 +53,7 @@ from tests.assistant import (
     stranger,
     tool_calls,
 )
-from tests.conftest import TEST_API_KEY, joined_session
+from tests.conftest import TEST_API_KEY, db_session
 from tests.helpers import EMBEDDING_MODEL, OPENROUTER_URL
 from tests.knowledge import LIBRARY, SETTING
 from tests.tracing import RecordingClient
@@ -261,7 +261,7 @@ async def test_a_change_goes_through_update_item_and_opens_the_item(
         ("list_catalog", "ok"),
         ("update_item", "ok"),
     ]
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         item = await find_item(session, context.key, context.account_id, uuid.UUID(SHOES[0]))
     assert item is not None
     assert item.purchase_price == 95
@@ -328,12 +328,12 @@ async def test_a_purchase_without_a_name_is_not_offered_and_a_bad_price_is_unkno
 
 async def test_a_cited_chunk_comes_through(
     make_settings: Callable[..., Settings],
-    knowledge_engine: AsyncEngine,
+    db_engine: AsyncEngine,
     db_connection: AsyncConnection,
     embeddings: OpenRouterEmbeddings,
     embeddings_route: respx.Route,
 ) -> None:
-    store = await ingest_fixture_library(knowledge_engine, embeddings, embeddings_route)
+    store = await ingest_fixture_library(db_engine, embeddings, embeddings_route)
     context = make_context(db_connection, stranger(), embeddings, store)
     chunks = {chunk.section_path: chunk for chunk in chunk_library(LIBRARY, SETTING)}
     rack = chunk_id(chunks["Drying wool > Drying on a rack"], EMBEDDING_MODEL)
@@ -356,12 +356,12 @@ async def test_a_cited_chunk_comes_through(
 
 async def test_a_how_to_question_gets_the_help_and_changes_nothing(
     make_settings: Callable[..., Settings],
-    knowledge_engine: AsyncEngine,
+    db_engine: AsyncEngine,
     db_connection: AsyncConnection,
     embeddings: OpenRouterEmbeddings,
     embeddings_route: respx.Route,
 ) -> None:
-    store = await ingest_fixture_library(knowledge_engine, embeddings, embeddings_route)
+    store = await ingest_fixture_library(db_engine, embeddings, embeddings_route)
     account = await load_seed_account(db_connection, make_settings())
     context = make_context(db_connection, account, embeddings, store)
     chunks = {chunk.section_path: chunk for chunk in chunk_library(LIBRARY, SETTING)}
@@ -372,7 +372,7 @@ async def test_a_how_to_question_gets_the_help_and_changes_nothing(
             "Open the boots, then press the bin at the foot of the card.", chunk_ids=[str(deleting)]
         ),
     )
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         boots = await find_item(session, account.key, account.id, uuid.UUID(SHOES[0]))
         assert boots is not None
         before = (boots.name, boots.purchase_price, boots.days_between_uses)
@@ -388,7 +388,7 @@ async def test_a_how_to_question_gets_the_help_and_changes_nothing(
     assert answer.chunk_ids == [deleting]
     assert context.trace.chunks[deleting].kind == "help"
     assert (answer.item_ids, answer.open_item) == ([], None)
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         boots = await find_item(session, account.key, account.id, uuid.UUID(SHOES[0]))
         assert boots is not None
         assert (boots.name, boots.purchase_price, boots.days_between_uses) == before

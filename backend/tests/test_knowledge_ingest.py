@@ -7,9 +7,10 @@ from collections.abc import Callable
 from pathlib import Path
 
 import httpx
+import numpy as np
 import pytest
 import respx
-from sqlalchemy import func, select
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -17,6 +18,7 @@ from app.config import Settings
 from app.knowledge import ingest
 from app.knowledge.chunking import ChunkSetting, chunk_library
 from app.knowledge.ingest import chunk_id
+from app.knowledge.store import VECTOR_TYPE, KnowledgeStore
 from app.models import KnowledgeChunk
 from tests.helpers import EMBEDDING_MODEL, EMBEDDING_USAGE, embeddings_body, vector
 from tests.knowledge import (
@@ -41,7 +43,7 @@ def library(tmp_path: Path) -> Path:
 
 @pytest.fixture
 async def ingested(
-    knowledge_engine: AsyncEngine,
+    db_engine: AsyncEngine,
     embeddings_route: respx.Route,
     make_settings: Callable[..., Settings],
     library: Path,
@@ -50,7 +52,7 @@ async def ingested(
     """The library copy, ingested once with fake vectors. Its requests and output are forgotten,
     and later requests get fake vectors too."""
     embeddings_route.mock(side_effect=embed_with_fake_vectors)
-    assert await ingest_library(knowledge_engine, make_settings(), library) == 0
+    assert await ingest_library(db_engine, make_settings(), library) == 0
     embeddings_route.reset()
     capsys.readouterr()
 
@@ -100,7 +102,7 @@ def summary(**counts: object) -> list[str]:
 
 
 async def test_the_first_run_embeds_every_chunk_as_a_document_and_stores_its_metadata(
-    knowledge_engine: AsyncEngine,
+    db_engine: AsyncEngine,
     embeddings_route: respx.Route,
     make_settings: Callable[..., Settings],
     library: Path,
@@ -108,7 +110,7 @@ async def test_the_first_run_embeds_every_chunk_as_a_document_and_stores_its_met
 ) -> None:
     embeddings_route.mock(side_effect=embed_with_fake_vectors)
 
-    status = await ingest_library(knowledge_engine, make_settings(), library)
+    status = await ingest_library(db_engine, make_settings(), library)
 
     assert status == 0
     [body] = [json.loads(call.request.content) for call in embeddings_route.calls]
@@ -117,51 +119,57 @@ async def test_the_first_run_embeds_every_chunk_as_a_document_and_stores_its_met
         "input": [chunk.content for chunk in chunk_library(library, SETTING)],
         "input_type": "document",
     }
-    assert await stored_chunks(knowledge_engine) == expected_chunks(library)
+    assert await stored_chunks(db_engine) == expected_chunks(library)
     assert capsys.readouterr().out.splitlines() == summary(
         documents=3, chunks=8, added=8, requests=1, tokens=12, cost="0.000024"
     )
 
 
 async def test_each_row_holds_the_vector_and_the_full_text_of_its_content(
-    knowledge_engine: AsyncEngine,
+    db_engine: AsyncEngine,
     embeddings_route: respx.Route,
     make_settings: Callable[..., Settings],
 ) -> None:
     embeddings_route.mock(side_effect=embed_with_fake_vectors)
 
-    await ingest_library(knowledge_engine, make_settings())
+    await ingest_library(db_engine, make_settings())
 
-    async with knowledge_engine.connect() as connection:
+    async with db_engine.connect() as connection:
         rows = await connection.execute(
             select(
+                KnowledgeChunk.id,
                 KnowledgeChunk.content,
+                KnowledgeChunk.kind,
                 KnowledgeChunk.embedding,
-                KnowledgeChunk.content_tsv == func.to_tsvector("english", KnowledgeChunk.content),
             )
         )
         rows = rows.all()
+        indexed = await connection.execute(
+            text("SELECT chunk_id, content, kind FROM knowledge_chunks_fts")
+        )
+        indexed = {uuid.UUID(chunk): (content, kind) for chunk, content, kind in indexed}
     assert len(rows) == 8
-    for content, embedding, indexed in rows:
+    for _, content, _, embedding in rows:
         # The column holds single precision.
-        assert embedding.tolist() == pytest.approx(FAKE_EMBEDDINGS.embed_query(content), rel=1e-6)
-        assert indexed
+        stored = np.frombuffer(embedding, dtype=VECTOR_TYPE)
+        assert stored.tolist() == pytest.approx(FAKE_EMBEDDINGS.embed_query(content), rel=1e-6)
+    assert indexed == {id_: (content, kind) for id_, content, kind, _ in rows}
 
 
 @pytest.mark.usefixtures("ingested")
 async def test_a_second_run_changes_nothing_and_sends_no_request(
-    knowledge_engine: AsyncEngine,
+    db_engine: AsyncEngine,
     embeddings_route: respx.Route,
     make_settings: Callable[..., Settings],
     library: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
 
-    status = await ingest_library(knowledge_engine, make_settings(), library)
+    status = await ingest_library(db_engine, make_settings(), library)
 
     assert status == 0
     assert not embeddings_route.called
-    assert await stored_chunks(knowledge_engine) == expected_chunks(library)
+    assert await stored_chunks(db_engine) == expected_chunks(library)
     assert capsys.readouterr().out.splitlines() == summary(documents=3, chunks=8)
 
 
@@ -194,7 +202,7 @@ def remove_the_help(library: Path) -> None:
 )
 @pytest.mark.usefixtures("ingested")
 async def test_a_changed_library_embeds_only_its_new_chunks_and_deletes_the_old_ones(
-    knowledge_engine: AsyncEngine,
+    db_engine: AsyncEngine,
     embeddings_route: respx.Route,
     make_settings: Callable[..., Settings],
     library: Path,
@@ -203,17 +211,17 @@ async def test_a_changed_library_embeds_only_its_new_chunks_and_deletes_the_old_
     added: int,
     deleted: int,
 ) -> None:
-    before = await stored_chunks(knowledge_engine)
+    before = await stored_chunks(db_engine)
     change(library)
 
-    status = await ingest_library(knowledge_engine, make_settings(), library)
+    status = await ingest_library(db_engine, make_settings(), library)
 
     assert status == 0
     after = expected_chunks(library)
     new = [chunk["content"] for id_, chunk in after.items() if id_ not in before]
     assert len(new) == added
     assert sent_texts(embeddings_route) == ([new] if new else [])
-    assert await stored_chunks(knowledge_engine) == after
+    assert await stored_chunks(db_engine) == after
     lines = capsys.readouterr().out.splitlines()
     assert (lines[2], lines[3]) == (f"Added: {added}", f"Deleted: {deleted}")
 
@@ -223,7 +231,7 @@ async def test_a_changed_library_embeds_only_its_new_chunks_and_deletes_the_old_
 )
 @pytest.mark.usefixtures("ingested")
 async def test_a_new_setting_or_model_replaces_every_chunk(
-    knowledge_engine: AsyncEngine,
+    db_engine: AsyncEngine,
     embeddings_route: respx.Route,
     make_settings: Callable[..., Settings],
     library: Path,
@@ -231,10 +239,10 @@ async def test_a_new_setting_or_model_replaces_every_chunk(
     change: dict[str, object],
 ) -> None:
 
-    status = await ingest_library(knowledge_engine, make_settings(), library, **change)
+    status = await ingest_library(db_engine, make_settings(), library, **change)
 
     assert status == 0
-    assert await stored_chunks(knowledge_engine) == expected_chunks(library, **change)
+    assert await stored_chunks(db_engine) == expected_chunks(library, **change)
     assert capsys.readouterr().out.splitlines() == summary(
         documents=3, chunks=8, added=8, deleted=8, requests=1, tokens=12, cost="0.000024"
     )
@@ -259,7 +267,7 @@ REPEATED_SECTION = (
 )
 @pytest.mark.usefixtures("ingested")
 async def test_a_library_that_cannot_be_ingested_changes_nothing(
-    knowledge_engine: AsyncEngine,
+    db_engine: AsyncEngine,
     embeddings_route: respx.Route,
     make_settings: Callable[..., Settings],
     library: Path,
@@ -267,16 +275,16 @@ async def test_a_library_that_cannot_be_ingested_changes_nothing(
     text: str,
     error: str,
 ) -> None:
-    before = await stored_chunks(knowledge_engine)
+    before = await stored_chunks(db_engine)
     # Without the error, the run would delete this document's chunks.
     remove_a_document(library)
     (library / "ironing.md").write_text(text, encoding="utf-8")
 
-    status = await ingest_library(knowledge_engine, make_settings(), library)
+    status = await ingest_library(db_engine, make_settings(), library)
 
     assert status == 1
     assert not embeddings_route.called
-    assert await stored_chunks(knowledge_engine) == before
+    assert await stored_chunks(db_engine) == before
     out, err = capsys.readouterr()
     assert err == f"Nothing was ingested: {error}\n"
     assert out.splitlines() == summary()
@@ -284,14 +292,14 @@ async def test_a_library_that_cannot_be_ingested_changes_nothing(
 
 @pytest.mark.usefixtures("ingested")
 async def test_a_failed_request_stops_the_ingestion_and_nothing_is_deleted(
-    knowledge_engine: AsyncEngine,
+    db_engine: AsyncEngine,
     embeddings_route: respx.Route,
     make_settings: Callable[..., Settings],
     library: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    before = await stored_chunks(knowledge_engine)
+    before = await stored_chunks(db_engine)
     monkeypatch.setattr(ingest, "MAX_TEXTS_PER_REQUEST", 2)
     # The second request gets three vectors for its two texts.
     three_vectors = embeddings_body(vector(1), vector(1), vector(1), usage=EMBEDDING_USAGE)
@@ -299,12 +307,12 @@ async def test_a_failed_request_stops_the_ingestion_and_nothing_is_deleted(
         side_effect=[embed_with_fake_vectors, httpx.Response(200, json=three_vectors)]
     )
 
-    status = await ingest_library(knowledge_engine, make_settings(), library, OTHER_SETTING)
+    status = await ingest_library(db_engine, make_settings(), library, OTHER_SETTING)
 
     assert status == 1
     assert [len(texts) for texts in sent_texts(embeddings_route)] == [2, 2]
     first_request = dict(list(expected_chunks(library, OTHER_SETTING).items())[:2])
-    assert await stored_chunks(knowledge_engine) == before | first_request
+    assert await stored_chunks(db_engine) == before | first_request
     out, err = capsys.readouterr()
     assert err == (
         "Embedding failed, so the ingestion stopped: "
@@ -316,7 +324,7 @@ async def test_a_failed_request_stops_the_ingestion_and_nothing_is_deleted(
 
 
 async def test_a_database_failure_prints_only_its_type(
-    knowledge_engine: AsyncEngine,
+    db_engine: AsyncEngine,
     embeddings_route: respx.Route,
     make_settings: Callable[..., Settings],
     monkeypatch: pytest.MonkeyPatch,
@@ -327,9 +335,9 @@ async def test_a_database_failure_prints_only_its_type(
     async def fail(*args: object, **kwargs: object) -> None:
         raise IntegrityError("INSERT INTO knowledge_chunks", {}, Exception(detail))
 
-    monkeypatch.setattr(ingest, "open_store", fail)
+    monkeypatch.setattr(KnowledgeStore, "ids", fail)
 
-    status = await ingest_library(knowledge_engine, make_settings())
+    status = await ingest_library(db_engine, make_settings())
 
     assert status == 1
     out, err = capsys.readouterr()

@@ -54,7 +54,7 @@ def find_candidates(
     """Up to MAX_CANDIDATES of the stored items whose cosine similarity to `vector` reaches
     `threshold`, best first, each with its similarity. The eval reads the similarities.
 
-    The comparison is the cosine distance's, as pgvector's was: a distance up to 1 - `threshold`.
+    The comparison is the cosine distance's: a distance up to 1 - `threshold`.
     """
     distances = stored.embedding_distances(vector)
     rows = [row for row, distance in enumerate(distances) if distance <= 1 - threshold]

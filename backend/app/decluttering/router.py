@@ -294,7 +294,7 @@ async def start_decluttering_session(
                 result = DeclutteringSessionResult(**dict(session_response(key, found)), usage=None)
                 yield ascii_event(DeclutteringSessionEvent(type="session", session=result))
                 return
-        # Ends the read's transaction, so that none is open during the model call (ADR-0007).
+        # Ends the read's transaction, so that none is open during the model call (ADR-0033).
         await session.commit()
         log["item_count"] = len(candidates.items)
         log["candidate_count"] = len(candidates.listed)

@@ -2,8 +2,8 @@
 (app/search/vectors.py).
 
 A save drops a stale embedding and embeds the item in a background task. The backfill and the seed
-embed whole accounts. Every writer compares the embedded text with the item's text under a row
-lock, so an item never holds an embedding of text that it no longer has.
+embed whole accounts. Every writer compares the embedded text with the item's text under the
+database's write lock, so an item never holds an embedding of text that it no longer has.
 """
 
 import json
@@ -45,7 +45,7 @@ async def drop_stale_vectors(
     """Drop the item's embedding unless it is current, and the embeddings of the functions it no
     longer has, and return the text to embed, or None for a current embedding.
 
-    The item's row stays locked until the commit, so that a background task cannot write a vector
+    The write lock is held until the commit, so that a background task cannot write a vector
     between the comparison and the write. The caller has written the item's notes and functions,
     and commits.
     """
@@ -67,8 +67,8 @@ async def store_embeddings(
     """Store the embeddings of the (item ID, text, vector) triples whose item still has the text,
     and return how many. The caller commits.
 
-    The items stay locked until the commit, so a save cannot change one between the comparison
-    and the write.
+    The write lock is held until the commit, so a save cannot change an item between the
+    comparison and the write.
     """
     states = await read_states(
         session, key, account_id, [item_id for item_id, _, _ in embedded], model, lock=True

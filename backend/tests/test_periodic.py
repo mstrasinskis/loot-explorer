@@ -63,12 +63,11 @@ def job_tasks() -> set[str]:
 @pytest.mark.parametrize("enabled", [True, False])
 async def test_the_app_runs_the_photo_deletions_only_with_periodic_jobs_on(
     make_settings: Callable[..., Settings],
-    postgres: dict[str, str],
     db_engine: AsyncEngine,
     enabled: bool,
 ) -> None:
-    # The test database, migrated by db_engine, whose queue holds nothing that a test committed
-    app = create_app(make_settings(periodic_jobs=enabled, **postgres))
+    # The test's database, migrated by db_engine, whose queue is empty
+    app = create_app(make_settings(periodic_jobs=enabled))
 
     async with app.router.lifespan_context(app):
         assert job_tasks() == ({"photo deletions"} if enabled else set())

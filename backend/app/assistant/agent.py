@@ -339,8 +339,8 @@ def purchase_thing(purchase: Purchase) -> BeforeYouBuyThing | None:
 
 
 def _clean(text: str, max_length: int) -> str:
-    """Model text on one line, trimmed and clipped, without what Postgres cannot store, a NUL
-    character or an unpaired surrogate, which the session's start would refuse."""
+    """Model text on one line, trimmed and clipped, without a NUL character or an unpaired
+    surrogate, which the session's start would refuse."""
     storable = text.replace("\x00", "").encode(errors="replace").decode()
     return " ".join(storable.split())[:max_length]
 

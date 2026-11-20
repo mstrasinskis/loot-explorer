@@ -16,7 +16,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -30,9 +29,8 @@ from app.knowledge.chunking import (
     LibraryError,
     chunk_library,
 )
-from app.knowledge.store import open_store
+from app.knowledge.store import KnowledgeStore
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST, OpenRouterEmbeddings
-from app.models import KnowledgeChunk
 from app.schemas import Usage
 from app.usage.service import with_usage
 
@@ -93,10 +91,8 @@ async def ingest(
         chunks_by_id[id_] = chunk
     counts.documents = len({chunk.document_path for chunk in chunks})
     counts.chunks = len(chunks)
-    async with engine.connect() as connection:
-        stored = set(await connection.scalars(select(KnowledgeChunk.id)))
-
-    store = await open_store(engine, embeddings)
+    store = KnowledgeStore(engine)
+    stored = await store.ids()
     missing = [(id_, chunk) for id_, chunk in chunks_by_id.items() if id_ not in stored]
 
     async def note(usage: Usage, error_code: ErrorCode | None) -> None:
@@ -107,17 +103,14 @@ async def ingest(
         texts = [chunk.content for _, chunk in batch]
         counts.requests += 1
         vectors = await with_usage(embeddings.embed(texts, input_type="document"), note)
-        await store.aadd_embeddings(
-            texts,
-            vectors,
-            metadatas=[chunk.metadata() for _, chunk in batch],
-            ids=[str(id_) for id_, _ in batch],
+        await store.add(
+            [(id_, chunk, vector) for (id_, chunk), vector in zip(batch, vectors, strict=True)]
         )
         counts.added += len(batch)
 
     stale = sorted(stored - chunks_by_id.keys())
     if stale:
-        await store.adelete(ids=[str(id_) for id_ in stale])
+        await store.delete(stale)
         counts.deleted = len(stale)
 
 

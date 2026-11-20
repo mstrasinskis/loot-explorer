@@ -28,7 +28,7 @@ from app.config import Settings
 from app.knowledge import ingest
 from app.knowledge.chunking import chunk_library
 from app.knowledge.ingest import chunk_id
-from app.knowledge.store import open_store
+from app.knowledge.store import KnowledgeStore
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.models import Item
 from app.search.index import store_embeddings
@@ -42,7 +42,7 @@ from tests.assistant import (
     make_context,
     stranger,
 )
-from tests.conftest import joined_session
+from tests.conftest import db_session
 from tests.helpers import EMBEDDING_MODEL, EMBEDDING_USAGE, direction, embeddings_body, vector
 from tests.items import ITEM, function
 from tests.knowledge import LIBRARY, SETTING, embed_with_fake_vectors
@@ -99,7 +99,7 @@ async def embeddings(make_settings: Callable[..., Settings]) -> AsyncIterator[Op
 
 @pytest.fixture
 async def session(db_connection: AsyncConnection) -> AsyncIterator[AsyncSession]:
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         yield session
 
 
@@ -409,13 +409,13 @@ async def test_summarize_catalog_sums_the_seed_up(context: ToolContext) -> None:
 
 @pytest.fixture
 async def knowledge_context(
-    knowledge_engine: AsyncEngine,
+    db_engine: AsyncEngine,
     db_connection: AsyncConnection,
     embeddings: OpenRouterEmbeddings,
     embeddings_route: respx.Route,
 ) -> ToolContext:
     """A context on the fixture library, for an empty account."""
-    store = await ingest_fixture_library(knowledge_engine, embeddings, embeddings_route)
+    store = await ingest_fixture_library(db_engine, embeddings, embeddings_route)
     return make_context(db_connection, stranger(), embeddings, store)
 
 
@@ -485,15 +485,15 @@ async def test_search_help_and_search_knowledge_base_each_search_their_own_docum
 
 
 async def test_search_help_without_help_in_the_library_returns_no_chunks(
-    knowledge_engine: AsyncEngine,
+    db_engine: AsyncEngine,
     db_connection: AsyncConnection,
     embeddings: OpenRouterEmbeddings,
     embeddings_route: respx.Route,
 ) -> None:
     embeddings_route.mock(side_effect=embed_with_fake_vectors)
     advice = [chunk for chunk in chunk_library(LIBRARY, SETTING) if chunk.kind == "advice"]
-    await ingest.ingest(knowledge_engine, embeddings, advice, ingest.IngestCounts())
-    store = await open_store(knowledge_engine, embeddings)
+    await ingest.ingest(db_engine, embeddings, advice, ingest.IngestCounts())
+    store = KnowledgeStore(db_engine)
     context = make_context(db_connection, stranger(), embeddings, store)
 
     result = await call(context, "search_help", question="How do I delete a thing?")

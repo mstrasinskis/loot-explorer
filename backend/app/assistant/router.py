@@ -155,7 +155,7 @@ async def send_message(
     # is: ascii_event() writes the JSON, which pydantic's could not for a lone surrogate.
     log: dict[str, object] = request.state.log_fields
     # The conversation so far and the notes about the person, read and committed before the run,
-    # so that no transaction is open during it (ADR-0007). A message answered already is one
+    # so that no transaction is open during it (ADR-0033). A message answered already is one
     # whose answer was lost on its way: its stored answer goes back, and nothing runs.
     answered = await find_message(session, key, account.id, body.id)
     history: list[Exchange] = []

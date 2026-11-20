@@ -61,6 +61,7 @@ from app.auth.schemas import (
 from app.auth.sign_ins import create_sign_in, delete_expired_sign_ins
 from app.config import Settings
 from app.crypto import Key, SealError, place, unwrap_with, wrap_key
+from app.db import lock_database
 from app.errors import ApiError
 from app.models import Account, Passkey, PasskeyChallenge, SignIn
 
@@ -422,9 +423,10 @@ async def delete_passkey(session: AsyncSession, account: Account, passkey_id: uu
     """Remove a passkey of the account. The sign-ins it opened stay until they expire or are
     ended. The last passkey of an account without a token stays: it is the only key to the
     catalog, and a backup token comes first."""
-    # Under the account's row lock, so that two removals in parallel cannot leave none, and a
-    # removal of the token cannot cross one (app/auth/accounts.py locks it too).
-    await session.refresh(account, with_for_update=True)
+    # Under the write lock, so that two removals in parallel cannot leave none, and a removal
+    # of the token cannot cross one (app/auth/accounts.py takes it too).
+    await lock_database(session)
+    await session.refresh(account)
     count = None
     if account.token_hash is None:
         count = await session.scalar(

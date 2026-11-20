@@ -3,24 +3,21 @@
 import uuid
 from datetime import date, datetime
 
-from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
-    BigInteger,
+    JSON,
     CheckConstraint,
-    DateTime,
     ForeignKey,
     ForeignKeyConstraint,
-    Identity,
     Index,
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db import Base
+from app.db import Base, UtcDateTime
 
-# The dimension of EMBEDDING_MODEL's vectors. A model of another dimension needs a migration.
+# The dimension of EMBEDDING_MODEL's vectors, which the embeddings client checks
+# (app/llm/embeddings.py)
 EMBEDDING_DIMENSION = 1024
 
 
@@ -41,7 +38,7 @@ class Account(Base):
     # The account key, which seals the account's data, sealed by a key that only the token
     # derives (app/auth/keys.py, ADR-0028)
     wrapped_key: Mapped[bytes | None]
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     # The number of the item created last, from which `save_item()` counts on. A number is never
     # reused, so a deleted item's number stays free.
     last_item_number: Mapped[int] = mapped_column(default=0, server_default="0")
@@ -66,8 +63,8 @@ class Passkey(Base):
     # What the person named it, to tell it from the others in Settings
     label: Mapped[str]
     wrapped_key: Mapped[bytes]
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    last_used_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
 
 class SignIn(Base):
@@ -83,8 +80,8 @@ class SignIn(Base):
     )
     secret_hash: Mapped[bytes] = mapped_column(unique=True)
     wrapped_key: Mapped[bytes]
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    expires_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 
 class PasskeyChallenge(Base):
@@ -104,7 +101,7 @@ class PasskeyChallenge(Base):
     )
     # No foreign key: the account does not exist until the creation's response verifies.
     new_account_id: Mapped[uuid.UUID | None]
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 
 class Item(Base):
@@ -125,8 +122,8 @@ class Item(Base):
     )
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     number: Mapped[int]
-    creation_time: Mapped[int] = mapped_column(BigInteger)
-    last_edited_time: Mapped[int] = mapped_column(BigInteger)
+    creation_time: Mapped[int]
+    last_edited_time: Mapped[int]
     # The fields of the item that a client sets, but the container, and its functions, sealed by
     # the account key
     payload: Mapped[bytes]
@@ -187,22 +184,20 @@ class Note(Base):
     text: Mapped[bytes]
     # A NoteSource from app/catalog/fields.py
     source: Mapped[str]
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 
 class KnowledgeChunk(Base):
-    """A chunk of the knowledge-base library, shared by all accounts.
-
-    The layout is the one that langchain-postgres's PGVectorStore reads and writes.
-    """
+    """A chunk of the knowledge-base library, shared by all accounts and not sealed. Its text
+    is also a row of `knowledge_chunks_fts`, the full-text index, which only the migration and
+    app/knowledge/store.py know."""
 
     __tablename__ = "knowledge_chunks"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     content: Mapped[str]
-    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION))
-    # PGVectorStore writes it on insert, so it cannot be a generated column.
-    content_tsv: Mapped[str] = mapped_column(TSVECTOR)
+    # The chunk's vector as 32-bit floats, little-endian
+    embedding: Mapped[bytes]
     # Relative to backend/knowledge/: `help/…` for the help with the app
     document_path: Mapped[str]
     # What the document is about: `advice` on belongings, or `help` with the app, which the
@@ -234,9 +229,9 @@ class DeclutteringSession(Base):
         ForeignKey("accounts.id", ondelete="CASCADE"), index=True
     )
     item_id: Mapped[uuid.UUID]
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     # When the last turn was stored, or the session closed
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime)
     # `open` or `closed`
     status: Mapped[str]
     # The target as app/decluttering/schemas.py's Target renders it to JSON, sealed by the account
@@ -270,7 +265,7 @@ class Trial(Base):
             "account_id",
             "item_id",
             unique=True,
-            postgresql_where=text("ended_at IS NULL"),
+            sqlite_where=text("ended_at IS NULL"),
         ),
     )
 
@@ -280,14 +275,14 @@ class Trial(Base):
     session_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("decluttering_sessions.id", ondelete="SET NULL")
     )
-    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime] = mapped_column(UtcDateTime)
     # The last day of the trial
     ends_on: Mapped[date]
     # What stands in for the item, in the person's words, or empty, sealed by the account key
     substitutes: Mapped[bytes]
     # `keep` or `part` once the trial has ended, and when
     outcome: Mapped[str | None]
-    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
 
 class BeforeYouBuySession(Base):
@@ -301,9 +296,9 @@ class BeforeYouBuySession(Base):
     account_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("accounts.id", ondelete="CASCADE"), index=True
     )
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     # When the last turn was stored, or the session closed
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime)
     # `open` or `closed`
     status: Mapped[str]
     # `skip` or `buy` once the session is closed
@@ -316,7 +311,7 @@ class BeforeYouBuySession(Base):
     thumbnail: Mapped[bytes | None]
     # The IDs of the items nearest to the thing, nearest first, as strings, which the start found
     # and every turn's prompt lists
-    similar_ids: Mapped[list[str]] = mapped_column(JSONB)
+    similar_ids: Mapped[list[str]] = mapped_column(JSON)
     # The turns as BeforeYouBuyMessage renders them to JSON, in their order, sealed by the account
     # key
     messages: Mapped[bytes]
@@ -335,7 +330,7 @@ class AssistantMessage(Base):
         ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True
     )
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     # The person's message as a JSON string, sealed by the account key
     text: Mapped[bytes]
     # The answer as app/assistant/schemas.py's AssistantResponse renders it to JSON, sealed by the
@@ -348,11 +343,11 @@ class UsageRecord(Base):
 
     __tablename__ = "usage_records"
 
-    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     account_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("accounts.id", ondelete="CASCADE"), index=True
     )
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     # A UsageKind from app/usage/service.py
     kind: Mapped[str]
     model: Mapped[str]
@@ -371,8 +366,10 @@ class PhotoDeletion(Base):
     then the row. It has no foreign key, because it outlives its account."""
 
     __tablename__ = "photo_deletions"
+    # An ID is never reused, so the run that deletes a row by its ID never deletes a newer one.
+    __table_args__ = ({"sqlite_autoincrement": True},)
 
-    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     account_id: Mapped[uuid.UUID]
     # The photo's name in the store, or None for the account's whole folder
     photo_file: Mapped[str | None]

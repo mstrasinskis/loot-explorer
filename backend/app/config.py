@@ -1,10 +1,9 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
-from sqlalchemy import make_url
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 ENV_FILE = BACKEND_DIR / ".env"
@@ -54,21 +53,13 @@ class Settings(BaseSettings):
     # holds a token spends at that pace at most.
     model_requests_per_minute: int = Field(default=20, gt=0)
     cors_allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
-    # The relying party ID of the passkeys: the site's host, such as loot-explorer.onrender.com,
-    # to which every passkey belongs (docs/adr/0030-passkey-sign-in.md). The origins that may
+    # The relying party ID of the passkeys: the site's host, such as loot.example.com, to which
+    # every passkey belongs (docs/adr/0030-passkey-sign-in.md). The origins that may
     # answer a passkey ceremony are the CORS origins.
     passkey_rp_id: str = "localhost"
-    # The password comes from POSTGRES_PASSWORD, which Compose reads too. So the URL holds no
-    # secret and may appear in docs and errors.
-    database_url: str = "postgresql+asyncpg://loot_explorer@127.0.0.1:5432/loot_explorer"
-    postgres_password: SecretStr | None = None
-    photo_dir: Path = Path("data/photos")
-    # The photos as files in PHOTO_DIR, or as objects in a private bucket of
-    # Supabase Storage, which the three settings below reach.
-    photo_store: Literal["directory", "supabase"] = "directory"
-    supabase_url: str | None = None
-    supabase_secret_key: SecretStr | None = None
-    supabase_storage_bucket: str = "loot"
+    # The data directory, which holds the database and the photos
+    # (docs/adr/0033-one-image-with-sqlite.md). A relative path is relative to backend/.
+    data_dir: Path = Path("data")
     # The password that POST /api/accounts asks for. Unset, anyone who reaches the API can sign
     # up, as on the author's machine and in the tests.
     signup_password: SecretStr | None = None
@@ -81,24 +72,19 @@ class Settings(BaseSettings):
     # off and run a job themselves.
     periodic_jobs: bool = True
 
-    @field_validator("database_url")
-    @classmethod
-    def check_no_password(cls, value: str) -> str:
-        if make_url(value).password is not None:
-            raise ValueError("must not hold a password. Set POSTGRES_PASSWORD instead.")
-        return value
+    @property
+    def database_file(self) -> Path:
+        return self.data_dir / "loot-explorer.db"
 
-    @field_validator("photo_dir")
+    @property
+    def photo_dir(self) -> Path:
+        return self.data_dir / "photos"
+
+    @field_validator("data_dir")
     @classmethod
-    def resolve_photo_dir(cls, value: Path) -> Path:
+    def resolve_data_dir(cls, value: Path) -> Path:
         # Relative to backend/, wherever the server starts.
         return value if value.is_absolute() else BACKEND_DIR / value
-
-    @field_validator("supabase_url")
-    @classmethod
-    def strip_trailing_slash(cls, value: str | None) -> str | None:
-        # The photo store appends its paths to the URL.
-        return None if value is None else value.rstrip("/")
 
     @field_validator("signup_password")
     @classmethod

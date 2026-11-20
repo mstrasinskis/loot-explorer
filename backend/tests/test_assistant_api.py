@@ -157,7 +157,7 @@ async def test_the_reply_carries_the_cited_items_sources_tool_calls_and_usage(
     app: FastAPI,
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
-    knowledge_engine: AsyncEngine,
+    db_engine: AsyncEngine,
     embeddings_route: respx.Route,
     make_settings: Callable[..., Settings],
     use_model: Callable[[BaseChatModel], None],
@@ -168,7 +168,7 @@ async def test_the_reply_carries_the_cited_items_sources_tool_calls_and_usage(
     question = "How do I care for leather boots?"
     async with httpx.AsyncClient() as http_client:
         embeddings = OpenRouterEmbeddings(http_client, make_settings())
-        store = await ingest_fixture_library(knowledge_engine, embeddings, embeddings_route)
+        store = await ingest_fixture_library(db_engine, embeddings, embeddings_route)
         app.dependency_overrides[get_knowledge_store] = lambda: store
         [chunk] = await search_by_vector(store, question, FAKE_EMBEDDINGS.embed_query(question), 1)
         model = scripted(
@@ -589,14 +589,14 @@ async def test_the_log_line_has_counts_but_no_message_text(
 
 
 async def test_no_transaction_is_open_while_the_assistant_waits_for_the_model(
-    app: FastAPI, api: httpx.AsyncClient, db_connection: AsyncConnection
+    app: FastAPI, api: httpx.AsyncClient
 ) -> None:
     """With the real client on the model that the app built at startup."""
     token = await create_account(api)
     await add_item(api, token, "Canvas tote bag")
     app.dependency_overrides[get_knowledge_store] = lambda: None
-    # The app's sessions run in savepoints of the test's connection, so an open savepoint is an
-    # open transaction of the app.
+    # A session gives its connection back to the pool as its transaction ends, so a connection
+    # that is out of the pool of the app's engine is an open transaction of the app.
     open_during_call: list[bool] = []
     answers = iter(
         [
@@ -609,7 +609,7 @@ async def test_no_transaction_is_open_while_the_assistant_waits_for_the_model(
     )
 
     def answer(request: httpx.Request) -> httpx.Response:
-        open_during_call.append(db_connection.in_nested_transaction())
+        open_during_call.append(app.state.engine.pool.checkedout() > 0)
         return httpx.Response(200, json=next(answers))
 
     with respx.mock:

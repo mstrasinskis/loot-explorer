@@ -19,6 +19,7 @@ from app.catalog.functions import merge_functions
 from app.catalog.schemas import FunctionInput
 from app.config import Settings
 from app.crypto import Key
+from app.db import lock_database
 from app.dependencies import RecordUsage
 from app.functions.extraction import extract_functions
 from app.functions.schemas import RefreshOutcome
@@ -47,15 +48,14 @@ async def _read_item(
     session: AsyncSession, key: Key, account_id: uuid.UUID, item_id: uuid.UUID, *, lock: bool
 ) -> OpenItem | None:
     """The item as it is now, opened with its notes, past what the session loaded before, and
-    locked until the commit when `lock`."""
-    query = (
+    under the write lock until the commit when `lock`."""
+    if lock:
+        await lock_database(session)
+    item = await session.scalar(
         select(Item)
         .where(Item.account_id == account_id, Item.id == item_id)
         .execution_options(populate_existing=True)
     )
-    if lock:
-        query = query.with_for_update()
-    item = await session.scalar(query)
     if item is None:
         return None
     await session.refresh(item, ["notes"])
@@ -81,7 +81,7 @@ async def refresh_functions(
 
     An item whose functions carry the hash of its text is current: the model read that text
     already, and it is not asked again. Otherwise the model gets the text, with no transaction
-    open during the call, and then, under a row lock, the item's text is compared again: an item
+    open during the call, and then, under the write lock, the item's text is compared again: an item
     edited meanwhile is `changed` and keeps its functions, so that the next refresh reads the
     edit, and any other gets the model's functions after the person's own, under the text's
     hash. Last, the item's functions without a current embedding are embedded, those of a
@@ -108,7 +108,7 @@ async def refresh_functions(
         outcome: RefreshOutcome = "current"
         count = len(item.functions)
         if not any(function.source_hash == digest for function in item.functions):
-            # Ends the read's transaction, so that none is open during the call (ADR-0007).
+            # Ends the read's transaction, so that none is open during the call.
             await session.commit()
             generated = await with_usage(
                 extract_functions(client, settings, text), record_functions

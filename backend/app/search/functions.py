@@ -6,7 +6,8 @@ A save writes a new function without an embedding and embeds it in a background 
 refresh of the functions embeds what it wrote in its own run, and the backfill and the seed
 embed what is left, item by item. A function's text never changes, so an embedding is current
 while the item has the function and its vectors are of the configured model, and every writer
-locks the item's row, so that a vector never lands on a function that a save deleted meanwhile.
+takes the database's write lock first, so that a vector never lands on a function that a save
+deleted meanwhile.
 """
 
 import json
@@ -36,7 +37,7 @@ async def fit_function_vectors(
     session: AsyncSession, key: Key, account_id: uuid.UUID, item_id: uuid.UUID, model: str
 ) -> None:
     """Drop the embeddings of the functions that the item no longer has, after a write of its
-    functions. The item's row stays locked until the caller commits."""
+    functions. The write lock is held until the caller commits."""
     states = await read_states(session, key, account_id, [item_id], model, lock=True)
     for state in states:
         if state.vectors.fit_functions(state.functions) or state.other_model:
@@ -54,8 +55,8 @@ async def store_function_embeddings(
     """Store the embeddings of the (function text, vector) pairs whose function the item still
     has, and return how many. The caller commits.
 
-    The item stays locked until the commit, so a save cannot delete a function between the check
-    and the write.
+    The write lock is held until the commit, so a save cannot delete a function between the
+    check and the write.
     """
     states = await read_states(session, key, account_id, [item_id], model, lock=True)
     if not states:

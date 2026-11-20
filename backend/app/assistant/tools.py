@@ -15,7 +15,6 @@ from datetime import date
 from typing import Any, Literal
 
 from langchain_core.tools import BaseTool, tool
-from langchain_postgres import PGVectorStore
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,11 +35,12 @@ from app.catalog.schemas import ItemInput
 from app.catalog.service import find_item_by_number, save_item
 from app.catalog.service import list_items as read_items
 from app.crypto import Key
-from app.db import SessionFactory
+from app.db import SessionFactory, lock_database
 from app.dependencies import RecordUsage
 from app.errors import ApiError, ErrorCode
 from app.knowledge.chunking import Kind
 from app.knowledge.search import KnowledgeResult, search_by_vector
+from app.knowledge.store import KnowledgeStore
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.models import Item
 from app.schemas import Usage
@@ -191,7 +191,7 @@ class ToolContext(CatalogContext):
     client and the request's location. The location is the person's own, from the request, which
     the weather tool reads when the question names no place; nothing stores or logs it."""
 
-    store: PGVectorStore
+    store: KnowledgeStore
     weather: WeatherClient
     location: Location | None = None
 
@@ -583,8 +583,10 @@ async def _update(
         raise ToolError("Nothing to change: give at least one field.")
     fields = _requested_fields(changes)
     async with context.sessionmaker() as session:
-        # Locked until the commit, so that the save writes over no edit made meanwhile
-        current = await session.get(Item, (context.account_id, item_id), with_for_update=True)
+        # Under the write lock until the commit, so that the save writes over no edit made
+        # meanwhile
+        await lock_database(session)
+        current = await session.get(Item, (context.account_id, item_id))
         if current is None:
             raise ToolError("This item is no longer in the catalog: it was deleted.")
         before = ItemInput.model_validate(open_item(context.key, current), from_attributes=True)

@@ -16,7 +16,6 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatResult
 from langchain_core.tools import BaseTool
-from langchain_postgres import PGVectorStore
 from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -30,12 +29,13 @@ from app.config import Settings
 from app.crypto import KEY_BYTES, Key
 from app.knowledge import ingest
 from app.knowledge.chunking import chunk_library
-from app.knowledge.store import open_store
+from app.knowledge.store import KnowledgeStore
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.schemas import Usage
-from tests.conftest import joined_session
+from tests.conftest import db_session
 from tests.helpers import CHAT_MODEL, EMBEDDING_MODEL, USAGE
 from tests.knowledge import LIBRARY, SETTING, embed_with_fake_vectors
+from tests.transactions import transactions
 from tests.vectors import KeyedAccount, keyed_account
 
 # Each seed item's number and handle by its ID, in an account that `load_seed()` filled: the
@@ -60,7 +60,7 @@ EMBEDDING_USAGE_RECORD = Usage(
 
 async def load_seed_account(db_connection: AsyncConnection, settings: Settings) -> KeyedAccount:
     """The seed catalog in a new account, embedded by the mocked route of `embeddings_route`."""
-    async with joined_session(db_connection) as session, httpx.AsyncClient() as http_client:
+    async with db_session(db_connection) as session, httpx.AsyncClient() as http_client:
         embeddings = OpenRouterEmbeddings(http_client, settings)
         token = await seed.load_seed(session, DirectoryPhotoStore(settings.photo_dir), embeddings)
         return await keyed_account(session, token)
@@ -76,15 +76,15 @@ def make_context(
     db_connection: AsyncConnection,
     account: KeyedAccount,
     embeddings: OpenRouterEmbeddings,
-    store: PGVectorStore | None = None,
+    store: KnowledgeStore | None = None,
     *,
     weather: WeatherClient | None = None,
     location: Location | None = None,
 ) -> ToolContext:
-    """A context whose tools open sessions in the test's transaction. Without `weather`, the
+    """A context whose tools open sessions on the test's database. Without `weather`, the
     weather tool gets a client of its own, which respx mocks like any other."""
     return ToolContext(
-        partial(joined_session, db_connection),
+        partial(db_session, db_connection),
         account.id,
         account.key,
         embeddings,
@@ -96,14 +96,14 @@ def make_context(
 
 
 async def ingest_fixture_library(
-    knowledge_engine: AsyncEngine, embeddings: OpenRouterEmbeddings, embeddings_route: respx.Route
-) -> PGVectorStore:
+    db_engine: AsyncEngine, embeddings: OpenRouterEmbeddings, embeddings_route: respx.Route
+) -> KnowledgeStore:
     """The fixture library in the store, ingested with fake vectors. A question then gets a
     fake vector of its own too."""
     embeddings_route.mock(side_effect=embed_with_fake_vectors)
     chunks = chunk_library(LIBRARY, SETTING)
-    await ingest.ingest(knowledge_engine, embeddings, chunks, ingest.IngestCounts())
-    return await open_store(knowledge_engine, embeddings)
+    await ingest.ingest(db_engine, embeddings, chunks, ingest.IngestCounts())
+    return KnowledgeStore(db_engine)
 
 
 class ScriptedChatModel(GenericFakeChatModel):
@@ -124,6 +124,7 @@ class ScriptedChatModel(GenericFakeChatModel):
 
     def _generate(self, messages: list[BaseMessage], *args: Any, **kwargs: Any) -> ChatResult:
         self.calls.append(list(messages))
+        transactions.check("a scripted chat model")
         return super()._generate(messages, *args, **kwargs)
 
 

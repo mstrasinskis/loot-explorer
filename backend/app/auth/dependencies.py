@@ -58,7 +58,7 @@ async def current_credential(
     if credential is None:
         raise ApiError("unauthorized", "The account token is not valid.")
     # Ends the lookup's transaction, so that a route can wait for a model without holding a
-    # database connection (ADR-0007). The rows stay readable after the commit.
+    # database connection (ADR-0033). The rows stay readable after the commit.
     await session.commit()
     return credential
 

@@ -3,13 +3,13 @@ seed catalog in a throwaway database, judged by loose rules. They say whether th
 after a change to a prompt, a model or the code, and measure no quality.
 
 They call OpenRouter and Open-Meteo and spend credits, so only the author starts them. Run them
-in backend/, with Docker running:
+in backend/:
 
     uv run python -m evals.smoke.run --max-cost-usd 0.30
 
-The run starts a Postgres container from the image in compose.yaml and migrates it, loads the seed
-into an account and ingests the library, then serves the app in this process and sends each check
-of evals/smoke/checks.py its requests, with the seed account's token. Once the spend reaches the
+The run makes a temporary data directory and migrates a new database in it, loads the seed into
+an account and ingests the library, then serves the app in this process and sends each check of
+evals/smoke/checks.py its requests, with the seed account's token. Once the spend reaches the
 cap, it starts no further check. It writes results/<date>-<commit>.md.
 """
 
@@ -40,7 +40,7 @@ from app.llm.embeddings import InputType, OpenRouterEmbeddings
 from app.main import create_app
 from app.schemas import Usage
 from evals.smoke.checks import CHECKS, Check, Failed, Outcome, Smoke
-from evals.smoke.database import migrate, throwaway_database
+from evals.smoke.database import migrate
 
 EVAL_DIR = Path(__file__).resolve().parent
 
@@ -173,14 +173,14 @@ async def run_smoke(
         return await run_all(smoke, CHECKS, setup_usd, max_cost_usd, report)
 
 
-def smoke_settings(settings: Settings, photo_dir: Path) -> Settings:
-    """The app's settings for the checks: photos in a temporary folder, no periodic jobs, open
-    sign-up for the account of the functions' check, no limit on the requests a minute, and the
-    traces, with a LangSmith key, in the checks' project, apart from the app's runs."""
+def smoke_settings(settings: Settings, data_dir: Path) -> Settings:
+    """The app's settings for the checks: the database and the photos in a temporary data
+    directory, no periodic jobs, open sign-up for the account of the functions' check, no limit
+    on the requests a minute, and the traces, with a LangSmith key, in the checks' project, apart
+    from the app's runs."""
     return settings.model_copy(
         update={
-            "photo_store": "directory",
-            "photo_dir": photo_dir,
+            "data_dir": data_dir,
             "periodic_jobs": False,
             "signup_password": None,
             "model_requests_per_minute": 1000,
@@ -281,11 +281,8 @@ def main(argv: list[str] | None = None, *, settings: Settings | None = None) -> 
         print("OPENROUTER_API_KEY is not set in backend/.env.", file=sys.stderr)
         return 1
     try:
-        with (
-            throwaway_database(settings) as database_settings,
-            tempfile.TemporaryDirectory() as photo_dir,
-        ):
-            checked = smoke_settings(database_settings, Path(photo_dir))
+        with tempfile.TemporaryDirectory() as data_dir:
+            checked = smoke_settings(settings, Path(data_dir))
             results = asyncio.run(run_smoke(checked, args.max_cost_usd, print))
     except ApiError as error:
         print(f"The setup failed: {error.code} ({error.message})", file=sys.stderr)

@@ -20,7 +20,7 @@ from app.assistant.history import (
 from app.assistant.schemas import ToolCall
 from app.models import AssistantMessage
 from tests.assistant import plain_answer as answer
-from tests.conftest import create_account, joined_session
+from tests.conftest import create_account, db_session
 from tests.vectors import KeyedAccount, keyed_account
 
 pytestmark = pytest.mark.anyio
@@ -37,7 +37,7 @@ async def test_append_keeps_the_last_ten_exchanges_oldest_first(
 ) -> None:
     account = await new_account(api, db_connection)
     numbers = range(1, MAX_EXCHANGES + 2)
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         for number in numbers:
             await append_message(
                 session,
@@ -69,7 +69,7 @@ async def test_append_replaces_what_the_conversation_cannot_show(
         summary="",
     )
     unstorable = answer(f"Tote {chr(0xD800)} bag").model_copy(update={"tool_calls": [call]})
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         await append_message(
             session, account.key, account.id, uuid.uuid4(), "Tote?", unstorable, NOW
         )
@@ -85,7 +85,7 @@ async def test_the_history_replays_the_text_and_the_reply_with_its_question(
     api: httpx.AsyncClient, db_connection: AsyncConnection
 ) -> None:
     account = await new_account(api, db_connection)
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         await append_message(
             session,
             account.key,
@@ -121,7 +121,7 @@ async def test_a_message_is_found_within_its_account_only(
     account = await new_account(api, db_connection)
     other = await new_account(api, db_connection)
     message_id = uuid.uuid4()
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         await append_message(
             session, account.key, account.id, message_id, "Mine", answer("Yours."), NOW
         )
@@ -148,7 +148,7 @@ async def test_clearing_deletes_the_accounts_exchanges_and_no_others(
 ) -> None:
     account = await new_account(api, db_connection)
     other = await new_account(api, db_connection)
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         await append_message(
             session, account.key, account.id, uuid.uuid4(), "Mine", answer("Yours."), NOW
         )
@@ -168,7 +168,7 @@ async def test_the_rows_hold_the_exchange_only_sealed(
     api: httpx.AsyncClient, db_connection: AsyncConnection
 ) -> None:
     account = await new_account(api, db_connection)
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         await append_message(
             session,
             account.key,

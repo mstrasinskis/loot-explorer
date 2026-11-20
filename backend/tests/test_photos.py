@@ -11,6 +11,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from PIL import ExifTags, Image
 from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
@@ -60,8 +61,8 @@ def truncated_jpeg() -> bytes:
 
 
 def photo_files(tmp_path: Path) -> list[Path]:
-    """The files in the test's PHOTO_DIR."""
-    return sorted(path for path in (tmp_path / "photos").rglob("*") if path.is_file())
+    """The files of the photos in the test's data directory."""
+    return sorted(path for path in (tmp_path / "data" / "photos").rglob("*") if path.is_file())
 
 
 async def thumbnail_image(api: httpx.AsyncClient, token: str, item_id: str) -> Image.Image:
@@ -107,7 +108,7 @@ async def test_put_photo_stores_the_upload_and_a_thumbnail(
 
 
 async def test_only_the_thumbnails_route_reads_the_column_of_the_thumbnails(
-    api: httpx.AsyncClient, db_connection: AsyncConnection
+    app: FastAPI, api: httpx.AsyncClient
 ) -> None:
     token = await create_account(api)
     item_id, _ = await create_item(api, token)
@@ -117,14 +118,14 @@ async def test_only_the_thumbnails_route_reads_the_column_of_the_thumbnails(
     def record(**event_args: object) -> None:
         statements.append(str(event_args["statement"]))
 
-    event.listen(db_connection.sync_connection, "before_cursor_execute", record, named=True)
+    event.listen(app.state.engine.sync_engine, "before_cursor_execute", record, named=True)
     try:
         listed = await list_items(api, token)
         read = await get_item(api, token, item_id)
         statements_of_the_items = list(statements)
         thumbnail = await get_thumbnail(api, token, item_id)
     finally:
-        event.remove(db_connection.sync_connection, "before_cursor_execute", record)
+        event.remove(app.state.engine.sync_engine, "before_cursor_execute", record)
 
     assert listed == [read.json()]
     assert thumbnail.status_code == 200
@@ -162,7 +163,9 @@ async def test_photos_live_in_their_accounts_directory_under_random_names(
         str(account_id) for account_id in await db_connection.scalars(select(Account.id))
     }
     files = photo_files(tmp_path)
-    assert {file.parent for file in files} == {tmp_path / "photos" / id for id in account_ids}
+    assert {file.parent for file in files} == {
+        tmp_path / "data" / "photos" / id for id in account_ids
+    }
     assert all(re.fullmatch(r"[0-9a-f]{32}\.jpg", file.name) for file in files)
     assert len(files) == 2
 

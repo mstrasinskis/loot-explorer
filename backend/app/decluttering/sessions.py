@@ -5,7 +5,7 @@ target and the turns are sealed by the account's key in the session's row (ADR-0
 query filters by the account."""
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -13,7 +13,7 @@ from typing import Any
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage, HumanMessage
-from sqlalchemy import and_, func, select
+from sqlalchemy import Row, and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import models
@@ -97,10 +97,13 @@ async def find_open_session(
     )
 
 
-def _unedited_since(decided_at: object) -> object:
-    """The condition that the item was not edited after `decided_at`, a timestamp column:
-    `last_edited_time` is Unix milliseconds."""
-    return models.Item.last_edited_time <= func.floor(func.extract("epoch", decided_at) * 1000)
+def _unedited_since(rows: Iterable[Row[tuple[uuid.UUID, datetime, int]]]) -> set[uuid.UUID]:
+    """The items of the rows, each an item's ID, a time and the item's `last_edited_time`, that
+    were not edited after that time. The edit time is Unix milliseconds, so they are compared
+    here."""
+    return {
+        item_id for item_id, decided_at, edited_time in rows if edited_time <= unix_ms(decided_at)
+    }
 
 
 async def settled_items(
@@ -115,16 +118,12 @@ async def settled_items(
         decided.account_id == account_id, decided.status == "open"
     )
     kept = (
-        select(decided.item_id)
+        select(decided.item_id, decided.updated_at, models.Item.last_edited_time)
         .join(
             models.Item,
             and_(models.Item.account_id == decided.account_id, models.Item.id == decided.item_id),
         )
-        .where(
-            decided.account_id == account_id,
-            decided.outcome == "keep",
-            _unedited_since(decided.updated_at),
-        )
+        .where(decided.account_id == account_id, decided.outcome == "keep")
     )
     skipped = select(decided.item_id).where(
         decided.account_id == account_id,
@@ -132,7 +131,7 @@ async def settled_items(
         decided.updated_at > now - timedelta(days=SKIP_DAYS),
     )
     tried = (
-        select(models.Trial.item_id)
+        select(models.Trial.item_id, models.Trial.ended_at, models.Item.last_edited_time)
         .join(
             models.Item,
             and_(
@@ -140,15 +139,13 @@ async def settled_items(
                 models.Item.id == models.Trial.item_id,
             ),
         )
-        .where(
-            models.Trial.account_id == account_id,
-            models.Trial.ended_at.is_not(None),
-            _unedited_since(models.Trial.ended_at),
-        )
+        .where(models.Trial.account_id == account_id, models.Trial.ended_at.is_not(None))
     )
     settled: set[uuid.UUID] = set()
-    for query in (discussed, kept, skipped, tried):
+    for query in (discussed, skipped):
         settled.update(await session.scalars(query))
+    for query in (kept, tried):
+        settled |= _unedited_since(await session.execute(query))
     return settled
 
 
@@ -260,7 +257,7 @@ async def run_session_turn(
     on its own, so a note or a trial stays when the turn fails after it. The turn is not stored
     here: the caller appends it.
 
-    The read's transaction ends before the model call (ADR-0007). Raises ApiError as
+    The read's transaction ends before the model call (ADR-0033). Raises ApiError as
     `run_turn()` does.
     """
     target = open_target(key, stored)

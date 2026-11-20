@@ -20,7 +20,7 @@ from app.catalog.fields import MAX_NOTES_PER_ITEM
 from app.decluttering.schemas import MAX_NEED_LENGTH
 from app.decluttering.trials import MAX_TRIAL_DAYS, TrialProblem, start_trial
 from app.models import Account, Trial
-from tests.conftest import bearer, create_account, joined_session
+from tests.conftest import bearer, create_account, db_session
 from tests.items import ITEM, get_item, new_id, note, put_item
 from tests.vectors import KeyedAccount, keyed_account
 
@@ -86,7 +86,7 @@ async def start(
     substitutes: str = "the backpack",
 ) -> str:
     """A trial as a decluttering session starts one, through the service."""
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         trial = await start_trial(
             session,
             account.key,
@@ -176,7 +176,7 @@ async def test_a_trial_needs_the_accounts_item_a_day_to_a_year_and_no_other_tria
     item_id = uuid.UUID(await add_item(api, token, "Gray weekender duffel"))
     now = datetime.now(UTC)
 
-    async with joined_session(db_connection) as session:
+    async with db_session(db_connection) as session:
         for days in (0, MAX_TRIAL_DAYS + 1):
             with pytest.raises(TrialProblem, match="A trial runs 1 to 365 days"):
                 await start_trial(session, account.key, account_id, item_id, days, "", now)
