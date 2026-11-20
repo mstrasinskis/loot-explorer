@@ -14,6 +14,7 @@ What each release changes for the people who run the app and use it. The format 
 
 - Accounts with a name and a password. A catalog opens on any device with its name and password, or with a passkey added in Settings. Settings shows the name, changes the password, signs this device or every device out, and deletes the catalog with the password.
 - After five wrong passwords in a row for a name, the next try waits a minute, then twice as long after each further wrong one, up to fifteen minutes.
+- The server checks at most four sign-ins with a password at once and on two cores at most. Under a flood of sign-ins, the next one is turned away at once, to try again a second later, and counts as no wrong password, while the rest of the app keeps answering.
 - Two commands for whoever runs the instance: `python -m app.auth.reset_password NAME` sets a new password for a person who forgot theirs and signs their devices out, and `python -m app.auth.accounts` lists the accounts.
 - The settings `ENCRYPTION_KEY`, which the server requires, the instance key that wraps every account's key, and `ENCRYPTION_KEY_PREVIOUS`, with which the next start wraps every account key again under a new `ENCRYPTION_KEY`.
 
