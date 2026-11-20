@@ -2,7 +2,7 @@
 
 Minifull is a personal inventory. You photograph your belongings, AI recognizes them, and you review and save them. An assistant then answers questions about your things and gives care advice, the app tracks what each thing costs you per use, decluttering finds the things that other things could replace and lets you try living without one, and Before you buy talks a purchase over before you make it.
 
-It is a React SPA over a FastAPI backend, with Postgres, where each account's data is sealed by a key that only its credentials open, its token or a passkey, three LangChain agents on one chat model through OpenRouter, a RAG knowledge base over pgvector, and a cloud deployment on Render and Supabase. This page is the overview; each section links to the document with the details.
+It is a React SPA over a FastAPI backend, with SQLite, where each account's data is sealed by a key that only its credentials open, its token or a passkey, three LangChain agents on one chat model through OpenRouter, and a RAG knowledge base searched by vector and by full text, all its data in one directory on the machine that runs it. This page is the overview; each section links to the document with the details.
 
 ## What it does
 
@@ -28,19 +28,19 @@ It is a React SPA over a FastAPI backend, with Postgres, where each account's da
 flowchart LR
     person(["The person"]) --> spa["React SPA<br/>frontend/"]
     spa -- "our API only,<br/>a Bearer token or sign-in" --> api["FastAPI backend<br/>backend/<br/>the three agents, every model call"]
-    api --> db[("Postgres<br/>the catalog, the sessions,<br/>the conversation, sealed")]
-    api --> photos[("Photo store, sealed<br/>files, or a Supabase bucket")]
+    api --> db[("SQLite<br/>the catalog, the sessions,<br/>the conversation, sealed")]
+    api --> photos[("Photo store, sealed<br/>files in the data directory")]
     api -- "one key" --> openrouter["OpenRouter<br/>four models"]
     api -- "a place or a rounded location" --> meteo["Open-Meteo"]
 ```
 
 Three rules hold the design together:
 
-- **The keys stay on the backend.** Every model call, every query and every photo goes through it, and the browser never contacts OpenRouter, the database or the photo store ([ADR-0002](docs/adr/0002-recognition-on-backend.md), [ADR-0007](docs/adr/0007-postgres-pgvector.md)).
-- **The browser calls only our API** and keeps only the token or a passkey's sign-in, the settings and the pictures it has shown, until they change or the catalog closes there ([ADR-0029](docs/adr/0029-pictures-on-the-device.md)). The catalog, the sessions and the assistant's conversation live in Postgres, sealed, so the backend keeps nothing in a process between requests.
+- **The keys stay on the backend.** Every model call, every query and every photo goes through it, and the browser never contacts OpenRouter, the database or the photo store ([ADR-0002](docs/adr/0002-recognition-on-backend.md), [ADR-0033](docs/adr/0033-one-image-with-sqlite.md)).
+- **The browser calls only our API** and keeps only the token or a passkey's sign-in, the settings and the pictures it has shown, until they change or the catalog closes there ([ADR-0029](docs/adr/0029-pictures-on-the-device.md)). The catalog, the sessions and the assistant's conversation live in SQLite, sealed, so the backend keeps nothing in a process between requests.
 - **Every query is scoped to the request's account,** and the agents' tools are bound to it, so no model can name another account ([ADR-0006](docs/adr/0006-token-accounts.md)).
 
-In the cloud, [render.yaml](render.yaml) deploys the static site and the backend's Docker image on Render, and Supabase holds Postgres and a private photo bucket ([Cloud deployment](docs/architecture.md#cloud-deployment)). [docs/architecture.md](docs/architecture.md) is the full account: the components and their modules, the data, the API, the request flows, the search and RAG, the three agents, the cloud, the error scenarios and the known limits.
+The app runs on the machine of whoever runs it, with its data in one directory, the SQLite database and the photos ([The data directory](docs/architecture.md#the-data-directory)). Nothing deploys it: the image that a person runs on a host of their own is a step of [Stage 9](docs/roadmap.md#stage-9-the-self-hosted-release). [docs/architecture.md](docs/architecture.md) is the full account: the components and their modules, the data, the API, the request flows, the search and RAG, the three agents, the data directory, the error scenarios and the known limits.
 
 ## Three agents
 
@@ -82,10 +82,8 @@ The backend is the only part that calls a service outside the app, and adding on
 | Service | What for | What it receives | Credentials | Decision |
 |---------|----------|------------------|-------------|----------|
 | OpenRouter | every model call: the privacy check and recognition with `google/gemini-3.5-flash-lite`, the chat with `openai/gpt-5.6-luna`, the embeddings with `voyageai/voyage-4-lite`, dictation with `openai/gpt-4o-mini-transcribe` | photos after their check, recordings, prompts with the catalog's text | `OPENROUTER_API_KEY`, on the backend only | [ADR-0002](docs/adr/0002-recognition-on-backend.md), [ADR-0003](docs/adr/0003-single-recognition-model.md) |
-| Supabase | Postgres with pgvector, through its session pooler, and a private photo bucket, in the cloud | the catalog and the photos | the database password and `SUPABASE_SECRET_KEY`, on the backend only | [ADR-0013](docs/adr/0013-render-and-supabase.md) |
-| Render | the static site and the backend's Docker image, deployed by hand | the code, and the secrets in its environment | the author's account; the Blueprint names the secrets without values | [ADR-0013](docs/adr/0013-render-and-supabase.md) |
 | Open-Meteo | the forecast of What to wear, free for non-commercial use | a place name, or the location rounded to two decimals, which nothing stores or logs | none | [ADR-0018](docs/adr/0018-open-meteo-weather.md) |
-| LangSmith | the traces of the three agents, only when a key is set, which the cloud never does | whole agent runs | `LANGSMITH_API_KEY` | [ADR-0015](docs/adr/0015-langsmith-tracing.md) |
+| LangSmith | the traces of the three agents, only when a key is set | whole agent runs | `LANGSMITH_API_KEY` | [ADR-0015](docs/adr/0015-langsmith-tracing.md) |
 
 In the browser, the app asks for the microphone for dictation and for the location for What to wear, each only when it is needed, and a photo comes from the camera or a file through the browser's own picker.
 
@@ -101,17 +99,17 @@ flowchart LR
     routes --> agents["Three agents,<br/>tools bound to the account"]
     agents --> models
     models -. "untrusted output:<br/>strict schemas, grounding" .-> agents
-    routes & agents --> pg[("Postgres,<br/>every row by account,<br/>its content sealed")]
+    routes & agents --> db[("SQLite,<br/>every row by account,<br/>its content sealed")]
 ```
 
-- **The secrets live only in the backend's environment:** the OpenRouter, Supabase and LangSmith keys and the database password. The frontend's bundle holds none, and a scan before every commit looks for them.
-- **A token or a sign-in is stored as its hash,** redacted from the logs and never put in a URL. Every query filters by the account, composite foreign keys keep a row from pointing into another account, and row-level security shuts out Supabase's own API.
-- **An account's content is sealed at rest** with AES-256-GCM under a key of its own, which the database holds only sealed by keys derived from its credentials, the token and each passkey: the items, the notes, the sessions, the conversation, the vectors and the photos. A copy of the database or the bucket reads as noise without them, to the operator too, and a lost token loses the catalog for good, unless the account has a passkey ([ADR-0028](docs/adr/0028-encryption-at-rest.md), [ADR-0030](docs/adr/0030-passkey-sign-in.md)).
-- **The cloud's sign-up is closed** by a password that Render generates ([ADR-0014](docs/adr/0014-signup-password.md)).
+- **The secrets live only in the backend's environment:** the OpenRouter and LangSmith keys and the sign-up password. The frontend's bundle holds none, and a scan before every commit looks for them.
+- **A token or a sign-in is stored as its hash,** redacted from the logs and never put in a URL. Every query filters by the account, and composite foreign keys keep a row from pointing into another account.
+- **An account's content is sealed at rest** with AES-256-GCM under a key of its own, which the database holds only sealed by keys derived from its credentials, the token and each passkey: the items, the notes, the sessions, the conversation, the vectors and the photos. A copy of the database or the photos reads as noise without them, to the operator too, and a lost token loses the catalog for good, unless the account has a passkey ([ADR-0028](docs/adr/0028-encryption-at-rest.md), [ADR-0030](docs/adr/0030-passkey-sign-in.md)).
+- **A sign-up password closes sign-up** on an instance that other people reach ([ADR-0014](docs/adr/0014-signup-password.md)).
 - **The privacy check fails closed.** Its answer is a decision and the kinds of personal data found, with no field to copy text into, and a photo it turns away, or one it could not decide on, goes to no other model. The browser re-encodes each photo, which drops EXIF and GPS ([ADR-0026](docs/adr/0026-photo-privacy-check.md)).
 - **Model output is untrusted:** strict JSON schemas, replies as tool calls, a grounding check against what the tools returned, tool arguments validated by the server, call limits per run, and a cap on the tokens of every answer.
 - **Catalog text is data, not instructions:** the prompts mark the items' fields, the notes, the knowledge base's text and the tool results as data. The assistant's one tool that writes changes only an item that a tool returned in the request, and no model can delete anything.
-- **The web edge:** the Content Security Policy lets only the site's own scripts run and lets the page connect only to itself and the backend, and CORS admits only the site's origin.
+- **The web edge:** CORS admits only the site's origin. A strict Content Security Policy, with only the site's own scripts and connections, waits for the backend to serve the site, a step of Stage 9.
 
 [docs/security-review.md](docs/security-review.md) is the review of the whole app: the trust boundaries, the findings fixed and the ones open, the properties verified with their tests, the assumptions not verified, and a demo of the protections.
 
@@ -119,7 +117,7 @@ flowchart LR
 
 | Layer | What runs | Cost |
 |-------|-----------|------|
-| Backend tests | 1,228 pytest tests on a throwaway Postgres in Docker, with every outbound request mocked | free |
+| Backend tests | 1,231 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
 | Frontend checks | the type check, the lint, the build, and 68 Playwright tests in 7 specs, with the API mocked | free |
 | Smoke checks | 16 checks through the app's API on the real models, to tell a working app from a broken one | about $0.04 a run |
 | Recognition eval | a candidate model beside the configured one on two synthetic photos, with an HTML report | about $0.08, plus the candidate's |
@@ -130,18 +128,16 @@ flowchart LR
 
 ## Run it locally
 
-You need macOS or Linux, [Node.js](https://nodejs.org/) 20.19 or newer, [uv](https://docs.astral.sh/uv/), Docker, and an [OpenRouter](https://openrouter.ai/) key with a little credit. In `backend/`:
+You need macOS or Linux, [Node.js](https://nodejs.org/) 20.19 or newer, [uv](https://docs.astral.sh/uv/) and an [OpenRouter](https://openrouter.ai/) key with a little credit. In `backend/`:
 
 ```bash
 uv sync
 cp -n .env.example .env
-printf '\nPOSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env
 ```
 
-Set `OPENROUTER_API_KEY` in `.env`, then start Postgres, migrate, embed the knowledge base for under a tenth of a cent, and run the server, bound to `127.0.0.1` only, since anyone who reaches it can spend the key's credits:
+Set `OPENROUTER_API_KEY` in `.env`, then create the database in `data/`, embed the knowledge base for under a tenth of a cent, and run the server, bound to `127.0.0.1` only, since anyone who reaches it can spend the key's credits:
 
 ```bash
-docker compose up -d --wait
 uv run alembic upgrade head
 uv run python -m app.knowledge.ingest
 uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
@@ -157,7 +153,6 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 | [docs/architecture.md](docs/architecture.md) | How the system works, with the diagrams |
 | [docs/testing.md](docs/testing.md) | The tests, the smoke checks and the evals, with the committed runs |
 | [docs/security-review.md](docs/security-review.md) | The security review of the whole app |
-| [docs/deployment.md](docs/deployment.md) | The runbook of the cloud deployment |
 | [docs/adr/](docs/adr/) | The accepted decisions |
 | [docs/roadmap.md](docs/roadmap.md) and [docs/backlog.md](docs/backlog.md) | The stages, the next steps and the open work |
 | [docs/product-direction.md](docs/product-direction.md) and [docs/excess-review-proposal.md](docs/excess-review-proposal.md) | The product brief of decluttering and its implementation proposal |
@@ -177,7 +172,6 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 | The model clients | [backend/app/llm/](backend/app/llm/) |
 | The data model and the API contract | [backend/app/models.py](backend/app/models.py), [backend/migrations/](backend/migrations/), [backend/openapi.json](backend/openapi.json) |
 | The UI | [frontend/src/features/](frontend/src/features/) |
-| The cloud | [render.yaml](render.yaml), [backend/Dockerfile](backend/Dockerfile), [backend/predeploy.sh](backend/predeploy.sh) |
 | The tests and the evals | [backend/tests/](backend/tests/), [frontend/tests/](frontend/tests/), [backend/evals/](backend/evals/) |
 
 [AGENTS.md](AGENTS.md), [backend/AGENTS.md](backend/AGENTS.md) and [frontend/AGENTS.md](frontend/AGENTS.md) are the rules and the file-by-file code maps, written for coding agents and useful to a reader.
@@ -190,7 +184,7 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 - **Nothing measures the agents' judgment.** The smoke checks show that each feature works, not that an answer, a decluttering target or a purchase talk is good, and the chat and embedding models are provisional ([D6](docs/backlog.md#provisional-chat-model-d6), [D4](docs/backlog.md#provisional-embedding-model-d4)).
 - **The privacy check rests on synthetic photos.** Failing closed, it can turn away a clean photo, it can miss small text in a crowded scene, and every photo reaches Google through OpenRouter.
 - **Spending is bounded by pace, not by amount:** 20 model requests a minute per account, and only the key's credit limit caps the total ([backlog](docs/backlog.md#abuse-and-spending-limits)).
-- **One cloud instance on Supabase's Free plan,** with no autoscaling and no backup of the photos ([Scalability](docs/architecture.md#scalability-what-is-configured-and-what-the-architecture-allows)).
+- **One process on one machine,** with one writer at a time, no vector index, and no backup but a copy of the data directory ([Scalability](docs/architecture.md#scalability-one-process-and-what-sqlite-allows)).
 
 [docs/architecture.md](docs/architecture.md#known-limits-and-possible-improvements) holds the full list with the reasons, and [docs/backlog.md](docs/backlog.md) the open work.
 

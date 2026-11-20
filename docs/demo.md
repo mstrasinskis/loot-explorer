@@ -2,7 +2,7 @@
 
 How to run Minifull from a fresh clone and walk through it: the setup, then the demonstration, with the expected outcome of each step. It follows the user journey that the Stage 6 review walked through on 2026-09-27, with decluttering, Stage 8, and Before you buy added since, whose figures come from the smoke run of 2026-10-20. Paths are relative to the repository root.
 
-**You need:** macOS or Linux with [Node.js](https://nodejs.org/) 20.19 or newer, [uv](https://docs.astral.sh/uv/), Docker, and an [OpenRouter](https://openrouter.ai/) key with a little credit. The whole demonstration spends under ten cents; the table at the end says what each step costs.
+**You need:** macOS or Linux with [Node.js](https://nodejs.org/) 20.19 or newer, [uv](https://docs.astral.sh/uv/) and an [OpenRouter](https://openrouter.ai/) key with a little credit. The whole demonstration spends under ten cents; the table at the end says what each step costs.
 
 **Nothing here is personal data.** The seed catalog and the demo photos are synthetic, and the account is one that you create for the demonstration and can throw away, opened by a token.
 
@@ -15,15 +15,13 @@ About ten minutes, most of it downloads. [backend/README.md](../backend/README.m
    ```bash
    uv sync
    cp -n .env.example .env
-   printf '\nPOSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env
    ```
 
    Then open `.env` and set `OPENROUTER_API_KEY`. The file is gitignored: never commit it.
 
-2. **The database.** Still in `backend/`, start Postgres and apply the migrations:
+2. **The database.** Still in `backend/`, apply the migrations, which create the database, a SQLite file in `backend/data/`:
 
    ```bash
-   docker compose up -d --wait
    uv run alembic upgrade head
    ```
 
@@ -100,7 +98,7 @@ About a quarter of an hour. Each step names what to expect.
    - A photo with personal data: pick `backend/evals/privacy/images/parcel-label.png`, a drawing of a parcel's label with a made-up name and address, in the capture or in an item's photo editor. The capture says what the privacy check found, such as "This photo shows personal data: a person's name and an address.", with how to retake it, **Try again** and **Use another photo**, and recognizes nothing; the photo editor shows **Photo not accepted** and keeps the item's photo. Nothing is saved either way.
    - Stop the backend, send a message: "Can't reach the Minifull server", with **Try again**. Start the backend again and try again: the answer arrives.
 
-9. **Afterwards.** In `backend/`, `docker compose down` stops the database and keeps the data in the Docker volume; `docker compose down --volumes` deletes it. The photos are files under `backend/data/photos/`, which is gitignored. To remove the demo catalog alone, delete it from Settings, or keep it for the next demonstration.
+9. **Afterwards.** Everything the demonstration stored is in `backend/data/`, which is gitignored: the database, `loot-explorer.db`, and the photos, in `photos/`. With the server stopped, deleting the directory deletes it all, and the migrations make a new database. To remove the demo catalog alone, delete it from Settings, or keep it for the next demonstration.
 
 ## What spends credits
 

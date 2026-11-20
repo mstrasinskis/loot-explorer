@@ -46,7 +46,6 @@ Out, and listed in the backlog with the work: per-note vectors, limits per accou
 - At most 30 notes per item and 100 about the person. These are validation limits, like the field limits of the item API, not product rules.
 - A note's identity within its item is its text and its related item. A save that changes a text deletes the old row and inserts a new one, so `created_at` survives for the notes that stay, and an edited recognition note becomes the person's statement.
 - Deleting a note deletes the row. Nothing derived keeps it: the only derived data is the item's embedding, and the next embedding is built from the notes that remain.
-- Row-level security with no policy, as every table ([ADR-0013](adr/0013-render-and-supabase.md)).
 
 ### The review tables
 
@@ -58,7 +57,7 @@ Out, and listed in the backlog with the work: per-note vectors, limits per accou
 
 All three reference `accounts` with cascade, `trials` references `items` with cascade, and `session_id` is set to null when its session goes.
 
-The schema change is one Alembic revision. There is no data migration ([backlog.md](backlog.md#data-that-no-longer-fits-the-model)): the development database is recreated, and the cloud holds synthetic data and is recreated too.
+The schema change is one Alembic revision. There is no data migration ([backlog.md](backlog.md#data-that-no-longer-fits-the-model)): the development database is recreated.
 
 ### Embedding template, version 3
 
@@ -138,7 +137,7 @@ The search eval runs its queries over the seed, so added items may change its re
 
 ## Tests and evals
 
-- **Backend:** pytest on Postgres in testcontainers, and the scripted chat model of the assistant's tests for the discovery and the session turns, tool calls included. Tests cover the identity rule of notes on an item and on the profile, the cascades, template 3, the recognition's validation of notes, the discovery's mapping and caps, the agent's grounding and its two tools, the account scope and the trial rules, the three trial actions, and the usage kind.
+- **Backend:** pytest on a database of its own, and the scripted chat model of the assistant's tests for the discovery and the session turns, tool calls included. Tests cover the identity rule of notes on an item and on the profile, the cascades, template 3, the recognition's validation of notes, the discovery's mapping and caps, the agent's grounding and its two tools, the account scope and the trial rules, the three trial actions, and the usage kind.
 - **Frontend:** the unit tests change where the item form changes. The journey gets no Playwright tests; the existing Playwright tests change where the form changes.
 - **Evals:** the recognition eval's code changes with its report; its run, the search eval's re-run after template 3 and the duplicate threshold are the author's paid runs. The seven assistant checks run again later, because the tools' results change.
 - **Later:** an LLM judge over the whole journey, with the real-collection review, in the backlog.
@@ -248,7 +247,7 @@ What the implementation decided where the proposal was silent or where it deviat
 ### Step 4, discovery
 
 - **The analysis is one row per account,** `review_analyses`, which each run replaces, as the proposal's table says: the page shows the latest groups, and the sessions of step 6 snapshot the group they review, so no history is kept. The groups are stored as JSONB in the shape the API returns, because nothing queries inside them.
-- **The route orchestrates as recognition's does:** it checks the key first, so that a missing key fails before any query; reads the catalog and commits, so that no transaction is open during the call ([ADR-0007](adr/0007-postgres-pgvector.md)); runs the discovery; records the usage under the kind `review`, in a failed request too, with the error's code; and stores the result in a transaction of its own. The response is built from the values the route holds, not from the row after its commit.
+- **The route orchestrates as recognition's does:** it checks the key first, so that a missing key fails before any query; reads the catalog and commits, so that no transaction is open during the call ([ADR-0033](adr/0033-one-image-with-sqlite.md)); runs the discovery; records the usage under the kind `review`, in a failed request too, with the error's code; and stores the result in a transaction of its own. The response is built from the values the route holds, not from the row after its commit.
 - **A catalog of fewer than two items gets an empty analysis without a call,** stored like any other, with `usage` null: a group has two items, so the model has nothing to propose, and the page still shows that a review ran.
 - **The response models share a shape:** `ReviewAnalysisResult` is `ReviewAnalysis` with the `usage` of the run, so the page's query holds the `GET` shape, and a run puts its answer in the cache without the usage.
 - **The discovery gets no trial yet.** It takes the list of active trials, and the route passes an empty one until step 5 writes the table.

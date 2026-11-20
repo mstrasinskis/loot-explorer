@@ -1,6 +1,6 @@
 # Security review
 
-The review of the whole app after the photo privacy check, run on 2026-10-20 on branches `security-review` and `account-deletion-order`, from `613feb9` to `9b4f565`. It covers the code and the behavior that the checks below exercised, on the author's machine, with synthetic data. It does not show that the app is secure: it lists what was checked, what was found and fixed, and what stays open or unverified. The seal of the data at rest ([ADR-0028](adr/0028-encryption-at-rest.md)) came after it: its boundary, [A breach of the stores](#a-breach-of-the-stores), and its properties below rest on that change's tests, not on this review's checks. Passkey sign-in ([ADR-0030](adr/0030-passkey-sign-in.md)) came after it too: its wrappings of the account key, its sign-ins and its routes rest on the tests of `backend/tests/test_passkeys.py`, with a fake authenticator, not on this review's checks.
+The review of the whole app after the photo privacy check, run on 2026-10-20 on branches `security-review` and `account-deletion-order`, from `613feb9` to `9b4f565`. It covers the code and the behavior that the checks below exercised, on the author's machine, with synthetic data. It does not show that the app is secure: it lists what was checked, what was found and fixed, and what stays open or unverified. The seal of the data at rest ([ADR-0028](adr/0028-encryption-at-rest.md)) came after it: its boundary, [A breach of the stores](#a-breach-of-the-stores), and its properties below rest on that change's tests, not on this review's checks. Passkey sign-in ([ADR-0030](adr/0030-passkey-sign-in.md)) came after it too: its wrappings of the account key, its sign-ins and its routes rest on the tests of `backend/tests/test_passkeys.py`, with a fake authenticator, not on this review's checks. The move to SQLite and the data directory ([ADR-0033](adr/0033-one-image-with-sqlite.md)) came after it as well, and took the cloud with it: the boundaries below describe the app without the cloud, and the findings keep the evidence of the code they were found in.
 
 ## Scope and method
 
@@ -38,11 +38,11 @@ flowchart LR
     agents["three agents:<br/>tools bound to the account"]
   end
   subgraph stores["Stores"]
-    pg[("Postgres<br/>rows by account,<br/>the content sealed")]
+    db[("SQLite<br/>rows by account,<br/>the content sealed")]
     photos[("Photo store<br/>a folder per account,<br/>every photo sealed")]
   end
   subgraph copies["Untrusted: a copy of the stores"]
-    leak["the database password, a dump,<br/>a backup, the bucket's key"]
+    leak["a copy of the data directory,<br/>a backup, the disk"]
   end
   subgraph third["Third parties"]
     or["OpenRouter and<br/>the model providers"]
@@ -52,33 +52,33 @@ flowchart LR
   browser --> edge
   direct --> edge
   edge --> auth --> routes --> agents
-  routes --> pg
+  routes --> db
   routes --> photos
   routes -- "a photo after its check, a recording" --> or
   agents -- "prompts with the catalog's text" --> or
   or -. "untrusted output" .-> routes
   agents -- "a place or a rounded location" --> om
   agents -. "traces" .-> ls
-  leak -. "ciphertext and<br/>the open columns" .-> pg
+  leak -. "ciphertext and<br/>the open columns" .-> db
   leak -.-> photos
 ```
 
 | Boundary | What crosses it | What guards it |
 |----------|-----------------|----------------|
 | Client to API | requests with a Bearer token or a sign-in's secret, the PRF bytes of a passkey's ceremony, and a passkey's confirmation of a change of the keys | `BodyLimit` before anything reads the body; the client header; the token and the sign-ins, stored as their SHA-256, in `backend/app/auth/`, the one package that decides who a request is, with `frontend/src/features/auth/` its counterpart; a passkey's responses verified with user verification against the site's relying party and origins, each challenge spent by its response and only by its own ceremony's; a confirmation by a passkey of the catalog before a sign-in makes or removes a token, adds or removes a passkey or deletes the catalog ([ADR-0031](adr/0031-passkeys-first.md)); 20 requests that call a model a minute per account; `StrictApiModel` bodies; uploads checked by their magic bytes; CORS with explicit origins and no credentials |
-| API to Postgres | every query | an `account_id` filter on every query, and composite foreign keys `(account_id, id)`, so that a row cannot point into another account; the account's content sealed by its key, with the value's table, column and row in the associated data; RLS with no policy against Supabase's Data API |
-| API to the photo store | photos under the account's folder | names made by the server; every photo sealed by the account's key under its path; a private bucket whose key only the backend holds |
-| A copy of the stores | the rows, a dump or a backup of the database, the bucket's objects | the content sealed by each account's key, which only its credentials unwrap, its passkeys' PRF bytes, its sign-ins' secrets and its token, when it has one, and the token and the sign-ins stored only as their SHA-256; the open columns stay readable ([A breach of the stores](#a-breach-of-the-stores)) |
+| API to SQLite | every query | an `account_id` filter on every query, and composite foreign keys `(account_id, id)`, so that a row cannot point into another account; the account's content sealed by its key, with the value's table, column and row in the associated data |
+| API to the photo store | photos under the account's folder | names made by the server; every photo sealed by the account's key under its path; files in the data directory, which only the backend reads |
+| A copy of the stores | the database's file, a copy or a backup of it, the photos' files | the content sealed by each account's key, which only its credentials unwrap, its passkeys' PRF bytes, its sign-ins' secrets and its token, when it has one, and the token and the sign-ins stored only as their SHA-256; the open columns stay readable ([A breach of the stores](#a-breach-of-the-stores)) |
 | API to the models | photos, recordings, prompts | the privacy check before any other model sees a photo; a recording of a minute at most, counted from its audio; a cap on the tokens of every answer; only the server's key |
 | Models to the app | answers, tool calls | strict JSON schemas; parsers that repair or drop; handles grounded in what the tools returned; tool arguments validated by the server, never by the prompt; call limits |
 | Catalog text to the models | names, notes, functions, the text on photos | the prompts mark it as data; what injected text can make the tools do is bounded by the row above |
 | API to Open-Meteo | a place name, or a location rounded to two decimals | the place's length, since this review; nothing stores or logs either |
-| API to LangSmith | whole agent runs | off unless `LANGSMITH_API_KEY` is set, and the cloud sets none |
+| API to LangSmith | whole agent runs | off unless `LANGSMITH_API_KEY` is set |
 | API to the logs | one line per request | `RedactTokens`; no bodies, no model output, the privacy check's decision and categories only; a key whose repr hides its bytes |
 
 ### A breach of the stores
 
-Whoever gets the database password, a dump, a backup or the bucket's secret key, without an account's credentials ([ADR-0028](adr/0028-encryption-at-rest.md), [ADR-0030](adr/0030-passkey-sign-in.md)):
+Whoever gets a copy of the database or the photos, a backup or the disk, without an account's credentials ([ADR-0028](adr/0028-encryption-at-rest.md), [ADR-0030](adr/0030-passkey-sign-in.md)):
 
 - **Reads nothing of the content:** no item, note, function, vector, decluttering or Before you buy session, trial's substitutes, exchange with the assistant, thumbnail or photo. Each is AES-256-GCM under the account's key, which the database holds only sealed by keys derived from its credentials, each passkey's PRF bytes, each sign-in's secret and the token, when the account has one, and the token and the sign-ins only as their SHA-256.
 - **Reads what stays open:** the accounts, when they were created and which have a token; how many items each has, their numbers and when they changed; which have photos, with the photos' types; the tree of the containers and the links between notes; the sources and the positions of the notes; the days and the outcomes of the trials; the statuses and the outcomes of the sessions, and the items near a Before you buy thing; the model of the vectors; what each model call cost; the queue of the photo deletions; the passkeys, with their credential IDs, public keys, sign counts, names and times, and when the sign-ins and the challenges expire; and the knowledge base, which all accounts share.
@@ -87,7 +87,7 @@ Whoever gets the database password, a dump, a backup or the bucket's secret key,
   - **A leaked token** opens its account until it is replaced, and a leaked sign-in reads and edits it until it expires or is ended, and changes none of its keys without a passkey's confirmation ([ADR-0031](adr/0031-passkeys-first.md)).
   - **A compromised server or deploy** sees the plaintext of the requests it serves, and the key of each.
   - **The providers** get the plaintext they got before: OpenRouter, and LangSmith when its key is set.
-- **Costs the operator the same view:** psql and Supabase's table editor show ciphertext, and only the backfill, which takes an account's token on stdin, reads an account's content outside a request, so it reaches only an account with a token. A lost token loses its catalog for good, unless the account has a passkey, and lost passkeys unless it has a token.
+- **Costs the operator the same view:** the `sqlite3` shell shows ciphertext, and only the backfill, which takes an account's token on stdin, reads an account's content outside a request, so it reaches only an account with a token. A lost token loses its catalog for good, unless the account has a passkey, and lost passkeys unless it has a token.
 
 ## Findings fixed in this review
 
@@ -181,10 +181,9 @@ The finding was in a component that the app no longer has. The number stays, so 
   - A photo that no row names any more is queued in `photo_deletions`, in the transaction that removes its row: an item's photo, a replaced photo, or an account's whole folder.
   - The queue is emptied from the store first and from the queue after, by the request in a background task after its response, and by a periodic job of the backend's process, at startup and every five minutes ([ADR-0027](adr/0027-periodic-jobs.md)). A failure leaves the row for the next run, and logs the count and the types of the errors, never a path.
   - An account's deletion is one commit again, so its token stops working at once, and the request no longer fails because of the store.
-  - A request of another tab cannot store a photo of the deleted account: the upload locks its item's row, which the deletion's cascade waits for, and after the commit the item is gone.
+  - A request of another tab cannot store a photo of the deleted account: the upload writes its file, then takes the database's write lock and reads its item again, and removes the file when the item is gone.
 - **Tests:**
-  - `test_a_failed_photo_removal_leaves_the_photos_queued_for_the_next_run`, on Postgres and the directory store: the token dies, the folder stays queued, the log holds the error's type and no account ID, and the next run deletes the folder and leaves the other account's photos
-  - `test_an_account_deletion_that_deletes_nothing_fails_instead_of_looping`, on the Supabase store's fake
+  - `test_a_failed_photo_removal_leaves_the_photos_queued_for_the_next_run`, on the database and the directory store: the token dies, the folder stays queued, the log holds the error's type and no account ID, and the next run deletes the folder and leaves the other account's photos
   - in `test_photo_deletions.py`, a deleted item's photo and a replaced photo kept in the queue while the store fails, a run for one account that leaves the others' queued, and a failed read of the queue that is logged by its type and never raised
   - in `test_periodic.py`, the job's runs, a failed run logged by its type, and the app that runs the job only with `PERIODIC_JOBS` on
   - the Playwright spec `keeps the token after a failed deletion, so that a second try deletes the catalog`, whose API is mocked, now a control for a deletion that the database fails
@@ -204,7 +203,7 @@ These were found and confirmed, by code reading or by a check, and are not fixed
   - The cap on an answer bounds a call's output, not its input, which grows with the catalog in a session's prompt.
   - The saves of the items and the needs of the trials, whose background tasks embed, count against no limit.
   - The count lives in the process. A restart forgets it, and a second instance would keep a count of its own.
-- **Mitigation now:** the cloud's sign-up password, which goes only to people the author trusts with the credits, and the credit limit of the cloud's own key. The gate [Abuse and spending limits](backlog.md#abuse-and-spending-limits) blocks an open sign-up, and [A daily limit per account](backlog.md#a-daily-limit-per-account) holds the design of a daily count.
+- **Mitigation now:** the sign-up password, which goes only to people the operator trusts with the credits, and the credit limit of the instance's own key. The gate [Abuse and spending limits](backlog.md#abuse-and-spending-limits) blocks an open sign-up, and [A daily limit per account](backlog.md#a-daily-limit-per-account) holds the design of a daily count.
 - **Evidence:** code reading, and the tests of SR-4
 
 ### O-2 · Medium · Accepted · The item photos are cut finer than the check saw
@@ -252,7 +251,6 @@ Fixed by the queue of SR-11. The number stays, because the backlog and the commi
 
 - **Facts:**
   - The log field `dropped_item_ids` holds model output: the handles that the grounding dropped.
-  - An unhandled database error's traceback can quote the asyncpg DETAIL with an account ID.
   - `upstream_error_message()` passes OpenRouter's error text into an error's `message`, which the frontend never shows.
   - A place of up to 100 characters still reaches Open-Meteo, whatever it says.
 - **Evidence:** code reading
@@ -268,19 +266,18 @@ Fixed by the queue of SR-11. The number stays, because the backlog and the commi
 - **Consequence:** cost and lost turns of one's own account, not access to another's.
 - **Evidence:** code reading
 
-### O-8 · Low · The author's machine and the cloud's configuration
+### O-8 · Low · The author's machine and an instance that others reach
 
 - **On the author's machine:**
   - Vite answers any Host (`allowedHosts: true` in `frontend/vite.config.ts`), and the backend checks none.
   - Sign-up is open without `SIGNUP_PASSWORD`.
   - So a web page that rebinds its DNS to 127.0.0.1 could create an account through the dev server's proxy and spend the author's key.
   - **Not verified in a browser.**
-- **In the cloud:**
+- **On an instance that others reach:**
   - Sign-up opens if `SIGNUP_PASSWORD` is ever unset, and nothing limits the guesses at it.
   - `/docs` and `/openapi.json` are public.
   - The API sends no HSTS, no Permissions-Policy, and no `Cache-Control: no-store` on JSON that holds the catalog.
-  - The database's certificate is not verified, [an entry of its own](backlog.md#verify-the-databases-certificate).
-- **Evidence:** code reading of `render.yaml`, `vite.config.ts` and `main.py`
+- **Evidence:** code reading of `vite.config.ts` and `main.py`
 
 ### O-9 · Low · Accepted · The demo credentials in the history
 
@@ -314,7 +311,7 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | The tools validate their arguments on the server: unknown, miscopied and foreign handles, bad values, days outside 1 to 365, full note lists, a second trial, a write in the opening turn | `test_update_item_refuses_a_bad_value_and_writes_nothing`, `test_update_item_needs_a_handle_that_a_tool_returned_this_turn`, `test_a_refused_tool_call_writes_nothing_and_tells_the_model_why` (11 cases) |
 | A cited handle that no tool returned is dropped from an answer | `test_invented_and_miscopied_ids_are_dropped`, `test_the_item_to_open_stands_only_when_a_tool_returned_it_and_is_cited` |
 | Uploads are typed by their bytes, not their name or declared type, and bounded before any route reads them | `detect_image_type()`, `detect_audio_format()` and their tests; `test_body_limit.py` |
-| The server fetches no URL that a client or a model supplies: its outbound hosts are OpenRouter, Open-Meteo, Supabase and LangSmith | code reading of every `httpx` call; the Before you buy photo is a data URL decoded locally |
+| The server fetches no URL that a client or a model supplies: its outbound hosts are OpenRouter, Open-Meteo and LangSmith | code reading of every `httpx` call; the Before you buy photo is a data URL decoded locally |
 | CORS lists its origins and allows no credentials, and the token never travels in a cookie | `CORSMiddleware` in `backend/app/main.py`, without `allow_credentials`; `test_preflight_from_allowed_origin_succeeds`, `test_preflight_from_other_origin_is_rejected` |
 | The sign-up password is compared in constant time | `signup_password_matches()`, `hmac.compare_digest` |
 | The frontend renders no HTML from data | no `dangerouslySetInnerHTML` or `innerHTML` in `frontend/src` |
@@ -328,11 +325,6 @@ What the checks of this review, or existing tests that it ran, show to hold on t
     - 2 scenes and 1 product box, accepted in every round
   - **Still unknown:** the rates on real photos, small print, faces in reflections and handwriting. False negatives are the guard's real gap.
 - **The providers:** that OpenRouter and the providers behind it honour strict structured output, and keep what their policies say. Neither was tested here.
-- **The cloud as deployed:** this review did not look at the live services, so these assumptions rest on `render.yaml` and the runbook:
-  - `SIGNUP_PASSWORD` is set.
-  - `LANGSMITH_API_KEY` is unset.
-  - The photo bucket is private.
-  - RLS is on.
 - **The browsers:** that every supported browser drops EXIF when it re-encodes through a canvas, as the canvas API specifies. The specs run in Chromium, and none of them checks EXIF.
 - **The models' resistance to injection:** see O-3. Only the server's bounds were tested, not the models' behavior.
 
@@ -357,7 +349,7 @@ Every step runs on the author's machine with synthetic data. Steps 1 to 3 need n
 
 ### 1. Another account's item
 
-The tests, on a throwaway Postgres:
+The tests, each on a SQLite database of its own:
 
 ```bash
 cd backend && uv run pytest -v tests/test_items.py::test_accounts_cannot_reach_each_others_items tests/test_photos.py::test_another_account_gets_the_404_of_a_missing_item

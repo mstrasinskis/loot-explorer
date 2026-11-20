@@ -4,29 +4,22 @@ The FastAPI app for Minifull. Every call to an AI provider goes through it. Stag
 
 ## Setup
 
-You need [uv](https://docs.astral.sh/uv/) and Docker. uv installs Python 3.13, pinned in `.python-version`, if it is missing.
+You need [uv](https://docs.astral.sh/uv/). uv installs Python 3.13, pinned in `.python-version`, if it is missing, and the database is a SQLite file, so nothing else runs beside the app.
 
 ```bash
 uv sync
 cp -n .env.example .env
 ```
 
-`cp -n` never overwrites an existing `.env`. Then set `OPENROUTER_API_KEY` in `.env`, and add a database password. This command appends a random one without showing it:
+`cp -n` never overwrites an existing `.env`. Then set `OPENROUTER_API_KEY` in `.env`. The file is gitignored. Never commit it.
+
+Then apply the migrations, which create the database:
 
 ```bash
-printf '\nPOSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env
-```
-
-The file is gitignored. Never commit it.
-
-Then start the database and apply the migrations:
-
-```bash
-docker compose up -d --wait
 uv run alembic upgrade head
 ```
 
-Compose reads `POSTGRES_PASSWORD` from `.env` and runs Postgres 18 with pgvector on `127.0.0.1:5432`. The data lives in the Docker volume `loot-explorer_db-data`. `docker compose down` stops the database and keeps the volume.
+The data lives in the data directory, `data/` by default, which git ignores ([ADR-0033](../docs/adr/0033-one-image-with-sqlite.md)): the database, `loot-explorer.db`, in WAL mode, so `loot-explorer.db-wal` and `loot-explorer.db-shm` appear beside it while the server runs, and the photos, in `photos/`.
 
 ## Configuration
 
@@ -37,7 +30,7 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `OPENROUTER_API_KEY` | none | Needed for recognition. The app starts without it. |
 | `RECOGNITION_MODEL` | `google/gemini-3.5-flash-lite` | OpenRouter model ID for recognition. Nothing lists the accepted models: a wrong ID fails on the first request. |
 | `CHAT_MODEL` | `openai/gpt-5.6-luna` | OpenRouter model ID of the chat model, which the assistant runs on at the reasoning effort `none` of `app/llm/chat.py`. |
-| `EMBEDDING_MODEL` | `voyageai/voyage-4-lite` | OpenRouter model ID for the embeddings of search. Its vectors must have the 1,024 dimensions of the `vector` columns. |
+| `EMBEDDING_MODEL` | `voyageai/voyage-4-lite` | OpenRouter model ID for the embeddings of search. Its vectors must have 1,024 dimensions, the size of the stored vectors. |
 | `TRANSCRIPTION_MODEL` | `openai/gpt-4o-mini-transcribe` | OpenRouter model ID for the transcription of the chats' dictation, which OpenRouter's `audio/transcriptions` serves. It must read WebM, Ogg and MP4 audio, the formats that browsers record. |
 | `PRIVACY_MODEL` | `google/gemini-3.5-flash-lite` | OpenRouter model ID for the privacy check of photos ([ADR-0026](../docs/adr/0026-photo-privacy-check.md)). It must take an image and a strict JSON schema. |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | |
@@ -46,14 +39,8 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `MAX_UPLOAD_BYTES` | `8388608` | Largest accepted photo, 8 MiB |
 | `MODEL_REQUESTS_PER_MINUTE` | `20` | The requests that call a model that one account may send in a sliding minute, beyond which they get 429 `rate_limited` with `Retry-After` |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated browser origins allowed to call the API, and the origins that may answer a passkey ceremony |
-| `PASSKEY_RP_ID` | `localhost` | The relying party ID of the passkeys: the site's host without a scheme, such as `loot-explorer.onrender.com` in the cloud. Every passkey belongs to it, and one made for another host works here no more ([ADR-0030](../docs/adr/0030-passkey-sign-in.md)). |
-| `DATABASE_URL` | `postgresql+asyncpg://loot_explorer@127.0.0.1:5432/loot_explorer` | Without a password. The app rejects a URL that holds one. |
-| `POSTGRES_PASSWORD` | none | The database password, which Compose reads too. The app does not start without it. |
-| `PHOTO_DIR` | `data/photos` | Folder for item photos, relative to `backend/`. `data/` is gitignored. |
-| `PHOTO_STORE` | `directory` | Where the photos live: `directory`, the files in `PHOTO_DIR`, or `supabase`, a private bucket of Supabase Storage, for the cloud ([ADR-0013](../docs/adr/0013-render-and-supabase.md)) |
-| `SUPABASE_URL` | none | The Supabase project's URL, such as `https://<project ref>.supabase.co`. `PHOTO_STORE=supabase` does not start without it. |
-| `SUPABASE_SECRET_KEY` | none | The project's secret key, which reaches the bucket past its policies. `PHOTO_STORE=supabase` does not start without it. It follows the rules of the OpenRouter key: never commit, print or log it. |
-| `SUPABASE_STORAGE_BUCKET` | `loot` | The bucket that holds the photos |
+| `PASSKEY_RP_ID` | `localhost` | The relying party ID of the passkeys: the site's host without a scheme, such as `loot.example.com`. Every passkey belongs to it, and one made for another host works here no more ([ADR-0030](../docs/adr/0030-passkey-sign-in.md)). |
+| `DATA_DIR` | `data` | The data directory, relative to `backend/` unless it is absolute: the database, `loot-explorer.db`, and the photos, in `photos/`. The engine creates it. |
 | `SIGNUP_PASSWORD` | none | The password that `POST /api/accounts` asks for, 16 to 128 characters, without whitespace at either end ([ADR-0014](../docs/adr/0014-signup-password.md)). Unset, anyone who reaches the API can create an account. It follows the rules of the OpenRouter key. |
 | `LANGSMITH_API_KEY` | none | With it, the assistant's runs and the turns of the decluttering and Before you buy sessions are traced to LangSmith ([Tracing](#tracing), [ADR-0015](../docs/adr/0015-langsmith-tracing.md)). Unset, nothing is traced. It follows the rules of the OpenRouter key. |
 | `LANGSMITH_PROJECT` | `loot-explorer` | The LangSmith project that the traces go to. The smoke checks trace into `<LANGSMITH_PROJECT>-evals`. |
@@ -66,7 +53,7 @@ Settings come from environment variables and from `backend/.env`. Environment va
 uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
 ```
 
-`http://127.0.0.1:8000/api/health` returns `{"status": "ok"}`, and `http://127.0.0.1:8000/docs` shows the API. In development, the frontend's Vite server proxies `/api` to this address. The app never migrates the database on startup, so run `uv run alembic upgrade head` after pulling new migrations.
+`http://127.0.0.1:8000/api/health` returns `{"status": "ok"}`, and `http://127.0.0.1:8000/docs` shows the API. In development, the frontend's Vite server proxies `/api` to this address. The app never migrates the database on startup, so run `uv run alembic upgrade head` after pulling new migrations. SQLite has one writer at a time: a write waits for the one before it for up to five seconds, and then fails.
 
 Bind the server only to `127.0.0.1`. Anyone who can reach it can create an account, unless `SIGNUP_PASSWORD` is set, and spend the OpenRouter credits, and no stage plans the limits of a public service.
 
@@ -80,26 +67,6 @@ PASSKEY_RP_ID=my-mac.local
 ```
 
 Restart the server after changing them. While `PASSKEY_RP_ID` names the Mac, the passkeys of `http://localhost:5173` stop working, and removing the line brings them back.
-
-## Image
-
-`Dockerfile` builds the image that Render runs ([ADR-0013](../docs/adr/0013-render-and-supabase.md)). On `python:3.13-slim`, with uv, both pinned by digest, it installs the locked dependencies without the dev group, then copies `app/`, `migrations/`, `alembic.ini`, `knowledge/`, `seed/` and `predeploy.sh`. That script is Render's pre-deploy command, the migrations and then the ingestion, because Render runs the command without a shell. `.dockerignore` is an allowlist, so `.env`, `data/`, the tests and the evals never enter the build. The container runs as a user of its own, listens on every interface and on `PORT`, 10000 by default, and needs `PHOTO_STORE=supabase`, because its disk does not outlive a deploy. Local development does not use it: the server runs on the host, and only the database in Docker. [docs/deployment.md](../docs/deployment.md) is the runbook of the cloud deployment.
-
-To check the file, build the image and run it against a throwaway database on a network of its own, apart from Compose and its volume. The password is random, and the store settings are dummies: the check creates an account and uploads nothing.
-
-```bash
-docker build -t minifull-backend .
-docker network create minifull-check
-CHECK_PASSWORD=$(openssl rand -hex 16)
-docker run -d --name minifull-check-db --network minifull-check -e POSTGRES_USER=loot_explorer -e POSTGRES_DB=loot_explorer -e POSTGRES_PASSWORD="$CHECK_PASSWORD" pgvector/pgvector:0.8.6-pg18
-until docker exec minifull-check-db pg_isready -q --host=127.0.0.1 --username=loot_explorer --dbname=loot_explorer; do sleep 1; done
-docker run --rm --network minifull-check -e DATABASE_URL=postgresql+asyncpg://loot_explorer@minifull-check-db:5432/loot_explorer -e POSTGRES_PASSWORD="$CHECK_PASSWORD" minifull-backend alembic upgrade head
-docker run -d --name minifull-check-api --network minifull-check -p 127.0.0.1:18000:10000 -e DATABASE_URL=postgresql+asyncpg://loot_explorer@minifull-check-db:5432/loot_explorer -e POSTGRES_PASSWORD="$CHECK_PASSWORD" -e PHOTO_STORE=supabase -e SUPABASE_URL=https://example.supabase.co -e SUPABASE_SECRET_KEY=check-only minifull-backend
-curl http://127.0.0.1:18000/api/health
-curl -X POST -H 'X-Requested-With: loot-explorer' http://127.0.0.1:18000/api/accounts
-docker stats --no-stream minifull-check-api
-docker rm -f minifull-check-api minifull-check-db && docker network rm minifull-check
-```
 
 ## API
 
@@ -175,14 +142,12 @@ uv run alembic revision --autogenerate -m "Add the items table"
 
 A test fails while a model has no migration.
 
-Every table has row-level security enabled, with no policy, so a migration that creates a table enables it too, and another test fails for a table without it. The backend owns the tables and bypasses it. The lock is for Supabase's Data API in the cloud ([ADR-0013](../docs/adr/0013-render-and-supabase.md)).
+SQLite changes a table by copying it, so Alembic writes a change in a batch, and the migrations run with the foreign keys off and check them before their commit. The full-text index of the knowledge base, `knowledge_chunks_fts`, is an FTS5 table that the first migration creates in SQL, since the models do not describe it.
 
-The migrations start from one that creates the whole schema. A database that an older migration made, whose revision Alembic no longer knows, is recreated rather than migrated, with its photos, and its accounts are lost. Then run the ingestion and, if wanted, the seed, both below:
+The migrations start from one that creates the whole schema. A database that an older migration made is recreated rather than migrated, with its photos, and its accounts are lost. The release 0.1.0 kept its catalog in Postgres, which nothing reads any more, and its photos in `data/photos/`, where they would lie beside the new ones, sealed by keys that the new database lacks. With the server stopped, delete the data directory, migrate, then run the ingestion and, if wanted, the seed, both below:
 
 ```bash
-docker compose down --volumes
-docker compose up -d --wait
-rm -rf data/photos
+rm -rf data
 uv run alembic upgrade head
 ```
 
@@ -211,22 +176,18 @@ The knowledge base is the library in `knowledge/`, chunked and embedded into `kn
 uv run python -m app.knowledge.ingest
 ```
 
-A backup is a database dump plus a copy of the photos. Stop the backend first, so that the two match. An item deleted between them would keep its row in the dump but lose its photo in the archive. A dump holds every account, sealed as the database holds it, and restoring it brings each back, an account deleted after the dump included, with a token that works again.
+A backup is a copy of the data directory, taken while the server is stopped, so that the database and its write-ahead log are one file and the photos match the rows. A copy holds every account, sealed as the database holds it, and restoring it brings each back, an account deleted after the copy included, with a token that works again.
 
 ```bash
-docker compose exec -T db pg_dump --username=loot_explorer --format=custom loot_explorer > loot-explorer.dump
-tar -czf photos.tar.gz data/photos
+tar -czf loot-explorer-data.tar.gz data
 ```
 
-To restore them, start from an empty database: `docker compose down --volumes` deletes the current one. Skip the migrations, because the dump holds the schema:
+To restore it, stop the server, delete `data/` and unpack the archive in its place:
 
 ```bash
-docker compose up -d --wait
-docker compose exec -T db pg_restore --username=loot_explorer --dbname=loot_explorer < loot-explorer.dump
-tar -xzf photos.tar.gz
+rm -rf data
+tar -xzf loot-explorer-data.tar.gz
 ```
-
-`docker compose down --volumes` deletes the database, so take a backup first.
 
 ## Logs
 
@@ -240,7 +201,6 @@ With `LANGSMITH_API_KEY` set, each run of the assistant goes to [LangSmith](http
 - A trace holds the system prompt, the conversation, the tool results, item names and IDs included, and the reply. It holds no OpenRouter key, no account token and no account ID.
 - The client sends from a thread of its own, so a trace never slows or fails a request, and a shutdown waits a few seconds for what is still queued. An outage costs the trace, and a warning in the log.
 - The app reads only the three settings. Do not export LangSmith's own variables, such as `LANGSMITH_TRACING`, with which LangChain would trace every run on its own, through a client of its own.
-- The cloud traces nothing: `render.yaml` sets no LangSmith variable ([backlog.md](../docs/backlog.md#privacy-and-legal-terms-d3)).
 
 ## Smoke checks
 
@@ -250,7 +210,7 @@ The smoke checks ([testing.md](../docs/testing.md#smoke-checks)) send each featu
 uv run python -m evals.smoke.run --max-cost-usd 0.30
 ```
 
-- Like the tests, a run starts a throwaway Postgres from the image in `compose.yaml`, so it needs Docker, and never touches the development database. It loads the seed into an account, which embeds its items, ingests the library, and serves the app in its own process.
+- A run makes a temporary data directory with a new database in it, so it never touches the development database. It loads the seed into an account, which embeds its items, ingests the library, and serves the app in its own process.
 - The sixteen checks are in `evals/smoke/checks.py`, with the photo and the recordings they send in `evals/smoke/files/`. The console shows each check's verdict, time and cost as it ends.
 - Before each check, the run reads the spend of its accounts from `GET /api/usage`, and starts no further check once the spend, the setup's embeddings included, reaches `--max-cost-usd`, $0.30 by default.
 - The summary goes to `evals/smoke/results/<date>-<commit>.md`, never over an earlier one: the verdicts, the failures and what the app answered. The command exits with status 1 when a check failed.
@@ -321,4 +281,4 @@ uv run ruff check
 uv run ruff format --check
 ```
 
-The tests need Docker. They start a throwaway Postgres from the image in `compose.yaml`, and testcontainers removes it afterwards. The first run pulls that image and testcontainers' own `testcontainers/ryuk`. Otherwise the tests never reach the network, and they never read `.env`. No test sends a trace: their settings hold no LangSmith key, and LangSmith's own variables are removed from their environment.
+The tests need no Docker. They migrate one database file in a temporary directory, and each test works on a copy of it in a data directory of its own. They never reach the network, and they never read `.env`. No test sends a trace: their settings hold no LangSmith key, and LangSmith's own variables are removed from their environment.

@@ -4,37 +4,37 @@ This file holds the open work: the gates of going live, what a self-hosted relea
 
 ## Gates
 
-Each entry says what it blocks. Going live on Render and Supabase, which Stage 7 prepared, is the author's step ([deployment.md](deployment.md#going-live)), and nothing goes live while an entry blocks it.
+Each entry says what it blocks. Going live is an instance that people other than its operator use, and nothing goes live while an entry blocks it.
 
 ### Privacy and legal terms (D3)
 
-- **Blocks:** going live. Stage 7 prepared the deployment on 2026-09-28, and no real data goes into the cloud until this entry is resolved. Until then, the author can accept it knowingly for a private trial with synthetic data ([deployment.md](deployment.md#going-live)).
+- **Blocks:** going live: no real data of other people goes into an instance until this entry is resolved. Until then, the author can accept it knowingly for a private trial with synthetic data.
 - **Why it is open:**
   - The PRD kept all data in the browser "to avoid legal issues".
   - From Stage 3a the server stores catalogs and their photos ([ADR-0008](adr/0008-server-catalog.md)).
   - Token accounts hold no names or emails, but the data is pseudonymous rather than anonymous ([ADR-0006](adr/0006-token-accounts.md)).
 - **To resolve:** write an ADR that covers:
   - what is stored, and for how long, the logs included. uvicorn's access log records client IPs next to the request paths, and from Stage 3a the paths hold item IDs. The assistant's conversation is stored too, the account's last ten exchanges with the names of the items the answers cite, until the person clears it or newer exchanges push them out ([ADR-0024](adr/0024-assistant-conversation-on-the-server.md)).
-  - how deletion works in backups. Since Stage 3b, `DELETE /api/accounts/me` deletes an account with everything it owns, but a dump taken before still holds it ([architecture.md](architecture.md#accounts-and-backups)).
-  - who operates the service, and where the data and its backups live. From Stage 7, Render runs the app and Supabase holds the database and the photos, both in Frankfurt ([ADR-0013](adr/0013-render-and-supabase.md)).
-  - which third parties receive data: OpenRouter and the model providers behind it, from Stage 7 Render and Supabase, and from What to wear Open-Meteo, which gets the person's rounded location or a place name with the server's IP address ([ADR-0018](adr/0018-open-meteo-weather.md)). LangSmith joins them only if the cloud ever sets `LANGSMITH_API_KEY`: a trace holds the conversation and the catalog's names, so the cloud traces nothing until this entry names it ([ADR-0015](adr/0015-langsmith-tracing.md)). The dictation sends recordings of the person's voice to OpenRouter and the provider behind its model, and the server keeps none. The privacy check sends every photo, one with personal data included, to OpenRouter and to Google, the provider of `google/gemini-3.5-flash-lite`, as the recognitions do ([ADR-0026](adr/0026-photo-privacy-check.md)).
+  - how deletion works in backups. Since Stage 3b, `DELETE /api/accounts/me` deletes an account with everything it owns, but a copy of the data directory taken before still holds it ([architecture.md](architecture.md#accounts-and-backups)).
+  - who operates the instance, and where the data and its backups live: in the data directory of the instance, on the host that runs it ([ADR-0033](adr/0033-one-image-with-sqlite.md)).
+  - which third parties receive data: OpenRouter and the model providers behind it, the host that runs the instance, and from What to wear Open-Meteo, which gets the person's rounded location or a place name with the server's IP address ([ADR-0018](adr/0018-open-meteo-weather.md)). LangSmith joins them only where an instance sets `LANGSMITH_API_KEY`: a trace holds the conversation and the catalog's names, so an instance that other people use traces nothing until this entry names it ([ADR-0015](adr/0015-langsmith-tracing.md)). The dictation sends recordings of the person's voice to OpenRouter and the provider behind its model, and the server keeps none. The privacy check sends every photo, one with personal data included, to OpenRouter and to Google, the provider of `google/gemini-3.5-flash-lite`, as the recognitions do ([ADR-0026](adr/0026-photo-privacy-check.md)).
 - **Until then:** demos use synthetic data only.
 
 ### Abuse and spending limits
 
-- **Blocks:** a sign-up open to people the author does not know. Until 2026-09-29 it blocked going live, because anyone who found the Render URLs could create accounts and spend the key's credits. Since then, the cloud creates an account only for a request with the sign-up password, which Render generates, and the author gives it only to people they trust with the credits ([ADR-0014](adr/0014-signup-password.md)).
+- **Blocks:** a sign-up open to people the operator does not know. With `SIGNUP_PASSWORD` set, an instance creates an account only for a request with the sign-up password, which the operator gives only to people they trust with the credits ([ADR-0014](adr/0014-signup-password.md)).
 - **Why:**
   - Everyone with an account can send photos to recognition, and the server's OpenRouter key pays for each one. They can also store items and photos.
   - A decluttering start is one assessment call over at most five items and an opening turn, and nothing limits the starts; a session's turn is up to four model calls, each with the catalog ([ADR-0017](adr/0017-decluttering-with-write-tools.md), [ADR-0023](adr/0023-decluttering-by-item.md)).
   - Before you buy adds a recognition call per photo, an embedding per session and up to five model calls per turn ([ADR-0021](adr/0021-before-you-buy.md)).
   - The app bounds the pace, not the spending: an account may send 20 requests that call a model a minute, `MODEL_REQUESTS_PER_MINUTE`, so a script that keeps to it sends 28,800 a day. Each model call caps the tokens of its answer, so a call's output has a price ceiling, but not its input, which grows with the catalog in a session's prompt. The saves' embeddings count against nothing. The checks on the model output run only after a call is billed.
   - The sign-up password is shared. It cannot be revoked per person, and nothing limits the guesses at it.
-- **To resolve:** nothing plans the limits beyond the pace. Stage 7 prepared a deployment without them on 2026-09-28. The daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in [A daily limit per account](#a-daily-limit-per-account) below, and the key's small prepaid balance is the hard cap on spending. A sign-up for anyone needs at least:
+- **To resolve:** nothing plans the limits beyond the pace. The daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in [A daily limit per account](#a-daily-limit-per-account) below, and the key's small prepaid balance is the hard cap on spending. A sign-up for anyone needs at least:
   - sign-up per IP address, and an invite code per person instead of the shared password
   - items and photo storage per account. The size of a request body is already capped, before the token check, and so is the upload's.
   - a daily spending budget for the server's OpenRouter key
   - 429 for each exceeded limit, as `rate_limited` answers the pace's
-- **Until then:** on the author's machine, the backend binds to `127.0.0.1` ([backend/AGENTS.md](../backend/AGENTS.md)). In the cloud, the sign-up password closes sign-up, the credit limit of the cloud's own OpenRouter key caps the spending, and the password goes only to people the author trusts with the credits ([deployment.md](deployment.md#the-sign-up-password)).
+- **Until then:** on the author's machine, the backend binds to `127.0.0.1` ([backend/AGENTS.md](../backend/AGENTS.md)). On an instance that others reach, the sign-up password closes sign-up, the credit limit of the instance's own OpenRouter key caps the spending, and the password goes only to people the operator trusts with the credits.
 
 ## The self-hosted release
 
@@ -45,7 +45,7 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 - **Blocks:** publishing the repository.
 - **Why:** the tree holds no secret, and the history holds two: the cloud's sign-up password, in the README from commit `96d0fdb6` on, and a demo token, in commit `f188cc22` ([security review, O-9](security-review.md#o-9--low--accepted--the-demo-credentials-in-the-history)). The scan of [AGENTS.md](../AGENTS.md#secrets) reads what a commit adds, never the history.
 - **Where to start:**
-  - **End what the two open:** a new `SIGNUP_PASSWORD` in Render, or the cloud taken down, and the demo account deleted. After that the history holds two strings that open nothing.
+  - **End what the two open:** a new `SIGNUP_PASSWORD` in Render, or the cloud of the release 0.1.0 taken down, and the demo account deleted. After that the history holds two strings that open nothing.
   - **Then choose:** publish the history as it is, or rewrite it with `git filter-repo --replace-text`, which replaces the two strings in every commit. A rewrite gives every commit a new hash and needs a forced push, which costs nothing while the repository is private and has one author.
   - **Run a scanner over the whole history first** ([Secret scanning](#secret-scanning)).
 
@@ -58,7 +58,7 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 ### Documentation for the people who run it
 
 - **Blocks:** the first release.
-- **Why:** the [README](../README.md) describes the app for somebody who reads its code, [deployment.md](deployment.md) is the runbook of one cloud and [demo.md](demo.md) a walk-through from a clone. Somebody who wants an instance finds no page written for them.
+- **Why:** the [README](../README.md) describes the app for somebody who reads its code, and [demo.md](demo.md) is a walk-through from a clone. Somebody who wants an instance finds no page written for them.
 - **Where to start:**
   - **The README:** what the app does, with its pictures ([below](#the-readme-as-a-portfolio-page)), the start with Compose in a few lines, and what it does not do: one language, US dollars, OpenRouter alone, no shared catalog.
   - **What leaves an instance:** the photos, texts and recordings to OpenRouter and the model providers, the rounded location to Open-Meteo, and nothing else: no telemetry, no mail.
@@ -129,7 +129,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 - **Decision for now:** `voyageai/voyage-4-lite` through OpenRouter, chosen on 2026-09-24 without an evaluation.
   - OpenRouter listed it at $0.02 per million input tokens. It was released in July 2026.
   - It supports 2048, 1024, 512 and 256 dimensions. OpenRouter lists no request parameters for it, so the model's default dimension applies.
-  - The Stage 4 spike confirmed a default of 1024 dimensions on 2026-09-25, so the knowledge base's column is `vector(1024)`, and the items' sealed vectors hold 1,024 values each ([ADR-0007](adr/0007-postgres-pgvector.md), [ADR-0028](adr/0028-encryption-at-rest.md)).
+  - The Stage 4 spike confirmed a default of 1024 dimensions on 2026-09-25, so the knowledge base's vectors and the items' sealed vectors hold 1,024 values each ([ADR-0028](adr/0028-encryption-at-rest.md)).
 - **Why it is debt:**
   - The choice was not measured.
   - It is not the most common default either. That default is `openai/text-embedding-3-small`, which costs the same, has 1536 dimensions and is older.
@@ -267,7 +267,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### Names for the form fields
 
-- **Why:** in the cloud's check 5 of 2026-09-30 ([deployment.md](deployment.md#checks)), Chrome's DevTools listed seven issues at the info level, each "A form field element should have an id or name attribute". They break nothing, but autofill and password managers recognize a field by its name. The screenshot did not show which fields they were. In the code, the chat's textarea has neither, and Radix's `Select`, `RadioGroup` and `Slider` put a hidden native input in the form they sit in, named only by the component's `name` prop.
+- **Why:** in a check of the app on 2026-09-30, Chrome's DevTools listed seven issues at the info level, each "A form field element should have an id or name attribute". They break nothing, but autofill and password managers recognize a field by its name. The screenshot did not show which fields they were. In the code, the chat's textarea has neither, and Radix's `Select`, `RadioGroup` and `Slider` put a hidden native input in the form they sit in, named only by the component's `name` prop.
 - **Where to start:** a `name` for the `Textarea` in `frontend/src/features/assistant/AssistantChat.tsx`, and for the Radix fields in `frontend/src/components/fields/SelectField.tsx`, `frontend/src/components/fields/ColorSelectField.tsx`, `frontend/src/features/inventory/ItemMaterialSelectField.tsx` and `frontend/src/features/inventory/DaysBetweenUsesField.tsx`. Then the Issues panel, on the chat and on a review of a photo, must list none.
 
 ### Per-note vectors
@@ -372,43 +372,33 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
   - **PRF on the author's devices and browsers.** As the vendors' tables stood in 2026-09: iCloud Keychain from iOS 18.4 and macOS 15, in Safari 18, Chrome 132 and Firefox 139 and later; Google Password Manager on Android, in Chrome and in Firefox 149 and later; Windows Hello from the update of 2026-02 of Windows 11 24H2 and 25H2, in Chrome and Edge 147 and Firefox 148 and later, where Chrome and Edge 146 give it at a sign-in alone. Third-party password managers differ: 1Password gives it, Dashlane and NordPass none, and Bitwarden not on every platform.
   - **The sign-in by QR code from a phone,** which gives PRF by the same tables, with iOS 18.4 or later on the phone.
   - **An export between password managers.** The Credential Exchange Format carries a passkey's PRF secret, `hmacCredentials` under `fido2Extensions`, which the importing manager must use as it is. Which managers carry it over in practice is unchecked; a passkey imported without it signs, but its PRF bytes open no seal, and its sign-in gets 401.
-- **The domain:** the cloud's passkeys belong to `loot-explorer.onrender.com`, its `PASSKEY_RP_ID`, and a move to a Minifull or custom domain orphans every one of them. The token recovers from that: a sign-in with it, and a new passkey from Settings, so a catalog without a token makes a backup token first ([deployment.md](deployment.md#operations)).
-- **Where to start:** in the cloud, from each of the author's devices: create a catalog with a passkey, make a backup token, confirming with the passkey, sign out, sign in with the passkey, then sign in on another device through the synced passkey and through the QR code, and add a passkey from a passkey sign-in, three prompts. A browser without PRF must make no passkey and say so. The cloud deploy of the creation and the confirmation waits for this check on at least one real device.
-- **Locally, before a deploy:** `npm run dev-https` serves the dev server over HTTPS under the Mac's `.local` name, with a certificate of mkcert, so that a phone on the same network adds and uses passkeys against the local backend, with the name as its `PASSKEY_RP_ID` ([frontend README](../frontend/README.md#https-on-the-local-network)). Nothing has run it from a real phone yet: the HTTPS server, its proxy and the backend's settings were checked from the Mac, and the ceremonies with the fake authenticator.
+- **The domain:** an instance's passkeys belong to its host, its `PASSKEY_RP_ID`, and a move to another domain orphans every one of them. The token recovers from that: a sign-in with it, and a new passkey from Settings, so a catalog without a token makes a backup token first.
+- **Where to start:** on an instance served over HTTPS, from each of the author's devices: create a catalog with a passkey, make a backup token, confirming with the passkey, sign out, sign in with the passkey, then sign in on another device through the synced passkey and through the QR code, and add a passkey from a passkey sign-in, three prompts. A browser without PRF must make no passkey and say so. Going live with the creation and the confirmation waits for this check on at least one real device.
+- **Locally:** `npm run dev-https` serves the dev server over HTTPS under the Mac's `.local` name, with a certificate of mkcert, so that a phone on the same network adds and uses passkeys against the local backend, with the name as its `PASSKEY_RP_ID` ([frontend README](../frontend/README.md#https-on-the-local-network)). Nothing has run it from a real phone yet: the HTTPS server, its proxy and the backend's settings were checked from the Mac, and the ceremonies with the fake authenticator.
 
 ## Operations
 
 ### The pictures opened in the browser
 
-- **Why:** the pictures that a device keeps are unsealed there, and whoever has the device and its browser profile reads them while the catalog is open; each one also passes through Render on its first download ([ADR-0029](adr/0029-pictures-on-the-device.md)).
-- **Trigger:** a device that others share, or Render's bandwidth near its cap.
-- **Where to start:** the store's objects are sealed in WebCrypto's format ([ADR-0028](adr/0028-encryption-at-rest.md)), so the browser could keep the ciphertext and open it with the account key, unwrapped from the token or a sign-in as the server unwraps it. The device would then hold no image, and the pictures could come from the bucket without passing through Render. It needs the account's ID and wrapped key in the browser, the thumbnails as objects in the store beside the photos, the Supabase host in the CSP, links that stay the same from one request to the next, which a private bucket's signed links do not, a path for the directory store, and a revision of ADR-0028, ADR-0029 and the rule that the frontend calls only our API.
+- **Why:** the pictures that a device keeps are unsealed there, and whoever has the device and its browser profile reads them while the catalog is open ([ADR-0029](adr/0029-pictures-on-the-device.md)).
+- **Trigger:** a device that others share.
+- **Where to start:** the store's files are sealed in WebCrypto's format ([ADR-0028](adr/0028-encryption-at-rest.md)), so the browser could keep the ciphertext and open it with the account key, unwrapped from the token or a sign-in as the server unwraps it. The device would then hold no image. It needs the account's ID and wrapped key in the browser, the thumbnails as files in the store beside the photos, and a revision of ADR-0028 and ADR-0029.
 
 ### The searches' vectors, cached in the process
 
-- **Why:** the vectors are sealed, so no index in the database can serve them, and every search reads all of the account's vectors from Postgres and opens them: about 1 KB per item, so 1 MB at 1,000 items for a search by the item, and 3 MB for decluttering at three functions an item ([architecture.md](architecture.md#scalability-what-is-configured-and-what-the-architecture-allows)). Opening and comparing them takes milliseconds; the volume is the cost, in time on the wire and in the egress of Supabase's Free plan. A personal catalog of a few hundred items is far from either.
-- **Trigger:** catalogs of thousands of items, or the database's egress near its cap.
-- **Where to start:** a cache in the process of the account's vectors by item, still sealed, so that a dump of the process's memory holds no more than the database does, checked by a version of the account's vectors that every write of a vector bumps in the same transaction, so that a search reads the version and only the vectors that changed. A second instance keeps a cache of its own, and the version keeps them right.
+- **Why:** the vectors are sealed, so no index in the database can serve them, and every search reads all of the account's vectors from the database and opens them: about 1 KB per item, so 1 MB at 1,000 items for a search by the item, and 3 MB for decluttering at three functions an item ([architecture.md](architecture.md#scalability-one-process-and-what-sqlite-allows)). Opening and comparing them takes milliseconds; the volume is the cost, in the reads of every search. A personal catalog of a few hundred items is far from it.
+- **Trigger:** catalogs of thousands of items.
+- **Where to start:** a cache in the process of the account's vectors by item, still sealed, so that a dump of the process's memory holds no more than the database does, checked by a version of the account's vectors that every write of a vector bumps in the same transaction, so that a search reads the version and only the vectors that changed. A second process keeps a cache of its own, and the version keeps them right.
 
 ### Data that no longer fits the model
 
 - **Why:** there are no data migrations for now. A schema migration carries what a new column needs, and rows that a change leaves outside the model, such as items holding a value that left a list, are deleted, or the database recreated, in the author's environments, which hold seed and demo data. An account with such a row fails `GET /api/items`.
 - **Where to start:** once a catalog is worth keeping, a value leaving a list gets a data migration that rewrites the rows holding it, in the same commit. Embedding those items again is optional: only the writers compare the text hash, and `app/search/backfill.py` renews a stale embedding, one account at a time with its token.
 
-### Backups of the cloud's photos
-
-- **Why:** the photos in the Supabase bucket have no backup. Supabase's database backups hold only the objects' metadata, and the runbook's dump holds only the tables ([deployment.md](deployment.md#backups)). A lost bucket loses every photo, while the items keep their thumbnails.
-- **Where to start:** a command in `backend/` that lists each account's folder through the Storage API, as `SupabasePhotoStore` does when it deletes an account, and downloads the objects into the layout of `PHOTO_DIR`, to run with the dump. It spends nothing, and its tests can use the Storage fake of `backend/tests/test_supabase_photos.py`.
-
-### Verify the database's certificate
-
-- **Why:** `ssl=require` in the cloud's `DATABASE_URL` encrypts the connection to Supabase, but does not check the server's certificate. Someone in the network path could pose as the database and ask the backend for its password ([deployment.md](deployment.md#supabase)).
-- **Where to start:** Supabase's root certificate, which its database settings offer for download, shipped in the image, and `ssl=verify-full` with asyncpg pointed at the certificate. A check against a server with a certificate of another authority would show that the connection is refused.
-
 ### Health checks in the request log
 
-- **Why:** Render requests `GET /api/health`, the `healthCheckPath` of `render.yaml`, every five seconds, and each request writes two lines: the JSON line of `log_request` in `backend/app/main.py`, and uvicorn's access line. On 2026-09-30 the tail of the cloud's log held nothing else, so the runbook's check 9 has to search the log ([deployment.md](deployment.md#checks)).
-- **Where to start:** skip both lines of a health check that answered 200, and keep those of one that failed, the case that Render's checks exist for: in `log_request`, and with a filter on uvicorn's access logger, to which `_configure_logging` in the same file already adds the token filter. The backend README's [Logs](../backend/README.md#logs) section then names the exception.
+- **Why:** a health check requests `GET /api/health` every few seconds, the image's of [ADR-0033](adr/0033-one-image-with-sqlite.md) and a host's, and each request writes two lines: the JSON line of `log_request` in `backend/app/main.py`, and uvicorn's access line. The tail of a quiet instance's log then holds nothing else.
+- **Where to start:** skip both lines of a health check that answered 200, and keep those of one that failed, the case that the checks exist for: in `log_request`, and with a filter on uvicorn's access logger, to which `_configure_logging` in the same file already adds the token filter. The backend README's [Logs](../backend/README.md#logs) section then names the exception.
 
 ### The open findings of the security review
 
@@ -422,10 +412,10 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
     - keep the DETAIL of a database error out of the log
   - **O-7:**
     - lock the session's row for a turn, or compare a version before its write
-    - check the notes limit under the item's row lock
+    - check the notes limit under the database's write lock
   - **O-8:**
     - on the author's machine: a Host check in the backend, `allowedHosts` of Vite limited to the local names, and `SIGNUP_PASSWORD` set
-    - in the cloud: `Cache-Control: no-store` on the API's JSON, HSTS, and no `/docs`
+    - on an instance that others reach: `Cache-Control: no-store` on the API's JSON, HSTS, and no `/docs`
 - **O-3** needs a paid check with an injection case on every change of a prompt or a model. The assistant checks held one, an item whose notes carry an instruction (`git show 09f6256:backend/evals/assistant/cases.json`); the smoke checks have none.
 
 ## Repository hygiene
