@@ -1,6 +1,6 @@
 # ADR-0006: Accounts are anonymous tokens
 
-**Status:** Accepted · 2026-09-23 · Updated 2026-10-25
+**Status:** Superseded by [ADR-0034](0034-password-accounts-and-an-instance-key.md) · 2026-11-20
 
 This ADR superseded the PRD's "No user accounts". [ADR-0014](0014-signup-password.md) adds the shared sign-up password that closes the cloud's sign-up, [ADR-0030](0030-passkey-sign-in.md) adds passkeys beside the token, with the sign-ins of the devices and the token's replacement, and [ADR-0031](0031-passkeys-first.md) makes the passkey the first key of a new catalog and the token an optional backup, which a sign-in changes only with a passkey's confirmation.
 

@@ -163,6 +163,7 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 | [docs/product-direction.md](docs/product-direction.md) and [docs/excess-review-proposal.md](docs/excess-review-proposal.md) | The product brief of decluttering and its implementation proposal |
 | [docs/style-guide.md](docs/style-guide.md) | Heather and Mist, the app's style, with the renders of its screens |
 | [docs/README.md](docs/README.md) | How the documents fit together |
+| [CHANGELOG.md](CHANGELOG.md) | What each release changes |
 
 | To check | Open |
 |----------|------|
