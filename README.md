@@ -206,3 +206,9 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 - **One cloud instance on Supabase's Free plan,** with no autoscaling and no backup of the photos ([Scalability](docs/architecture.md#scalability-what-is-configured-and-what-the-architecture-allows)).
 
 [docs/architecture.md](docs/architecture.md#known-limits-and-possible-improvements) holds the full list with the reasons, and [docs/backlog.md](docs/backlog.md) the open work.
+
+## License
+
+Copyright © 2026 mstrasinskis
+
+The code is free software under the [GNU Affero General Public License, version 3](LICENSE) (`AGPL-3.0-only`). You may run it, study it, change it and pass it on under the same license, and whoever lets other people use a changed version over a network offers them its source. It comes without any warranty.

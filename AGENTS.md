@@ -35,6 +35,7 @@ Minifull is a personal inventory. The user photographs their belongings, AI reco
 - `render.yaml`: the Render Blueprint of the cloud deployment, the backend's Docker web service and the frontend's static site ([ADR-0013](docs/adr/0013-render-and-supabase.md)). `backend/Dockerfile` is the backend's image.
 - `.agents/`, `.claude/` and `.gemini/`: the agent tools' skills and settings, such as the shadcn skill. `.gitignore` ignores all three, so they stay on each machine, and the repository tracks none of them.
 - `skills-lock.json`: the lock file that lists the agent skills installed in `.agents/skills/`.
+- `LICENSE`: the GNU Affero General Public License, version 3, which the code is under. Both packages name it as `AGPL-3.0-only`.
 
 Each application can be installed, run and tested from a copy of its own directory ([ADR-0001](docs/adr/0001-monorepo-layout.md)). Paths in a nested `AGENTS.md` are relative to its directory.
 
@@ -87,6 +88,7 @@ Each application can be installed, run and tested from a copy of its own directo
 - Write code, comments and docs in English.
 - The help with the app, `backend/knowledge/help/`, describes what the person sees, with the buttons, menu items and screens named as the app shows them, and nothing else: no secret, no personal data, no API, no implementation detail. When a change alters a user-facing flow, a screen or a control, update the help in the same change, and the ingestion refreshes the index.
 - When a change makes a statement in an `AGENTS.md` file wrong, update that file in the same change. When a change alters the plan, update `docs/` in the same change.
+- A new dependency needs a license that lets its code go out under AGPL-3.0: MIT, BSD, Apache-2.0, ISC, MPL-2.0 and LGPL do, and for any other, ask first.
 
 ## Git
 
