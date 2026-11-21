@@ -347,7 +347,7 @@ The ⋮ button in the header, `size-11`, `bg-accent` while the menu is open. The
 
 ### The logo
 
-The mark is a thin ring open at its top right, with round ends, and a dot inside, in `logo-mark`; the canvas draws it in CSS, and the app as an inline SVG in `currentColor`, `size-6 text-logo-mark`, which needs no CSS of its own. The name beside it is the wordmark *loot explorer*, in lower case, in `logo-name`, Heading, `font-heading`; in a sentence the name is *Loot Explorer*. The tagline, *Rethink your stuff.*, belongs to the logo and never stands in a sentence. Up to 40 px the ring keeps a stroke of at least 1.5 px, so that the favicon still reads as a ring. [logo.png](style-guide/logo.png) shows it at its sizes. The favicon and the manifest's icon are `public/favicon.svg`, the same mark drawn for 16 px, in the colour of each scheme.
+The mark is a thin ring open at its top right, with round ends, and a dot inside, in `logo-mark`; the canvas draws it in CSS, and the app as an inline SVG in `currentColor`, `size-6 text-logo-mark`, which needs no CSS of its own. The name beside it is the wordmark *Loot Explorer*, written as in a sentence, in `logo-name`, Heading, `font-heading`. The tagline, *Rethink your stuff.*, belongs to the logo and never stands in a sentence. Up to 40 px the ring keeps a stroke of at least 1.5 px, so that the favicon still reads as a ring. [logo.png](style-guide/logo.png) shows it at its sizes. The favicon and the manifest's icon are `public/favicon.svg`, the same mark drawn for 16 px, in the colour of each scheme.
 
 ### Figures and charts
 
