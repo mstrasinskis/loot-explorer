@@ -6,7 +6,7 @@ Loot Explorer is checked in three layers. The tests, free and offline, run on ev
 
 | Layer | What runs | What it shows | Cost |
 |-------|-----------|---------------|------|
-| Backend tests | 1,432 tests in `backend/tests/`, with pytest, one file per feature, each on a SQLite database of its own in a temporary directory, every outbound request mocked, the models played by scripts and the passkeys by a fake authenticator | the API and its errors, the isolation of the accounts, the seal of their data under the instance key, the passwords and their guess limit, the passkeys, the sign-ins and the password's confirmations, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the archive of a catalog and the refusals of a broken one, the migrations against the models, the seed, the built frontend on the API's origin with its headers, the image's start, and that no request calls out while it holds a transaction | free |
+| Backend tests | 1,437 tests in `backend/tests/`, with pytest, one file per feature, each on a SQLite database of its own in a temporary directory, every outbound request mocked, the models played by scripts and the passkeys by a fake authenticator | the API and its errors, the isolation of the accounts, the seal of their data under the instance key, the passwords and their guess limit, the passkeys, the sign-ins and the password's confirmations, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the archive of a catalog and the refusals of a broken one, the migrations against the models, the seed, the built frontend on the API's origin with its headers, the image's start, and that no request calls out while it holds a transaction | free |
 | Frontend checks | the type check, the lint, the build, the generated API types against `backend/openapi.json`, and 86 Playwright tests in 9 specs in `frontend/tests/`, in Chromium, with the API mocked | the screens and their flows: the start screen and Settings with its version, the export and import of a catalog, the chat, the capture review, the catalog page, the item dialog, dictation and the theme | free |
 | Release script | 25 tests in `scripts/test_release.py`, with the standard library's unittest, on temporary copies of the repository's files | that `scripts/release.py` writes a version into every file that holds it and nothing else, moves the changelog's lines, refuses what it must without writing, checks a tag and gives the notes and the image's tags of a release or a candidate, and tells a started image's right version from a wrong one, a stopped container and a silent one | free |
 | [Checks workflow](#the-checks-workflow) | the backend tests, Ruff, the frontend checks, the secret scan of [AGENTS.md](../AGENTS.md#secrets), `release.py --check` and the release script's tests, on GitHub Actions on every push and pull request, and before every release | that a change passes on a clean Linux machine, with nothing of the author's | free |
@@ -14,6 +14,7 @@ Loot Explorer is checked in three layers. The tests, free and offline, run on ev
 | [Recognition eval](#recognition-eval) | a candidate model beside the configured one on two synthetic photos, two rounds each, with an HTML report | whether a candidate is worse than the configured model, judged by eye | about $0.08, plus the candidate's |
 | [Privacy eval](#privacy-eval) | the privacy check on eight synthetic photos with a known answer | the decisions that match, the false and the missed rejections, and the cost of a check | $0.013 for three rounds |
 | [Vectors eval](#vectors-eval) | the app's searches over nine formats of the stored vectors, on the seed, with labelled queries, recognitions and replacements | what each format changes against the full vectors, its recall and precision, and the thresholds it would need | $0.00027 a run |
+| [Replaceable eval](#replaceable-eval) | the app's search for replacements and the shortlist of a decluttering run, on the seed, over the vectors that the vectors eval saved, against the pairs of the seed's answer key | how many of the pairs that replace each other the search finds, how many pairs it would hand to a judgment, and which items a run sends to the assessment, with no model's judgment | free |
 
 Each finding that the security review fixed has a regression test that fails without its fix ([security-review.md](security-review.md#findings-fixed-in-this-review)).
 
@@ -37,18 +38,19 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 | The catalog search, the sealed vectors, the embeddings and the duplicate check | 122: `search_*`, `embeddings` | `capture-recognition` | 1 | in git, vectors |
 | The knowledge base (RAG) | 49: `knowledge_*`, the store's FTS5 and numpy rankings in `knowledge_store` | | 2, of the assistant's | in git |
 | The assistant | 165: `assistant_*`, `chat_model` | `assistant-chat` | 7 | in git |
-| Decluttering | 109: `decluttering_*` | | 1 | in git |
+| Decluttering | 109: `decluttering_*` | | 1 | in git, replaceable |
 | Before you buy | 36: `before_you_buy_*` | | 1 | |
 | The refresh of the functions | 11: `functions_refresh` | | 1 | |
 | Dictation | 65: `transcribe`, `audio_duration` | `dictation` | 2 | |
 | Usage records and tracing | 18: `usage`, `tracing` | `capture-recognition` | | |
 | The database, the API contract and the seed | 160: `db`, `openapi`, `seed`, `seed_data` | | | |
-| The evals' own code | 98: `eval_*` | | | |
+| The evals' own code | 103: `eval_*` | | | |
 | The theme | | `theme` | | |
 
 ## What nothing checks
 
 - **The quality of the agents' answers.** The smoke checks judge by loose rules, and the evals that measured the search, the assistant and decluttering are in git ([Evals in git](#evals-in-git)).
+- **What a model judges to replace what.** The replaceable eval counts the answer key's pairs among the pairs that the search finds and on a run's shortlist, and no model judges a pair in it: whether an assessment or a session is right about an item is not measured.
 - **The current recognition prompt,** with its notes and its functions: the recognition eval has not run on it.
 - **The knowledge base's ranking on FTS5.** The search eval measured the full text of PostgreSQL, and the tests check FTS5's matches and order on texts of their own; only the assistant's two smoke checks over the knowledge base run it on the library.
 - **Decluttering and Before you buy in the browser.** No spec opens their pages, apart from the dictation in their composers.
@@ -71,6 +73,12 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 uv run pytest
 uv run ruff check
 uv run ruff format --check
+```
+
+The replaceable eval makes no request either, and reads the vectors that a run of the vectors eval saved, a file that git ignores:
+
+```bash
+uv run python -m evals.replaceable.run --from evals/vectors/results/<date>-<model>.npz
 ```
 
 In `frontend/`, the type check, the lint, the build and the Playwright specs, which start the dev server themselves and mock the API, so they need no backend and no key. Playwright's browser is installed once with `npx playwright install chromium`.
@@ -189,6 +197,19 @@ The vectors eval in `backend/evals/vectors/` measures what the searches lose whe
   - 256 dimensions moved a cosine by up to 0.21. Four first results changed, one of them for the better, recall@5 fell to 89%, the duplicate check gained two wrong candidates and would need a threshold of 0.864, and the replacements of 18 items changed.
   - At 512 and 256 dimensions, the type changed nothing beyond what the dimensions did.
 - **Tests:** `tests/test_eval_vectors.py` tests the cases, the formats, the equivalent threshold, the requests, the scores on vectors made to find every label, the saved vectors and the cost cap offline.
+
+## Replaceable eval
+
+The replaceable eval in `backend/evals/replaceable/` counts the pairs of the seed's answer key among the pairs of items that the app holds to replace each other. It makes no request: it reads the vectors that a run of the vectors eval saved, keeps them as the app stores them, 1,024 8-bit integers, and runs the app's own functions over them. No model judges a pair in it, so it says what a judgment gets to see, not whether the judgment would be right.
+
+- **Answer key:** `cases.json` holds the answer key of [backend/seed/README.md](../backend/seed/README.md#the-answer-key) as pairs: the four pairs that replace each other, each with the item that the key lets go first; three pairs that look alike and are kept apart, the two pool towels, the two laptop chargers, and the duffel with the suitcase; and one item that nothing replaces, the parka.
+- **Candidates:** every pair of items that `find_replacements()` finds for either of the two, at `FUNCTION_MATCH_THRESHOLD` and at 0.7, 0.75, 0.8, 0.85 and 0.9: the pairs, the items in one, the answer key's pairs among them, and the pairs that the key says nothing of. Then each pair of the key, with its two nearest functions and their similarity.
+- **Shortlist:** the items that a decluttering run over the whole catalog sends to the assessment, by `read_candidates()` and `shortlist()`, each with its replacements, the pairs they make against the answer key, and the place of each item that the key lets go.
+- **Run:** `run.py --from <file>.npz` takes the vectors of a run of the vectors eval, and refuses them when the seed or that eval's cases have changed since. The report goes to `results/<date>-<model>.md`, never over an earlier one.
+- **Results:** one run on 2026-11-21, over the vectors of 2026-10-25 on `voyageai/voyage-4-lite`, in `results/2026-11-21-voyageai-voyage-4-lite.md`.
+  - At 0.8 the search finds 112 pairs, over 50 of the 66 items: three of the four pairs that replace each other, two of the three kept apart, eleven pairs of the parka, and 96 that the key says nothing of. It misses the duffel with the backpack, whose nearest functions lie at 0.75. At 0.75 it finds all four, among 191 pairs, and at 0.85 two, among 51. No threshold keeps the four and loses the rest: the towels lie at 0.98 and the chargers at 0.93, above every pair that replaces each other.
+  - The shortlist at 0.8 holds none of the four items that the key lets go. Of the 50 items with a replacement, ten with every function covered, it takes the blazer, the screwdriver set, the slim-fit T-shirt, the polo shirt and the laptop charger; the field jacket stands 8th, the stovetop kettle 19th, the headphones 39th and the duffel 48th. The pairs of the five with their replacements hold none of the four pairs that replace each other, the two chargers, the parka, and 22 others, among them the T-shirt with the trench coat and the polo shirt with the water bottle.
+- **Tests:** `tests/test_eval_replaceable.py` tests the answer key, the count of a set of pairs, and the run over saved vectors made to hold chosen pairs alike, offline.
 
 ## Evals in git
 

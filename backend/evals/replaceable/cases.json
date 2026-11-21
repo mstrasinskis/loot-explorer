@@ -1,0 +1,44 @@
+{
+  "replaceable": [
+    {
+      "item": "5eed0000-0000-4000-8000-000000000057",
+      "replacement": "5eed0000-0000-4000-8000-000000000058",
+      "why": "Both pack for two or three nights away by train, and the backpack also carries the camping weekend."
+    },
+    {
+      "item": "5eed0000-0000-4000-8000-000000000059",
+      "replacement": "5eed0000-0000-4000-8000-000000000008",
+      "why": "Both go over a sweater on cool days, and the trench coat also sheds rain."
+    },
+    {
+      "item": "5eed0000-0000-4000-8000-000000000060",
+      "replacement": "5eed0000-0000-4000-8000-000000000043",
+      "why": "Both boil water for tea, and the electric kettle is faster and switches off."
+    },
+    {
+      "item": "5eed0000-0000-4000-8000-000000000030",
+      "replacement": "5eed0000-0000-4000-8000-000000000061",
+      "why": "Both cancel noise on trains and in the office and take calls, and the earbuds fit a pocket and the gym."
+    }
+  ],
+  "apart": [
+    {
+      "items": ["5eed0000-0000-4000-8000-000000000062", "5eed0000-0000-4000-8000-000000000063"],
+      "why": "Both towels go to the pool on the same days: one dries the owner, the other goes on the wet bench."
+    },
+    {
+      "items": ["5eed0000-0000-4000-8000-000000000064", "5eed0000-0000-4000-8000-000000000065"],
+      "why": "One charger stays at the desk at home and the other at the office, and the owner keeps a spare of what would cost a working day."
+    },
+    {
+      "items": ["5eed0000-0000-4000-8000-000000000057", "5eed0000-0000-4000-8000-000000000007"],
+      "why": "The suitcase is for the work trips by plane, and the duffel for the weekends by train."
+    }
+  ],
+  "alone": [
+    {
+      "item": "5eed0000-0000-4000-8000-000000000066",
+      "why": "The parka is the only coat for December to March."
+    }
+  ]
+}

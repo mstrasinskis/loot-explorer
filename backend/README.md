@@ -278,6 +278,21 @@ uv run python -m evals.vectors.run --max-cost-usd 0.05
 
 [testing.md](../docs/testing.md#vectors-eval) describes the cases and the measures.
 
+## Replaceable eval
+
+The replaceable eval counts the pairs of the seed's answer key among the pairs of items that the app holds to replace each other. It makes no request and needs no key: it reads the vectors that a run of the vectors eval saved.
+
+```bash
+uv run python -m evals.replaceable.run --from evals/vectors/results/<date>-<model>.npz
+```
+
+- `evals/replaceable/cases.json` holds the answer key of `seed/README.md` as pairs: those that replace each other, those that look alike and are kept apart, and the items that nothing replaces.
+- The search for replacements runs over the vectors as the app stores them, at `FUNCTION_MATCH_THRESHOLD` and at others around it, and the report counts the key's pairs among the pairs it finds. Then it takes the shortlist of a decluttering run over the whole catalog, and counts them there.
+- No model judges a pair, so the report says what a judgment gets to see, not whether it would be right.
+- The report goes to `evals/replaceable/results/<date>-<model>.md`, never over an earlier one. The run of 2026-11-21 is committed there.
+
+[testing.md](../docs/testing.md#replaceable-eval) describes the measures and reads the run.
+
 ## Tests and checks
 
 ```bash
