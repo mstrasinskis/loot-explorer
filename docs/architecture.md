@@ -59,13 +59,14 @@ flowchart LR
         chat["The assistant's agent<br/>up to 6 model calls per request"]
         assessment["POST /api/decluttering/sessions<br/>the assessment, one call per start"]
         refresh["POST /api/functions/refresh<br/>one call per item, then its functions' embeddings"]
+        catalogImport["POST /api/catalog/import<br/>the imported items' and functions' embeddings"]
         session["The decluttering session's agent<br/>up to 4 model calls per turn"]
         beforeYouBuy["The Before you buy session's agent<br/>up to 5 model calls per turn"]
         cmd["Commands: seed, backfill,<br/>knowledge ingest"]
         transcribe["POST /api/transcribe<br/>the dictation of the three chats"]
     end
     privacy & rec -- "a direct httpx call,<br/>strict JSON schema" --> m1["google/gemini-3.5-flash-lite<br/>privacy check, recognition"]
-    dup & save & tools & thing & refresh & cmd -- "OpenRouterEmbeddings,<br/>our own client" --> m2["voyageai/voyage-4-lite<br/>embeddings, 1,024 dimensions"]
+    dup & save & tools & thing & refresh & catalogImport & cmd -- "OpenRouterEmbeddings,<br/>our own client" --> m2["voyageai/voyage-4-lite<br/>embeddings, 1,024 dimensions"]
     chat & session & beforeYouBuy -- "ChatOpenRouter<br/>on our own SDK client" --> m3["openai/gpt-5.6-luna<br/>chat"]
     assessment & refresh -- "a direct httpx call,<br/>strict JSON schema" --> m3
     transcribe -- "a direct httpx call,<br/>the recording as base64" --> m4["openai/gpt-4o-mini-transcribe<br/>transcription"]
@@ -313,6 +314,7 @@ flowchart LR
 - **Open:** the IDs, the numbers and the times; the links between rows: the container of an item, the related item of a note, the items near a Before you buy thing and the session of a trial; the statuses and the outcomes; the days of a trial; the photo's file name and type; the model of an item's vectors; the sources and the positions of the notes; the usage records; the photo deletions; the accounts' names and password hashes; the passkeys, their names included; the sign-ins, with their times and what opened each; the challenges' times; and the knowledge base, which all accounts share.
 - **Every reader opens what it reads.** A reader of the catalog opens each item once, with `open_item()` in `app/catalog/content.py`, and the filters, the order and the sums of the catalog run in Python over the opened items. The ORM defers the two vector columns, so a read of items loads no vector, and each search opens only the column it compares ([Catalog search](#catalog-search)).
 - **Whoever holds the instance key and the data reads every catalog,** the person who runs the instance first: the key unwraps every account key, and the backfill, which needs no credential of an account, opens content with it. A copy of the data directory without the key opens no content, such as a backup, a host's snapshot or a disk that changes hands: the `sqlite3` shell shows ciphertext, and the photos are sealed. A lost instance key loses every catalog on the instance for good, while a forgotten password loses nothing, since whoever runs the instance sets a new one ([Commands](#commands)). What a breach of the database still reads is in [security-review.md](security-review.md#trust-boundaries).
+- **The export is the one way content leaves unsealed,** at the person's own request: *Export catalog* opens the account's items, notes and photos with the request's key and streams them to the browser as a ZIP that holds no key, so the file reads without the instance, and it is the person's to guard ([Export and import](#export-and-import)). An import seals what it reads under the account's key before it stores anything.
 
 ### Code
 
@@ -331,6 +333,7 @@ flowchart TB
         recognition["recognition/<br/>prompt, JSON schema, validation"]
         catalog["catalog/<br/>items, notes, their sealed content,<br/>validation, PhotoStore,<br/>the queue of photo deletions"]
         profile["profile/<br/>the notes about the person"]
+        archive["archive/<br/>the export and the import<br/>of a catalog"]
         search["search/<br/>embedding template, the items' vectors,<br/>catalog search, duplicates,<br/>replacements, backfill"]
         knowledge["knowledge/<br/>chunking, the store,<br/>ingest, search"]
         assistant["assistant/<br/>tools, prompt, agent,<br/>grounding check"]
@@ -353,6 +356,8 @@ flowchart TB
     main -- "the lifespan runs the jobs" --> periodic
     periodic -- "the photo deletions" --> catalog
     profile -- "the notes module" --> catalog
+    archive -- "the items' payload, the notes module,<br/>PhotoStore and the thumbnails" --> catalog
+    archive -- "the imported items' embeddings" --> search
     catalog -- "background task after a save" --> search
     assistant --> search
     assistant --> knowledge
@@ -377,7 +382,7 @@ flowchart TB
     decluttering --> llm
     beforeYouBuy --> llm
     llm --> openrouter
-    auth & catalog & profile & search & knowledge & assistant & decluttering & beforeYouBuy & usage --> db
+    auth & catalog & profile & archive & search & knowledge & assistant & decluttering & beforeYouBuy & usage --> db
 ```
 
 | Package | Responsibility |
@@ -390,6 +395,7 @@ flowchart TB
 | `knowledge/` | the knowledge base: chunking, with the kind of each chunk, advice or help, the store over `knowledge_chunks` and its FTS5 index, the ingest command and the hybrid search, within one kind |
 | `assistant/` | the LangChain agent: its seven tools, six that read, among them `search_help` over the help with the app, with the Open-Meteo client of `get_weather`, and `update_item`, which writes, its system prompt, the call limits, the grounding check and `POST /api/assistant/messages`, and what the other two agents share with it: the trace, the tool runner and the usage middleware, and for Before you buy three of the tools and the grounding helpers |
 | `profile/` | the notes about the person, `GET` and `PUT /api/profile`, over the notes module of `catalog/` |
+| `archive/` | the export and the import of a catalog: the archive's format, a ZIP of `catalog.json` and the photos with a version of its own, the export streamed as it is built, the checks of an uploaded archive before anything is unpacked, and the import through the checks of a save, with the embeddings after its commit ([Export and import](#export-and-import)) |
 | `decluttering/` | decluttering: the catalog as its prompts read it, the shortlist, the items that other items could replace, by rules over the replacements that `search/` finds, the assessment, one structured call over the shortlist, the choice of the target, the sessions, a second LangChain agent on one item with two tools that write, `save_note` and `start_trial`, under `/api/decluttering/sessions`, and the trials, `GET /api/decluttering/trials` and the actions `needed`, `extend` and `end` on one |
 | `before_you_buy/` | Before you buy: the thing, with the fields of an item, its recognition, `POST /api/before-you-buy/recognize`, the search for the items nearest to it, and the sessions, a third LangChain agent on one thing with three of the assistant's read-only tools, under `/api/before-you-buy/sessions` |
 | `usage/` | one record per billed model call, and the totals of `GET /api/usage`, with the transcriptions' part and the privacy checks' part apart |
@@ -423,7 +429,7 @@ flowchart TB
         captureF["capture/<br/>CaptureButton, CapturePreview"]
         catalogF["catalog/<br/>Catalog, CatalogTile, catalogView"]
         inventory["inventory/<br/>ItemDialog, ItemDetail, ItemEditDialog,<br/>PhotoEditDialog with the privacy check"]
-        settingsF["settings/<br/>the page, the notes about you,<br/>AI statistics, the refresh of the functions"]
+        settingsF["settings/<br/>the page, the notes about you,<br/>AI statistics, the refresh of the functions,<br/>the export and import of the catalog"]
         declutteringF["decluttering/<br/>Decluttering, StartProgress, DeclutteringTarget, DeclutteringTrials,<br/>DeclutteringSessions, DeclutteringSession, DeclutteringTurnCard,<br/>TrialCards, TrialCard, TrialEnd"]
         beforeYouBuyF["beforeYouBuy/<br/>useBeforeYouBuyCamera, BeforeYouBuy, BeforeYouBuySession"]
         dictation["dictation/<br/>useDictation, DictationControls,<br/>in the Composer of the three chats"]
@@ -495,6 +501,8 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `GET` | `/api/before-you-buy/sessions/{id}` | one session with its messages |
 | `POST` | `/api/before-you-buy/sessions/{id}/messages`, `…/close` | one turn of the session's agent on the person's message, or the close with the person's decision, `skip` or `buy` |
 | `GET`, `PUT` | `/api/profile` | the notes about the person: read them, or replace the list, keeping the notes it repeats with their times and sources |
+| `GET` | `/api/catalog/export` | the catalog as a ZIP to download, unsealed: `catalog.json`, the items' fields, notes and functions and the notes about the person, and the photos, built as it streams, never kept, with `Cache-Control: private, no-store` |
+| `POST` | `/api/catalog/import` | adds the items of such a ZIP, sent as the body, up to `MAX_IMPORT_BYTES`, each as a new one, with the notes about the person that the catalog lacks, once the whole archive has passed the checks of a save; then embeds them, and returns what it added, whether every embedding succeeded and what they cost |
 | `POST` | `/api/transcribe` | the text of a dictation, a WebM, Ogg or MP4 recording of up to 2 MiB and a minute in a multipart body, in the language spoken, which nothing stores |
 | `GET` | `/api/usage` | what the account's model calls cost: the billed requests, their tokens and their cents, with the times of the first and the last, and the transcriptions' part and the privacy checks' part apart |
 
@@ -530,7 +538,7 @@ flowchart TD
     home -- "Your things" --> catalogPage["Your things: every item as a photo,<br/>a search, the categories, the order"]
     catalogPage -- "a photo" --> item
     item -- "close, from the page" --> catalogPage
-    home -- "Settings" --> settings["Settings: the name, Change password,<br/>the passkeys, the notes about you, usage statistics,<br/>the prices shown or hidden,<br/>sign out, delete the catalog"]
+    home -- "Settings" --> settings["Settings: the name, Change password,<br/>the passkeys, the notes about you, usage statistics,<br/>the prices shown or hidden, the export and import,<br/>sign out, delete the catalog"]
     settings -- "sign out, sign out everywhere<br/>or delete" --> start
     home -- "Declutter" --> excess["Decluttering: the trials<br/>and the sessions"]
     excess -- "Find something to let go" --> session["The session on one item:<br/>its replacements and the assessment,<br/>a question per turn, Live without it,<br/>Keep it or Skip for now"]
@@ -864,6 +872,34 @@ sequenceDiagram
 4. The app clears the sign-in and its cache, as signing out does, and shows the start screen. The next request with a sign-in of another device gets 401, because every request looks its hash up, and the name and the password open nothing: there is no grace period and no way back.
 
 A failure of the store leaves the folder queued, and the periodic job deletes it at its next run that reaches the store, while the person sees the deletion done. A request of another tab cannot store a photo of the deleted account: the upload writes its file, then takes the write lock and reads its item again, so it either commits before the deletion, whose folder takes the photo, or finds the item gone and deletes its file, which can leave the deleted account's folder behind, empty.
+
+### Export and import
+
+A catalog leaves the app as a file and enters another catalog from one, in `app/archive/`, through the section *Export and import* of Settings ([ADR-0033](adr/0033-one-image-with-sqlite.md)).
+
+**The archive** is a ZIP of one document and the photos:
+
+- **`catalog.json`,** at the archive's root, with the API's field names: `version`, `1`; `items`, each the body of `PUT /api/items/{id}`, its fields, notes and functions, with its `id`, its `creationTime` and `photo`, the name of its photo's entry, or null; and `profile`, the body of `PUT /api/profile`, the notes about the person. The IDs only link the items within the archive, through `storedIn` and the notes' `relatedItemId`, since an import gives every item a new one.
+- **`photos/<id>.<ext>`,** each item's photo as it was uploaded, its extension the stored type's.
+- **Left out:** the vectors, the thumbnails, the handles, the times of the notes, the keys, the password's hash and the sign-ins, and the sessions, the trials, the conversation and the usage.
+- **The version** belongs to the format, not to the release. A release refuses a field it does not know, as a save does, so any change to what the document may hold raises it, and a release that raises it goes on reading the versions before. An import reads the version alone first, and refuses any other with 400 `unsupported_catalog_version`, whose message names it.
+
+**The export:**
+
+1. *Export catalog* sends `GET /api/catalog/export` with the sign-in in its header and nothing in its URL.
+2. The route opens the account's items and notes about the person in one read, and returns a stream. The stream writes the archive as it goes, in memory a piece at a time: each photo, read from the store and opened as its entry is written, stored without compression, since a photo is compressed already, then `catalog.json`, deflated, then the central directory. Nothing goes to the server's disk, and the response says `Cache-Control: private, no-store` and names the file `loot-explorer-catalog-YYYY-MM-DD.zip`.
+3. A photo that the store no longer has, deleted with its item after the read, is left out with its item's link to it. The log line holds the counts of the items and the photos.
+4. The app reads the response as a blob and saves it through a link with `download`, under the day's date where the person is.
+
+**The import:**
+
+1. *Import* opens a file chooser for a ZIP, and a confirmation that names the file and says that every thing comes in as a new one and that the import spends credits. The app then sends the file as it is, as the body of `POST /api/catalog/import`.
+2. `BodyLimit` lets the import's path, and no other, take a body of up to `MAX_IMPORT_BYTES`, 512 MiB by default. The route has no body parameter, so the client header, the sign-in and the request limit come before a byte of the body is read; the route then writes the body into a temporary file that has no name on the disk and goes with the request.
+3. **The checks,** in a worker thread, before anything is written: the end of the central directory, the count of the entries and their unpacked size as the directory declares them, within `MAX_ENTRIES` and `MAX_IMPORT_BYTES` beside the document; a `catalog.json` at the root, or in the one folder that holds it, as a folder packed again holds it; the version; the document, within 32 MiB, as a save checks each item and the profile; and the links within the archive, each ID once, each container and related item an item of the archive and not the item itself, and each photo an entry of the archive within `MAX_UPLOAD_BYTES`, no two items' the same. An entry is found by its name in the archive and read up to its declared size, so a name never becomes a path, and an entry that is encrypted or packed in another way than stored or deflated fails. The notes about the person are counted with the catalog's: more than 100 together refuse the import. A failed check refuses the whole archive, and its details give each problem's place in the document, such as `items.3.storedIn`.
+4. **The photos:** each is read, checked by its magic bytes and decoded for its thumbnail, as `PUT /api/items/{id}/photo` does, with no privacy check, and written to the store sealed, one at a time in memory. A photo that is no image refuses the import, and a failure deletes the photos written so far.
+5. **The rows,** sealed before the write lock, then written in one transaction under it: the items under new IDs, numbered after the catalog's in the archive's order, each with its creation time, or the import's when the archive's is later, with its notes and functions, and the notes about the person that the catalog lacks, by text and related item, after its own. A failure here deletes the photos too, so a refused or failed import adds nothing.
+6. **The embeddings,** after the commit: the items' texts, then their functions, up to 100 texts a request, as the backfill does, each request committed and recorded as an `embedding`, so no transaction is open during a request. A failed request ends them: the items stay, the answer says `embedded: false`, and the items and functions without a vector wait for their next save or the backfill, as after a save's failed embedding. The import counts once against the limit of the requests that call a model, however many embedding requests it makes.
+7. **The answer** gives the counts of the items and of the notes about the person added, whether everything got its embedding, and what the embeddings cost in all. The log line holds the counts and an embedding's error code, never the content or a photo's name. The app reads the items, the profile, the account and the usage again, so that the catalog, its count and the notes show the import without a reload.
 
 ### Photo deletions
 
@@ -1428,7 +1464,7 @@ flowchart TB
 | The server is down or unreachable | — | "Can't reach the Loot Explorer server. Check your connection and try again." |
 | The stored sign-in is unknown: it expired, *Sign out everywhere* or a new password ended it on another device, the account was deleted there, or the database was recreated | 401 `unauthorized` | The start screen, with *Your sign-in expired* and "Sign in again with your password or a passkey." |
 | A request lacks the client header, such as a cross-site form | 403 `forbidden` | Nothing: the app always sends it |
-| A request body is larger than the largest upload, 8 MiB, with 64 KiB of slack, by its Content-Length or, without one, once that much has arrived | 413 `request_too_large`, before the client header, the sign-in or the body is read | Nothing: the app sends no body that large |
+| A request body is larger than the largest upload, 8 MiB, with 64 KiB of slack, or on the import's path than `MAX_IMPORT_BYTES`, by its Content-Length or, without one, once that much has arrived | 413 `request_too_large`, before the client header, the sign-in or the body is read | Nothing, but for an import ([Export and import](#export-and-import-1)): the app sends no other body that large |
 | An account sends more than 20 requests that call a model in a minute | 429 `rate_limited` with `Retry-After`, before any model | "Too many AI requests in a minute. Wait a moment and try again.", in place of the feature's own text for a failure |
 | A new catalog, on a server with a sign-up password | 403 `invalid_signup_password` to the first try, which sends none | The start screen asks for the sign-up password |
 | A wrong sign-up password | 403 `invalid_signup_password` | "This isn't the server's sign-up password. Check it and try again." |
@@ -1566,6 +1602,22 @@ The Before you buy page shows a recognition's error in place of its heading, wit
 
 Settings shows the run's progress under the button, then its result line, and a failed run as an alert; the functions reach the item pages once the item queries are read again, which the run triggers.
 
+### Export and import
+
+| Scenario | Backend | The user sees |
+|----------|---------|---------------|
+| The export fails, or the store fails while it streams | an error before the stream, or a stream cut short | "Export failed": "The catalog could not be exported. Please try again.", or the browser's failed download |
+| The archive is larger than `MAX_IMPORT_BYTES` | 413 `request_too_large`, before the body is read further | "Import failed": "This file is larger than this server imports. Nothing was imported." |
+| It declares more entries than an import takes, more bytes unpacked than `MAX_IMPORT_BYTES` beside its document, or a document over 32 MiB | 413 `archive_too_large`, before anything is unpacked | The same |
+| It is no ZIP, or a damaged one: no end of the central directory, a failed CRC, or an entry encrypted or packed in another way | 400 `not_an_archive` | "This file isn't a catalog that Loot Explorer exported, or it is damaged. Nothing was imported." |
+| It has no `catalog.json`, at its root or in its one folder | 400 `missing_catalog` | The same |
+| Its version is not `1` | 400 `unsupported_catalog_version`, whose message names the version | "This file comes from a version of Loot Explorer that this one cannot read. Nothing was imported." |
+| The document is no JSON, or an item, a note or a link breaks a rule of a save; a photo is missing, larger than `MAX_UPLOAD_BYTES`, shared or no image | 400 `invalid_catalog`, with each problem's place in the document, at most 100 | "The catalog in this file has things or notes that Loot Explorer refuses. Nothing was imported." |
+| The notes about the person would be more than 100 with the catalog's | 400 `too_many_notes` | "With yours, the file's notes about you would be more than 100. Remove some of yours, then import again. Nothing was imported." |
+| The account sends more than 20 requests that call a model in a minute | 429 `rate_limited`, before the body is read | "Too many AI requests in a minute. Wait a moment and try again." |
+| The store or the database fails before the commit, or the client leaves | a plain-text 500, or none; the photos written are deleted, and nothing is added | "The file could not be imported. Please try again." |
+| An embedding request fails, or no key is configured | 200 with `embedded: false`; the items stay, what a failed request billed is recorded, and the log line holds its code | The result line, then "Some of them couldn't be made searchable: the search finds each once you save it again." |
+
 ### Dictation
 
 | Scenario | Backend | The user sees |
@@ -1673,6 +1725,19 @@ The composer shows the error above the message field, in the destructive colour,
 - **The recognition's functions rest on no run:** the prompt asks for them, and the recognition eval has not run on it ([Recognition eval](testing.md#recognition-eval)).
 - **English only,** as the notes: the rule asks for phrases in English, whatever the person's language.
 
+### Export and import
+
+- **The file is unsealed:** whoever has it reads the catalog, its photos and the notes about the person, and nothing deletes the copies that a device, a backup of it or a cloud folder keeps. The section says so beside the button.
+- **The imported photos pass no privacy check,** as a photo sent to `PUT /api/items/{id}/photo` passes none ([ADR-0026](adr/0026-photo-privacy-check.md)). An archive from elsewhere can hold a photo that the check would turn away; no model sees it, since only the recognition sends photos to one.
+- **Nothing matches the items of an archive with the catalog's:** an archive imported twice adds its items twice, and the person deletes the copies one by one.
+- **The refresh reads the imported items again:** the archive carries no hash of the text that the refresh read, so the next *Refresh functions* asks the model about each imported item once, and the functions that the person wrote stay.
+- **A large import holds the write lock while it writes its rows,** sealed beforehand, and every other write of the instance waits for up to five seconds meanwhile. Thousands of items take a moment.
+- **A crash between the photos and the commit,** such as the process killed, leaves the photos written in the store with no row and no queue entry, sealed, which nothing deletes.
+- **The upload passes through a temporary file** in the system's temporary directory, the container's in the image, which has no name on the disk and goes with the request, but holds the archive in the clear while the request runs, and the file system does not wipe its blocks.
+- **Memory:** the export and the import hold one photo at a time and the document, up to 32 MiB with its parsed form, on the server. The browser holds the whole export as a blob before it saves it, so a catalog of many large photos needs that much memory on the device.
+- **A body over the limit can look like a failed connection:** the server answers 413 before the browser has sent the whole body, and a browser that sees the connection close before it reads the answer says the server is unreachable.
+- **Items without vectors** after a failed embedding are missed by the search, the duplicate check and decluttering until their next save or the backfill.
+
 ### Dictation
 
 - **Checked in Chromium only:** the specs run Chromium with its fake microphone, which plays a tone, and mock the transcription. Safari, which records MP4, Firefox and the phones' browsers were not checked by hand, and no real recording, in Russian, in English or in a mix of both, has gone to the model: those checks are the author's, and paid.
@@ -1718,6 +1783,7 @@ The composer shows the error above the message field, in the destructive colour,
 - **A password alone opens a catalog:** there is no second factor, and a passkey is an addition that leaves the password working. The limit of the wrong guesses counts by name, not by address, in the process, and a restart forgets it, so it slows a guesser rather than stops one; and anyone who knows a name can keep its password out for up to fifteen minutes at a time by guessing at it, while its passkeys and its sign-ins keep working. A flood of sign-ins with other names holds the four checks at once, so that everyone's password gets 429 while it lasts, and a flood of 100,000 names forgets a name's count early ([security-review.md](security-review.md#o-10--medium--anyone-who-reaches-the-api-can-hold-the-password-sign-in-busy), O-10). Over plain HTTP beyond `localhost`, the password travels in the clear.
 - **Whoever has the instance key and the data reads every catalog** on the instance: the person who runs it, and a host that keeps both. A copy of the data directory without the key, such as a backup or the database alone, reads no item, note, function, vector, session, trial's substitutes, conversation, thumbnail or photo. It reads what stays open: the accounts' names and the passwords' hashes, which can be guessed at at Argon2id's pace, how many items each account has and when they changed, which have photos, the tree of the containers, the days and outcomes of the trials, the statuses of the sessions, what the models cost, and the account's passkeys with their names, and when its sign-ins opened and expire ([Keys and sealed values](#keys-and-sealed-values)). A leaked sign-in, a compromised server and the providers stay outside what the seal protects ([security-review.md](security-review.md#trust-boundaries)).
 - **No recovery without the instance:** a forgotten password is set again by whoever runs the instance, with `reset_password`, and nothing of the catalog is lost; there is no reset by mail. A lost instance key loses every catalog on the instance for good, and nobody recovers it. The server stores only the hashes of the passwords and the sign-ins, so nobody can read one back.
+- **The person's own copy is the export:** *Export catalog* in Settings, a ZIP of the items, their notes, functions and photos, and the notes about the person, unsealed, which imports into a catalog on this instance or another. It leaves out the sessions, the trials, the conversation, the usage, the password and the passkeys ([Export and import](#export-and-import)).
 - **The backup is the operator's:** a copy of the data directory, taken with the backend stopped, as the [backend README](../backend/README.md#database) describes, with the instance key kept apart from it, since a copy beside its key opens as the instance does. A copy holds every account, sealed as the database holds it, and restoring it brings each back, an account deleted after the copy included, with its password of the time, a password changed after the copy included, and its passkeys and unexpired sign-ins. A new instance key does not close the old copies: the account keys stay the same, so a copy taken before the change opens with the old key. Deleting from backups is the operator's business, and part of D3 ([backlog.md](backlog.md#privacy-and-legal-terms-d3)).
 - **Passkeys on real devices:** nothing has checked one yet, and the tests use a fake authenticator ([backlog.md](backlog.md#passkeys-on-real-devices)).
 - **Passkeys belong to the site's host,** the host of `BASE_URL`. A move to another domain orphans every passkey, and the password signs in and adds them again. `localhost` has passkeys of its own, and a phone on the local network over HTTP can use none, since WebAuthn needs a secure context.
