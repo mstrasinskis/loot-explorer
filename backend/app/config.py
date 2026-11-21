@@ -1,10 +1,12 @@
+import ipaddress
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from urllib.parse import urlsplit
 
+import idna
 from pydantic import Field, SecretStr, field_validator
-from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 ENV_FILE = BACKEND_DIR / ".env"
@@ -17,6 +19,40 @@ MAX_SIGNUP_PASSWORD_LENGTH = 128
 # How to make an ENCRYPTION_KEY, which the errors about it give
 MAKE_ENCRYPTION_KEY = "openssl rand -hex 32"
 _ENCRYPTION_KEY = re.compile(r"[0-9a-fA-F]{64}")
+
+# A host name in ASCII: labels of letters, digits and hyphens, 1 to 63 characters, that neither
+# begin nor end with a hyphen, with no empty label and so no dot at the end
+_HOST_NAME = re.compile(r"(?!-)[a-z0-9-]{1,63}(?<!-)(?:\.(?!-)[a-z0-9-]{1,63}(?<!-))*")
+# A last label that makes a browser read the host as an IPv4 address
+_NUMERIC_LABEL = re.compile(r"[0-9]+|0x[0-9a-f]*")
+
+
+def _origin_host(hostname: str, *, bracketed: bool) -> str | None:
+    """The host of BASE_URL as a browser writes it in an origin and compares it as a passkey's
+    relying party, or None when it is no host name and no IP address.
+
+    A name is in lower case, with each international label in its IDNA form, xn--, as UTS 46
+    maps it without transitional processing, as browsers do. An IPv4 address has four decimal
+    parts, and an IPv6 address is in brackets, compressed."""
+    if bracketed:
+        try:
+            address = ipaddress.IPv6Address(hostname)
+        except ValueError:
+            return None
+        # A browser refuses a zone, and writes an IPv4-mapped address in hex, which Python doesn't.
+        if address.scope_id is not None or address.ipv4_mapped is not None:
+            return None
+        return f"[{address.compressed}]"
+    try:
+        host = idna.encode(hostname, uts46=True).decode("ascii")
+    except idna.IDNAError:
+        return None
+    if _NUMERIC_LABEL.fullmatch(host.rpartition(".")[2]):
+        try:
+            return str(ipaddress.IPv4Address(host))
+        except ValueError:
+            return None
+    return host if _HOST_NAME.fullmatch(host) else None
 
 
 class Settings(BaseSettings):
@@ -57,14 +93,20 @@ class Settings(BaseSettings):
     # 429 rate_limited (app/request_limit.py): a person's use stays well under, and a script that
     # holds a sign-in spends at that pace at most.
     model_requests_per_minute: int = Field(default=20, gt=0)
-    cors_allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
-    # The relying party ID of the passkeys: the site's host, such as loot.example.com, to which
-    # every passkey belongs (docs/adr/0034-password-accounts-and-an-instance-key.md). The origins
-    # that may answer a passkey ceremony are the CORS origins.
-    passkey_rp_id: str = "localhost"
+    # The address that people open, such as https://loot.example.com: a scheme, a host and a
+    # port, with no path (docs/adr/0033-one-image-with-sqlite.md). It is stored as its origin,
+    # the one origin that may answer a passkey's ceremony, and its host is the passkeys' relying
+    # party, to which every passkey belongs. In development it is the dev server's address.
+    base_url: str = "http://localhost:8000"
     # The data directory, which holds the database and the photos
     # (docs/adr/0033-one-image-with-sqlite.md). A relative path is relative to backend/.
     data_dir: Path = Path("data")
+    # The built frontend, which the backend serves when this names it (app/frontend.py). Unset,
+    # as in development, where the dev server serves the frontend, it serves none. A relative
+    # path is relative to backend/.
+    static_dir: Path | None = None
+    # The port of the image's start (app/start.py), which a host such as Render or Railway sets.
+    port: int = Field(default=8000, gt=0, lt=65536)
     # The key of the instance, 32 random bytes as 64 hex characters, which wraps each account's
     # key (docs/adr/0034-password-accounts-and-an-instance-key.md). Required: the server does not
     # start without it (app/auth/keys.py). A command that opens no account's content, such as
@@ -93,11 +135,45 @@ class Settings(BaseSettings):
     def photo_dir(self) -> Path:
         return self.data_dir / "photos"
 
-    @field_validator("data_dir")
+    @property
+    def passkey_rp_id(self) -> str:
+        """The host of BASE_URL, the passkeys' relying party."""
+        return urlsplit(self.base_url).hostname or ""
+
+    @field_validator("data_dir", "static_dir")
     @classmethod
-    def resolve_data_dir(cls, value: Path) -> Path:
+    def resolve_directory(cls, value: Path | None) -> Path | None:
         # Relative to backend/, wherever the server starts.
-        return value if value.is_absolute() else BACKEND_DIR / value
+        if value is None or value.is_absolute():
+            return value
+        return BACKEND_DIR / value
+
+    @field_validator("base_url")
+    @classmethod
+    def check_base_url(cls, value: str) -> str:
+        """The address as its origin, as a browser writes it: the host as `_origin_host()`
+        writes it, and the port only when it is not the scheme's own."""
+        problem = "must be the address that people open, such as https://loot.example.com"
+        try:
+            parts = urlsplit(value.strip())
+            port = parts.port
+        except ValueError:
+            raise ValueError(problem) from None
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            raise ValueError(f"{problem}, with http or https and a host")
+        if (
+            parts.username is not None
+            or parts.path not in ("", "/")
+            or parts.query
+            or parts.fragment
+        ):
+            # The app's paths begin at the root, such as /api and /assets.
+            raise ValueError(f"{problem}, with no path")
+        host = _origin_host(parts.hostname, bracketed=parts.netloc.startswith("["))
+        if host is None:
+            raise ValueError(f"{problem}, with a host that is a domain name or an IP address")
+        default_port = 443 if parts.scheme == "https" else 80
+        return f"{parts.scheme}://{host}" + (f":{port}" if port not in (None, default_port) else "")
 
     @field_validator("encryption_key", "encryption_key_previous")
     @classmethod
@@ -125,13 +201,6 @@ class Settings(BaseSettings):
             # Bytes of the environment that are not UTF-8, which no request can match. The error's
             # own message would quote a character of the password.
             raise ValueError("must be UTF-8 text") from None
-        return value
-
-    @field_validator("cors_allowed_origins", mode="before")
-    @classmethod
-    def split_comma_list(cls, value: object) -> object:
-        if isinstance(value, str):
-            return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
 
 

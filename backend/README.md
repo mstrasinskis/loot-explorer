@@ -38,9 +38,10 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `FUNCTION_MATCH_THRESHOLD` | `0.8` | The cosine similarity from which a function of another item counts as a match of one of an item's, in the replacements that decluttering proposes. Provisional until a run over the seed calibrates it. |
 | `MAX_UPLOAD_BYTES` | `8388608` | Largest accepted photo, 8 MiB |
 | `MODEL_REQUESTS_PER_MINUTE` | `20` | The requests that call a model that one account may send in a sliding minute, beyond which they get 429 `rate_limited` with `Retry-After` |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated browser origins allowed to call the API, and the origins that may answer a passkey ceremony |
-| `PASSKEY_RP_ID` | `localhost` | The relying party ID of the passkeys: the site's host without a scheme, such as `loot.example.com`. Every passkey belongs to it, and one made for another host works here no more ([ADR-0034](../docs/adr/0034-password-accounts-and-an-instance-key.md)). |
+| `BASE_URL` | `http://localhost:8000` | The address that people open, a scheme, a host and a port if it is not the scheme's, with no path, such as `https://loot.example.com` ([ADR-0033](../docs/adr/0033-one-image-with-sqlite.md)). The host is a domain name or an IP address, and the server keeps it as a browser writes it, in lower case, with an international name in its IDNA form: `http://пример.рф` becomes `http://xn--e1afmkfd.xn--p1ai`. Its origin is the one that may answer a passkey ceremony, and its host is the passkeys' relying party: every passkey belongs to it, and one made for another host works here no more ([ADR-0034](../docs/adr/0034-password-accounts-and-an-instance-key.md)). In development, with the frontend's dev server, it is the dev server's address, `http://localhost:5173`. |
 | `DATA_DIR` | `data` | The data directory, relative to `backend/` unless it is absolute: the database, `loot-explorer.db`, and the photos, in `photos/`. The engine creates it. |
+| `STATIC_DIR` | none | The built frontend, relative to `backend/` unless it is absolute, such as `../frontend/dist`, which the backend then serves beside the API, on one origin, with the site's Content Security Policy ([ADR-0033](../docs/adr/0033-one-image-with-sqlite.md)). Unset, as with the dev server, it serves none, and `/docs` shows the API. A directory that does not exist stops the server. |
+| `PORT` | `8000` | The port of `python -m app.start`, the image's start. uvicorn's `--port` sets it otherwise. |
 | `ENCRYPTION_KEY` | none | Required by the server: the instance key, 32 random bytes as 64 hex characters, which `openssl rand -hex 32` makes. It wraps each account's key, so every catalog is sealed under it ([ADR-0034](../docs/adr/0034-password-accounts-and-an-instance-key.md)). The server does not start without it, with another shape, or with a key that does not open the accounts' keys. A lost key loses every catalog, so keep a copy in a password manager, apart from the data directory. It follows the rules of the OpenRouter key. |
 | `ENCRYPTION_KEY_PREVIOUS` | none | The key that a new `ENCRYPTION_KEY` replaces. The next start wraps every account key again under the new key, in one transaction, and says so in the log; then remove the setting. |
 | `SIGNUP_PASSWORD` | none | The password that `POST /api/accounts` asks for, 16 to 128 characters, without whitespace at either end ([ADR-0014](../docs/adr/0014-signup-password.md)). Unset, the instance takes its first catalog from anyone who reaches it, and no other. It follows the rules of the OpenRouter key. |
@@ -55,24 +56,25 @@ Settings come from environment variables and from `backend/.env`. Environment va
 uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
 ```
 
-`http://127.0.0.1:8000/api/health` returns `{"status": "ok"}`, and `http://127.0.0.1:8000/docs` shows the API. In development, the frontend's Vite server proxies `/api` to this address. The app never migrates the database on startup, so run `uv run alembic upgrade head` after pulling new migrations. SQLite has one writer at a time: a write waits for the one before it for up to five seconds, and then fails.
+`http://127.0.0.1:8000/api/health` returns `{"status": "ok"}`, and `http://127.0.0.1:8000/docs` shows the API. In development, the frontend's Vite server proxies `/api` to this address. uvicorn never migrates the database, so run `uv run alembic upgrade head` after pulling new migrations. SQLite has one writer at a time: a write waits for the one before it for up to five seconds, and then fails.
+
+`uv run python -m app.start` is the image's start: it names the settings in effect in the log, without a secret, applies the migrations, makes the knowledge base match the library, which spends credits, and serves on `PORT`. A failed migration stops it; a failed ingestion leaves the knowledge base behind the library, says so in the log, and the server starts all the same. It listens on every interface, as a container needs, so on the host it belongs on a trusted network only.
 
 Bind the server only to `127.0.0.1`. Anyone who can reach it can create the first catalog of an instance that has none, or another with `SIGNUP_PASSWORD`, and guess at the passwords, and no stage plans the limits of a public service.
 
 ### HTTPS on the local network
 
-For passkeys on a phone, the frontend's `npm run dev-https` serves the app over HTTPS under the Mac's `.local` name ([frontend README](../frontend/README.md#https-on-the-local-network)). The backend stays as it is, on HTTP at `127.0.0.1:8000` behind the dev server's proxy, and `.env` names the HTTPS origin, with its port, and the name, both in lower case, as the browser writes them:
+For passkeys on a phone, the frontend's `npm run dev-https` serves the app over HTTPS under the Mac's `.local` name ([frontend README](../frontend/README.md#https-on-the-local-network)). The backend stays as it is, on HTTP at `127.0.0.1:8000` behind the dev server's proxy, and `BASE_URL` in `.env` names the HTTPS address, with its port, in lower case, as the browser writes it:
 
 ```
-CORS_ALLOWED_ORIGINS=http://localhost:5173,https://my-mac.local:5173
-PASSKEY_RP_ID=my-mac.local
+BASE_URL=https://my-mac.local:5173
 ```
 
-Restart the server after changing them. While `PASSKEY_RP_ID` names the Mac, the passkeys of `http://localhost:5173` stop working, and removing the line brings them back.
+Restart the server after changing it. While `BASE_URL` names the Mac, the passkeys of `http://localhost:5173` stop working, and `BASE_URL=http://localhost:5173` brings them back.
 
 ## API
 
-`openapi.json` is the API contract. While the server runs, `http://127.0.0.1:8000/docs` shows it.
+`openapi.json` is the API contract. While the server runs without `STATIC_DIR`, `http://127.0.0.1:8000/docs` shows it.
 
 - `GET /api/health` returns `{"status": "ok"}`.
 - `POST /api/accounts` takes `{"name": "…", "password": "…"}` and creates an account ([ADR-0034](../docs/adr/0034-password-accounts-and-an-instance-key.md)): the name, 3 to 40 characters, unique on the instance whatever its case, with no space at either end, or 400 `invalid_request` with the code `untrimmed_name`, and the password, 12 to 128 characters. It returns 201 with `{"secret": "loot_…", "expiresAt": …}`, a sign-in of this device, so the catalog opens. A name that the instance has gets 409 `name_taken`. The server stores the password only as an Argon2id hash, and the sign-in's secret as its SHA-256. Times are Unix milliseconds.

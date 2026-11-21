@@ -2,6 +2,7 @@
 sign-ins of the devices, removing a passkey, and what each refuses (ADR-0034)."""
 
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -12,6 +13,7 @@ from webauthn.helpers import base64url_to_bytes
 
 from app.auth.sign_ins import SIGN_IN_DAYS
 from app.auth.tokens import is_well_formed
+from app.config import Settings
 from app.models import Passkey, PasskeyChallenge, SignIn
 from tests.conftest import TEST_PASSWORD, bearer, create_account, new_name
 from tests.items import ITEM, new_id, put_item
@@ -371,3 +373,41 @@ async def test_the_sign_in_routes_need_the_client_header(api: httpx.AsyncClient)
     response = await api.send(request)
 
     assert response.status_code == 403
+
+
+class TestAnotherAddress:
+    """BASE_URL decides the one origin that may answer a ceremony and the relying party of every
+    passkey (ADR-0033)."""
+
+    ADDRESS = "https://loot.example.com"
+
+    @pytest.fixture
+    def app_settings(self, make_settings: Callable[..., Settings]) -> Settings:
+        return make_settings(base_url=self.ADDRESS)
+
+    async def test_a_passkey_belongs_to_the_host_of_the_address(
+        self, api: httpx.AsyncClient
+    ) -> None:
+        created = await create_account(api)
+        options = await api.post("/api/passkeys/options", headers=bearer(created))
+        authenticator = FakeAuthenticator(rp_id="loot.example.com", origin=self.ADDRESS)
+
+        response, _ = await add_passkey(api, created, authenticator)
+
+        assert options.json()["creation"]["rp"]["id"] == "loot.example.com"
+        assert response.status_code == 201
+        signed_in = await sign_in_with(api, authenticator)
+        assert signed_in.status_code == 201
+
+    async def test_the_default_address_answers_no_ceremony_of_another(
+        self, api: httpx.AsyncClient
+    ) -> None:
+        created = await create_account(api)
+
+        # The origin and the relying party of the default BASE_URL
+        response, _ = await add_passkey(api, created, FakeAuthenticator())
+        assert response.status_code == 400
+        # The right relying party from another origin
+        other = FakeAuthenticator(rp_id="loot.example.com", origin="http://loot.example.com")
+        response, _ = await add_passkey(api, created, other)
+        assert response.status_code == 400

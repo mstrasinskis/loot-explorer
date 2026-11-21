@@ -1,0 +1,21 @@
+# What the image's build may read: the backend's code, library and seed, and the frontend's
+# sources. Nothing else reaches the build, no .env, data directory, certificate or local tool's
+# folder among it.
+*
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/alembic.ini
+!backend/app/
+!backend/migrations/
+!backend/knowledge/
+!backend/seed/
+!frontend/
+frontend/node_modules/
+frontend/dist/
+frontend/tests/
+frontend/test-results/
+frontend/playwright-report/
+frontend/.cert/
+frontend/.env*
+**/__pycache__/
+**/.DS_Store

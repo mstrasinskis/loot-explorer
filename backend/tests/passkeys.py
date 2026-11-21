@@ -15,8 +15,9 @@ from webauthn.helpers import base64url_to_bytes, bytes_to_base64url, encode_cbor
 
 from tests.conftest import TEST_PASSWORD, bearer
 
+# The relying party and the origin of the default BASE_URL
 RP_ID = "localhost"
-ORIGIN = "http://localhost:5173"
+ORIGIN = "http://localhost:8000"
 
 FLAG_USER_PRESENT = 0x01
 FLAG_USER_VERIFIED = 0x04

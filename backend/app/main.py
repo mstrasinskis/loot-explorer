@@ -12,7 +12,6 @@ import httpx
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from starlette.datastructures import Headers, MutableHeaders
@@ -34,6 +33,7 @@ from app.db import create_engine
 from app.decluttering.agent import build_decluttering_model
 from app.decluttering.router import router as decluttering_router
 from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResponse, FieldError
+from app.frontend import serve_frontend
 from app.functions.router import router as functions_router
 from app.knowledge.store import KnowledgeStore
 from app.llm.chat import build_chat_model
@@ -241,7 +241,7 @@ def _document_errors_as_json(schema: dict[str, Any]) -> None:
                     content["application/json"] = content.pop("text/event-stream")
 
 
-def _configure_logging() -> None:
+def configure_logging() -> None:
     app_logger = logging.getLogger("app")
     if not app_logger.handlers:
         handler = logging.StreamHandler()
@@ -262,7 +262,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     """
     if settings is None:
         settings = get_settings()
-    _configure_logging()
+    configure_logging()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -322,12 +322,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 # The traces still queued, for a few seconds at most
                 await asyncio.to_thread(tracing.flush)
 
+    # The pages of the API's docs load their scripts from a CDN, which the site's policy refuses,
+    # and on the site's origin they would run beside the sign-in's secret. So the backend shows
+    # them only while it serves no frontend, as in development.
+    serves_frontend = settings.static_dir is not None
     app = FastAPI(
         title="Minifull API",
         version="0.1.0",
         # Operation IDs are the route function names, such as "health".
         generate_unique_id_function=lambda route: route.name,
         lifespan=lifespan,
+        docs_url=None if serves_frontend else "/docs",
+        redoc_url=None if serves_frontend else "/redoc",
     )
     app.state.settings = settings
     app.state.request_limit = RequestLimit(settings.model_requests_per_minute)
@@ -348,13 +354,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Inside RequestLog, which logs its refusals, and outside the routes, which read the body
     app.add_middleware(BodyLimit, max_bytes=settings.max_upload_bytes + BODY_SLACK_BYTES)
     app.add_middleware(RequestLog)
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.cors_allowed_origins,
-        allow_methods=["GET", "POST", "PUT", "DELETE"],
-        allow_headers=["Authorization", "Content-Type", "X-Requested-With"],
-        expose_headers=[REQUEST_ID_HEADER],
-    )
     app.include_router(router)
     app.include_router(auth_router)
     app.include_router(assistant_router)
@@ -368,4 +367,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(search_router)
     app.include_router(usage_router)
     app.include_router(before_you_buy_router)
+    if settings.static_dir is not None:
+        # One origin: no CORS, and the site's policy on every response (ADR-0033)
+        serve_frontend(app, settings.static_dir)
     return app

@@ -36,8 +36,6 @@ from tests.helpers import (
     privacy_check,
 )
 
-FRONTEND_ORIGIN = "http://localhost:5173"
-
 # ITEM_OUTPUT as the API returns it.
 EXPECTED_ITEM = {
     "box_2d": [120, 80, 640, 410],
@@ -529,17 +527,15 @@ def test_lone_surrogate_in_the_model_output_reaches_the_client_escaped(
     assert response.json()["items"][0]["name"] == name
 
 
-def test_responses_carry_a_request_id_that_cors_exposes(client: TestClient) -> None:
+def test_responses_carry_a_request_id(client: TestClient) -> None:
     with respx.mock:
         answer_with_item()
-        first = post_image(client, headers={**CLIENT_HEADERS, "Origin": FRONTEND_ORIGIN})
-        second = post_image(client, headers={"Origin": FRONTEND_ORIGIN})
+        first = post_image(client, headers=CLIENT_HEADERS)
+        second = post_image(client, headers={})
 
     first_id = first.headers["x-request-id"]
     assert len(first_id) == 32
     assert first_id != second.headers["x-request-id"]
-    assert first.headers["access-control-allow-origin"] == FRONTEND_ORIGIN
-    assert "x-request-id" in first.headers["access-control-expose-headers"].lower()
     assert second.status_code == 403
 
 

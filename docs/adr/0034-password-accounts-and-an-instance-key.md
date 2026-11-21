@@ -2,7 +2,7 @@
 
 **Status:** Accepted · 2026-11-20
 
-The code implements this ADR, from step 3 of [Stage 9](../roadmap.md#stage-9-the-self-hosted-release); the container and `BASE_URL` that it names come with the image, a later step. It stands on who runs the app in [ADR-0033](0033-one-image-with-sqlite.md), and needs neither its image nor SQLite. It supersedes [ADR-0006](0006-token-accounts.md), [ADR-0030](0030-passkey-sign-in.md) and [ADR-0031](0031-passkeys-first.md), and revises what wraps the account key and who can open it in [ADR-0028](0028-encryption-at-rest.md) and what a creation takes in [ADR-0014](0014-signup-password.md).
+The code implements this ADR, from step 3 of [Stage 9](../roadmap.md#stage-9-the-self-hosted-release), and the container and `BASE_URL` that it names from step 4, the image. It stands on who runs the app in [ADR-0033](0033-one-image-with-sqlite.md), and needs neither its image nor SQLite. It supersedes [ADR-0006](0006-token-accounts.md), [ADR-0030](0030-passkey-sign-in.md) and [ADR-0031](0031-passkeys-first.md), and revises what wraps the account key and who can open it in [ADR-0028](0028-encryption-at-rest.md) and what a creation takes in [ADR-0014](0014-signup-password.md).
 
 ## Context
 
@@ -43,7 +43,7 @@ The code implements this ADR, from step 3 of [Stage 9](../roadmap.md#stage-9-the
   - `POST /api/passkeys/options` gives the creation's options, with a resident key and user verification required, the account's passkeys excluded, the account's ID as the user handle and its name as the user's name. `POST /api/passkeys` takes the creation's response and a label. No assertion follows the creation, and nothing asks for the PRF.
   - `GET /api/passkeys` lists them, and `DELETE /api/passkeys/{id}` removes one, the last included.
   - **The challenges** keep two purposes, `registration` and `sign_in`.
-  - **The relying party** is the host of the app's address: of `BASE_URL` under ADR-0033, and `PASSKEY_RP_ID` until then.
+  - **The relying party** is the host of the app's address, `BASE_URL` ([ADR-0033](0033-one-image-with-sqlite.md)).
   - **Where the browser allows no passkey,** on plain HTTP beyond `localhost`, the start screen and Settings show none, and the password signs in.
 - **The current password confirms what outlives a sign-in:** a new password, a passkey's adding and removal, and the catalog's deletion carry it in their body, whichever way the sign-in opened. Without it, or with a wrong one, they get 403. The confirmation by a passkey leaves.
 - **The token leaves:** the backup token and the sign-in with a token. Three routes of account creation become one, and `POST` and `DELETE /api/accounts/me/token` and `POST /api/passkeys/confirmations/options` go.

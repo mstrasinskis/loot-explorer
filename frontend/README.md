@@ -11,11 +11,11 @@ npm ci
 npm run dev
 ```
 
-The dev server runs on http://localhost:5173 and proxies `/api` to the Minifull backend at http://127.0.0.1:8000.
+The dev server runs on http://localhost:5173 and proxies `/api` to the Minifull backend at http://127.0.0.1:8000. For passkeys there, the backend's `BASE_URL` is `http://localhost:5173`, the dev server's address ([backend README](../backend/README.md#configuration)).
 
-To call a backend on another origin, copy `.env.example` to `.env` and set `VITE_API_BASE_URL`. The backend must list the app's origin in `CORS_ALLOWED_ORIGINS`. Every `VITE_` value ends up in the public bundle, so never put a secret there.
+The app calls the API by its path alone, on the page's own origin: the dev server proxies `/api`, and an instance's backend serves the built app beside the API ([ADR-0033](../docs/adr/0033-one-image-with-sqlite.md)). Nothing configures another origin, and the backend allows none.
 
-`npm run build` writes the static app to `dist/`, and needs nothing outside `frontend/`.
+`npm run build` writes the static app to `dist/`, and needs nothing outside `frontend/`. The backend serves it, with the site's Content Security Policy, when its `STATIC_DIR` names that folder, as the image does.
 
 ## Scripts
 
@@ -45,14 +45,13 @@ The setup, once:
    ```
 
 3. On the phone, trust mkcert's root. `mkcert -CAROOT` prints its folder. Send the phone `rootCA.pem` and nothing else: `rootCA-key.pem` makes certificates that the Mac and the phone trust, so it never leaves the Mac. On an iPhone, AirDrop the file, install the profile in Settings → General → VPN & Device Management, then turn on full trust for it in Settings → General → About → Certificate Trust Settings. On Android, install it as a CA certificate in the security settings, whose place differs between makers.
-4. Point the backend at the name: two lines of `backend/.env`, with the name in lower case and the port, then restart the backend ([backend README](../backend/README.md#https-on-the-local-network)).
+4. Point the backend at the name: `BASE_URL` in `backend/.env`, with the name in lower case and the port, then restart the backend ([backend README](../backend/README.md#https-on-the-local-network)).
 
    ```
-   CORS_ALLOWED_ORIGINS=http://localhost:5173,https://my-mac.local:5173
-   PASSKEY_RP_ID=my-mac.local
+   BASE_URL=https://my-mac.local:5173
    ```
 
-Then run `npm run dev-https` and open `https://my-mac.local:5173` on the phone, on the same network, and on the Mac too: while `PASSKEY_RP_ID` names the Mac, the passkeys of `http://localhost:5173` stop working, because a browser refuses a relying party that is not the page's host. Removing the `PASSKEY_RP_ID` line brings them back. Nothing has added a passkey from a real phone this way yet ([backlog](../docs/backlog.md#passkeys-on-real-devices)).
+Then run `npm run dev-https` and open `https://my-mac.local:5173` on the phone, on the same network, and on the Mac too: while `BASE_URL` names the Mac, the passkeys of `http://localhost:5173` stop working, because the passkeys belong to the host of `BASE_URL` and a browser refuses a relying party that is not the page's host. `BASE_URL=http://localhost:5173` brings them back. Nothing has added a passkey from a real phone this way yet ([backlog](../docs/backlog.md#passkeys-on-real-devices)).
 
 ## Data
 

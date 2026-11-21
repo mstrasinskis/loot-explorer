@@ -106,8 +106,8 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 
 ### Keys for scripts
 
-- **Why:** people automate what they host: a nightly export, a home automation that reads the catalog. With the token gone (ADR-0034), a script signs in with a person's password, and the interactive API pages at `/docs` are served to anyone who reaches the instance.
-- **Where to start:** decide whether the API is for others to build on. If it is, named keys that Settings makes and revokes; if not, the image serves no `/docs`.
+- **Why:** people automate what they host: a nightly export, a home automation that reads the catalog. With the token gone (ADR-0034), a script signs in with a person's password. The image serves no interactive API pages, since `/docs` loads scripts that the site's policy refuses, and `/openapi.json` describes the API.
+- **Where to start:** decide whether the API is for others to build on. If it is, named keys that Settings makes and revokes, and API pages that the policy allows; if not, nothing more.
 
 ### The conventions of home servers
 
@@ -369,9 +369,9 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 ### Passkeys on real devices
 
 - **Why:** a passkey's adding and removal in Settings and the sign-in with it ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)) rest on tests with a fake authenticator and on one Playwright spec with Chromium's virtual authenticator, and nothing has run them with a real authenticator or browser: the passkeys of the author's devices and password managers, a passkey synced to another device, and the sign-in by QR code from a phone. A passkey seals nothing, so any that signs serves, and a failure costs only the quicker way in: the password signs in all the same.
-- **The domain:** an instance's passkeys belong to its host, its `PASSKEY_RP_ID`, and a move to another domain orphans every one of them. The password signs in, and a new passkey comes from Settings.
+- **The domain:** an instance's passkeys belong to its host, that of its `BASE_URL`, and a move to another domain orphans every one of them. The password signs in, and a new passkey comes from Settings.
 - **Where to start:** on an instance served over HTTPS, from each of the author's devices: add a passkey in Settings with the password, sign out, sign in with the passkey, then sign in on another device through the synced passkey and through the QR code, and remove a passkey.
-- **Locally:** `npm run dev-https` serves the dev server over HTTPS under the Mac's `.local` name, with a certificate of mkcert, so that a phone on the same network adds and uses passkeys against the local backend, with the name as its `PASSKEY_RP_ID` ([frontend README](../frontend/README.md#https-on-the-local-network)). Nothing has run it from a real phone yet: the HTTPS server, its proxy and the backend's settings were checked from the Mac, and the ceremonies with the fake authenticator.
+- **Locally:** `npm run dev-https` serves the dev server over HTTPS under the Mac's `.local` name, with a certificate of mkcert, so that a phone on the same network adds and uses passkeys against the local backend, with the HTTPS address as its `BASE_URL` ([frontend README](../frontend/README.md#https-on-the-local-network)). Nothing has run it from a real phone yet: the HTTPS server, its proxy and the backend's settings were checked from the Mac, and the ceremonies with the fake authenticator.
 
 ## Operations
 
@@ -412,7 +412,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
     - check the notes limit under the database's write lock
   - **O-8:**
     - on the author's machine: a Host check in the backend, `allowedHosts` of Vite limited to the local names, and `SIGNUP_PASSWORD` set
-    - on an instance that others reach: `Cache-Control: no-store` on the API's JSON, HSTS, and no `/docs`
+    - on an instance that others reach: a Host check against `BASE_URL`, `Cache-Control: no-store` on the API's JSON, and HSTS
 - **O-3** needs a paid check with an injection case on every change of a prompt or a model. The assistant checks held one, an item whose notes carry an instruction (`git show 09f6256:backend/evals/assistant/cases.json`); the smoke checks have none.
 
 ## Repository hygiene

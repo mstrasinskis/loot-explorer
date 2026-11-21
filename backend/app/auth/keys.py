@@ -44,13 +44,17 @@ def wrapping_key(instance_key: SecretStr) -> Key:
     return Key(hkdf.derive(bytes.fromhex(instance_key.get_secret_value())))
 
 
+# What a missing ENCRYPTION_KEY gets said of it after its name, here and by the start
+INSTANCE_KEY_NOT_SET = (
+    "is not set. It is the key that seals the data of this instance: "
+    f"make one with `{MAKE_ENCRYPTION_KEY}`, set it, and keep it apart from the data."
+)
+
+
 def instance_wrapping_key(settings: Settings) -> Key:
     """The key that wraps the account keys, from ENCRYPTION_KEY."""
     if settings.encryption_key is None:
-        raise InstanceKeyError(
-            "ENCRYPTION_KEY is not set. It is the key that seals the data of this instance: "
-            f"make one with `{MAKE_ENCRYPTION_KEY}`, set it, and keep it apart from the data."
-        )
+        raise InstanceKeyError(f"ENCRYPTION_KEY {INSTANCE_KEY_NOT_SET}")
     return wrapping_key(settings.encryption_key)
 
 
