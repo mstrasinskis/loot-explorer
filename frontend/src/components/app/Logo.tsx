@@ -7,7 +7,7 @@ type LogoProps = {
 
 /** The logo in a line: the mark, the wordmark and the tagline. */
 const Logo: React.FC<LogoProps> = ({ tagline = false }) => (
-  <span className="flex min-w-0 items-center gap-2">
+  <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
     {/* A ring open at its top right, with round ends, and a dot inside. It is drawn for its 24 px,
         where the ring keeps 1.5 px; public/favicon.svg is the same mark drawn for 16 px. */}
     <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6 shrink-0 text-logo-mark">
