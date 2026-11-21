@@ -1,6 +1,7 @@
 # The app's image: the backend, which serves the API and the built frontend on one port, with
 # its data in /data (docs/adr/0033-one-image-with-sqlite.md). `docker compose up` beside
-# compose.yaml builds and runs it, and `docker build .` builds it alone. Development runs on the
+# compose.yaml runs it, built from here where no release has published it, and `docker build .`
+# builds it alone. Development runs on the
 # host, without it. The base images are pinned by the digests of their multi-platform indexes,
 # so that one file builds for amd64 and arm64.
 
