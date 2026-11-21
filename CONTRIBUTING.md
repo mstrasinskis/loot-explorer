@@ -4,7 +4,7 @@ Loot Explorer is kept by one person, for their own use first. An issue or a pull
 
 ## Setup and checks
 
-[Run it locally](README.md#run-it-locally) in the README sets the app up from a clone, and [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md) hold every setting, script and command. The checks that a change must pass, in `backend/`:
+[Run it from source](README.md#run-it-from-source) in the README sets the app up from a clone, and [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md) hold every setting, script and command. The checks that a change must pass, in `backend/`:
 
 ```bash
 uv lock --check
