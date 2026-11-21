@@ -16,7 +16,7 @@ import {
 const CREATE_FAILED_MESSAGE = "Couldn't create a catalog right now. Try again later.";
 const NAME_TAKEN_MESSAGE = 'Another catalog has this name. Choose another one.';
 const SIGNUP_CLOSED_MESSAGE =
-  'This Minifull server already holds its catalog and creates no more. Sign in to it instead.';
+  'This Loot Explorer server already holds its catalog and creates no more. Sign in to it instead.';
 const SIGNUP_PASSWORD_MISSING_MESSAGE = 'Enter the sign-up password.';
 const SIGNUP_PASSWORD_WRONG_MESSAGE =
   "This isn't the server's sign-up password. Check it and try again.";

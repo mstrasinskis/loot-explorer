@@ -21,7 +21,7 @@ const Logo: React.FC<LogoProps> = ({ tagline = false }) => (
       <circle cx="15.34" cy="11.26" r="1.57" fill="currentColor" />
     </svg>
     <span className="flex min-w-0 items-baseline gap-2 font-heading">
-      <span className="text-xl font-medium text-logo-name">minifull</span>
+      <span className="text-xl font-medium text-logo-name">loot explorer</span>
       {tagline && (
         <span className="truncate text-sm text-muted-foreground">Rethink your stuff.</span>
       )}

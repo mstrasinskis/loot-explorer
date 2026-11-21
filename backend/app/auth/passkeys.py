@@ -51,7 +51,7 @@ from app.config import Settings
 from app.errors import ApiError
 from app.models import Account, Passkey, PasskeyChallenge, SignIn
 
-RP_NAME = "Minifull"
+RP_NAME = "Loot Explorer"
 # How long a challenge may wait for the person's gesture
 CHALLENGE_SECONDS = 300
 

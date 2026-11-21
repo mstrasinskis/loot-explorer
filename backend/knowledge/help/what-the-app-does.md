@@ -1,9 +1,9 @@
 ---
-title: What Minifull can do
+title: What Loot Explorer can do
 tags: [help, overview, assistant, chat, menu]
 ---
 
-Minifull is a personal inventory. You photograph your belongings, the app recognizes the things on the photo, you review and keep them, and the app keeps the catalog: each thing with its photo, its price, when you got it, how often you use it and what it costs per use. The chat on the home page is the way to ask about your things, and this help is how the assistant explains the app.
+Loot Explorer is a personal inventory. You photograph your belongings, the app recognizes the things on the photo, you review and keep them, and the app keeps the catalog: each thing with its photo, its price, when you got it, how often you use it and what it costs per use. The chat on the home page is the way to ask about your things, and this help is how the assistant explains the app.
 
 ## The app at a glance
 

@@ -1,6 +1,6 @@
 {
-  "name": "Minifull",
-  "short_name": "Minifull",
+  "name": "Loot Explorer",
+  "short_name": "Loot Explorer",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

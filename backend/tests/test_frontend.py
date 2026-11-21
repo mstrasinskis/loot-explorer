@@ -13,7 +13,7 @@ from app.frontend import CONTENT_SECURITY_POLICY, HASHED_ASSETS_CACHE, UNHASHED_
 from app.main import create_app
 from tests.conftest import without_accounts
 
-INDEX = "<!doctype html><title>Minifull</title>"
+INDEX = "<!doctype html><title>Loot Explorer</title>"
 SCRIPT = "console.log('app')"
 SCRIPT_PATH = "/assets/index-Bx1c2d3e.js"
 

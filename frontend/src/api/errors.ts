@@ -8,7 +8,7 @@ export type PrivacyCategory = NonNullable<
 type ErrorResponse = components['schemas']['ErrorResponse'];
 
 const SERVER_UNREACHABLE_MESSAGE =
-  "Can't reach the Minifull server. Check your connection and try again.";
+  "Can't reach the Loot Explorer server. Check your connection and try again.";
 // Every feature that calls a model can meet the limit, so the text is shared.
 const RATE_LIMITED_MESSAGE = 'Too many AI requests in a minute. Wait a moment and try again.';
 
@@ -75,7 +75,7 @@ export class ApiRequestError extends Error {
 /** No response arrived: the server is down or unreachable, or the browser refused the request. */
 export class ServerUnreachableError extends Error {
   constructor(options: ErrorOptions) {
-    super('No response from the Minifull server', options);
+    super('No response from the Loot Explorer server', options);
     this.name = 'ServerUnreachableError';
   }
 }
