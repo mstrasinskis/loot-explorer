@@ -1,43 +1,62 @@
-"""The replaceable eval: the pairs of items that the app holds to replace each other, on the seed,
-against the answer key of seed/README.md, which cases.json holds as pairs.
+"""The replaceable eval: the things that the app holds to replace each other, on the seed, against
+the answer key of seed/README.md, which cases.json holds as pairs. It has two stages.
 
-It makes no request. It reads the vectors that the vectors eval saved, the seed's items and
+The first makes no request. It reads the vectors that the vectors eval saved, the seed's items and
 functions as EMBEDDING_MODEL embeds them, keeps them as the app stores them, 1024 8-bit integers,
-and runs the app's own functions over them. Run it in backend/:
+and runs the app's own `find_pairs()` over them. Run it in backend/:
 
     uv run python -m evals.replaceable.run --from evals/vectors/results/<date>-<model>.npz
 
-It measures two things, each by the same count of the answer key's pairs:
+It counts the answer key's pairs among the candidates, every pair of items that the search for
+replaceable things would have the judge read, at the threshold of the settings and at others
+around it. A pair that is no candidate reaches no judgment, so the pairs found here are the most
+that the judge can find, and their number is what it has to read.
 
-- The candidates: every pair of items that `find_replacements()` finds for either of the two, at
-  the threshold of the settings and at others around it. A pair that is no candidate reaches no
-  judgment, so the pairs found here are the most that anything after the search can find, and
-  their number is what it would have to judge.
-- The shortlist: the items that a decluttering run over the whole catalog sends to the assessment,
-  by `read_candidates()` and `shortlist()`, each with its replacements, and the place of the
-  items that the answer key lets go.
+The second stage is the judge, and it spends OpenRouter credits, so only the author runs it:
 
-No model judges anything here, so the eval says what a judgment gets to see, never whether it
-would be right. The report goes to results/<date>-<model>.md, never over an earlier one.
+    uv run python -m evals.replaceable.run --from <the same file> --judge --max-cost-usd 1
+
+It sends the candidates at the threshold of the settings to the judge of the search,
+`app/decluttering/judgment.py`, in the search's calls and rounds, with the seed's notes about the
+person, and compares the verdicts and the groups that the code forms from them with the answer
+key. It also says what the calls billed and how long each round took, which the search's numbers
+rest on (docs/backlog.md).
+
+The report goes to results/<date>-<model>.md, never over an earlier one.
 """
 
 import argparse
+import asyncio
 import datetime
 import json
+import math
 import sys
+import time
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
-import numpy as np
+import httpx
 
 from app.config import Settings
-from app.decluttering.rendering import CatalogItem
-from app.decluttering.shortlist import Candidate, ranked, read_candidates, shortlist
+from app.decluttering.groups import form_groups
+from app.decluttering.judgment import (
+    JUDGE_VERSION,
+    JUDGMENT_REASONING_EFFORT,
+    PAIRS_PER_CALL,
+    Catalog,
+    Verdict,
+    judge,
+)
+from app.decluttering.rendering import CatalogItem, CatalogNote
+from app.decluttering.search import CONCURRENT_CALLS, batches_of
+from app.errors import ApiError
 from app.models import EMBEDDING_DIMENSION
-from app.search.replacements import find_replacements
+from app.search import replacements
+from app.search.replacements import find_pairs
 from app.search.vectors import AccountVectors
+from app.seed import read_seed_profile
 from evals.vectors.run import (
     Cases,
     Format,
@@ -121,15 +140,11 @@ def score(key: Key, pairs: set[Pair]) -> Score:
     )
 
 
-def candidate_pairs(cases: Cases, account: AccountVectors, threshold: float) -> set[Pair]:
-    """The pairs of an item with each replacement that the search finds for it."""
-    pairs: set[Pair] = set()
-    for item_id, item in cases.items:
-        found = find_replacements(
-            account, item_id, [function.text for function in item.functions], threshold=threshold
-        )
-        pairs |= {frozenset((item_id, replacement.item_id)) for replacement in found.items}
-    return pairs
+def candidate_pairs(account: AccountVectors, threshold: float) -> set[Pair]:
+    """The pairs of items that the search has the judge read."""
+    return {
+        frozenset((pair.first, pair.second)) for pair in find_pairs(account, threshold=threshold)
+    }
 
 
 def nearest_functions(
@@ -148,10 +163,10 @@ def nearest_functions(
     )
 
 
-def catalog_items(cases: Cases) -> list[CatalogItem]:
-    """The seed as decluttering reads a catalog, numbered in the seed's order, without the notes,
-    which the shortlist does not read."""
-    return [
+def seed_catalog(cases: Cases) -> Catalog:
+    """The seed as the judge reads a catalog: the items numbered in the seed's order, with their
+    notes and their functions, and the seed's notes about the person."""
+    items = [
         CatalogItem(
             id=item_id,
             number=number,
@@ -163,11 +178,13 @@ def catalog_items(cases: Cases) -> list[CatalogItem]:
             days_between_uses=item.days_between_uses,
             purchase_price=item.purchase_price,
             annual_upkeep=item.annual_upkeep,
-            notes=(),
+            notes=tuple(CatalogNote(note.text, note.related_item_id) for note in item.notes),
             functions=tuple(function.text for function in item.functions),
         )
         for number, (item_id, item) in enumerate(cases.items, start=1)
     ]
+    person = [CatalogNote(note.text, note.related_item_id) for note in read_seed_profile().notes]
+    return Catalog.of(items, person)
 
 
 def _counts(key: Key, found: Score) -> str:
@@ -185,22 +202,22 @@ def _candidates_section(
     lines = [
         "## Candidates",
         "",
-        "Every pair of items that `find_replacements()` finds for either of the two, by the "
-        "threshold over the similarity of two of their functions. A pair that is no candidate "
-        "reaches no judgment. The row in bold is the threshold of the settings.",
+        "Every pair of items that `find_pairs()` proposes, by the threshold over the similarity "
+        "of two of their functions. A pair that is no candidate reaches no judgment. The row in "
+        "bold is the threshold of the settings.",
         "",
         "| Threshold | Pairs | Items in a pair | Replaceable found | Apart, a candidate "
         "| Alone, in a pair | Other pairs |",
         "|---|---|---|---|---|---|---|",
     ]
     for value in sorted({*THRESHOLDS, threshold}):
-        found = score(key, candidate_pairs(cases, account, value))
+        found = score(key, candidate_pairs(account, value))
         mark = "**" if value == threshold else ""
         lines.append(
             f"| {mark}{value}{mark} | {found.pairs} | {found.items} of {len(cases.items)} "
             f"| {_counts(key, found)} | {found.other} |"
         )
-    pairs = candidate_pairs(cases, account, threshold)
+    pairs = candidate_pairs(account, threshold)
     lines += [
         "",
         f"The pairs of the answer key, with the two functions that lie nearest, and whether the "
@@ -231,66 +248,305 @@ def _candidates_section(
     return lines
 
 
-def _shortlist_section(
-    key: Key, cases: Cases, account: AccountVectors, threshold: float
-) -> list[str]:
-    names = {item_id: item.name for item_id, item in cases.items}
-    candidates = read_candidates(
-        account, catalog_items(cases), threshold=threshold, in_trials=(), settled=()
-    )
-    order = ranked(candidates)
-    listed = shortlist(candidates)
-    covered = sum(1 for candidate in candidates if candidate.coverage == 1)
+@dataclass(frozen=True)
+class Call:
+    """One call of the judge."""
 
-    def replacements(candidate: Candidate) -> str:
-        return ", ".join(names[found.item_id] for found in candidate.replacements.items)
+    round: int
+    pairs: int
+    judged: int
+    # The verdicts that named no pair of the call, or one twice
+    dropped: int
+    seconds: float
+    cost_usd: float
+    error: str | None
 
-    lines = [
-        "## Shortlist",
-        "",
-        f"What a decluttering run over the whole catalog sends to the assessment at {threshold}: "
-        f"of the {len(candidates)} items with a replacement, {covered} with every function "
-        f"covered, the first {len(listed)} by `shortlist()`, of which no two could replace each "
-        "other. The assessment sees no other item, and the session opens on one of these.",
-        "",
-        "| Place | Item | Functions covered | Replacements |",
-        "|---|---|---|---|",
-    ]
-    places = {candidate.item.id: place for place, candidate in enumerate(order, start=1)}
-    for candidate in listed:
-        lines.append(
-            f"| {places[candidate.item.id]} | {candidate.item.name} "
-            f"| {candidate.coverage:.0%} | {replacements(candidate)} |"
+
+@dataclass
+class Judging:
+    """What the judge said of the candidates."""
+
+    model: str
+    # The candidates, the nearest first, as the search would judge them
+    pairs: list[replacements.Pair]
+    verdicts: dict[tuple[uuid.UUID, uuid.UUID], Verdict] = field(default_factory=dict)
+    calls: list[Call] = field(default_factory=list)
+    round_seconds: list[float] = field(default_factory=list)
+    stopped_at_cost_cap: bool = False
+
+    @property
+    def spent_usd(self) -> float:
+        return sum(call.cost_usd for call in self.calls)
+
+    def waits(self, first: uuid.UUID, second: uuid.UUID) -> bool:
+        """Whether the two are a candidate that the judge gave no verdict of."""
+        first, second = sorted((first, second))
+        is_candidate = any((pair.first, pair.second) == (first, second) for pair in self.pairs)
+        return is_candidate and (first, second) not in self.verdicts
+
+    def goes(self, item_id: uuid.UUID, other: uuid.UUID) -> bool | None:
+        """Whether the verdict of the two says that `item_id` could go, or None without one."""
+        first, second = sorted((item_id, other))
+        verdict = self.verdicts.get((first, second))
+        if verdict is None:
+            return None
+        return verdict.first_can_go if item_id == first else verdict.second_can_go
+
+
+async def run_judge(
+    settings: Settings,
+    model: str,
+    pairs: list[replacements.Pair],
+    catalog: Catalog,
+    max_cost_usd: float,
+) -> Judging:
+    """Send the pairs to the judge as a search does, PAIRS_PER_CALL a call and CONCURRENT_CALLS
+    calls a round, until the spend reaches the cap: no round starts after it."""
+    judging = Judging(model, pairs)
+    batches = batches_of(pairs, catalog)
+
+    async def one_call(
+        client: httpx.AsyncClient, number: int, batch: list[replacements.Pair]
+    ) -> None:
+        started = time.perf_counter()
+        judged, dropped, cost_cents, error = 0, 0, 0.0, None
+        try:
+            answer = await judge(client, settings, batch, catalog, model=model)
+        except ApiError as failure:
+            error = failure.code
+            cost_cents = failure.usage.cost_cents if failure.usage else 0.0
+        else:
+            judging.verdicts.update(answer.verdicts)
+            judged, dropped = len(answer.verdicts), answer.dropped
+            cost_cents = answer.usage.cost_cents if answer.usage else 0.0
+        seconds = time.perf_counter() - started
+        judging.calls.append(
+            Call(number, len(batch), judged, dropped, round(seconds, 1), cost_cents / 100, error)
         )
-    found = score(
-        key,
-        {
-            frozenset((candidate.item.id, replacement))
-            for candidate in listed
-            for replacement in candidate.replacement_ids
-        },
+
+    async with httpx.AsyncClient(timeout=settings.openrouter_timeout_seconds) as client:
+        for number, start in enumerate(range(0, len(batches), CONCURRENT_CALLS), start=1):
+            if judging.spent_usd >= max_cost_usd:
+                judging.stopped_at_cost_cap = True
+                break
+            started = time.perf_counter()
+            calls = batches[start : start + CONCURRENT_CALLS]
+            await asyncio.gather(*(one_call(client, number, batch) for batch in calls))
+            seconds = time.perf_counter() - started
+            judging.round_seconds.append(round(seconds, 1))
+            judged = sum(call.judged for call in judging.calls if call.round == number)
+            print(
+                f"round {number}: {len(calls)} calls, {judged} pairs judged, {seconds:.0f} s, "
+                f"${judging.spent_usd:.4f} spent so far"
+            )
+    return judging
+
+
+@dataclass(frozen=True)
+class Verdicts:
+    """The verdicts against the answer key: of each kind, the cases that came out as the key has
+    them, and the key's pairs that are candidates without a verdict."""
+
+    replaceable_right: int
+    apart_right: int
+    alone_right: int
+    waiting: int
+
+
+def compare(key: Key, judging: Judging) -> Verdicts:
+    """Count the verdicts against the key: a replaceable pair is right when the item that the key
+    lets go could go, a pair kept apart when neither item could, which a pair that is no
+    candidate meets too, and an item that nothing replaces when no verdict lets it go."""
+    return Verdicts(
+        replaceable_right=sum(
+            1 for item_id, other in key.replaceable if judging.goes(item_id, other)
+        ),
+        apart_right=sum(
+            1
+            for first, second in key.apart
+            if not judging.waits(first, second)
+            and not judging.goes(first, second)
+            and not judging.goes(second, first)
+        ),
+        alone_right=sum(1 for item_id in key.alone if not _lets_go(judging, item_id)),
+        waiting=sum(1 for pair in (*key.replaceable, *key.apart) if judging.waits(*pair)),
     )
+
+
+def _lets_go(judging: Judging, item_id: uuid.UUID) -> list[uuid.UUID]:
+    """The items for which a verdict lets `item_id` go."""
+    partners = []
+    for pair in judging.pairs:
+        if item_id in (pair.first, pair.second):
+            other = pair.second if item_id == pair.first else pair.first
+            if judging.goes(item_id, other):
+                partners.append(other)
+    return partners
+
+
+def _verdict_words(
+    judging: Judging, names: dict[uuid.UUID, str], pair: tuple[uuid.UUID, uuid.UUID]
+) -> str:
+    first, second = pair
+    if judging.waits(first, second):
+        return "not judged"
+    goes = judging.goes(first, second), judging.goes(second, first)
+    if goes[0] is None:
+        return "no candidate"
+    if goes == (True, True):
+        return "either could go"
+    if goes == (False, False):
+        return "neither could go"
+    return f"{names[first] if goes[0] else names[second]} could go"
+
+
+def _verdicts_section(key: Key, cases: Cases, judging: Judging, threshold: float) -> list[str]:
+    names = {item_id: item.name for item_id, item in cases.items}
+    calls = judging.calls
+    failed = [call for call in calls if call.error is not None]
+    judged = len(judging.verdicts)
+    seconds = sorted(call.seconds for call in calls)
+    links = [
+        pair
+        for pair in judging.pairs
+        if judging.goes(pair.first, pair.second) or judging.goes(pair.second, pair.first)
+    ]
+    lines = [
+        "## Verdicts",
+        "",
+        f"The judge read {judged} of the {len(judging.pairs)} candidates at {threshold}, in "
+        f"{len(calls)} {'call' if len(calls) == 1 else 'calls'} of up to {PAIRS_PER_CALL} pairs, "
+        f"{len(failed)} of them failed, in rounds of up to {CONCURRENT_CALLS} calls. In "
+        f"{len(links)} of the judged pairs an item could go."
+        + (" The run stopped at the cost cap." if judging.stopped_at_cost_cap else ""),
+        "",
+        f"- **Spent:** ${judging.spent_usd:.4f}"
+        + (f", ${judging.spent_usd / judged:.5f} a judged pair" if judged else ""),
+        "- **Rounds:** " + (", ".join(f"{value:g} s" for value in judging.round_seconds) or "none"),
+        "- **Calls:** "
+        + (
+            f"median {seconds[len(seconds) // 2]:g} s, longest {seconds[-1]:g} s"
+            if seconds
+            else "none"
+        ),
+    ]
+    if failed:
+        errors = sorted({call.error for call in failed if call.error})
+        lines.append(f"- **Failed calls:** {', '.join(errors)}")
+    dropped = sum(call.dropped for call in calls)
+    if dropped:
+        lines.append(f"- **Verdicts that named no pair of their call, or one twice:** {dropped}")
     lines += [
         "",
-        "The pairs of these items with their replacements, against the answer key: "
-        f"replaceable pairs {len(found.found)} of {len(key.replaceable)}, "
-        f"pairs kept apart {len(found.together)} of {len(key.apart)}, "
-        f"items that nothing replaces {len(found.not_alone)} of {len(key.alone)}, "
-        f"and {found.other} other pairs.",
+        "The answer key against the verdicts. A replaceable pair is right when the item that "
+        "the key lets go, the first of the pair, could go; a pair kept apart when neither item "
+        "could, which a pair that is no candidate meets too; and an item that nothing replaces "
+        "when no verdict lets it go.",
         "",
-        "The items that the answer key lets go:",
-        "",
-        f"| Item | Place among the {len(candidates)} | On the shortlist | Replacement found |",
+        "| Answer key | Pair | Verdict | Right |",
         "|---|---|---|---|",
     ]
-    on_the_list = {candidate.item.id for candidate in listed}
-    by_id = {candidate.item.id: candidate for candidate in candidates}
-    for item_id, replacement in key.replaceable:
-        candidate = by_id.get(item_id)
+    for item_id, other in key.replaceable:
+        right = "yes" if judging.goes(item_id, other) else "no"
         lines.append(
-            f"| {names[item_id]} | {places.get(item_id, 'none')} "
-            f"| {'yes' if item_id in on_the_list else 'no'} "
-            f"| {'yes' if candidate and replacement in candidate.replacement_ids else 'no'} |"
+            f"| replaceable | {names[item_id]}, {names[other]} "
+            f"| {_verdict_words(judging, names, (item_id, other))} | {right} |"
+        )
+    for first, second in key.apart:
+        words = _verdict_words(judging, names, (first, second))
+        right = "yes" if words in ("no candidate", "neither could go") else "no"
+        lines.append(f"| apart | {names[first]}, {names[second]} | {words} | {right} |")
+    for item_id in key.alone:
+        partners = _lets_go(judging, item_id)
+        for partner in partners:
+            lines.append(
+                f"| alone | {names[item_id]}, {names[partner]} | {names[item_id]} could go | no |"
+            )
+        if not partners:
+            lines.append(f"| alone | {names[item_id]} | never the one to go | yes |")
+    lines += ["", _right(key, compare(key, judging))]
+    return lines
+
+
+def _right(key: Key, found: Verdicts) -> str:
+    """The count of the verdicts against the key, in a sentence."""
+    return (
+        f"Right: {found.replaceable_right} of the {len(key.replaceable)} replaceable pairs, "
+        f"{found.apart_right} of the {len(key.apart)} pairs kept apart, and {found.alone_right} "
+        f"of the {len(key.alone)} {'item' if len(key.alone) == 1 else 'items'} that nothing "
+        "replaces."
+        + (
+            f" {found.waiting} of the answer key's pairs are candidates that the judge gave no "
+            "verdict of."
+            if found.waiting
+            else ""
+        )
+    )
+
+
+def _groups_section(key: Key, cases: Cases, judging: Judging) -> list[str]:
+    names = {item_id: item.name for item_id, item in cases.items}
+    judged = [
+        (pair, judging.verdicts[pair.first, pair.second])
+        for pair in judging.pairs
+        if (pair.first, pair.second) in judging.verdicts
+    ]
+    groups = form_groups(judged)
+    lines = [
+        "## Groups",
+        "",
+        f"The {len(groups)} {'group' if len(groups) == 1 else 'groups'} that the code forms from "
+        "the verdicts, the nearest first, as a search over the whole seed with no item marked "
+        "would hold them. An item in bold could go.",
+        "",
+        "| Job | Items |",
+        "|---|---|",
+    ]
+    for group in groups:
+        items = ", ".join(
+            f"**{names[item.item_id]}**" if item.can_go else names[item.item_id]
+            for item in group.items
+        )
+        lines.append(f"| {group.job} | {items} |")
+    together = {item.item_id: number for number, group in enumerate(groups) for item in group.items}
+    in_one = sum(
+        1
+        for first, second in key.replaceable
+        if first in together and together[first] == together.get(second)
+    )
+    # The pairs of the key's table above: the labelled ones, and those of an item that nothing
+    # replaces
+    labelled, alone = key.labelled, set(key.alone)
+    other = [
+        (pair, verdict)
+        for pair, verdict in judged
+        if (verdict.first_can_go or verdict.second_can_go)
+        and frozenset((pair.first, pair.second)) not in labelled
+        and not {pair.first, pair.second} & alone
+    ]
+    lines += [
+        "",
+        f"{in_one} of the {len(key.replaceable)} replaceable pairs of the answer key stand in one "
+        "group.",
+        "",
+        f"The {len(other)} judged pairs in which an item could go and of which the answer key "
+        "says nothing, for the author to read: the key labels only what the seed plants.",
+        "",
+        "| Pair | Could go | Job | Similarity |",
+        "|---|---|---|---|",
+    ]
+    for pair, verdict in other:
+        going = [
+            names[item_id]
+            for item_id, goes in (
+                (pair.first, verdict.first_can_go),
+                (pair.second, verdict.second_can_go),
+            )
+            if goes
+        ]
+        lines.append(
+            f"| {names[pair.first]}, {names[pair.second]} | {' and '.join(going)} "
+            f"| {verdict.job} | {pair.similarity:.2f} |"
         )
     return lines
 
@@ -298,12 +554,12 @@ def _shortlist_section(
 def render_report(
     key: Key,
     cases: Cases,
-    vectors: dict[str, np.ndarray],
+    account: AccountVectors,
     model: str,
     threshold: float,
     source: str,
+    judging: Judging | None = None,
 ) -> str:
-    account = stored_account(cases, vectors, STORED)
     functions = sum(len(item.functions) for _, item in cases.items)
     lines = [
         f"# Replaceable eval, {datetime.date.today().isoformat()}",
@@ -316,12 +572,19 @@ def render_report(
         f"{'item' if len(key.alone) == 1 else 'items'} that nothing replaces, from the answer "
         "key of `seed/README.md`",
         f"- **Threshold of the settings:** {threshold}",
-        "- **Requests:** none. No model judged a pair.",
-        "",
-        *_candidates_section(key, cases, account, threshold),
-        "",
-        *_shortlist_section(key, cases, account, threshold),
     ]
+    if judging is None:
+        lines.append("- **Requests:** none. No model judged a pair.")
+    else:
+        lines += [
+            f"- **Judge:** {judging.model}, version {JUDGE_VERSION} of the prompt, reasoning "
+            f"effort {JUDGMENT_REASONING_EFFORT}, with the seed's notes about the person",
+            f"- **Requests:** {len(judging.calls)} to the judge, ${judging.spent_usd:.4f} spent",
+        ]
+    lines += ["", *_candidates_section(key, cases, account, threshold)]
+    if judging is not None:
+        lines += ["", *_verdicts_section(key, cases, judging, threshold)]
+        lines += ["", *_groups_section(key, cases, judging)]
     return "\n".join(lines) + "\n"
 
 
@@ -329,8 +592,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="python -m evals.replaceable.run",
         description="Count the answer key's pairs among the pairs that the search for "
-        "replacements finds on the seed, and on the shortlist of a decluttering run. It makes no "
-        "request.",
+        "replaceable things proposes on the seed, which makes no request, and with --judge have "
+        "the judge read them, which spends OpenRouter credits.",
     )
     parser.add_argument(
         "--from",
@@ -339,7 +602,26 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         required=True,
         help="the vectors of a run of the vectors eval, its .npz file",
     )
-    return parser.parse_args(argv)
+    parser.add_argument(
+        "--judge",
+        action="store_true",
+        help="send the candidates to the judge and compare its verdicts with the answer key",
+    )
+    parser.add_argument("--model", help="the model that judges (default CHAT_MODEL)")
+    parser.add_argument(
+        "--max-cost-usd",
+        type=float,
+        help="with --judge: start no further round once the spend reaches this",
+    )
+    args = parser.parse_args(argv)
+    if args.judge:
+        if args.max_cost_usd is None:
+            parser.error("--judge needs --max-cost-usd")
+        if not (math.isfinite(args.max_cost_usd) and args.max_cost_usd > 0):
+            parser.error("--max-cost-usd must be positive")
+    elif args.model is not None or args.max_cost_usd is not None:
+        parser.error("--model and --max-cost-usd go with --judge")
+    return args
 
 
 def main(
@@ -350,6 +632,9 @@ def main(
 ) -> int:
     args = parse_args(argv)
     settings = settings or Settings()
+    if args.judge and not settings.openrouter_api_key:
+        print("OPENROUTER_API_KEY is not set in backend/.env.", file=sys.stderr)
+        return 1
     key = load_key(eval_dir)
     cases = load_cases(VECTORS_DIR)
     try:
@@ -357,12 +642,26 @@ def main(
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
         return 1
-    path = results_path(eval_dir, model)
-    report = render_report(
-        key, cases, vectors, model, settings.function_match_threshold, args.saved.name
-    )
+    threshold = settings.function_match_threshold
+    account = stored_account(cases, vectors, STORED)
+    judging, name = None, model
+    if args.judge:
+        judge_model = args.model or settings.chat_model
+        pairs = find_pairs(account, threshold=threshold)
+        judging = asyncio.run(
+            run_judge(settings, judge_model, pairs, seed_catalog(cases), args.max_cost_usd)
+        )
+        name = f"{model}-judged-by-{judge_model}"
+    path = results_path(eval_dir, name)
+    report = render_report(key, cases, account, model, threshold, args.saved.name, judging)
     path.parent.mkdir(exist_ok=True)
     path.write_text(report, encoding="utf-8")
+    if judging is not None:
+        print(
+            _right(key, compare(key, judging))
+            + f" ${judging.spent_usd:.4f} spent"
+            + (", stopped at the cost cap." if judging.stopped_at_cost_cap else ".")
+        )
     print(f"Written to {path.relative_to(eval_dir)}")
     return 0
 

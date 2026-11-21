@@ -156,9 +156,9 @@ def test_the_eval_embeds_the_cases_and_reports_every_format(
     assert duplicates[1:4] == ["100%", "100%", f"{recognitions} of {recognitions}"]
     assert duplicates[5] == "0"
     planted = len(cases.planted)
-    assert report_row(report, "Replacements", full)[3] == f"{planted} of {planted}"
+    assert report_row(report, "Replaceable pairs", full)[3] == f"{planted} of {planted}"
     # The small formats keep what lies far from every threshold.
-    assert report_row(report, "Replacements", eval_run.Format(256, "int8"))[3] == (
+    assert report_row(report, "Replaceable pairs", eval_run.Format(256, "int8"))[3] == (
         f"{planted} of {planted}"
     )
     spent = len(sent) * EMBEDDING_USAGE["cost"]

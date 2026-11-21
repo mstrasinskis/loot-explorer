@@ -272,26 +272,35 @@ uv run python -m evals.vectors.run --max-cost-usd 0.05
 ```
 
 - It embeds the seed's items and functions, the catalog queries of `evals/vectors/cases.json` and its recognitions of the two recognition photos, in five requests, and makes no further request once the spend reaches `--max-cost-usd`.
-- The app's catalog search, duplicate check and search for replacements then run over nine formats of the stored vectors, 1,024, 512 or 256 dimensions, as 32-bit floats, 16-bit floats or 8-bit integers, against the full vectors. The app keeps 1,024 8-bit integers.
+- The app's catalog search, duplicate check and search for replaceable pairs then run over nine formats of the stored vectors, 1,024, 512 or 256 dimensions, as 32-bit floats, 16-bit floats or 8-bit integers, against the full vectors. The app keeps 1,024 8-bit integers.
 - The report goes to `evals/vectors/results/<date>-<model>.md`, and the vectors to a `.npz` file beside it, which git ignores. `--from evals/vectors/results/<file>.npz` measures them again without a request. The eval never overwrites a report.
-- The run of 2026-10-25 on `voyageai/voyage-4-lite` is committed in `evals/vectors/results/`, for $0.00027.
+- The run of 2026-10-25 on `voyageai/voyage-4-lite` is committed in `evals/vectors/results/`, for $0.00027, and beside it the report of 2026-11-22 that measures its vectors again.
 
 [testing.md](../docs/testing.md#vectors-eval) describes the cases and the measures.
 
 ## Replaceable eval
 
-The replaceable eval counts the pairs of the seed's answer key among the pairs of items that the app holds to replace each other. It makes no request and needs no key: it reads the vectors that a run of the vectors eval saved.
+The replaceable eval measures the search for replaceable things on the seed, against the seed's answer key. Its first stage makes no request and needs no key: it reads the vectors that a run of the vectors eval saved, and counts the answer key's pairs among the pairs that the search would have its judge read.
 
 ```bash
 uv run python -m evals.replaceable.run --from evals/vectors/results/<date>-<model>.npz
 ```
 
 - `evals/replaceable/cases.json` holds the answer key of `seed/README.md` as pairs: those that replace each other, those that look alike and are kept apart, and the items that nothing replaces.
-- The search for replacements runs over the vectors as the app stores them, at `FUNCTION_MATCH_THRESHOLD` and at others around it, and the report counts the key's pairs among the pairs it finds. Then it takes the shortlist of a decluttering run over the whole catalog, and counts them there.
-- No model judges a pair, so the report says what a judgment gets to see, not whether it would be right.
-- The report goes to `evals/replaceable/results/<date>-<model>.md`, never over an earlier one. The run of 2026-11-21 is committed there.
+- The search's pairs come from the vectors as the app stores them, at `FUNCTION_MATCH_THRESHOLD` and at others around it. A pair that is not among them reaches no judgment.
+- The report goes to `evals/replaceable/results/<date>-<model>.md`, never over an earlier one. The runs of 2026-11-21 and 2026-11-22 are committed there.
 
-[testing.md](../docs/testing.md#replaceable-eval) describes the measures and reads the run.
+The second stage has the judge read those pairs. It uses the key in `.env` and spends credits:
+
+```bash
+uv run python -m evals.replaceable.run --from evals/vectors/results/<date>-<model>.npz --judge --max-cost-usd 1
+```
+
+- The pairs at `FUNCTION_MATCH_THRESHOLD` go to the judge as a search sends them, twenty a call and six calls a round, with the seed's notes about the person, and no round starts once the spend reached `--max-cost-usd`. `--model` tries another model than `CHAT_MODEL`.
+- The report compares the verdicts, and the groups that the code forms from them, with the answer key, and says what the calls billed and how long each round took. It goes to `evals/replaceable/results/<date>-<model>-judged-by-<judge>.md`.
+- No run of this stage is committed yet.
+
+[testing.md](../docs/testing.md#replaceable-eval) describes the measures and reads the runs.
 
 ## Tests and checks
 
