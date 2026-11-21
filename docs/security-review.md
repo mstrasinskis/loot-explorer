@@ -199,7 +199,7 @@ The finding was in a component that the app no longer has. The number stays, so 
 - **Consequence:** the cloud key's credits spent at the client's pace, a few tenths of a dollar for each such recording.
 - **Fix:**
   - `ea0d1c6`: a dictation is a minute. The browser stops at 60 seconds. The backend counts the length from the audio that a decoder plays, never from a header, and refuses more than 65 seconds with 413 `audio_too_large` before any call, and a recording it cannot count with 415 `unsupported_audio`. The size bound is 2 MiB, room for a minute at 256 kbps.
-  - `baac583`: an account may send 20 requests that call a model in a sliding minute, `MODEL_REQUESTS_PER_MINUTE`, across the eleven routes that call one. Beyond that, 429 `rate_limited` with `Retry-After`, before any model, and the app says to wait a moment.
+  - `baac583`: an account may send 20 requests that call a model in a sliding minute, `MODEL_REQUESTS_PER_MINUTE`, across the routes that call one, twelve today. Beyond that, 429 `rate_limited` with `Retry-After`, before any model, and the app says to wait a moment.
   - `c70cc8b`: every chat completion sends `max_tokens`, its reasoning included: 32,768 for a recognition, 4,096 for the privacy check and for an item's functions, 16,384 for the decluttering assessment, and 8,192 for each model call of the agents. A direct call's answer cut off at its cap is 502 `invalid_model_output`, with what it billed.
 - **Tests:**
   - `test_recording_longer_than_the_limit_is_rejected_before_the_call`, whose cases include an hour at a low bitrate and a header that states a shorter length, and `backend/tests/test_audio_duration.py`, over real recordings of Chromium, Apple's encoder and ffmpeg
