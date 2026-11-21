@@ -25,6 +25,7 @@ What each release changes for the people who run the app and use it. The format 
 - The image's start, `python -m app.start`, names the settings in effect in the log, without a secret, applies the migrations, makes the knowledge base match the library and serves. It stops on missing or wrong settings, naming each by its name in the same start, and on a failed migration; a failed ingestion leaves the knowledge base behind and the server starts all the same.
 - The backend serves the built frontend beside the API when `STATIC_DIR` names it, as in the image, with a strict Content Security Policy on every response.
 - `BASE_URL`, the address that people open, `http://localhost:8000` by default, to whose host the passkeys belong, which stops the start when it has a path or a host that is neither a domain name nor an IP address, and `PORT`, the port of the image's start.
+- Export and import in Settings. *Export catalog* saves the catalog as a ZIP file, the things with their notes, functions and photos and the notes about you, not encrypted, so it is yours to keep safe. *Import* adds the things of such a file to the open catalog, on this server or another, each as a new one, and the notes about you that it lacks; it makes them searchable again, which spends AI credits, and counts as one request against the limit of a minute. A file that is damaged, from a version that this one cannot read, or larger than `MAX_IMPORT_BYTES`, 512 MiB by default, adds nothing.
 
 ### Changed
 

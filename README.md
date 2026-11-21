@@ -21,6 +21,7 @@ It is a React SPA over a FastAPI backend, with SQLite, with accounts that sign i
 | Dictation | A microphone in the three chats; the transcription joins the draft for you to edit, and nothing stores the recording or the text | [Dictation](docs/architecture.md#dictation) |
 | Usage accounting | Every billed model call writes a record; each answer shows its price, and Settings the totals | [Models](docs/architecture.md#models) |
 | Accounts with a name and a password | A catalog has a name and a password, with no email, hashed with Argon2id, and a passkey is an optional quicker way in, added in Settings; the current password confirms a new password, a passkey's change and the deletion, guesses are limited by the name, and deleting the catalog deletes everything it owns | [ADR-0034](docs/adr/0034-password-accounts-and-an-instance-key.md) |
+| Export and import | Settings saves the catalog as a ZIP of its things, notes, functions and photos, unencrypted, and adds such a file's things to a catalog on this instance or another, embedded again | [Export and import](docs/architecture.md#export-and-import) |
 
 ## Architecture at a glance
 
@@ -117,8 +118,8 @@ flowchart LR
 
 | Layer | What runs | Cost |
 |-------|-----------|------|
-| Backend tests | 1,378 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
-| Frontend checks | the type check, the lint, the build, and 71 Playwright tests in 7 specs, with the API mocked | free |
+| Backend tests | 1,419 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
+| Frontend checks | the type check, the lint, the build, and 84 Playwright tests in 8 specs, with the API mocked | free |
 | Smoke checks | 16 checks through the app's API on the real models, to tell a working app from a broken one | about $0.04 a run |
 | Recognition eval | a candidate model beside the configured one on two synthetic photos, with an HTML report | about $0.08, plus the candidate's |
 | Privacy eval | the privacy check on eight synthetic photos with a known answer, 24 of 24 matched in three rounds | $0.013 |
@@ -184,7 +185,7 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 - **Nothing measures the agents' judgment.** The smoke checks show that each feature works, not that an answer, a decluttering target or a purchase talk is good, and the chat and embedding models are provisional ([D6](docs/backlog.md#provisional-chat-model-d6), [D4](docs/backlog.md#provisional-embedding-model-d4)).
 - **The privacy check rests on synthetic photos.** Failing closed, it can turn away a clean photo, it can miss small text in a crowded scene, and every photo reaches Google through OpenRouter.
 - **Spending is bounded by pace, not by amount:** 20 model requests a minute per account, and only the key's credit limit caps the total ([backlog](docs/backlog.md#abuse-and-spending-limits)).
-- **One process on one machine,** with one writer at a time, no vector index, and no backup but a copy of the data directory ([Scalability](docs/architecture.md#scalability-one-process-and-what-sqlite-allows)).
+- **One process on one machine,** with one writer at a time, no vector index, and no backup but a copy of the data directory and each person's export of their catalog ([Scalability](docs/architecture.md#scalability-one-process-and-what-sqlite-allows)).
 
 [docs/architecture.md](docs/architecture.md#known-limits-and-possible-improvements) holds the full list with the reasons, and [docs/backlog.md](docs/backlog.md) the open work.
 

@@ -28,9 +28,12 @@ export const signInWithPassword = (body: PasswordSignInRequest): Promise<SignInR
     withoutSignIn: true,
   });
 
+// An import of a catalog invalidates it, because the account counts the things.
+export const ACCOUNT_QUERY_KEY = ['account'] as const;
+
 export const useAccount = () =>
   useQuery({
-    queryKey: ['account'],
+    queryKey: ACCOUNT_QUERY_KEY,
     queryFn: () => apiRequest<AccountResponse>('/api/accounts/me'),
   });
 

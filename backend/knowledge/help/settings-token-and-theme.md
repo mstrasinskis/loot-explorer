@@ -1,9 +1,9 @@
 ---
 title: Settings, your account, your passkeys and the theme
-tags: [help, settings, account, name, password, change password, forgot password, passkey, sign in, create a catalog, sign out, sign out everywhere, delete catalog, costs, theme]
+tags: [help, settings, account, name, password, change password, forgot password, passkey, sign in, create a catalog, sign out, sign out everywhere, delete catalog, costs, export, import, backup, zip, move catalog, theme]
 ---
 
-*Settings* in the menu holds your account, your passkeys, the notes about you, the statistics of the AI requests and the refresh of the functions. The theme is in the menu itself.
+*Settings* in the menu holds your account, your passkeys, the notes about you, the statistics of the AI requests, the refresh of the functions, and the export and import of your catalog. The theme is in the menu itself.
 
 ## Your name and password
 
@@ -42,13 +42,23 @@ The list shows each passkey's name, when it was added and when it was last used,
 
 ## AI use
 
-The statistics of every AI request of this catalog: the days, the number of requests, what they cost in all, the tokens, and the averages per request. Under them, *Dictation* gives the part that the transcriptions of the microphone took, its requests, cost and tokens, or says *No dictation yet.*, and *Privacy checks* the part that the checks of photos for personal data took, or says *No privacy checks of photos yet.* *Show what each AI request cost* shows or hides the cost under the chat's answers, the sessions' turns, the photo recognitions, the privacy checks of photos and the refresh of the functions. It is on by default, and it is a setting of this browser.
+The statistics of every AI request of this catalog: the days, the number of requests, what they cost in all, the tokens, and the averages per request. Under them, *Dictation* gives the part that the transcriptions of the microphone took, its requests, cost and tokens, or says *No dictation yet.*, and *Privacy checks* the part that the checks of photos for personal data took, or says *No privacy checks of photos yet.* *Show what each AI request cost* shows or hides the cost under the chat's answers, the sessions' turns, the photo recognitions, the privacy checks of photos, the refresh of the functions and the import of a catalog. It is on by default, and it is a setting of this browser.
 
-The server lets each catalog make a limited number of AI requests a minute, 20 unless its owner set another: a photo's recognition, a message, a dictation and a check of a photo each count. Past it, the request fails with "Too many AI requests in a minute. Wait a moment and try again.", costs nothing, and works again a moment later. Saving things does not count.
+The server lets each catalog make a limited number of AI requests a minute, 20 unless its owner set another: a photo's recognition, a message, a dictation, a check of a photo and an import each count. Past it, the request fails with "Too many AI requests in a minute. Wait a moment and try again.", costs nothing, and works again a moment later. Saving things does not count.
 
 ## Functions
 
 *Refresh functions* asks the AI for the functions of each thing whose text it has not read yet, with the progress and the result under the button.
+
+## Export and import
+
+*Export catalog*, under *Export and import* in Settings, saves your catalog on this device as a ZIP file: every thing with its fields, notes, functions and photo, and the notes about you. Your decluttering and Before you buy sessions, your trials, the chat and the statistics of AI use stay out. The file is not encrypted: anyone who has it can read your catalog, so keep it as safe as you would the catalog itself, and delete the copies you no longer need.
+
+*Import* asks for such a file and, after a confirmation that names it, adds its things to this catalog. Each comes in as a new thing, even one the catalog has already, so importing the same file twice adds every thing twice. The notes about you that the catalog lacks are added after yours. The app then makes the new things searchable, which spends AI credits, and the line under the button says how many things and notes it added, with the cost when the costs are shown. If that last step fails, the things stay, and the search and decluttering find each once you save it again in its editor. The photos come in as they are, without the check for personal data that a new photo gets.
+
+To move your catalog to another server, export it here and import it there, into a new catalog.
+
+A file that is not an export of the app, a damaged one, one from a version of the app that this one cannot read, one larger than the server takes, or one whose notes about you would make more than 100 with yours adds nothing, and an alert says why.
 
 ## Theme
 

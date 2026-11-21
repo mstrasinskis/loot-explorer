@@ -271,6 +271,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/catalog/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Catalog
+         * @description The account's catalog as an archive to download: the items with their fields, notes,
+         *     functions and photos, and the notes about the person, unsealed and without a key. The
+         *     sessions, the trials, the conversation and the usage stay out.
+         *
+         *     The archive is built as it streams, never on the server's disk, and no cache keeps it. A
+         *     photo deleted with its item while the archive streams is left out with its item's link to
+         *     it.
+         */
+        get: operations["export_catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Archive
+         * @description Add the items of an archive that *Export catalog* wrote to the catalog, each as a new one,
+         *     so that an archive imported twice adds its items twice, with their notes, functions and
+         *     photos, and the notes about the person that the catalog lacks, after its own.
+         *
+         *     The archive is checked whole before anything is written, as a save checks an item, and a
+         *     photo as `PUT /api/items/{id}/photo` checks one, with no privacy check: a refused archive
+         *     adds nothing. Then the items and their functions are embedded again, which spends credits;
+         *     a failed embedding keeps the items, with `embedded` false. The body is the archive itself,
+         *     read after the sign-in's check into a temporary file that has no name on the disk and goes
+         *     with the request.
+         */
+        post: operations["import_archive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/decluttering/sessions": {
         parameters: {
             query?: never;
@@ -1419,6 +1474,29 @@ export interface components {
              */
             audio: string;
         };
+        /**
+         * CatalogImport
+         * @description What an import added to the catalog.
+         */
+        CatalogImport: {
+            /**
+             * Embedded
+             * @description Whether every item added and its functions got their embeddings. False when an embedding request failed: the items stay, and the search and decluttering miss those without one until their next save.
+             */
+            embedded: boolean;
+            /**
+             * Items
+             * @description The items added, each a new one
+             */
+            items: number;
+            /**
+             * Personnotes
+             * @description The notes about the person added, after those the catalog had, but the ones it had already
+             */
+            personNotes: number;
+            /** @description What the embedding requests billed in all, or null when nothing was billed */
+            usage: components["schemas"]["Usage"] | null;
+        };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
             /** Newpassword */
@@ -1829,10 +1907,10 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "invalid_request" | "unauthorized" | "forbidden" | "invalid_signup_password" | "signup_closed" | "invalid_password" | "not_found" | "name_taken" | "unsupported_image" | "image_too_large" | "unsupported_audio" | "audio_too_large" | "request_too_large" | "sensitive_content" | "personal_data" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "call_limit_exceeded" | "rate_limited" | "provider_error" | "provider_timeout" | "not_configured";
+            code: "invalid_request" | "unauthorized" | "forbidden" | "invalid_signup_password" | "signup_closed" | "invalid_password" | "not_found" | "name_taken" | "unsupported_image" | "image_too_large" | "unsupported_audio" | "audio_too_large" | "request_too_large" | "not_an_archive" | "missing_catalog" | "invalid_catalog" | "unsupported_catalog_version" | "archive_too_large" | "too_many_notes" | "sensitive_content" | "personal_data" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "call_limit_exceeded" | "rate_limited" | "provider_error" | "provider_timeout" | "not_configured";
             /**
              * Details
-             * @description The problems of a failed validation, with `invalid_request`. Null otherwise.
+             * @description The problems of a failed validation, with `invalid_request`, or of an archive's catalog, with `invalid_catalog`. Null otherwise.
              */
             details?: components["schemas"]["FieldError"][] | null;
             /**
@@ -1859,7 +1937,7 @@ export interface components {
             code: string;
             /**
              * Field
-             * @description Where in the request, such as `body.name`, `body.tags.3` or `path.item_id`
+             * @description Where in the request, such as `body.name`, `body.tags.3` or `path.item_id`, or in an archive's `catalog.json`, such as `items.3.name`
              */
             field: string;
             /**
@@ -3464,6 +3542,120 @@ export interface operations {
             };
             /** @description provider_timeout */
             504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    export_catalog: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The archive of the catalog, a ZIP of `catalog.json` and the photos, unsealed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    import_archive: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /** @description An archive that *Export catalog* wrote, up to MAX_IMPORT_BYTES */
+        requestBody: {
+            content: {
+                "application/zip": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogImport"];
+                };
+            };
+            /** @description not_an_archive, missing_catalog, invalid_catalog, unsupported_catalog_version, too_many_notes */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description archive_too_large, request_too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description rate_limited */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

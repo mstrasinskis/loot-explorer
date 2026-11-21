@@ -1,6 +1,6 @@
 # Security review
 
-The review of the whole app after the photo privacy check, run on 2026-10-20 on branches `security-review` and `account-deletion-order`, from `613feb9` to `9b4f565`. It covers the code and the behavior that the checks below exercised, on the author's machine, with synthetic data. It does not show that the app is secure: it lists what was checked, what was found and fixed, and what stays open or unverified. The seal of the data at rest ([ADR-0028](adr/0028-encryption-at-rest.md)) came after it, and its properties below rest on that change's tests, not on this review's checks. The move to SQLite and the data directory ([ADR-0033](adr/0033-one-image-with-sqlite.md)) came after it as well, and took the cloud with it: the boundaries below describe the app without the cloud, and the findings keep the evidence of the code they were found in. Accounts with a name and a password, whose keys a key of the instance wraps ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)), came last: [the pass over the accounts](#the-pass-over-the-accounts) reread every boundary and property that rested on a key only an account's credentials open, and the boundaries, [A breach of the stores](#a-breach-of-the-stores), the properties of the accounts and the keys, and the findings O-10 and O-11 are that pass's. The image, with the frontend served by the backend on the API's origin, came after that: [the pass over the image](#the-pass-over-the-image-and-its-one-origin) reread the web edge, and the properties of the one origin and of the start are that pass's.
+The review of the whole app after the photo privacy check, run on 2026-10-20 on branches `security-review` and `account-deletion-order`, from `613feb9` to `9b4f565`. It covers the code and the behavior that the checks below exercised, on the author's machine, with synthetic data. It does not show that the app is secure: it lists what was checked, what was found and fixed, and what stays open or unverified. The seal of the data at rest ([ADR-0028](adr/0028-encryption-at-rest.md)) came after it, and its properties below rest on that change's tests, not on this review's checks. The move to SQLite and the data directory ([ADR-0033](adr/0033-one-image-with-sqlite.md)) came after it as well, and took the cloud with it: the boundaries below describe the app without the cloud, and the findings keep the evidence of the code they were found in. Accounts with a name and a password, whose keys a key of the instance wraps ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)), came last: [the pass over the accounts](#the-pass-over-the-accounts) reread every boundary and property that rested on a key only an account's credentials open, and the boundaries, [A breach of the stores](#a-breach-of-the-stores), the properties of the accounts and the keys, and the findings O-10 and O-11 are that pass's. The image, with the frontend served by the backend on the API's origin, came after that: [the pass over the image](#the-pass-over-the-image-and-its-one-origin) reread the web edge, and the properties of the one origin and of the start are that pass's. The export and import of a catalog came after the image: [the pass over the export and import](#the-pass-over-the-export-and-import) read the two new ways across the boundaries, an archive that a client uploads and a file of the catalog in the clear, and the boundaries of the archive and of the exported file, the properties of the archive and the finding O-12 are that pass's.
 
 ## Scope and method
 
@@ -52,6 +52,22 @@ The review of the whole app after the photo privacy check, run on 2026-10-20 on 
   - an amd64 machine and a Linux host: the amd64 image ran under emulation on the author's arm64 machine, and on Docker Desktop the files of the data directory belong to the Mac's user whatever the container does, so the owner 1000 was seen only on a Docker volume
   - a page that loads every feature under the policy: the catalog with pictures, the camera, the dictation and the weather ran in the specs on the dev server, which sends no policy
 
+### The pass over the export and import
+
+- **What:** the code of the export and import of a catalog, which builds a step of [ADR-0033](adr/0033-one-image-with-sqlite.md): `backend/app/archive/`, the import's own body limit in `backend/app/main.py` and `MAX_IMPORT_BYTES` in `backend/app/config.py`, its error codes in `backend/app/errors.py`, and `frontend/src/features/settings/catalogArchiveApi.ts` with `SettingsCatalogSection.tsx`.
+- **How:**
+  - the uploaded archive read as a hostile file: a body over the limit, with and without a Content-Length, before and after the sign-in; a central directory that declares more entries or bytes than it holds; a ZIP64 end record beside an end record that declares little; more entries, or more bytes unpacked, than an import takes; a document over its limit; an entry whose CRC fails, one packed in another way than stored or deflated, and one encrypted; an entry's name with `..` or an absolute path; a file that is no ZIP
+  - the document read against the checks of a save, field by field, and its links against IDs outside the archive, another account's included
+  - what the import writes, and where: the photos sealed under names that the server makes, the rows under new IDs in the account, and the body in a temporary file that has no name on the disk; and what a failure before the commit leaves
+  - the export read for what it holds, against what the account's rows hold: no key, hash, sign-in, vector, thumbnail or handle; its headers; nothing in its URL
+  - the log lines of both, for content and the names of the photos
+  - the tests of the archive, the body limit and the request limit run, and the Playwright spec of the section
+  - the built app served by the backend with `STATIC_DIR`, over a data directory of its own, with a made-up OpenRouter key and an OpenRouter address on which nothing listens, and an export and an import from Settings in Chromium, under the site's policy
+- **Not covered:**
+  - an import on the real provider: its embeddings ran against a mocked one, so their cost and time on a large catalog are not measured
+  - a browser that saves an export of hundreds of megabytes, or sends an import of that size, or sees the 413 of a body over the limit before it has sent it all
+  - how long a large import holds the write lock
+
 ## Trust boundaries
 
 ```mermaid
@@ -71,6 +87,9 @@ flowchart LR
     db[("SQLite<br/>rows by account,<br/>the content sealed")]
     photos[("Photo store<br/>a folder per account,<br/>every photo sealed")]
   end
+  subgraph exported["The person's to guard"]
+    exportfile["an exported catalog,<br/>a ZIP in the clear,<br/>on their devices and backups"]
+  end
   subgraph copies["Untrusted: a copy of the stores"]
     leak["a copy of the data directory,<br/>a backup, the disk,<br/>without the instance key"]
   end
@@ -85,6 +104,8 @@ flowchart LR
   routes --> db
   routes --> photos
   routes -- "a photo after its check, a recording" --> or
+  routes -- "the catalog, unsealed,<br/>at the person's request" --> exportfile
+  exportfile -. "an archive to import,<br/>as any client sends it" .-> browser
   agents -- "prompts with the catalog's text" --> or
   or -. "untrusted output" .-> routes
   agents -- "a place or a rounded location" --> om
@@ -97,6 +118,8 @@ flowchart LR
 | Boundary | What crosses it | What guards it |
 |----------|-----------------|----------------|
 | Client to API | requests with a sign-in's secret as the Bearer; a name and a password at a creation and a sign-in, and the current password in the confirmations; a passkey's responses | `BodyLimit` before anything reads the body; the client header; the sign-ins, stored as their SHA-256, in `backend/app/auth/`, the one package that decides who a request is, with `frontend/src/features/auth/` its counterpart; the passwords stored as Argon2id hashes, with the same 401 after the same work for an unknown name and a wrong password, and a wait after five wrong passwords in a row for a name, a minute that doubles up to fifteen; the current password before a new password, a passkey's adding or removal and the catalog's deletion, whichever way the sign-in opened; a passkey's responses verified with user verification against the relying party and the origin of `BASE_URL`, each challenge spent by its response and only by its own ceremony's; sign-up closed once the instance has a catalog, unless a sign-up password lets more people in; 20 requests that call a model a minute per account; `StrictApiModel` bodies; uploads checked by their magic bytes; CORS with explicit origins and no credentials |
+| An archive to the API | a ZIP that a client uploads to `POST /api/catalog/import`, from an export of this instance or another, or made by anyone | a body limit of its own, `MAX_IMPORT_BYTES`, and the client header, the sign-in and the request limit before a byte of the body is read; the count of the entries and their unpacked size, as the central directory declares them, within the limits before anything is unpacked, with a ZIP64 end record refused, since the directory's size would come from it; and each entry read up to its declared size, stored or deflated and not encrypted, so that a size that lies fails its CRC; each entry found by its name in the archive, a name that never becomes a path; the document's own version, then every item checked as a save checks it and the notes about the person as the profile's, with IDs that only link the archive's own items; each photo checked by its magic bytes, decoded and bounded by `MAX_UPLOAD_BYTES`, as `PUT /api/items/{id}/photo`, with no privacy check; everything written under new IDs and names that the server makes, sealed by the account's key; a refusal or a failure before the commit adds nothing |
+| API to the person's file | the account's items with their notes, functions and photos, and the notes about the person, unsealed, as a ZIP | only to a sign-in of the account, in the body of `GET /api/catalog/export`, with nothing in its URL and `Cache-Control: private, no-store`; no key, password hash, sign-in, vector, thumbnail or handle in it; beyond that, the person's to guard, as Settings says beside the button (O-12) |
 | Browser to the site | the built frontend and the API, on one origin | no CORS, so a page of another site cannot send the client header; the Content Security Policy on every response, which lets only the site's own scripts run and the page connect to its own origin alone; only the files of the build, with no link out of it |
 | Host to the container | the data directory at `/data`, the settings from `.env`, one port | the start and the commands, as root, give the data directory to the image's user and drop root before they open anything; the image's user owns nothing in the image; `.dockerignore` keeps every `.env` and the data out of the build |
 | API to SQLite | every query | an `account_id` filter on every query, and composite foreign keys `(account_id, id)`, so that a row cannot point into another account; the account's content sealed by its key, with the value's table, column and row in the associated data; the account key wrapped by the instance's wrapping key, bound to its account's row |
@@ -108,7 +131,7 @@ flowchart LR
 | Catalog text to the models | names, notes, functions, the text on photos | the prompts mark it as data; what injected text can make the tools do is bounded by the row above |
 | API to Open-Meteo | a place name, or a location rounded to two decimals | the place's length, since this review; nothing stores or logs either |
 | API to LangSmith | whole agent runs | off unless `LANGSMITH_API_KEY` is set |
-| API to the logs | one line per request | `RedactTokens`, which finds the sign-ins' secrets; no bodies, so no password and no name; no model output; the privacy check's decision and categories only; a key whose repr hides its bytes |
+| API to the logs | one line per request | `RedactTokens`, which finds the sign-ins' secrets; no bodies, so no password and no name; no model output; the privacy check's decision and categories only; of an export and an import, the counts alone, never the content or a photo's name; a key whose repr hides its bytes |
 
 ### A breach of the stores
 
@@ -124,6 +147,7 @@ Whoever gets a copy of the database or the photos, a backup or the disk, without
   - **A leaked password** signs in until it is changed. A new password ends every other sign-in.
   - **A compromised server** sees the plaintext of the requests it serves, and the instance key.
   - **The providers** get the plaintext they got before: OpenRouter, and LangSmith when its key is set.
+  - **An exported catalog** is the account's content in the clear, and whoever gets the file, from a device, a backup or a cloud folder, reads it without a key. A leaked sign-in can download it, as it could read the items one by one.
 - **Does not keep the operator out:** the `sqlite3` shell shows ciphertext, but whoever runs the instance holds the instance key, and a command opens any account's content with it, as the backfill does, by a name or over every account. The seal answers a copy of the data directory without the key, and not the person who runs the instance. A lost instance key loses every catalog on the instance, and a forgotten password loses nothing: `python -m app.auth.reset_password` sets a new one and ends the account's sign-ins.
 
 ## Findings fixed in this review
@@ -360,6 +384,19 @@ Fixed by the queue of SR-11. The number stays, because the backlog and the commi
 - **Why it is accepted:** [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md) chose a password with a limit by name, and states these consequences.
 - **Evidence:** code reading, `test_a_name_takes_no_password_for_a_while_after_five_wrong_ones` and `test_wrong_confirmations_count_against_the_names_limit`
 
+### O-12 · Low · Accepted · The export leaves in the clear, and the import stores what it is sent
+
+- **Where:** `backend/app/archive/`, and `frontend/src/features/settings/catalogArchiveApi.ts`
+- **Facts:**
+  - The export is the one way the content leaves the instance unsealed. A sign-in of the account downloads the whole catalog, its photos and the notes about the person in one request, and the file stays wherever it was saved, with the backups and the syncs of that place; nothing in the app can delete it. The browser holds the whole file in memory before it saves it.
+  - An import stores its photos with no privacy check, so an archive from elsewhere can bring a photo that the check would turn away, with its metadata (O-4). No model sees an item's stored photo.
+  - The body of an import passes through a temporary file in the server's temporary directory, with no name on the disk, which goes with the request, but holds the archive in the clear while the request runs, in blocks that the file system does not wipe.
+  - A crash between the import's photos and its commit leaves those photos in the store, sealed, with no row and no queue entry, and nothing deletes them.
+  - An import counts once against the limit of the requests that call a model, and makes as many embedding requests as its texts need, a hundred texts each: the archive, up to 10,000 items with their functions, bounds what one import spends (O-1).
+  - An import holds the write lock while it writes its rows, sealed beforehand, and every other write of the instance waits meanwhile, for up to five seconds before it fails. How long an archive of thousands of items holds it was not measured.
+- **Why it is accepted:** [ADR-0033](adr/0033-one-image-with-sqlite.md) decided an export unsealed and without a key, so that the file reads without the instance, and an import whose photos pass no privacy check, as a photo sent to `PUT /api/items/{id}/photo` passes none ([ADR-0026](adr/0026-photo-privacy-check.md)). Settings says beside the button that the file is not encrypted and is the person's to keep safe. The rest follows from storing the body before reading it and from writing the photos before the lock, and is described in [architecture.md](architecture.md#export-and-import-2).
+- **Evidence:** code reading; `test_a_failed_photo_write_adds_nothing_and_deletes_the_photos_written` and `test_a_failed_write_of_the_rows_adds_nothing_and_deletes_the_photos` for the failures that the import catches
+
 ## Verified properties
 
 What the checks of this review, or existing tests that it ran, show to hold on this code.
@@ -396,6 +433,12 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | With the built frontend served, every response carries the Content Security Policy, `nosniff` and the referrer policy; only the build's files are served, with no link out of it and nothing under `/api`, and an unknown API path stays a 404 in JSON; the pages of the docs are off | `test_every_response_carries_the_sites_policy`, `test_the_policy_lets_the_page_connect_to_its_own_origin_alone`, `test_nothing_outside_the_build_is_served`, `test_a_link_out_of_the_build_is_not_followed`, `test_an_unknown_api_path_stays_a_json_404`, `test_an_app_route_gets_the_page_and_the_app_routes_itself` |
 | A passkey belongs to the host of `BASE_URL`, and a ceremony answered from another origin is refused | `TestAnotherAddress` in `test_passkeys.py` |
 | The image's start logs the settings in effect with no secret, stops on a missing or wrong setting by its name without its value, and gives the data directory to the image's user before it drops root | `test_a_start_names_the_settings_in_effect_without_a_secret`, `test_a_wrong_setting_stops_the_start_by_its_name_without_its_value`, `test_as_root_in_the_image_the_data_goes_to_the_images_user_before_the_process_does` |
+| An export holds the account's catalog and nothing that opens anything else: no key, password hash, sign-in, vector, thumbnail or handle; it is answered `private, no-store` | `test_the_export_holds_no_key_no_password_no_sign_in_and_no_vector`, `test_the_export_is_a_zip_of_the_document_and_the_photos_that_no_cache_keeps` |
+| An import's body has a limit of its own, and a request without a sign-in is refused before its body is read | `test_the_body_has_the_imports_own_limit`, `test_an_import_without_a_sign_in_is_refused_before_its_body_is_read`, and `test_request_limit.py`, which lists the import among the routes that the request limit counts |
+| An archive is refused before anything is unpacked when its directory declares more entries, or more bytes unpacked, than an import takes, whatever it holds, and an entry is read only up to its declared size, stored or deflated and not encrypted | `test_an_archive_of_too_many_entries_is_refused_before_they_are_read`, `test_a_directory_that_declares_more_entries_than_it_holds_is_refused`, `test_an_archive_with_a_zip64_end_record_is_refused_whatever_its_end_record_declares`, `test_an_archive_that_unpacks_beyond_the_limit_is_refused`, `test_a_document_beyond_its_limit_is_refused`, `test_a_photo_that_fails_its_crc_is_refused_and_leaves_no_file`, `test_an_entry_packed_another_way_or_encrypted_is_refused` |
+| An entry's name never becomes a path on the server: a name with `..`, or of a file on the server's disk, names an entry of the archive or nothing, and a photo is written under a name that the server makes | `test_an_entrys_name_is_never_a_path_on_the_server` |
+| An import checks every item as a save, its links against the archive's own items, and every photo as an upload; a refusal, or a failure before the commit, adds nothing and deletes the photos written | `test_an_item_that_a_save_would_refuse_is_refused_at_its_place`, `test_the_links_of_the_archive_are_checked`, `test_a_photo_that_is_no_image_is_refused_and_the_photos_before_it_are_deleted`, `test_a_photo_larger_than_an_upload_is_refused_by_its_declared_size`, `test_a_failed_photo_write_adds_nothing_and_deletes_the_photos_written`, `test_a_failed_write_of_the_rows_adds_nothing_and_deletes_the_photos` |
+| The log lines of an export and an import hold counts, never the content or a photo's name | `test_the_log_holds_counts_and_no_content` |
 | The sign-up password is compared in constant time | `signup_password_matches()`, `hmac.compare_digest` over SHA-256 digests of equal length |
 | The frontend renders no HTML from data | no `dangerouslySetInnerHTML` or `innerHTML` in `frontend/src` |
 | No secret is in the tree at `9b4f565`, nor at `9e72680` | the secret scan of `AGENTS.md` over `HEAD` prints nothing. It cannot find `ENCRYPTION_KEY`, the sign-up password or a password, which have no format of their own |
@@ -449,6 +492,10 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | The pass over the image: the types of the build's files, from the image built at `9eb29bc`, whose Python knows no font type | each kind with its own: the page `text/html`, the scripts `text/javascript`, the style sheet `text/css`, the fonts `font/woff2` and `font/woff` |
 | The pass over the image: `docker stop` 0, 0.2, 0.5, 0.9 and 1.5 seconds after `docker start`, on a new data directory and on a migrated one, and while it served, from the image built with the start's handler before its imports | 143 and no server in 0.1 to 0.3 seconds whenever the start had not yet served: while it loaded its modules, migrated or ingested; 0 where the start on the migrated directory already served at 1.5 seconds, and while it served; the next start migrated again and was healthy. Not covered, and lost: a stop in the interpreter's own start, about 10 ms, or in the 2 ms between the start giving SIGTERM back and uvicorn taking it |
 | The pass over the image: a start without either key, and one without the OpenRouter key and with a wrong instance key and a wrong `BASE_URL` | every problem named in the same start by its setting, no value in the log, and nothing started |
+| The pass over the export and import: `uv run pytest` in `backend/` | 1,419 passed, 41 of them the archive's |
+| The pass over the export and import: `uv run ruff check`, `uv run ruff format --check`; `npm run api:types`, `npx tsc -b`, `npm run lint`, `npm run build` in `frontend/` | clean, apart from the build's warning about a chunk's size, and the generated types match the contract |
+| The pass over the export and import: Playwright specs in `frontend/tests/` | 84 passed, 13 of them the section's |
+| The pass over the export and import: the built app on its own data directory, with no provider reachable, in Chromium: a catalog of three items, one with a photo, and two notes about the person, exported from Settings; the account deleted, a new one created, and the file imported from Settings | the file saved under the day's date, its photo stored and its document deflated; the import added the 3 things and the 2 notes, with the container and the related item linked to the new IDs, said that some could not be made searchable, and the catalog page showed the 3 things without a reload; no error in the console, the policy's included; the log lines held the counts and the embedding's error code, and no name, text or photo |
 
 ## Demo: the protections in action
 

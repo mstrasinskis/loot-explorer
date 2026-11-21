@@ -18,6 +18,8 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.archive.router import IMPORT_PATH
+from app.archive.router import router as archive_router
 from app.assistant.router import router as assistant_router
 from app.auth.keys import check_instance_key
 from app.auth.passwords import PasswordGuesses, SignInChecks, unknown_name_hash
@@ -141,24 +143,29 @@ class BodyTooLarge(StarletteHTTPException):
 
 
 class BodyLimit:
-    """Refuses a request body larger than `max_bytes`: at once by its Content-Length, and by the
-    bytes received for a body sent without one. FastAPI reads and parses the whole body before
-    a route's dependencies run, the client header's and the sign-in's checks among them, so
-    without this a caller with no sign-in could make the server hold a body of any size in
-    memory, or spool a multipart one to disk."""
+    """Refuses a request body larger than `max_bytes`, or than the limit that `path_limits` gives
+    its path: at once by its Content-Length, and by the bytes received for a body sent without
+    one. FastAPI reads and parses the whole body before a route's dependencies run, the client
+    header's and the sign-in's checks among them, so without this a caller with no sign-in could
+    make the server hold a body of any size in memory, or spool a multipart one to disk. A route
+    with a larger limit reads its body itself, after those checks."""
 
-    def __init__(self, app: ASGIApp, max_bytes: int) -> None:
+    def __init__(
+        self, app: ASGIApp, max_bytes: int, path_limits: dict[str, int] | None = None
+    ) -> None:
         self.app = app
         self.max_bytes = max_bytes
+        self.path_limits = path_limits or {}
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        max_bytes = self.path_limits.get(scope["path"], self.max_bytes)
         declared = Headers(scope=scope).get("content-length", "")
-        if declared.isdigit() and int(declared) > self.max_bytes:
+        if declared.isdigit() and int(declared) > max_bytes:
             response = error_response(
-                Request(scope), "request_too_large", BodyTooLarge(self.max_bytes).detail
+                Request(scope), "request_too_large", BodyTooLarge(max_bytes).detail
             )
             await response(scope, receive, send)
             return
@@ -169,8 +176,8 @@ class BodyLimit:
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
-                if received > self.max_bytes:
-                    raise BodyTooLarge(self.max_bytes)
+                if received > max_bytes:
+                    raise BodyTooLarge(max_bytes)
             return message
 
         await self.app(scope, receive_within_limit, send)
@@ -352,12 +359,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(StarletteHTTPException, handle_http_exception)
     # Inside RequestLog, which logs its refusals, and outside the routes, which read the body
-    app.add_middleware(BodyLimit, max_bytes=settings.max_upload_bytes + BODY_SLACK_BYTES)
+    app.add_middleware(
+        BodyLimit,
+        max_bytes=settings.max_upload_bytes + BODY_SLACK_BYTES,
+        path_limits={IMPORT_PATH: settings.max_import_bytes},
+    )
     app.add_middleware(RequestLog)
     app.include_router(router)
     app.include_router(auth_router)
     app.include_router(assistant_router)
     app.include_router(catalog_router)
+    app.include_router(archive_router)
     app.include_router(profile_router)
     app.include_router(privacy_router)
     app.include_router(recognition_router)

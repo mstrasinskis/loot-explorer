@@ -160,7 +160,7 @@ const SettingsAiStatsSection: React.FC = () => {
       </div>
       <CheckboxField
         label="Show what each AI request cost"
-        description="Under the chat's answers, the sessions' turns, the photo recognitions, the privacy checks of photos and the refresh of the functions."
+        description="Under the chat's answers, the sessions' turns, the photo recognitions, the privacy checks of photos, the refresh of the functions and the import of a catalog."
         value={showAiCosts}
         onChange={setShowAiCosts}
         testId="settings-show-ai-costs-checkbox"

@@ -89,6 +89,9 @@ class Settings(BaseSettings):
     # default is provisional until a run over the seed calibrates it (docs/backlog.md).
     function_match_threshold: float = Field(default=0.8, ge=0, le=1)
     max_upload_bytes: int = Field(default=8 * 1024 * 1024, gt=0)
+    # The largest archive that Import takes (app/archive/), each of its photos within
+    # max_upload_bytes: a catalog of a few hundred photos fits well under it.
+    max_import_bytes: int = Field(default=512 * 1024 * 1024, gt=0)
     # The requests that call a model that an account may send in a minute, beyond which they get
     # 429 rate_limited (app/request_limit.py): a person's use stays well under, and a script that
     # holds a sign-in spends at that pace at most.

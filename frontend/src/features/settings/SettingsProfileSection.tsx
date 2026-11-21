@@ -24,10 +24,20 @@ const ProfileNotesForm: React.FC<ProfileNotesFormProps> = ({ notes }) => {
   const { dialogNode, showAlert } = useAppDialog();
   const { mutateAsync: saveProfile, isPending: isSaving } = useSaveProfile();
   // The form starts from the notes as loaded, and from the saved ones after each save. A refetch
-  // in between leaves the inputs alone, so nothing typed is lost.
+  // in between, such as an import's, shows its notes while nothing is changed, and otherwise
+  // leaves the inputs alone, so nothing typed is lost.
   const [initialDraft, setInitialDraft] = React.useState(() => buildNoteDrafts(notes));
   const [draft, setDraft] = React.useState(initialDraft);
+  const [shownNotes, setShownNotes] = React.useState(notes);
   const hasChanges = JSON.stringify(draft) !== JSON.stringify(initialDraft);
+  if (notes !== shownNotes) {
+    setShownNotes(notes);
+    if (!hasChanges) {
+      const loadedDraft = buildNoteDrafts(notes);
+      setInitialDraft(loadedDraft);
+      setDraft(loadedDraft);
+    }
+  }
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
