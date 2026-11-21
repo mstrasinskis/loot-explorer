@@ -9,7 +9,7 @@
 
 export type PictureKind = 'thumbnail' | 'photo';
 
-const CACHE_NAME = 'minifull-pictures';
+const CACHE_NAME = 'loot-explorer-pictures';
 
 // The store's keys are URLs of the app's own origin, which nothing ever requests.
 const pictureKey = (kind: PictureKind, itemId: string, version: string): string =>
