@@ -4,18 +4,44 @@ match the library in the image, and then serves the app, the API and the built f
 worker on PORT.
 
 A failed migration stops the start. A failed ingestion does not: the server starts, the log says
-that the knowledge base is behind, and the next start tries again. A SIGTERM before the server
-starts, such as `docker stop`, ends the step that runs and the start; while the server serves,
-uvicorn handles it. In development the server runs with uvicorn's `--reload` instead, and the
-migrations and the ingestion are commands of their own.
+that the knowledge base is behind, and the next start tries again. In development the server
+runs with uvicorn's `--reload` instead, and the migrations and the ingestion are commands of their
+own.
+
+A SIGTERM before the server starts, such as `docker stop`, ends the start with the status 143 and
+no server: at once while it loads its modules, which takes about a second in the image, and once
+the step's process has ended while it migrates or ingests. While the server serves, uvicorn
+handles it. Two moments are left without a handler, in which the signal is lost: the
+interpreter's own start, before the first lines of this module, and the moment between the start
+giving the signal back and uvicorn taking it.
 """
+
+import os
+import signal
+import sys
+from types import FrameType
+
+# The exit status of a start that a SIGTERM stopped, as that of a process that the signal ends
+STOPPED = 128 + signal.SIGTERM
+STOPPED_MESSAGE = "The server did not start: the start was stopped."
+
+
+def stop_while_loading(signum: int, frame: FrameType | None) -> None:
+    """End a start that a SIGTERM stops while it loads its modules, before its log is set up,
+    with a line in the shape of the log's."""
+    os.write(sys.stderr.fileno(), f"INFO:     app.start {STOPPED_MESSAGE}\n".encode())
+    sys.exit(STOPPED)
+
+
+if __name__ == "__main__":
+    # In the image the start is the container's first process, for which the kernel drops a
+    # signal that has no handler, and the imports below take about a second there. The tests
+    # import this module, and it sets no handler then.
+    signal.signal(signal.SIGTERM, stop_while_loading)
 
 import json
 import logging
-import signal
 import subprocess
-import sys
-from types import FrameType
 
 import uvicorn
 from pydantic import SecretStr, ValidationError, ValidationInfo, field_validator
@@ -37,8 +63,6 @@ MIGRATE = [
     "head",
 ]
 INGEST = [sys.executable, "-m", "app.knowledge.ingest"]
-# The exit status of a start that a SIGTERM stopped, as that of a process that the signal ends
-STOPPED = 128 + signal.SIGTERM
 
 # The keys that the server needs and Settings leaves optional, with what a start says of each
 # missing one after its name
@@ -142,17 +166,19 @@ def prepare() -> Settings | None:
 
 def main() -> int:
     configure_logging()
-    # In the image the start is the container's first process, for which the kernel drops a
-    # signal that has no handler: without one, a stop would go unheard until uvicorn sets its
-    # own, and Docker would kill the container at the end of its wait.
+    # From here on, a stop ends the step that runs before it ends the start.
     previous = signal.signal(signal.SIGTERM, stop)
+    if previous is stop_while_loading:
+        # The start's own, set before its imports: the process's default comes back instead.
+        previous = signal.SIG_DFL
     try:
         settings = prepare()
     except Stopped:
-        logger.info("The server did not start: the start was stopped.")
+        logger.info(STOPPED_MESSAGE)
         return STOPPED
     finally:
-        # While the server serves, uvicorn handles SIGTERM itself.
+        # While the server serves, uvicorn handles SIGTERM itself, and at its end it gives the
+        # signal again to the handler it found, which must not be one of the start's.
         signal.signal(signal.SIGTERM, previous)
     if settings is None:
         return 1

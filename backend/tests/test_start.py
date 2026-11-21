@@ -7,6 +7,7 @@ import logging
 import os
 import pwd
 import signal
+import subprocess
 import sys
 import threading
 import time
@@ -315,6 +316,63 @@ def test_the_start_gives_sigterm_back_before_it_serves(
     assert status == 0
     assert steps.sigterm_handler_at_serve is before
     assert signal.getsignal(signal.SIGTERM) is before
+
+
+def test_the_start_gives_the_server_the_processs_default_for_sigterm(
+    make_settings: Callable[..., Settings], run_start: Callable[..., tuple[int, Steps]]
+) -> None:
+    # As `python -m app.start` sets it before its imports
+    before = signal.signal(signal.SIGTERM, start.stop_while_loading)
+    try:
+        status, steps = run_start(make_settings)
+    finally:
+        signal.signal(signal.SIGTERM, before)
+
+    assert status == 0
+    assert steps.sigterm_handler_at_serve is signal.SIG_DFL
+
+
+def test_a_stop_while_the_start_loads_its_modules_ends_it_at_once(tmp_path: Path) -> None:
+    loading = tmp_path / "loading"
+    stubs = tmp_path / "stubs"
+    stubs.mkdir()
+    # A uvicorn that the start loads among its modules, which says so, then takes a minute
+    (stubs / "uvicorn.py").write_text(
+        f"import pathlib, time\npathlib.Path({str(loading)!r}).touch()\ntime.sleep(60)\n"
+    )
+    environment = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join(filter(None, [str(stubs), os.environ.get("PYTHONPATH")])),
+        # Should the start get past its imports all the same, it stops at its settings.
+        "ENCRYPTION_KEY": "not-a-key",
+        "DATA_DIR": str(tmp_path / "data"),
+    }
+    with subprocess.Popen(
+        [sys.executable, "-m", "app.start"],
+        cwd=start.BACKEND_DIR,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    ) as process:
+        try:
+            deadline = time.monotonic() + 30
+            while not loading.exists() and process.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert loading.exists(), process.communicate(timeout=10)
+            process.send_signal(signal.SIGTERM)
+            began = time.monotonic()
+            output, errors = process.communicate(timeout=10)
+            took = time.monotonic() - began
+        finally:
+            process.kill()
+
+    assert process.returncode == start.STOPPED
+    assert took < 5
+    assert output == ""
+    assert f"INFO:     app.start {start.STOPPED_MESSAGE}\n" in errors
+    assert "Traceback" not in errors
+    assert not (tmp_path / "data").exists()
 
 
 def test_outside_the_image_the_process_keeps_its_user(
