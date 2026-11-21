@@ -1,6 +1,6 @@
 # Loot Explorer
 
-[![Checks](https://github.com/mstrasinskis/loot/actions/workflows/checks.yml/badge.svg)](https://github.com/mstrasinskis/loot/actions/workflows/checks.yml)
+[![Checks](https://github.com/mstrasinskis/loot-explorer/actions/workflows/checks.yml/badge.svg)](https://github.com/mstrasinskis/loot-explorer/actions/workflows/checks.yml)
 
 A personal inventory that you run yourself: photograph your belongings, let AI list them, and see what each one costs you per use, with an assistant that knows your things, decluttering that finds what you could live without, and a second thought before you buy.
 
@@ -13,8 +13,8 @@ The pictures on this page are the real frontend over hand-written sample API res
 You need Docker with Compose and an [OpenRouter](https://openrouter.ai/) key with a little credit. In a clone:
 
 ```bash
-git clone https://github.com/mstrasinskis/loot.git
-cd loot
+git clone https://github.com/mstrasinskis/loot-explorer.git
+cd loot-explorer
 cp .env.example .env
 ```
 

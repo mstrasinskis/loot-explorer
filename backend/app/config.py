@@ -16,7 +16,7 @@ PYPROJECT_FILE = BACKEND_DIR / "pyproject.toml"
 
 # The repository of the app's source, whose tag of each version SOURCE_URL leads to by default
 # (docs/adr/0035-releases-and-versions.md). The one place in the backend that names it.
-REPOSITORY_URL = "https://github.com/mstrasinskis/loot"
+REPOSITORY_URL = "https://github.com/mstrasinskis/loot-explorer"
 
 
 @lru_cache
