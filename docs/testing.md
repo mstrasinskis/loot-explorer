@@ -23,7 +23,7 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 
 | Area | Backend tests | Playwright | Smoke checks | Eval |
 |------|---------------|------------|--------------|------|
-| Accounts, names and passwords, the guess limit and the cap of the sign-ins checked at once, the sign-ins and their ends, sign-up, the reset of a password, and the guards of every request | 156: `accounts`, `auth_passwords`, `auth_reset_password`, `signup_password`, `app`, `body_limit`, `request_limit`, `config` | `account-start` | | |
+| Accounts, names and passwords, the guess limit and the cap of the sign-ins checked at once, the sign-ins and their ends, sign-up, the reset of a password, and the guards of every request | 169: `accounts`, `auth_passwords`, `auth_reset_password`, `signup_password`, `app`, `body_limit`, `request_limit`, `config` | `account-start` | | |
 | Passkeys: adding one with the password, signing in with it, removing one, the relying party and the origin of `BASE_URL` | 18: `passkeys`, with the fake authenticator of `tests/passkeys.py` | `account-start`, one test on Chromium's virtual authenticator | | |
 | The keys and the sealed values | 22: `crypto`, with the values that WebCrypto sealed, and `auth_keys`, the instance key's wrapping of the account keys, its check at the start and its rotation; each area's file checks that its rows hold the content only sealed | | | |
 | The catalog: items, photos, notes, handles, the notes about the person, photo deletions | 140: `items`, `photos`, `catalog_*`, `profile`, `photo_deletions`, `periodic` | `item-dialog`, `account-start` | | |
