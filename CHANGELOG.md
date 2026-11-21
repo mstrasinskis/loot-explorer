@@ -31,6 +31,7 @@ What each release changes for the people who run the app and use it. The format 
 - *Version* at the end of Settings names the version that the server runs, to give in a report of a problem, with *Source code*, a link to its source.
 - `SECURITY.md`, which says that only the latest release gets fixes and how to report a vulnerability privately, and `CONTRIBUTING.md`, which says how to set up, check and offer a change and how to report a bug.
 - The image's labels name its version, the commit it was built from, the address of its source and its license, under the names of the OCI annotations, which `docker inspect` shows. An image built from a clone leaves the first three empty.
+- Three guides for whoever runs an instance: [docs/install.md](docs/install.md), the start with Compose, HTTPS in front through Tailscale Serve or Caddy, and hosts in the cloud; [docs/settings.md](docs/settings.md), every setting with its default, an example and its effect; and [docs/running.md](docs/running.md), upgrades, backup and restore, a forgotten password, a new instance key, the logs and the first errors. The README starts with the app's screens and the start in a few lines.
 
 ### Changed
 
