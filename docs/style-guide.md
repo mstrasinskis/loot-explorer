@@ -2,7 +2,7 @@
 
 Heather and Mist, Heath for short, is the app's style: quiet mist greys for every surface and text, so that the photos of the belongings carry the colour, and one heather gradient for the action that matters on a screen. It has a light and a dark theme from the same tokens, and every rule maps onto Tailwind's default scales, so the code uses Tailwind's own classes and a few semantic colours, and nothing arbitrary. [ADR-0020](adr/0020-heather-and-mist.md) records the decision, and the [checks](#checks) keep the code to it.
 
-The renders in [style-guide/](style-guide/) are the boards of the author's design canvas, a private claude.ai artifact (<https://claude.ai/artifact/LLzgMbYSdbevLkzbyUTb3R>), in both themes; [Screens](#screens) shows them. Where a render differs from a rule here, in a font size, a radius, a grey between two steps or the wordmark, which the canvas draws in an earlier name ([backlog](backlog.md#the-boards-with-an-earlier-name)), the rule wins. The renders show a few things the app does not have yet, each with its entry in the backlog.
+The renders in [style-guide/](style-guide/) are the boards of the author's design canvas, a private claude.ai artifact (<https://claude.ai/artifact/LLzgMbYSdbevLkzbyUTb3R>), in both themes; [Screens](#screens) shows them. Where a render differs from a rule here, in a font size, a radius or a grey between two steps, the rule wins. The canvas still draws the wordmark in an earlier name, and the renders come from copies of its boards that write *Loot Explorer* ([backlog](backlog.md#the-boards-with-an-earlier-name)). The renders show a few things the app does not have yet, each with its entry in the backlog.
 
 ## Principles
 
@@ -470,4 +470,4 @@ The account with its name, *Change password* and the sign-outs, the passkeys, th
 
 <a href="style-guide/logo.png"><img src="style-guide/logo.png" width="620" alt="The logo: the mark, the name and the tagline, at their sizes and in their colours"></a>
 
-The board of the mark as the canvas drew it, with the wordmark of an earlier name and its tagline, *Rethink your stuff.* It lists 500 to 600 for the interface's accents; the guide keeps 500.
+The board of the mark, with the wordmark and its tagline, *Rethink your stuff.* It lists 500 to 600 for the interface's accents; the guide keeps 500.
