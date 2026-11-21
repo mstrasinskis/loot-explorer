@@ -13,7 +13,7 @@
 | [style-guide.md](style-guide.md) | Heather and Mist, the app's style: the tokens of both themes with their measured contrasts, the type, the radii, the spacing, the icons and the components, and the renders of the screens in [style-guide/](style-guide/) | A rule of the style changes, or the canvas draws a new board |
 | [demo.md](demo.md) | The demo script: from a fresh clone to the demonstration, with the expected outcome and the cost of each step | The setup or the user journey changes |
 
-The root [README.md](../README.md) is the short overview: it links to these documents, which hold the details. [CHANGELOG.md](../CHANGELOG.md) says what each release changes. Agent instructions live in `AGENTS.md` files, starting with [the one at the repository root](../AGENTS.md) ([ADR-0004](adr/0004-agents-md.md)).
+The root [README.md](../README.md) is the short overview: it links to these documents, which hold the details. [CHANGELOG.md](../CHANGELOG.md) says what each release changes, [CONTRIBUTING.md](../CONTRIBUTING.md) how to propose a change, and [SECURITY.md](../SECURITY.md) how to report a vulnerability. Agent instructions live in `AGENTS.md` files, starting with [the one at the repository root](../AGENTS.md) ([ADR-0004](adr/0004-agents-md.md)).
 
 ## Conventions
 

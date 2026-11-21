@@ -1,13 +1,15 @@
 # Tests and evals
 
-Loot Explorer is checked in three layers. The tests, free and offline, run on every change. The smoke checks send each feature that calls a model a request or two through the app's API, on the real models, to tell a working app from a broken one. Three evals measure the recognition model, the privacy model, and what smaller stored vectors would cost the searches. [architecture.md](architecture.md) describes what the checks exercise, and the [security review](security-review.md#verified-properties) maps each security property to the tests that show it.
+Loot Explorer is checked in three layers. The tests, free and offline, run on every change, on the author's machine and in the [Checks workflow](#the-checks-workflow) on every push. The smoke checks send each feature that calls a model a request or two through the app's API, on the real models, to tell a working app from a broken one. Three evals measure the recognition model, the privacy model, and what smaller stored vectors would cost the searches. [architecture.md](architecture.md) describes what the checks exercise, and the [security review](security-review.md#verified-properties) maps each security property to the tests that show it.
 
 ## The layers
 
 | Layer | What runs | What it shows | Cost |
 |-------|-----------|---------------|------|
-| Backend tests | 1,419 tests in `backend/tests/`, with pytest, one file per feature, each on a SQLite database of its own in a temporary directory, every outbound request mocked, the models played by scripts and the passkeys by a fake authenticator | the API and its errors, the isolation of the accounts, the seal of their data under the instance key, the passwords and their guess limit, the passkeys, the sign-ins and the password's confirmations, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the archive of a catalog and the refusals of a broken one, the migrations against the models, the seed, the built frontend on the API's origin with its headers, the image's start, and that no request calls out while it holds a transaction | free |
-| Frontend checks | the type check, the lint, the build, and 84 Playwright tests in 8 specs in `frontend/tests/`, in Chromium, with the API mocked | the screens and their flows: the start screen and Settings, the export and import of a catalog, the chat, the capture review, the catalog page, the item dialog, dictation and the theme | free |
+| Backend tests | 1,432 tests in `backend/tests/`, with pytest, one file per feature, each on a SQLite database of its own in a temporary directory, every outbound request mocked, the models played by scripts and the passkeys by a fake authenticator | the API and its errors, the isolation of the accounts, the seal of their data under the instance key, the passwords and their guess limit, the passkeys, the sign-ins and the password's confirmations, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the archive of a catalog and the refusals of a broken one, the migrations against the models, the seed, the built frontend on the API's origin with its headers, the image's start, and that no request calls out while it holds a transaction | free |
+| Frontend checks | the type check, the lint, the build, the generated API types against `backend/openapi.json`, and 86 Playwright tests in 9 specs in `frontend/tests/`, in Chromium, with the API mocked | the screens and their flows: the start screen and Settings with its version, the export and import of a catalog, the chat, the capture review, the catalog page, the item dialog, dictation and the theme | free |
+| Release script | 25 tests in `scripts/test_release.py`, with the standard library's unittest, on temporary copies of the repository's files | that `scripts/release.py` writes a version into every file that holds it and nothing else, moves the changelog's lines, refuses what it must without writing, checks a tag and gives the notes and the image's tags of a release or a candidate, and tells a started image's right version from a wrong one, a stopped container and a silent one | free |
+| [Checks workflow](#the-checks-workflow) | the backend tests, Ruff, the frontend checks, the secret scan of [AGENTS.md](../AGENTS.md#secrets), `release.py --check` and the release script's tests, on GitHub Actions on every push and pull request, and before every release | that a change passes on a clean Linux machine, with nothing of the author's | free |
 | [Smoke checks](#smoke-checks) | 16 checks through the app's API on the real models, over the seed catalog, judged by loose rules | that each feature that calls a model still works after a change to a prompt, a model or the code, and nothing about quality | about $0.04 a run |
 | [Recognition eval](#recognition-eval) | a candidate model beside the configured one on two synthetic photos, two rounds each, with an HTML report | whether a candidate is worse than the configured model, judged by eye | about $0.08, plus the candidate's |
 | [Privacy eval](#privacy-eval) | the privacy check on eight synthetic photos with a known answer | the decisions that match, the false and the missed rejections, and the cost of a check | $0.013 for three rounds |
@@ -28,6 +30,8 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 | The catalog page: the grid, the search, the categories and the orders, the pictures kept on the device | | `catalog` | | |
 | The export and import of a catalog: the archive's document and photos both ways, its version, the export's headers and what it leaves out, the import's limits, the entries it refuses, the links and photos it checks, the numbers, the notes about the person it merges, the photos it deletes when it fails, the failed embedding, the usage and the log, and that an entry's name never becomes a path | 40: `archive` | `catalog-archive` | | |
 | The one origin: the built frontend's files, their types, its routes and its caching, the paths it refuses, the Content Security Policy and the other headers on every response; the image's start, its order, its failures, every problem of its settings in one start, its log of the settings, its stop before it serves, from its first lines, and its drop to the image's user | 55: `frontend`, `start` | | | |
+| The version and its source: the health check's answer, the API's version, `SOURCE_URL` and its refusals, the start's log of it, and Settings' *Version* with the link and its failed read | 13, in `app` and `config`, and the start's log in `start` | `settings-version` | | |
+| The release: the version in every file, the changelog's entry, the tags, the notes and the try of an image | 25 in `scripts/test_release.py`, apart from the backend's | | | |
 | The privacy check of photos | 61: `privacy` | `capture-recognition`, `item-dialog` | 1 | privacy |
 | Recognition | 93: `recognize`, `recognition_validation` | `capture-recognition` | 2 | recognition |
 | The catalog search, the sealed vectors, the embeddings and the duplicate check | 122: `search_*`, `embeddings` | `capture-recognition` | 1 | in git, vectors |
@@ -51,7 +55,8 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 - **Other browsers, phones and real recordings.** The specs run Chromium, with a fake microphone that plays a tone.
 - **Passkeys on real devices.** The backend tests sign with a fake authenticator, an EC P-256 key that answers the server's options as a browser does, and the Playwright spec with Chromium's virtual authenticator. No real authenticator or browser has run a ceremony: the passkeys of the author's devices and password managers, and the sign-in by QR code from a phone, are untested ([backlog.md](backlog.md#passkeys-on-real-devices)).
 - **The removal of a passkey in the browser.** One spec adds a passkey with the password and signs in with it; no spec removes one from Settings' *Passkeys*.
-- **The image on a real host.** No test builds the image. It was built and run by hand on the author's arm64 machine under Docker Desktop: the start's log, the health check, a catalog kept across a new container, the commands through `docker compose exec`, FTS5 with Porter, and Argon2id at 13 ms a hash; its amd64 build ran there only under emulation, at 25 ms a hash. No Linux host, no amd64 machine and no HTTPS in front of the image has run it.
+- **The image on a real host.** No test builds the image; the release workflow builds it for amd64 and arm64 and starts each once, to read its version, before it publishes it. It was built and run by hand on the author's arm64 machine under Docker Desktop: the start's log, the health check, a catalog kept across a new container, the commands through `docker compose exec`, FTS5 with Porter, and Argon2id at 13 ms a hash; its amd64 build ran there only under emulation, at 25 ms a hash. There too, `release.py --try-image` started a labelled build and read its version, and `docker compose up -d` built the image from a copy of the source at every start without a pull, before and after a release written by the script. No Linux host, no amd64 machine and no HTTPS in front of the image has run it.
+- **The workflows themselves.** No run of `checks.yml` or `release.yml` has happened before the repository's first push to GitHub. They were parsed as YAML and read against GitHub's documentation and each action's own definition, and the shell of the release's steps ran against a copy of the repository with a fake `gh`; `actionlint` has not checked them. Nothing has pushed an image to the registry, built arm64 under QEMU on a runner, or opened a GitHub release.
 - **Prompt injection against a real model.** The tests check the server's bounds, with scripted turns, not what a model does with planted text ([security-review.md](security-review.md#open-findings)).
 - **The seal against a real breach.** The tests read the rows and the stored photos and find no plaintext, and open values that WebCrypto sealed. No one has read a copy of a real data directory to look.
 - **An import on the real provider.** The tests embed with a mocked provider, and the Playwright spec mocks the export and the import alike; a run by hand of the built app, with no provider reachable, moved a catalog of three items from one account to another through Settings in Chromium. No import has embedded a real catalog, so neither its time nor its cost on a catalog of hundreds of items is measured, and no browser has saved or sent an archive of hundreds of megabytes, nor shown a body over `MAX_IMPORT_BYTES` that the server cut short.
@@ -76,6 +81,13 @@ npm run build
 npm run test:e2e
 ```
 
+At the root, the release script's tests, on temporary copies, and its check that the files name one version, each with Python 3.11 or newer and nothing else:
+
+```bash
+python3 -m unittest discover -s scripts
+python3 scripts/release.py --check
+```
+
 **These call OpenRouter and spend credits.** Each reads the key in `backend/.env`. The evals and the smoke checks cap their spend with `--max-cost-usd` and never overwrite a results file or folder. The evals print no model output, and the smoke checks write the app's answers into their summary. Their committed results under `backend/evals/*/results/` are the author's runs; a reviewer with a key of their own can rerun any of them. In `backend/`:
 
 | Command | What it does | Cost |
@@ -86,6 +98,16 @@ npm run test:e2e
 | `uv run python -m evals.recognition.run <model> --max-cost-usd 1` | Compares a candidate recognition model with the configured one on the two eval photos, and writes an HTML report to check by eye | about $0.08 for the configured model's two rounds, plus the candidate's |
 
 [backend/README.md](../backend/README.md#smoke-checks) describes each command's options and output.
+
+## The Checks workflow
+
+[`.github/workflows/checks.yml`](../.github/workflows/checks.yml) runs the free checks on GitHub Actions on every push to a branch and every pull request, and the release workflow runs it before it builds the image ([ADR-0035](adr/0035-releases-and-versions.md)). Three jobs run side by side on Ubuntu 24.04:
+
+- **Backend:** `uv lock --check`, then `uv sync --locked`, Ruff, Ruff's format check and pytest, with uv 0.12.7 as in the image.
+- **Frontend:** `npm ci` on Node 24, as in the image, Biome, `npm run build` with its type check, `npm run api:types` with no difference to `src/api/schema.gen.ts`, and the Playwright specs in Chromium with a line for each.
+- **Secrets and versions:** the secret scan of [AGENTS.md](../AGENTS.md#secrets) over the checked-out tree, listing only the files it matches so that the log never shows a secret, then `release.py --check` and the release script's tests.
+
+It holds no key and needs none, and its token only reads the repository. No run of it has happened before the repository's first push to GitHub.
 
 ## Smoke checks
 

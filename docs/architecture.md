@@ -429,7 +429,7 @@ flowchart TB
         captureF["capture/<br/>CaptureButton, CapturePreview"]
         catalogF["catalog/<br/>Catalog, CatalogTile, catalogView"]
         inventory["inventory/<br/>ItemDialog, ItemDetail, ItemEditDialog,<br/>PhotoEditDialog with the privacy check"]
-        settingsF["settings/<br/>the page, the notes about you,<br/>AI statistics, the refresh of the functions,<br/>the export and import of the catalog"]
+        settingsF["settings/<br/>the page, the notes about you,<br/>AI statistics, the refresh of the functions,<br/>the export and import of the catalog,<br/>the version"]
         declutteringF["decluttering/<br/>Decluttering, StartProgress, DeclutteringTarget, DeclutteringTrials,<br/>DeclutteringSessions, DeclutteringSession, DeclutteringTurnCard,<br/>TrialCards, TrialCard, TrialEnd"]
         beforeYouBuyF["beforeYouBuy/<br/>useBeforeYouBuyCamera, BeforeYouBuy, BeforeYouBuySession"]
         dictation["dictation/<br/>useDictation, DictationControls,<br/>in the Composer of the three chats"]
@@ -468,7 +468,7 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 
 | Method | Path | What it does |
 |--------|------|--------------|
-| `GET` | `/api/health` | the health check, with no header and no sign-in |
+| `GET` | `/api/health` | the health check, with no header and no sign-in: the status, the version and the address of the source ([Releases](#releases)) |
 | `POST` | `/api/accounts` | creates a catalog with a name and a password, with no sign-in, 201: the account, its account key and a sign-in of the device, whose secret it returns with its expiry. Sign-up closes once the instance has a catalog: without `SIGNUP_PASSWORD`, a second creation gets 403 `signup_closed`, and with it, every creation carries that password, or gets 403 `invalid_signup_password`. A name that the instance has, whatever its case, gets 409 `name_taken`. |
 | `GET` | `/api/accounts/me` | checks the sign-in, and returns the account's name, its creation time, its item count, and `signedInBy`, `password` or `passkey`, what opened the sign-in |
 | `PUT` | `/api/accounts/me/password` | sets a new password, 204, with the current one, and ends every other sign-in of the account |
@@ -1364,7 +1364,7 @@ flowchart LR
 
 - **The migrations create the database,** `uv run alembic upgrade head`, and the ingestion fills the knowledge base, `uv run python -m app.knowledge.ingest`, each run by hand in development before the server starts, and by the image's start before it serves ([The image](#the-image)). The backend creates the directory when it is missing.
 - **A backup is a copy of the directory,** taken while the server is stopped, so that the database and its log are one file and the photos match the rows, as the [backend README](../backend/README.md#database) describes. It holds every account, sealed as the database holds it, and opens only with the instance key, which lives outside the directory and is kept apart from the copy.
-- **Nothing publishes or deploys the image yet.** `docker build .` and `compose.yaml` make and run it from a clone; the release workflow and the install guide are steps of [Stage 9](roadmap.md#stage-9-the-self-hosted-release).
+- **Nothing deploys the image.** `docker build .` and `compose.yaml` make and run it from a clone, and the release workflow publishes it at a tag that the author pushes, which no tag has done yet ([Releases](#releases)); the install guide is a step of [Stage 9](roadmap.md#stage-9-the-self-hosted-release).
 
 What keeps it safe with a sign-in's secret in `localStorage`, a key of the instance and a paid key on the server:
 
@@ -1382,7 +1382,7 @@ The image of an instance comes from the root `Dockerfile`, in two stages, and `c
 - **The start,** `python -m app.start` in `backend/app/start.py`, in this order:
   1. It reads the settings, and stops with every problem it finds named by its setting, never by its value: the wrong values and a missing `OPENROUTER_API_KEY` or `ENCRYPTION_KEY`, all in the same start.
   2. It gives the data directory to the image's user and becomes that user.
-  3. It logs the settings in effect: the data directory, the address, the directory of the frontend, the port, the models, and whether a sign-up password is set and tracing is on, with no secret.
+  3. It logs the settings in effect: the data directory, the address, the directory of the frontend, the port, the source's address, the models, and whether a sign-up password is set and tracing is on, with no secret.
   4. It applies the migrations, and a failure stops it.
   5. It makes the knowledge base match the library in the image. A failure leaves the knowledge base behind the library and says so in the log, the server starts all the same, and the next start tries again.
   6. It serves with uvicorn, one worker on `0.0.0.0` and `PORT`.
@@ -1390,9 +1390,10 @@ The image of an instance comes from the root `Dockerfile`, in two stages, and `c
   The migrations and the ingestion run in processes of their own, because Alembic's setup of the logging would silence the app's loggers.
 - **The user,** `loot-explorer`, with the IDs 1000, owns nothing in the image. The container starts as root only so that the start, and every command through `open_command()`, can give the user the data directory, since some hosts mount a volume as root's, and both drop root before they open anything. On Linux the directory beside `compose.yaml` stays readable and copyable by the machine's first user, whose IDs these usually are.
 - **The health check** asks `/api/health` every 30 seconds, after a start period of a minute for the migrations and the ingestion, within which Docker asks every 5 seconds, so that a container is healthy a few seconds after the start serves.
+- **The labels** name the image under the OCI annotations' names: `org.opencontainers.image.version`, `.revision`, the commit, `.source`, the repository's address, and `.licenses`, `AGPL-3.0-only`. The release workflow passes the first three as build arguments, and a plain `docker build .` leaves them empty. They come last in the `Dockerfile`, so a new commit builds no layer again.
 - **A stop** ends at once. While the server serves, uvicorn shuts down on SIGTERM, in under a second. Before that the start handles the signal itself, from its first lines, since it is the container's first process, without an init, for which the kernel drops a signal that has no handler. While it loads its modules, about a second in the image, it ends there, and while it migrates or ingests, it ends the step's process and then itself, each time with the status 143 of a process that SIGTERM ends and without starting the server. SQLite rolls back what an ended step left unfinished, and the next start runs the step again.
   - Two moments are left without a handler: the interpreter's own start, before the start's first lines, about 10 milliseconds in the image, and the moment between the start giving the signal back and uvicorn taking it, about 2 milliseconds. A stop in either is lost, and Docker kills the container at the end of its wait, 10 seconds by default.
-- **`compose.yaml`** runs one service, `loot-explorer`, built from the repository and so named as an image and a container, on port 8000, with its data in `./data`, which git ignores, and its settings in `.env`, restarted unless stopped.
+- **`compose.yaml`** runs one service, `loot-explorer`, as a container of that name, on port 8000, with its data in `./data`, which git ignores, and its settings in `.env`, restarted unless stopped. Its image carries the name that a release publishes, `ghcr.io/mstrasinskis/loot-explorer`, with the tag of its version's line, `X.Y` before 1.0.0 and `X` from it, which `scripts/release.py` writes. `pull_policy: build` has Compose build it from the source beside the file at every `up`, from the build's cache when nothing changed, and never pull it. Under Compose's default policy, a missing image is pulled first, so once a release of that tag is published a clone would run the published image in place of its own code, and an image already present would be kept after a `git pull` until `up --build`.
 
 ```mermaid
 flowchart LR
@@ -1405,6 +1406,16 @@ flowchart LR
     end
     server --> data[("./data beside compose.yaml,<br/>/data in the container")]
 ```
+
+### Releases
+
+A version, `MAJOR.MINOR.PATCH`, names the whole app ([ADR-0035](adr/0035-releases-and-versions.md)). `backend/pyproject.toml` and `frontend/package.json` hold it, with their lock files, `info.version` of `backend/openapi.json` follows it, and `compose.yaml` pins the image's tag of its line.
+
+- **The server reads it** from the `pyproject.toml` that the image holds beside the code, once, through `app_version()` in `app/config.py`. `GET /api/health` answers it beside the status, with `sourceUrl`, the value of `SOURCE_URL`, by default the repository at the version's tag, and Settings shows both under *Version*, with *Source code* opening the address in a new tab. The health check needs no sign-in, so the version is public to whoever reaches the instance.
+- **`scripts/release.py X.Y.Z`** writes the version into those files and the tag into `compose.yaml`, and moves the changelog's *Unreleased* lines under it with the day's date. It refuses, writing nothing, a version that is not `MAJOR.MINOR.PATCH` or not after the current one, files that disagree, and an empty *Unreleased*. It commits, tags and pushes nothing: the author reads the change, commits it as `Release X.Y.Z`, puts the annotated tag `vX.Y.Z` on it and pushes `main`, then the tag.
+- **A candidate,** the tag `vX.Y.Z-rc.N`, goes on that same commit before the release's tag. The files and the changelog say `X.Y.Z`, as the candidate's server does, and only the image's tag and the GitHub release, a pre-release, name the candidate.
+- **The release workflow,** `.github/workflows/release.yml`, runs on the tag. It refuses a tag that is not on `main`, or that `release.py --tag` finds differing from the files' version or without its changelog entry. It runs the [Checks workflow](testing.md#the-checks-workflow), builds the image for amd64 and arm64, arm64 under QEMU on the same amd64 runner, and starts each with `release.py --try-image`, which checks the labels, starts the container with made-up settings and an OpenRouter address that nothing answers, and reads the version from `/api/health`. Then it pushes both platforms to `ghcr.io/<owner>/loot-explorer` under `X.Y.Z`, `X.Y` and `latest`, from 1.0.0 `X` too, or a candidate's one tag, and opens the GitHub release with the changelog's entry as its notes, their relative links pointing into the tag.
+- **What the workflows may do:** both run with a token that only reads the repository; the job that pushes the image may also write packages, and the job that opens the release may also write its contents. Neither holds another secret. Every action is pinned by its commit, with its version in a comment, QEMU's image by its digest, and a tag's name reaches a script only through an environment variable.
 
 ### One origin
 
