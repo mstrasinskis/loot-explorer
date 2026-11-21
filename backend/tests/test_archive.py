@@ -783,6 +783,29 @@ async def test_a_directory_that_declares_more_entries_than_it_holds_is_refused(
     assert error_of(response) == (413, "archive_too_large")
 
 
+async def test_an_archive_with_a_zip64_end_record_is_refused_whatever_its_end_record_declares(
+    api: httpx.AsyncClient,
+) -> None:
+    token = await create_account(api)
+    archive = archive_of(catalog(archive_item()))
+    end = archive.rindex(b"PK\x05\x06")
+    entries, directory_bytes, directory_at = struct.unpack_from("<HII", archive, end + 10)
+    # The ZIP64 end record and its locator, between the directory and the end record, which
+    # stays as it was: zipfile reads the directory by the ZIP64 record's count and size.
+    zip64_end = struct.pack(
+        "<4sQ2H2L4Q", b"PK\x06\x06", 44, 45, 45, 0, 0, entries, entries, directory_bytes,
+        directory_at,
+    )  # fmt: skip
+    locator = struct.pack("<4sLQL", b"PK\x06\x07", 0, end, 1)
+    zip64 = archive[:end] + zip64_end + locator + archive[end:]
+    assert zipfile.ZipFile(io.BytesIO(zip64)).namelist() == ["catalog.json"]
+
+    response = await import_archive(api, token, zip64)
+
+    assert error_of(response) == (413, "archive_too_large")
+    assert await list_items(api, token) == []
+
+
 @pytest.mark.parametrize(
     "settings_overrides", [{"max_import_bytes": 200_000, "max_upload_bytes": 1000}]
 )

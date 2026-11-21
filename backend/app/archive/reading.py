@@ -14,11 +14,16 @@ from typing import BinaryIO
 from app.archive.document import DOCUMENT_NAME, MAX_DOCUMENT_BYTES, MAX_ENTRIES
 from app.errors import ApiError
 
-# The end of central directory record, which closes every ZIP: its signature, its size without
-# its comment, and the longest comment
+# The end of central directory record, which closes every ZIP: its signature and its size without
+# its comment
 _END_SIGNATURE = b"PK\x05\x06"
 _END_SIZE = 22
-_MAX_COMMENT = 0xFFFF
+# The locator of a ZIP64 end record, which stands right before the end record
+_ZIP64_LOCATOR = b"PK\x06\x07"
+_ZIP64_LOCATOR_SIZE = 20
+# As far back from the file's end as zipfile looks for the end record, behind a comment of any
+# length, with the locator before it
+_TAIL_BYTES = _ZIP64_LOCATOR_SIZE + _END_SIZE + (1 << 16)
 # The central directory's bytes at most: an entry takes 46 and its name and extra fields.
 _MAX_DIRECTORY_BYTES = MAX_ENTRIES * 1024
 _READABLE_METHODS = {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}
@@ -78,15 +83,20 @@ def open_archive(file: BinaryIO, max_unpacked_bytes: int) -> Archive:
 def _check_directory(file: BinaryIO) -> None:
     """Refuse an archive whose central directory declares more entries or bytes than an import
     takes, before zipfile reads every entry of it into memory. A count or size that does not fit
-    the record, which a ZIP64 archive gives as 0xFFFF and 0xFFFFFFFF, is beyond the limits."""
+    the record, which a ZIP64 archive gives as 0xFFFF and 0xFFFFFFFF, is beyond the limits. So
+    is an archive with a ZIP64 end record, whatever its end record declares: zipfile takes the
+    directory's size from the ZIP64 record wherever its locator stands before the end record,
+    and no archive within the limits needs one."""
     size = file.seek(0, io.SEEK_END)
-    file.seek(max(0, size - _END_SIZE - _MAX_COMMENT))
+    file.seek(max(0, size - _TAIL_BYTES))
     tail = file.read()
     at = tail.rfind(_END_SIGNATURE)
     if at < 0 or len(tail) - at < _END_SIZE:
         raise not_an_archive()
     entries, directory_bytes = struct.unpack_from("<HI", tail, at + 10)
     if entries > MAX_ENTRIES or directory_bytes > _MAX_DIRECTORY_BYTES:
+        raise archive_too_large("more files")
+    if at >= _ZIP64_LOCATOR_SIZE and tail.startswith(_ZIP64_LOCATOR, at - _ZIP64_LOCATOR_SIZE):
         raise archive_too_large("more files")
 
 
