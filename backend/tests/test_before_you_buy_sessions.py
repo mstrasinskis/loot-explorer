@@ -230,7 +230,8 @@ async def test_a_start_finds_the_items_near_the_thing_and_runs_the_opening_turn(
         ],
         "usage": usage,
     }
-    assert created_at == updated_at
+    # The opening turn takes its time after the session takes its own
+    assert created_at <= updated_at
     # The thing was embedded as a document, from the text of an item's embedding
     [embedding_call] = embeddings_route.calls[embedded_before:]
     sent = json.loads(embedding_call.request.content)
