@@ -4,9 +4,9 @@ Status: the brief of 2026-10-10, built by the [implementation proposal](excess-r
 
 ## Core function: find excess and help the user try living without it
 
-Minifull should discover belongings that overlap in purpose, propose groups worth reviewing, and help the user reduce the number of things they own while preserving the capabilities and comfort they care about.
+Loot Explorer should discover belongings that overlap in purpose, propose groups worth reviewing, and help the user reduce the number of things they own while preserving the capabilities and comfort they care about.
 
-The user should not have to identify the redundant group first. The application finds opportunities; the user chooses which group to work through in a review session. Within that session, Minifull ranks candidates, explains the consequences of removing each one, asks relevant questions, and helps the user run a reversible trial before deciding whether to part with an item.
+The user should not have to identify the redundant group first. The application finds opportunities; the user chooses which group to work through in a review session. Within that session, Loot Explorer ranks candidates, explains the consequences of removing each one, asks relevant questions, and helps the user run a reversible trial before deciding whether to part with an item.
 
 The central question is:
 
@@ -26,7 +26,7 @@ Groups can overlap. A backpack may belong to groups for commuting, swimming and 
 
 ### 1. Discover groups worth reviewing
 
-Minifull examines the known catalog and available user context, then offers groups with a short explanation of their shared purposes and why they may contain excess.
+Loot Explorer examines the known catalog and available user context, then offers groups with a short explanation of their shared purposes and why they may contain excess.
 
 Example:
 
@@ -101,7 +101,7 @@ An initial presentation can be a separate set of cards on the main screen. Each 
 
 At the end, the user can keep the item, extend the trial or decide to part with it. Absence of usage records is not evidence of non-use. A short trial also cannot resolve a seasonal need that never occurred during it.
 
-The exact disposal choices and whether Minifull follows the item through donation, sale or another outcome are not decided. Do not equate a decision to part with an item with actual removal.
+The exact disposal choices and whether Loot Explorer follows the item through donation, sale or another outcome are not decided. Do not equate a decision to part with an item with actual removal.
 
 ## Knowledge needed to support the journey
 
@@ -187,7 +187,7 @@ Capture for each review:
 
 On the synthetic collection, the last two points are the reviewer's judgment in the owner's role, not observed outcomes.
 
-The main uncertainty is whether Minifull can produce a useful, trustworthy reduction decision. Similarity retrieval accuracy alone does not answer it. "Every item has a role" is a valid outcome. An accepted trial is an early signal; a completed decision with preserved comfort is stronger evidence. Do not optimize solely for recommendations accepted or possessions removed.
+The main uncertainty is whether Loot Explorer can produce a useful, trustworthy reduction decision. Similarity retrieval accuracy alone does not answer it. "Every item has a role" is a valid outcome. An accepted trial is an early signal; a completed decision with preserved comfort is stronger evidence. Do not optimize solely for recommendations accepted or possessions removed.
 
 ### Stopping rule
 
@@ -220,7 +220,7 @@ The first version puts no limit on these runs. Too little is known about the fea
 ## Decisions still needed before implementation
 
 1. Initial audience and domain: which real situations and kinds of belongings should the first slice support?
-2. Catalog coverage: how does Minifull assess whether it has enough information to propose useful groups?
+2. Catalog coverage: how does Loot Explorer assess whether it has enough information to propose useful groups?
 3. Discovery: when does analysis run, and how are groups ranked and refreshed? The trigger sets the cost of the analysis, and a limit on its runs waits for the validation.
 4. Candidate ranking: how are meaningful losses and benefits compared without false precision?
 5. Knowledge capture: which answers are saved automatically, how are inferences confirmed, and how do corrections propagate?

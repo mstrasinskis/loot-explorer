@@ -266,7 +266,7 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
 
     @tool
     async def search_help(question: str) -> str:
-        """Search the help with this app, Minifull: what it can do, how to add things from a
+        """Search the help with this app, Loot Explorer: what it can do, how to add things from a
         photo, open, edit or delete a thing, its functions and notes, what the app remembers,
         decluttering and trials, Before you buy, the settings, the password, the passkeys and the theme. Use it
         for "how do I", "what can you do", "where is" and "why doesn't it work" questions about

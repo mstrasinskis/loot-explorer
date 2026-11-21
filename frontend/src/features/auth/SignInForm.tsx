@@ -85,7 +85,7 @@ const SignInForm: React.FC<{ onCreate: () => void }> = ({ onCreate }) => {
       <div>
         <h2 className="font-heading text-2xl font-medium">Sign in</h2>
         <p className="mt-2 text-muted-foreground">
-          Your catalog lives on this Minifull server. Sign in with its name and password.
+          Your catalog lives on this Loot Explorer server. Sign in with its name and password.
         </p>
       </div>
       <TextField

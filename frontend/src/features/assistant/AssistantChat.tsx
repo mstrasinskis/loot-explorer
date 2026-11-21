@@ -228,8 +228,8 @@ const AssistantChat: React.FC = () => {
         {conversation.isSuccess && turns.length === 0 && (
           <div data-test-id="assistant-intro" className="flex flex-col gap-4">
             <p className="max-w-prose">
-              Hi, I'm the Minifull assistant. Ask me about your things, how to look after them, what
-              to wear, or how this app works.
+              Hi, I'm the Loot Explorer assistant. Ask me about your things, how to look after them,
+              what to wear, or how this app works.
             </p>
             <div className="flex flex-wrap gap-2">
               <Button

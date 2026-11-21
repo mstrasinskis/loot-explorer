@@ -235,7 +235,7 @@ test('says when the server holds its catalog and creates no more', async ({ page
   await fillNewCatalog(page, NAME, PASSWORD);
 
   await expect(page.getByTestId('account-new-catalog-error')).toHaveText(
-    'This Minifull server already holds its catalog and creates no more. Sign in to it instead.',
+    'This Loot Explorer server already holds its catalog and creates no more. Sign in to it instead.',
   );
   await page.getByTestId('account-new-catalog-back-button').click();
   await expect(page.getByTestId('account-sign-in-form')).toBeVisible();
@@ -290,7 +290,7 @@ test('adds a passkey with the password, after a wrong one, and signs in with it'
   const userId = base64Url(randomBytes(16));
   const options: PasskeyRegistrationOptions = {
     creation: {
-      rp: { id: 'localhost', name: 'Minifull' },
+      rp: { id: 'localhost', name: 'Loot Explorer' },
       user: { id: userId, name: NAME, displayName: NAME },
       challenge: base64Url(randomBytes(32)),
       pubKeyCredParams: [

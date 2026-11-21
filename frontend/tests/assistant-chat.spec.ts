@@ -200,8 +200,8 @@ test('the intro sends What can you do? as an ordinary message, and goes once the
       sources: [
         {
           chunkId: '22222222-2222-4222-8222-222222222222',
-          documentPath: 'help/what-minifull-does.md',
-          title: 'What Minifull can do',
+          documentPath: 'help/what-the-app-does.md',
+          title: 'What Loot Explorer can do',
           sectionPath: 'The assistant',
         },
       ],
@@ -231,7 +231,7 @@ test('the intro sends What can you do? as an ordinary message, and goes once the
   await expect(page.getByTestId('assistant-message-user')).toHaveText('What can you do?');
   await expect(page.getByTestId('assistant-message-assistant')).toContainText('explain the app');
   await expect(page.getByTestId('assistant-source')).toContainText(
-    'What Minifull can do · The assistant',
+    'What Loot Explorer can do · The assistant',
   );
   await expect(intro).toHaveCount(0);
   expect(requests).toEqual([

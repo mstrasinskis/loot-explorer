@@ -65,14 +65,12 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
   - **The install guide:** Compose, the hosts of ADR-0033, HTTPS in front with Caddy or a private network, the first catalog and the sign-up password.
   - **The settings:** each one with its default, an example and what it changes, from `.env.example`.
   - **Running it:** upgrading, backing up and restoring, a forgotten password, a new instance key, and the errors that people meet first.
-  - **The help in the app,** `backend/knowledge/help/`, with the new name.
   - **The documents for a developer,** `AGENTS.md`, [architecture.md](architecture.md) and [testing.md](testing.md), follow the three ADRs. What was written for the course's review goes: the roadmap's stages and the README's table of what to check. The demo script stays, as the tour of the app from a clone.
 
 ### The README as a portfolio page
 
 - **Why:** the repository is also the author's portfolio. A visitor decides on the README's first screen whether to read on, and it opens with two paragraphs of text and shows no picture of the app.
 - **Where to start:**
-  - **When:** after the rename, so that no picture shows *Minifull*.
   - **The pictures:** from the seed catalog, in the light theme, at a phone's width and a desktop's: the chat with an answer that cites items, the capture review, *Your things*, a decluttering session and Before you buy. One short recording of a photo becoming items. They live in `docs/screenshots/`, and a script takes them, so that a restyle takes them again.
   - **The first screen:** one line of what the app is, a picture, the start with Compose, then the features, each with its picture.
   - **Around the README:** badges of the release, the license and the checks, once [ADR-0035](adr/0035-releases-and-versions.md) gives them something to show, and the repository's description, topics and social preview on GitHub.
@@ -219,6 +217,13 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
   - the catalog page, *Your things*, with its menu item: the grid with the search, the category chips and the order's menu, a name over a photo on hover, a thing without a photo, a thing open beside the grid, the loading, a failure, a view that matches nothing and the empty catalog
 - **Where to start:** the canvas, with the guide's components only; then the renders of the new boards into `docs/style-guide/` and the guide's [Screens](style-guide.md#screens).
 - **Done when:** the canvas has a board for each of these screens and states.
+
+### The boards with an earlier name
+
+- **Blocks:** nothing. Where a render differs from the guide, the guide wins.
+- **Why:** the canvas draws the wordmark of an earlier name, and the repository cannot render a board. Twenty-one renders in `docs/style-guide/` show that name, each screen in both themes: the home, the menu, the capture review and the item on the phone and on the desktop, decluttering and Settings on the desktop, and the logo's board, `logo.png`.
+- **Where to start:** the wordmark on the canvas as the guide's [logo](style-guide.md#the-logo) writes it, then those renders made again into `docs/style-guide/`.
+- **Done when:** no render shows the earlier name.
 
 ## Features
 

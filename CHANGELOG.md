@@ -10,6 +10,8 @@ What each release changes for the people who run the app and use it. The format 
 
 - **Keep the instance key.** `ENCRYPTION_KEY` opens every catalog of the instance, and a copy of the data directory opens nothing without it. Keep it in a password manager, apart from the data and its copies: a lost key loses every catalog, and whoever holds both can read them all.
 
+- **A browser keeps the pictures of 0.1.0 until its site data is cleared.** The app now keeps the items' pictures under `loot-explorer-pictures` in the browser's Cache Storage, and no longer reads or deletes the store of 0.1.0, `minifull-pictures`: signing out leaves it. To remove it, clear the stored data of the app's address in the browser's settings.
+
 - **`BASE_URL` replaces the address's settings.** `CORS_ALLOWED_ORIGINS` and `PASSKEY_RP_ID` in `backend/.env` are read no more. With the frontend's dev server, set `BASE_URL=http://localhost:5173`, or its HTTPS address under `npm run dev-https`, or no passkey is added or signs in there. A passkey belongs to the host of `BASE_URL`, and the password signs in wherever it does not.
 
 ### Added
@@ -26,6 +28,8 @@ What each release changes for the people who run the app and use it. The format 
 
 ### Changed
 
+- The app is called Loot Explorer: in the page's title, the header, the start screen, the messages that name the server, the assistant's greeting, its help and the name that a password manager shows for a new passkey.
+- The header shows the tagline whole or not at all: a phone narrower than 390 px shows the name alone.
 - Sign-up closes once the instance has a catalog. With `SIGNUP_PASSWORD` set, it stays open to whoever has that password, the first catalog included.
 - Passkeys are a quicker way in beside the password, added and removed in Settings with the password, and seal nothing.
 - The current password confirms a new password, a passkey's adding and removal and the catalog's deletion, and a new password signs every other device out.
