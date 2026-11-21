@@ -82,7 +82,7 @@ The code implements this ADR, from step 3 of [Stage 9](../roadmap.md#stage-9-the
 - **A job can read the catalogs:** the backfill over every account after a change of the embedding model, on a schedule too. Nothing here decides one.
 - **The API changes:** the creation, the sign-in with a password, the body of the passkeys' routes and of the deletion, the answer about the account, and the routes that go. `openapi.json` and the generated types follow, and the site and the API change together.
 - **Much of the newest code is rewritten.** On the backend, `app/auth/keys.py` shrinks to one wrapping, `passkeys.py` loses the creation's ceremony, the confirmation and the PRF, and `tokens.py` keeps the sign-ins' format and the log's filter. On the frontend, the forms of the token and `confirmation.ts` go, and the start screen and two sections of Settings change. The tests of the accounts, the passkeys and the keys, the fake authenticator and the Playwright spec of the start screen follow.
-- **The help changes with it:** `settings-token-and-theme.md` and `what-minifull-does.md`, whose ingestion is a paid run.
+- **The help changes with it:** `settings-token-and-theme.md` and `what-the-app-does.md`, whose ingestion is a paid run.
 - **`ENCRYPTION_KEY` joins the secrets of `AGENTS.md`.** The scan cannot find it, because it has no format of its own.
 - **Argon2id is checked in the project's environment,** not yet in the image's.
 - **No new dependency and no new external service.**

@@ -200,7 +200,7 @@ test('the intro sends What can you do? as an ordinary message, and goes once the
       sources: [
         {
           chunkId: '22222222-2222-4222-8222-222222222222',
-          documentPath: 'help/what-minifull-does.md',
+          documentPath: 'help/what-the-app-does.md',
           title: 'What Minifull can do',
           sectionPath: 'The assistant',
         },
