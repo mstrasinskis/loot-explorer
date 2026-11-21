@@ -115,6 +115,7 @@ def settings_in_effect(settings: Settings) -> dict[str, object]:
         "base_url": settings.base_url,
         "static_dir": None if settings.static_dir is None else str(settings.static_dir),
         "port": settings.port,
+        "source_url": settings.source_url,
         "recognition_model": settings.recognition_model,
         "chat_model": settings.chat_model,
         "embedding_model": settings.embedding_model,

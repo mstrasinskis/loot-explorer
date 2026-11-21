@@ -137,7 +137,10 @@ def test_a_start_names_the_settings_in_effect_without_a_secret(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     settings = make_settings(
-        base_url="https://Loot.Example.com/", langsmith_api_key=LANGSMITH_KEY, port=8123
+        base_url="https://Loot.Example.com/",
+        langsmith_api_key=LANGSMITH_KEY,
+        port=8123,
+        source_url="https://example.com/loot-explorer-fork",
     )
 
     run_start(lambda: settings)
@@ -148,6 +151,7 @@ def test_a_start_names_the_settings_in_effect_without_a_secret(
     assert logged["base_url"] == "https://loot.example.com"
     assert logged["data_dir"] == str(settings.data_dir)
     assert logged["port"] == 8123
+    assert logged["source_url"] == "https://example.com/loot-explorer-fork"
     assert logged["chat_model"] == settings.chat_model
     assert (logged["signup_password"], logged["tracing"]) == (True, True)
     for secret in secrets_of_the_tests():
@@ -219,7 +223,10 @@ def test_a_start_names_every_wrong_setting_and_missing_key_without_a_value(
 ) -> None:
     status, steps = run_start(
         lambda: make_start_settings(
-            openrouter_api_key=None, base_url="ftp://loot.example.com", encryption_key="0f" * 31
+            openrouter_api_key=None,
+            base_url="ftp://loot.example.com",
+            source_url="javascript:alert(1)",
+            encryption_key="0f" * 31,
         )
     )
 
@@ -229,9 +236,12 @@ def test_a_start_names_every_wrong_setting_and_missing_key_without_a_value(
         f"OPENROUTER_API_KEY {start.REQUIRED_KEYS['openrouter_api_key']}",
         "BASE_URL must be the address that people open, such as https://loot.example.com, "
         "with http or https and a host",
+        "SOURCE_URL must be the address of the app's source, with http or https and a host, "
+        "such as https://example.com/loot-explorer",
         "ENCRYPTION_KEY must be 64 hex characters, which `openssl rand -hex 32` makes",
     ]
     assert "ftp://" not in caplog.text
+    assert "javascript:" not in caplog.text
     assert "0f0f0f0f" not in caplog.text
 
 

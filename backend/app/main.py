@@ -12,7 +12,7 @@ import httpx
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
-from pydantic import BaseModel
+from pydantic import Field
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -30,10 +30,11 @@ from app.before_you_buy.router import router as before_you_buy_router
 from app.catalog import photo_deletions
 from app.catalog.photos import DirectoryPhotoStore
 from app.catalog.router import router as catalog_router
-from app.config import Settings, get_settings
+from app.config import Settings, app_version, get_settings
 from app.db import create_engine
 from app.decluttering.agent import build_decluttering_model
 from app.decluttering.router import router as decluttering_router
+from app.dependencies import SettingsDep
 from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResponse, FieldError
 from app.frontend import serve_frontend
 from app.functions.router import router as functions_router
@@ -48,7 +49,7 @@ from app.profile.router import router as profile_router
 from app.recognition.router import router as recognition_router
 from app.request_limit import RequestLimit
 from app.responses import AsciiJSONResponse
-from app.schemas import Usage
+from app.schemas import ApiModel, Usage
 from app.search.router import router as search_router
 from app.transcription.router import router as transcription_router
 from app.usage.router import router as usage_router
@@ -61,13 +62,17 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-class HealthResponse(BaseModel):
+class HealthResponse(ApiModel):
     status: Literal["ok"]
+    version: str = Field(description="The app's version, MAJOR.MINOR.PATCH")
+    source_url: str = Field(description="Where the source of this version is, SOURCE_URL")
 
 
 @router.get("/api/health")
-def health() -> HealthResponse:
-    return HealthResponse(status="ok")
+def health(settings: SettingsDep) -> HealthResponse:
+    """The server's status, with the version and the source, which need no sign-in
+    (docs/adr/0035-releases-and-versions.md)."""
+    return HealthResponse(status="ok", version=app_version(), source_url=settings.source_url)
 
 
 def error_response(
@@ -335,7 +340,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     serves_frontend = settings.static_dir is not None
     app = FastAPI(
         title="Loot Explorer API",
-        version="0.1.0",
+        version=app_version(),
         # Operation IDs are the route function names, such as "health".
         generate_unique_id_function=lambda route: route.name,
         lifespan=lifespan,

@@ -2224,14 +2224,26 @@
       },
       "HealthResponse": {
         "properties": {
+          "sourceUrl": {
+            "description": "Where the source of this version is, SOURCE_URL",
+            "title": "Sourceurl",
+            "type": "string"
+          },
           "status": {
             "const": "ok",
             "title": "Status",
             "type": "string"
+          },
+          "version": {
+            "description": "The app's version, MAJOR.MINOR.PATCH",
+            "title": "Version",
+            "type": "string"
           }
         },
         "required": [
-          "status"
+          "status",
+          "version",
+          "sourceUrl"
         ],
         "title": "HealthResponse",
         "type": "object"
@@ -5993,6 +6005,7 @@
     },
     "/api/health": {
       "get": {
+        "description": "The server's status, with the version and the source, which need no sign-in\n(docs/adr/0035-releases-and-versions.md).",
         "operationId": "health",
         "responses": {
           "200": {

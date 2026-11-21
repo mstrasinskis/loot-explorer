@@ -26,6 +26,7 @@ What each release changes for the people who run the app and use it. The format 
 - The backend serves the built frontend beside the API when `STATIC_DIR` names it, as in the image, with a strict Content Security Policy on every response.
 - `BASE_URL`, the address that people open, `http://localhost:8000` by default, to whose host the passkeys belong, which stops the start when it has a path or a host that is neither a domain name nor an IP address, and `PORT`, the port of the image's start.
 - Export and import in Settings. *Export catalog* saves the catalog as a ZIP file, the things with their notes, functions and photos and the notes about you, not encrypted, so it is yours to keep safe. *Import* adds the things of such a file to the open catalog, on this server or another, each as a new one, and the notes about you that it lacks; it makes them searchable again, which spends AI credits, and counts as one request against the limit of a minute. A file that is damaged, from a version that this one cannot read, or larger than `MAX_IMPORT_BYTES`, 512 MiB by default, adds nothing.
+- `/api/health` answers with the version beside the status, and with the address of its source, `SOURCE_URL`, by default the app's repository at that version's tag. Whoever runs a changed version sets `SOURCE_URL` to its source. The image's start names it among the settings in effect, and stops on a value that is not an http or https address.
 
 ### Changed
 

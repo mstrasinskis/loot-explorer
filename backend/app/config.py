@@ -1,5 +1,6 @@
 import ipaddress
 import re
+import tomllib
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -10,6 +11,26 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 ENV_FILE = BACKEND_DIR / ".env"
+# The project's file, which holds the app's version, beside the code in the image too
+PYPROJECT_FILE = BACKEND_DIR / "pyproject.toml"
+
+# The repository of the app's source, whose tag of each version SOURCE_URL leads to by default
+# (docs/adr/0035-releases-and-versions.md). The one place in the backend that names it.
+REPOSITORY_URL = "https://github.com/mstrasinskis/loot"
+
+
+@lru_cache
+def app_version() -> str:
+    """The app's version, MAJOR.MINOR.PATCH, which `scripts/release.py` writes into the
+    backend's pyproject.toml (docs/adr/0035-releases-and-versions.md)."""
+    with PYPROJECT_FILE.open("rb") as file:
+        return tomllib.load(file)["project"]["version"]
+
+
+def default_source_url() -> str:
+    """The repository at the tag of this version, `v` and the version."""
+    return f"{REPOSITORY_URL}/tree/v{app_version()}"
+
 
 # The bounds of SIGNUP_PASSWORD. Nothing limits the guesses, so the password must be long, and it
 # must fit in the body of POST /api/accounts, which checks the upper bound too.
@@ -110,6 +131,10 @@ class Settings(BaseSettings):
     static_dir: Path | None = None
     # The port of the image's start (app/start.py), which a host such as Render or Railway sets.
     port: int = Field(default=8000, gt=0, lt=65536)
+    # Where the link to the source in Settings leads, which /api/health gives, by default the
+    # repository at this version's tag. Whoever runs a changed version sets it to that version's
+    # source, as the license's section 13 asks of them (docs/adr/0035-releases-and-versions.md).
+    source_url: str = Field(default_factory=default_source_url)
     # The key of the instance, 32 random bytes as 64 hex characters, which wraps each account's
     # key (docs/adr/0034-password-accounts-and-an-instance-key.md). Required: the server does not
     # start without it (app/auth/keys.py). A command that opens no account's content, such as
@@ -177,6 +202,31 @@ class Settings(BaseSettings):
             raise ValueError(f"{problem}, with a host that is a domain name or an IP address")
         default_port = 443 if parts.scheme == "https" else 80
         return f"{parts.scheme}://{host}" + (f":{port}" if port not in (None, default_port) else "")
+
+    @field_validator("source_url")
+    @classmethod
+    def check_source_url(cls, value: str) -> str:
+        """An http or https address with a host, which Settings puts in a link as it is, so that
+        no other scheme, such as javascript:, ever reaches the link."""
+        problem = (
+            "must be the address of the app's source, with http or https and a host, such as "
+            "https://example.com/loot-explorer"
+        )
+        address = value.strip()
+        try:
+            parts = urlsplit(address)
+            # Read only for its check: a port that is no number or out of range raises.
+            _ = parts.port
+        except ValueError:
+            raise ValueError(problem) from None
+        if (
+            parts.scheme not in ("http", "https")
+            or not parts.hostname
+            or parts.username is not None
+            or any(character.isspace() for character in address)
+        ):
+            raise ValueError(problem)
+        return address
 
     @field_validator("encryption_key", "encryption_key_previous")
     @classmethod
