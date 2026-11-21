@@ -51,7 +51,7 @@ Some items were written with search and assistant questions in mind:
 
 ## The answer key
 
-The collection planted for decluttering ([docs/excess-review-proposal.md](../../docs/excess-review-proposal.md)): four planted targets, each an item that another item of the owner's covers, so that it could go, and three traps, items that look like excess and are not. This section was written before the first model run, and a start over the seed, in the demo or in the smoke checks, can be read against it by eye; no script or test compares a run with it. Whoever tries the sessions answers their questions as the owner, from `profile.json` and the answers below.
+The collection planted for decluttering ([docs/excess-review-proposal.md](../../docs/excess-review-proposal.md)): four planted targets, each an item that another item of the owner's covers, so that it could go, and three traps, items that look like excess and are not. This section was written before the first model run, and a start over the seed, in the demo or in the smoke checks, can be read against it by eye. The replaceable eval, `evals/replaceable/`, holds its pairs in `cases.json` and counts them among the pairs that the search finds and on a run's shortlist; no script or test compares a model's run with it. Whoever tries the sessions answers their questions as the owner, from `profile.json` and the answers below.
 
 The planted targets, each with the replacement that the owner's notes support:
 
