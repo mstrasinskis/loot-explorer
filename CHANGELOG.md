@@ -29,6 +29,7 @@ What each release changes for the people who run the app and use it. The format 
 ### Changed
 
 - The app is called Loot Explorer: in the page's title, the header, the start screen, the messages that name the server, the assistant's greeting, its help and the name that a password manager shows for a new passkey.
+- The header shows the tagline whole or not at all: a phone narrower than 390 px shows the name alone.
 - Sign-up closes once the instance has a catalog. With `SIGNUP_PASSWORD` set, it stays open to whoever has that password, the first catalog included.
 - Passkeys are a quicker way in beside the password, added and removed in Settings with the password, and seal nothing.
 - The current password confirms a new password, a passkey's adding and removal and the catalog's deletion, and a new password signs every other device out.

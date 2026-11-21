@@ -20,11 +20,11 @@ const Logo: React.FC<LogoProps> = ({ tagline = false }) => (
       />
       <circle cx="15.34" cy="11.26" r="1.57" fill="currentColor" />
     </svg>
-    <span className="flex min-w-0 items-baseline gap-2 font-heading">
+    {/* One line, of the wordmark's height: a tagline that does not fit whole wraps below it, where
+        the line's height hides it, so it shows whole or not at all, never cut. */}
+    <span className="flex h-7 min-w-0 flex-wrap items-baseline gap-x-2 overflow-hidden font-heading">
       <span className="text-xl font-medium text-logo-name">Loot Explorer</span>
-      {tagline && (
-        <span className="truncate text-sm text-muted-foreground">Rethink your stuff.</span>
-      )}
+      {tagline && <span className="text-sm text-muted-foreground">Rethink your stuff.</span>}
     </span>
   </span>
 );
