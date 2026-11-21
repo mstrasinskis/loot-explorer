@@ -99,7 +99,7 @@ LangSmith's API: the EU region by default, and the US region's at the example's 
 
 The instance key that a new `ENCRYPTION_KEY` replaces. The next start seals every catalog's key again under the new key, in one step, and logs `Wrapped 1 account keys again under the new ENCRYPTION_KEY: remove ENCRYPTION_KEY_PREVIOUS.` with the number of catalogs. Then remove it ([running.md](running.md#a-new-instance-key)). It has the shape of `ENCRYPTION_KEY`.
 
-**`SOURCE_URL`** · default: the app's repository at the tag of the running version, such as `https://github.com/mstrasinskis/loot/tree/v0.2.0` · example: `SOURCE_URL=https://git.example.com/me/loot-explorer`
+**`SOURCE_URL`** · default: the app's repository at the tag of the running version, such as `https://github.com/mstrasinskis/loot-explorer/tree/v0.2.0` · example: `SOURCE_URL=https://git.example.com/me/loot-explorer`
 
 Where *Source code*, under *Version* in Settings, leads. Whoever runs a changed version of the app sets it to the source of that version, as the license asks of them ([ADR-0035](adr/0035-releases-and-versions.md)). The start stops on a value that is not an `http` or `https` address with a host.
 

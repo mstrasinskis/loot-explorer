@@ -45,6 +45,7 @@ What each release changes for the people who run the app and use it. The format 
 - The database is SQLite: one file, `loot-explorer.db`, beside the photos in one data directory, `backend/data/` unless `DATA_DIR` names another. Neither the app nor its tests need Docker or a database server any more.
 - The knowledge base ranks its full text with SQLite's FTS5, under Porter stemming, in place of Postgres's, so an answer from it may cite other advice than before.
 - The app calls the API on its own origin, and the backend allows no other: there is no CORS any more.
+- The repository on GitHub has the app's name, `mstrasinskis/loot-explorer`, as the image has, and a clone's directory is `loot-explorer`.
 
 ### Removed
 

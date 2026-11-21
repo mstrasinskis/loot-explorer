@@ -15,16 +15,16 @@ You need two files from the app's repository, `compose.yaml` and `.env.example`,
 - **From a clone,** which also holds the source that Compose builds the image from while no release has published it:
 
   ```bash
-  git clone https://github.com/mstrasinskis/loot.git
-  cd loot
+  git clone https://github.com/mstrasinskis/loot-explorer.git
+  cd loot-explorer
   ```
 
-- **Or the two files alone,** once a release has published the image. They are at the release's tag; take those of the latest release from the [releases](https://github.com/mstrasinskis/loot/releases), here `v0.2.0`:
+- **Or the two files alone,** once a release has published the image. They are at the release's tag; take those of the latest release from the [releases](https://github.com/mstrasinskis/loot-explorer/releases), here `v0.2.0`:
 
   ```bash
   mkdir loot-explorer && cd loot-explorer
-  curl -fsSLO https://raw.githubusercontent.com/mstrasinskis/loot/v0.2.0/compose.yaml
-  curl -fsSLO https://raw.githubusercontent.com/mstrasinskis/loot/v0.2.0/.env.example
+  curl -fsSLO https://raw.githubusercontent.com/mstrasinskis/loot-explorer/v0.2.0/compose.yaml
+  curl -fsSLO https://raw.githubusercontent.com/mstrasinskis/loot-explorer/v0.2.0/.env.example
   ```
 
 Copy `.env.example` to `.env`, which holds the instance's settings, and keep it to yourself:

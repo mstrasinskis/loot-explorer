@@ -4,7 +4,7 @@ What comes after [the install](install.md): upgrades, backups, a forgotten passw
 
 ## Upgrading
 
-The app never looks for a newer version, because that would be a request from every instance to GitHub. Watch the repository's [releases](https://github.com/mstrasinskis/loot/releases) instead: each one's notes are its entry in [CHANGELOG.md](../CHANGELOG.md), and a release that needs a step by hand says so under *Upgrading*. Only the latest release gets fixes, security fixes included ([SECURITY.md](../SECURITY.md)).
+The app never looks for a newer version, because that would be a request from every instance to GitHub. Watch the repository's [releases](https://github.com/mstrasinskis/loot-explorer/releases) instead: each one's notes are its entry in [CHANGELOG.md](../CHANGELOG.md), and a release that needs a step by hand says so under *Upgrading*. Only the latest release gets fixes, security fixes included ([SECURITY.md](../SECURITY.md)).
 
 **Within a line,** such as `0.2`, which `compose.yaml` pins, a newer image only fixes ([ADR-0035](adr/0035-releases-and-versions.md)):
 
