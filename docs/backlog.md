@@ -78,10 +78,9 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 ### Releases and versions
 
 - **Blocks:** the first image that people can pull.
-- **Why:** [ADR-0035](adr/0035-releases-and-versions.md) is built: the version in `/api/health` and in Settings with the link to the source, the image's labels, `scripts/release.py`, and the Checks and Release workflows. No release has used them: no image is published, and neither workflow has run, since the repository has not been pushed to GitHub with them.
+- **Why:** [ADR-0035](adr/0035-releases-and-versions.md) is built: the version in `/api/health` and in Settings with the link to the source, the image's labels, `scripts/release.py`, and the Checks and Release workflows. The Checks workflow runs on every push and passes on `main`. No release has used the rest: no image is published, and the Release workflow has not run.
 - **Where to start:** the author's first release, once the repository is public ([A history without secrets](#a-history-without-secrets)):
   - switch on private vulnerability reporting in the repository's settings, *Code security*, which [SECURITY.md](../SECURITY.md) sends reports to
-  - watch the Checks workflow's first run on a push, and fix what a clean runner finds that the author's machine did not
   - `python3 scripts/release.py 0.2.0`, read the change, commit it as `Release 0.2.0`, push `main`, then the annotated tag `v0.2.0`, or a candidate `v0.2.0-rc.1` first to try the Release workflow without moving `latest`
   - after the first push of the image, look at the package `loot-explorer` on GitHub: make it public, since GitHub may create it private, and check that it is linked to the repository
 
