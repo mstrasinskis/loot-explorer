@@ -1,6 +1,6 @@
-# Minifull frontend
+# Loot Explorer frontend
 
-The React app for Minifull: photo capture, review of recognized items, the item catalog, the assistant chat with dictation, and settings. It is a Vite single-page app built with React, TypeScript, Tailwind CSS and shadcn/ui.
+The React app for Loot Explorer: photo capture, review of recognized items, the item catalog, the assistant chat with dictation, and settings. It is a Vite single-page app built with React, TypeScript, Tailwind CSS and shadcn/ui.
 
 ## Setup
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-The dev server runs on http://localhost:5173 and proxies `/api` to the Minifull backend at http://127.0.0.1:8000. For passkeys there, the backend's `BASE_URL` is `http://localhost:5173`, the dev server's address ([backend README](../backend/README.md#configuration)).
+The dev server runs on http://localhost:5173 and proxies `/api` to the Loot Explorer backend at http://127.0.0.1:8000. For passkeys there, the backend's `BASE_URL` is `http://localhost:5173`, the dev server's address ([backend README](../backend/README.md#configuration)).
 
 The app calls the API by its path alone, on the page's own origin: the dev server proxies `/api`, and an instance's backend serves the built app beside the API ([ADR-0033](../docs/adr/0033-one-image-with-sqlite.md)). Nothing configures another origin, and the backend allows none.
 
@@ -58,7 +58,7 @@ Then run `npm run dev-https` and open `https://my-mac.local:5173` on the phone, 
 - The app starts with an account. Its start screen creates one on the backend with a name and a password, signs in to one with them, or signs in with a passkey that Settings added. Each opens a sign-in of the device for 30 days.
 - The item catalog, photos included, lives on the backend, which the app reaches through `/api`. The sign-in's secret and the settings live in `localStorage`; the password never does.
 - Settings can delete the catalog, confirmed by its password. The backend removes the account with its items, photos and statistics, and every sign-in of it stops working at once.
-- Recognition goes through the Minifull backend. The app posts the photo to `/api/recognize` and never contacts OpenRouter itself. The backend checks the photo for personal data first, and the review says what the check found when it turns the photo away.
+- Recognition goes through the Loot Explorer backend. The app posts the photo to `/api/recognize` and never contacts OpenRouter itself. The backend checks the photo for personal data first, and the review says what the check found when it turns the photo away.
 - The photo editor posts a new photo to `/api/photos/check`, and keeps it only once the check accepts it.
 - The backend records every billed recognition request and privacy check, including a failed one. Settings shows the totals, with what the privacy checks cost apart.
 - Dictation records in the browser and posts the recording to `/api/transcribe`, which returns its text for the message field. Settings shows what the transcriptions cost apart.

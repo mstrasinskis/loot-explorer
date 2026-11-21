@@ -1,6 +1,6 @@
-# Minifull backend
+# Loot Explorer backend
 
-The FastAPI app for Minifull. Every call to an AI provider goes through it. Stage 1 moved photo recognition here from the browser ([ADR-0002](../docs/adr/0002-recognition-on-backend.md)). It serves a health check, accounts with a name and a password, with passkeys, the item catalog with its photos, the privacy check of photos, `POST /api/recognize`, the duplicate check, the assistant chat, the decluttering sessions and trials, the recognition and sessions of Before you buy, the transcription of the chats' dictation, and the usage statistics.
+The FastAPI app for Loot Explorer. Every call to an AI provider goes through it. Stage 1 moved photo recognition here from the browser ([ADR-0002](../docs/adr/0002-recognition-on-backend.md)). It serves a health check, accounts with a name and a password, with passkeys, the item catalog with its photos, the privacy check of photos, `POST /api/recognize`, the duplicate check, the assistant chat, the decluttering sessions and trials, the recognition and sessions of Before you buy, the transcription of the chats' dictation, and the usage statistics.
 
 ## Setup
 
@@ -124,8 +124,8 @@ Restart the server after changing it. While `BASE_URL` names the Mac, the passke
 To try recognition by hand, which calls the model and spends credits, sign in with an account's name, here `demo`, and send a photo with the sign-in's secret. The password is read without an echo, and the variable keeps the secret out of the terminal and the shell history.
 
 ```bash
-MINIFULL_SECRET=$(uv run python -c 'import getpass, json, sys; print(json.dumps({"name": sys.argv[1], "password": getpass.getpass()}))' demo | curl -s -X POST -H 'X-Requested-With: loot-explorer' -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:8000/api/sign-ins/password | uv run python -c 'import json, sys; print(json.load(sys.stdin)["secret"])')
-curl -H 'X-Requested-With: loot-explorer' -H "Authorization: Bearer $MINIFULL_SECRET" -F image=@../frontend/tests/assets/demo-small-stuff-01.jpg http://127.0.0.1:8000/api/recognize
+SIGN_IN_SECRET=$(uv run python -c 'import getpass, json, sys; print(json.dumps({"name": sys.argv[1], "password": getpass.getpass()}))' demo | curl -s -X POST -H 'X-Requested-With: loot-explorer' -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:8000/api/sign-ins/password | uv run python -c 'import json, sys; print(json.load(sys.stdin)["secret"])')
+curl -H 'X-Requested-With: loot-explorer' -H "Authorization: Bearer $SIGN_IN_SECRET" -F image=@../frontend/tests/assets/demo-small-stuff-01.jpg http://127.0.0.1:8000/api/recognize
 ```
 
 After changing the API, rewrite the contract and commit it. A test fails while the committed file is stale.

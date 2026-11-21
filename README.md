@@ -1,6 +1,6 @@
-# Minifull
+# Loot Explorer
 
-Minifull is a personal inventory. You photograph your belongings, AI recognizes them, and you review and save them. An assistant then answers questions about your things and gives care advice, the app tracks what each thing costs you per use, decluttering finds the things that other things could replace and lets you try living without one, and Before you buy talks a purchase over before you make it.
+Loot Explorer is a personal inventory. You photograph your belongings, AI recognizes them, and you review and save them. An assistant then answers questions about your things and gives care advice, the app tracks what each thing costs you per use, decluttering finds the things that other things could replace and lets you try living without one, and Before you buy talks a purchase over before you make it.
 
 It is a React SPA over a FastAPI backend, with SQLite, with accounts that sign in with a name and a password or a passkey, each account's data sealed at rest under a key of its own that the instance's key wraps, three LangChain agents on one chat model through OpenRouter, and a RAG knowledge base searched by vector and by full text, all its data in one directory on the machine that runs it. This page is the overview; each section links to the document with the details.
 

@@ -1,6 +1,6 @@
 # Tests and evals
 
-Minifull is checked in three layers. The tests, free and offline, run on every change. The smoke checks send each feature that calls a model a request or two through the app's API, on the real models, to tell a working app from a broken one. Three evals measure the recognition model, the privacy model, and what smaller stored vectors would cost the searches. [architecture.md](architecture.md) describes what the checks exercise, and the [security review](security-review.md#verified-properties) maps each security property to the tests that show it.
+Loot Explorer is checked in three layers. The tests, free and offline, run on every change. The smoke checks send each feature that calls a model a request or two through the app's API, on the real models, to tell a working app from a broken one. Three evals measure the recognition model, the privacy model, and what smaller stored vectors would cost the searches. [architecture.md](architecture.md) describes what the checks exercise, and the [security review](security-review.md#verified-properties) maps each security property to the tests that show it.
 
 ## The layers
 

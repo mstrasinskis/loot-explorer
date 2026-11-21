@@ -1,6 +1,6 @@
 # Demo script
 
-How to run Minifull from a fresh clone and walk through it: the setup, then the demonstration, with the expected outcome of each step. It follows the user journey that the Stage 6 review walked through on 2026-09-27, with decluttering, Stage 8, and Before you buy added since, whose figures come from the smoke run of 2026-10-20. Paths are relative to the repository root.
+How to run Loot Explorer from a fresh clone and walk through it: the setup, then the demonstration, with the expected outcome of each step. It follows the user journey that the Stage 6 review walked through on 2026-09-27, with decluttering, Stage 8, and Before you buy added since, whose figures come from the smoke run of 2026-10-20. Paths are relative to the repository root.
 
 **You need:** macOS or Linux with [Node.js](https://nodejs.org/) 20.19 or newer, [uv](https://docs.astral.sh/uv/) and an [OpenRouter](https://openrouter.ai/) key with a little credit. The whole demonstration spends under ten cents; the table at the end says what each step costs.
 
@@ -96,7 +96,7 @@ About a quarter of an hour. Each step names what to expect.
    - On the start screen, a wrong password: "The name or the password isn't right." After five in a row, the next one says "Too many wrong passwords in a row. Wait a few minutes and try again." for a minute, and a right one works again after it.
    - A file that is not an image as the photo: "Photo capture failed", and the chat stays.
    - A photo with personal data: pick `backend/evals/privacy/images/parcel-label.png`, a drawing of a parcel's label with a made-up name and address, in the capture or in an item's photo editor. The capture says what the privacy check found, such as "This photo shows personal data: a person's name and an address.", with how to retake it, **Try again** and **Use another photo**, and recognizes nothing; the photo editor shows **Photo not accepted** and keeps the item's photo. Nothing is saved either way.
-   - Stop the backend, send a message: "Can't reach the Minifull server", with **Try again**. Start the backend again and try again: the answer arrives.
+   - Stop the backend, send a message: "Can't reach the Loot Explorer server", with **Try again**. Start the backend again and try again: the answer arrives.
 
 9. **Afterwards.** Everything the demonstration stored is in `backend/data/`, which is gitignored: the database, `loot-explorer.db`, and the photos, in `photos/`. With the server stopped, deleting the directory deletes it all, and the migrations make a new database. To remove the demo catalog alone, delete it from Settings, or keep it for the next demonstration.
 
