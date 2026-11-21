@@ -4,7 +4,7 @@ The settings of an instance of Loot Explorer, each with its default, an example 
 
 - **Where they live:** in `.env` beside `compose.yaml`, one `NAME=value` per line, or in the host's environment variables on a host in the cloud. A missing line, or an empty value, takes the default.
 - **When they apply:** at the next start. After a change to `.env`, `docker compose up -d` starts a new container with it; `docker compose restart` keeps the settings that the container started with.
-- **How the start checks them:** it names every problem in the log by the setting's name, never by its value, such as `ENCRYPTION_KEY must be 64 hex characters, which openssl rand -hex 32 makes`, then says "The server did not start: a setting is missing or wrong." and stops ([running.md](running.md#first-errors)). A start that went well logs the settings in effect, without a secret: the data directory, the address, the frontend's directory, the port, the source's address, the five models, and whether a sign-up password is set and tracing is on.
+- **How the start checks them:** it names every problem in the log by the setting's name, never by its value, such as `` ENCRYPTION_KEY must be 64 hex characters, which `openssl rand -hex 32` makes ``, then says "The server did not start: a setting is missing or wrong." and stops ([running.md](running.md#first-errors)). A start that went well logs the settings in effect, without a secret: the data directory, the address, the frontend's directory, the port, the source's address, the five models, and whether a sign-up password is set and tracing is on.
 - **Five are secrets:** `OPENROUTER_API_KEY`, `ENCRYPTION_KEY`, `ENCRYPTION_KEY_PREVIOUS`, `SIGNUP_PASSWORD` and `LANGSMITH_API_KEY`. Keep `.env` to yourself, out of any repository and out of the backups of the data directory.
 
 ## Required
@@ -25,7 +25,7 @@ The address that people open: `http` or `https`, a host, and a port when it is n
 
 **`SIGNUP_PASSWORD`** · no default · example: `SIGNUP_PASSWORD=` followed by what `openssl rand -hex 16` prints
 
-Who may create a catalog. Unset, the instance takes its first catalog from whoever reaches it, and no other: after the first, *Create a new catalog* says that the server creates no more. Set, every creation needs it under *Sign-up password*, the first one's too, and anyone who has it can create a catalog that spends the key's credit. It has 16 to 128 characters and no space at either end, and it is long because nothing limits the guesses at it. Removing it closes the sign-up again once the instance has a catalog ([install.md](install.md#the-first-catalog)).
+Who may create a catalog. Unset, the instance takes its first catalog from whoever reaches it, and no other: after the first, *Create a new catalog* says that the server creates no more. Set, every creation needs it, the first one's too, in the field *Sign-up password*, which the form shows once *Create catalog* is pressed, and anyone who has it can create a catalog that spends the key's credit. It has 16 to 128 characters and no space at either end, and it is long because nothing limits the guesses at it. Removing it closes the sign-up again once the instance has a catalog ([install.md](install.md#the-first-catalog)).
 
 **`PORT`** · default `8000` · example: `PORT=10000`, which a host sets
 

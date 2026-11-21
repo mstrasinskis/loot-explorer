@@ -113,9 +113,9 @@ The log is one level, in that format; a setting for its level waits in the [back
 
 ### The server does not start
 
-`docker compose ps` shows the container restarting, and the log says why:
+`docker compose ps` shows the container restarting, or up for a second at a time, and the log says why:
 
-- **A setting is missing or wrong.** The start names each problem by its setting, all of them at once, then says `The server did not start: a setting is missing or wrong.`, such as `OPENROUTER_API_KEY is not set`, `ENCRYPTION_KEY must be 64 hex characters, which openssl rand -hex 32 makes`, or `BASE_URL must be the address that people open, such as https://loot.example.com, with no path`. Fix `.env` and run `docker compose up -d` ([settings.md](settings.md)).
+- **A setting is missing or wrong.** The start names each problem by its setting, all of them at once, then says `The server did not start: a setting is missing or wrong.`, such as `OPENROUTER_API_KEY is not set`, `` ENCRYPTION_KEY must be 64 hex characters, which `openssl rand -hex 32` makes ``, or `BASE_URL must be the address that people open, such as https://loot.example.com, with no path`. Fix `.env` and run `docker compose up -d` ([settings.md](settings.md)).
 - **`ENCRYPTION_KEY is not the key of this data: it opens no account key.`**, at the end of a traceback, then `Application startup failed. Exiting.`: the key is not the one that sealed the data directory, after a typo in `.env`, a new key without the old one in `ENCRYPTION_KEY_PREVIOUS`, or a data directory from another instance. Set the key that sealed it. A lost key has no way back: the catalogs are lost with it.
 - **`The server did not start: the migrations failed.`**: the database could not be brought to the image's version, as when an older image starts on a data directory that a newer one migrated. Start the image you had, or restore the backup taken before the upgrade.
 
@@ -139,7 +139,7 @@ Every feature that calls a model says that it "is unavailable right now", such a
 - **"The name or the password isn't right."** The app does not say which. Look the name up with `python -m app.auth.accounts`, and set a new password as [above](#a-forgotten-password).
 - **"Too many wrong passwords in a row. Wait a few minutes and try again."** The name waits, up to fifteen minutes, or until a restart.
 - **"This Loot Explorer server already holds its catalog and creates no more. Sign in to it instead."** Sign-up closed with the first catalog. Set `SIGNUP_PASSWORD` for more ([install.md](install.md#the-first-catalog)).
-- **"This isn't the server's sign-up password."** The form asks for the value of `SIGNUP_PASSWORD`, not a password of a catalog.
+- **"This isn't the server's sign-up password. Check it and try again."** The field *Sign-up password*, which appears once *Create catalog* is pressed on a server that has one, asks for the value of `SIGNUP_PASSWORD`, not a password of a catalog.
 
 ### Over plain HTTP from another device
 

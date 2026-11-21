@@ -62,7 +62,7 @@ Open the address and choose *Create a new catalog*, under *No catalog on this se
 
 - **Until the first catalog exists, whoever reaches the address creates it.** Create yours right after the first start, or set `SIGNUP_PASSWORD` before it on an address that other people can reach.
 - **After the first catalog, sign-up closes.** Another try says "This Loot Explorer server already holds its catalog and creates no more. Sign in to it instead."
-- **For more people, set `SIGNUP_PASSWORD`** in `.env`, 16 to 128 characters, and run `docker compose up -d`, which starts a new container with the new settings (`docker compose restart` keeps the old ones). *Create a new catalog* then asks for it under *Sign-up password*, the first catalog's too. Give it only to people you trust with the key's credit: anyone with it creates a catalog that spends it.
+- **For more people, set `SIGNUP_PASSWORD`** in `.env`, 16 to 128 characters, and run `docker compose up -d`, which starts a new container with the new settings (`docker compose restart` keeps the old ones). *Create a new catalog* then asks for it, the first catalog's too: the field *Sign-up password* appears once *Create catalog* is pressed, because the form learns from the server's answer that it is needed. Give it only to people you trust with the key's credit: anyone with it creates a catalog that spends it.
 - **A household shares one catalog by sharing one account,** each person with a passkey of their own, since nothing shares a catalog between accounts ([backlog](backlog.md#a-catalog-shared-by-a-household)).
 
 ## Other devices and HTTPS
