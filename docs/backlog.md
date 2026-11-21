@@ -55,25 +55,13 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 - **Why:** the texts in `backend/knowledge/` ship in the image, and nothing says where each came from or under what terms it may be passed on.
 - **Where to start:** a line of source in each document's front matter, or one statement that the author wrote them, and whether they go out under the code's license.
 
-### Documentation for the people who run it
-
-- **Blocks:** the first release.
-- **Why:** the [README](../README.md) describes the app for somebody who reads its code, and [demo.md](demo.md) is a walk-through from a clone. Somebody who wants an instance finds no page written for them.
-- **Where to start:**
-  - **The README:** what the app does, with its pictures ([below](#the-readme-as-a-portfolio-page)), the start with Compose in a few lines, and what it does not do: one language, US dollars, OpenRouter alone, no shared catalog.
-  - **What leaves an instance:** the photos, texts and recordings to OpenRouter and the model providers, the rounded location to Open-Meteo, and nothing else: no telemetry, no mail.
-  - **The install guide:** Compose, the hosts of ADR-0033, HTTPS in front with Caddy or a private network, the first catalog and the sign-up password.
-  - **The settings:** each one with its default, an example and what it changes, from `.env.example`.
-  - **Running it:** upgrading, backing up and restoring, a forgotten password, a new instance key, and the errors that people meet first.
-  - **The documents for a developer,** `AGENTS.md`, [architecture.md](architecture.md) and [testing.md](testing.md), follow the three ADRs. What was written for the course's review goes: the roadmap's stages and the README's table of what to check. The demo script stays, as the tour of the app from a clone.
-
 ### The README as a portfolio page
 
-- **Why:** the repository is also the author's portfolio. A visitor decides on the README's first screen whether to read on, and it opens with two paragraphs of text and shows no picture of the app.
+- **Why:** the repository is also the author's portfolio. The [README](../README.md) opens with the app's screens, from `docs/screenshots/`, and the start with Compose; what it still lacks is the author's to add.
 - **Where to start:**
-  - **The pictures:** from the seed catalog, in the light theme, at a phone's width and a desktop's: the chat with an answer that cites items, the capture review, *Your things*, a decluttering session and Before you buy. One short recording of a photo becoming items. They live in `docs/screenshots/`, and a script takes them, so that a restyle takes them again.
-  - **The first screen:** one line of what the app is, a picture, the start with Compose, then the features, each with its picture.
-  - **Around the README:** badges of the release, the license and the Checks workflow of [ADR-0035](adr/0035-releases-and-versions.md), once the first release and the first run give them something to show, and the repository's description, topics and social preview on GitHub.
+  - **A recording:** one short recording of a photo becoming items, beside the pictures.
+  - **Badges of the release and the license,** beside that of the Checks workflow, once the first release gives them something to show ([ADR-0035](adr/0035-releases-and-versions.md)).
+  - **The repository on GitHub:** its description, its topics and its social preview.
 
 ### Releases and versions
 
@@ -86,8 +74,8 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 
 ### A backup while the instance runs
 
-- **Why:** ADR-0033 has a backup taken while the container is stopped. People copy a data directory on a schedule, without stopping anything, and a copy of a SQLite database in the middle of a write may not open.
-- **Where to start:** a command that writes a consistent copy of the database with SQLite's online backup, for the scheduled copy to take; a restore that the install guide describes and that somebody has tried; and a line that the data directory belongs on a local disk, because SQLite's locks do not hold on a network share.
+- **Why:** ADR-0033 has a backup taken while the container is stopped, as [running.md](running.md#backup-and-restore) describes it. People copy a data directory on a schedule, without stopping anything, and a copy of a SQLite database in the middle of a write may not open.
+- **Where to start:** a command that writes a consistent copy of the database with SQLite's online backup, for the scheduled copy to take, and a try of the restore in a container: the guide's was tried only on the backend started outside Docker ([testing.md](testing.md#what-nothing-checks)).
 
 ### Another provider, or local models
 
@@ -113,7 +101,7 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 ### The conventions of home servers
 
 - **Why:** small things that people look for in an image, and miss here: a setting for the log's level, with lines that read without a JSON parser; the user and group that own the data directory, as `PUID` and `PGID`, on a NAS; a path under another site's address, which the app cannot be served at; and templates for the app stores of home servers.
-- **Where to start:** the log's level and the README's line about a host name of its own first, the rest when somebody asks.
+- **Where to start:** the log's level first, the rest when somebody asks. The install guide says that the app needs a host name of its own ([install.md](install.md#caddy-with-a-domain)).
 
 ### The files of a public repository
 
@@ -248,7 +236,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### More assistant tools
 
-- **Why:** the course asks for at least three tools. Stage 5 meets that with `search_catalog`, `list_catalog`, `search_knowledge_base` and `summarize_catalog`, and What to wear added `get_weather` ([ADR-0018](adr/0018-open-meteo-weather.md)). Further tools are decided once those work.
+- **Why:** the assistant has seven tools: five that read the catalog and the knowledge base, `search_catalog`, `list_catalog`, `summarize_catalog`, `search_knowledge_base` and `search_help`, then `get_weather` ([ADR-0018](adr/0018-open-meteo-weather.md)) and `update_item`, the one that writes. Further tools are decided once those work.
 - **Candidates:**
   - an ownership-cost calculation, per use and per year. It must handle an unknown purchase date (`-1`) and never-used items (`daysBetweenUses === 0`).
   - an item's age in what `search_catalog` and `list_catalog` return, now that the prompt holds the date of today when the app sends it, or a tool for one item's details. Their results already hold the price, the upkeep and the usage frequency.
@@ -267,7 +255,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### A daily limit per account
 
-- **Why:** Stage 3b proposed a bound on the requests that call a model, per account and day, as the course's optional rate-limiting task. On 2026-09-28 the author decided to run without a limit for now, and the limit left the stage. The key's small prepaid balance stays the hard cap on spending ([Abuse and spending limits](#abuse-and-spending-limits)).
+- **Why:** Stage 3b proposed a bound on the requests that call a model, per account and day. On 2026-09-28 the author decided to run without a limit for now, and the limit left the stage. The key's small prepaid balance stays the hard cap on spending ([Abuse and spending limits](#abuse-and-spending-limits)).
 - **Decluttering added two kinds of runs** that the design below must cover: the start, `POST /api/decluttering/sessions`, one assessment call over at most five items and the opening turn, and the session turns, `…/{id}/messages`, each up to four model calls. The proposal put no limit on them until the validation says what the journey is worth ([excess-review-proposal.md](excess-review-proposal.md#cost)).
 - **Before you buy added two more** ([ADR-0021](adr/0021-before-you-buy.md)): its recognition, `POST /api/before-you-buy/recognize`, and its session turns, `POST /api/before-you-buy/sessions`, which embeds the thing before the opening turn, and `…/{id}/messages`, each up to five model calls.
 - **The design, as decided while detailing 3b:** count the account's `usage_records` of the UTC day, which are the billed calls that Settings already shows, so an assistant question counts each of its model calls, a decluttering turn each of its own, and every saved item its embedding. The number is a setting. A dependency after `require_client_header` counts and commits, and refuses `POST /api/recognize`, `POST /api/photos/check`, `POST /api/transcribe`, `POST /api/items/duplicates`, `POST /api/functions/refresh`, `POST /api/assistant/messages`, `POST /api/decluttering/sessions`, `POST /api/decluttering/sessions/{id}/messages`, `POST /api/before-you-buy/recognize`, `POST /api/before-you-buy/sessions` and `POST /api/before-you-buy/sessions/{id}/messages` with 429 and a code of its own before any model call; the per-minute limit's dependency, `within_request_limit()` in `backend/app/request_limit.py`, already sits on those eleven routes. A save at the limit keeps the item and skips its embedding in `embed_item`, with a log line, for the backfill. The seed and the backfill stay unlimited. The frontend adds the code to `ERROR_CODES` in `src/api/errors.ts`, and its text to `userMessage()` there, which every feature shares, as it shares that of `rate_limited`.

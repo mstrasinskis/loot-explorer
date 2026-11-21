@@ -6,7 +6,7 @@
 
 Search and the assistant need AI features beyond recognition: embeddings, a knowledge base and a tool-calling agent. The draft plan used LangChain for search and LangGraph for the assistant, with an explicit graph, `interrupt` for clarification and a checkpointer for resumable threads.
 
-For the course project the author kept application code off LangGraph's own API, so that the assistant stayed a plain LangChain agent, and a Ruff rule banned the import. The course is over, and on 2026-10-03 the author lifted the ban: `langchain` depends on `langgraph`, `create_agent` compiles a LangGraph graph internally, and a feature that needs a graph may use the package directly.
+The assistant is a plain LangChain agent and needs no graph of its own. No rule keeps code off LangGraph's own API: `langchain` depends on `langgraph`, `create_agent` compiles a LangGraph graph internally, and a feature that needs a graph may use the package directly.
 
 Recognition is a port of the TypeScript client. Golden fixtures pin its prompt, schema and request body, and it reads the cost that OpenRouter reports. It needs no framework.
 

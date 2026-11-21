@@ -362,7 +362,7 @@ Fixed by the queue of SR-11. The number stays, because the backlog and the commi
 - **Where:**
   - commit `f188cc22`, README.md, which added a token, masked as `loot_36a3…`. Commit `79f9608e` removed it, and both are on `origin`.
   - commit `96d0fdb6`, README.md, which added the cloud's sign-up password. The README holds it no more, and the history does.
-- **Why it is accepted:** the author's decision, while the repository is private. The README gave the two to the course's reviewers on purpose, so that they could try the cloud.
+- **Why it is accepted:** the author's decision, while the repository is private. The README gave the two to its readers on purpose, so that they could try the cloud.
 - **What they open:** to whoever reads the history, wherever the code they were made for still runs, accounts that spend its key's credits, within the limit of SR-4, and the demo account's catalog while that account exists. The code since [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md) takes no token, so the token opens nothing in it. Both end before the repository is published ([backlog](backlog.md#a-history-without-secrets)).
 - **Evidence:** the history scan below found one distinct account token and no other secret. The sign-up password has no format that a scan finds.
 

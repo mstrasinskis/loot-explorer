@@ -89,7 +89,7 @@ python3 -m unittest discover -s scripts
 python3 scripts/release.py --check
 ```
 
-**These call OpenRouter and spend credits.** Each reads the key in `backend/.env`. The evals and the smoke checks cap their spend with `--max-cost-usd` and never overwrite a results file or folder. The evals print no model output, and the smoke checks write the app's answers into their summary. Their committed results under `backend/evals/*/results/` are the author's runs; a reviewer with a key of their own can rerun any of them. In `backend/`:
+**These call OpenRouter and spend credits.** Each reads the key in `backend/.env`. The evals and the smoke checks cap their spend with `--max-cost-usd` and never overwrite a results file or folder. The evals print no model output, and the smoke checks write the app's answers into their summary. Their committed results under `backend/evals/*/results/` are the author's runs; anyone with a key of their own can rerun any of them. In `backend/`:
 
 | Command | What it does | Cost |
 |---------|-------------|------|
