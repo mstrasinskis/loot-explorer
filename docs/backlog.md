@@ -59,8 +59,10 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 ### The sources of the knowledge base
 
 - **Blocks:** publishing the repository.
-- **Why:** the texts in `backend/knowledge/` ship in the image, and nothing says where each came from or under what terms it may be passed on.
-- **Where to start:** a line of source in each document's front matter, or one statement that the author wrote them, and whether they go out under the code's license.
+- **Why:** the texts in `backend/knowledge/` ship in the image, and nothing says under what terms they may be passed on. Where they came from is written down: a model wrote the advice for this repository, with nothing copied from a website, a manual or a book, and the help describes the app ([architecture.md](architecture.md#library)). The [README](../README.md#license) puts the code under its license, and names neither these texts nor the pictures, such as the generated photos in `demo-stuff/`.
+- **Where to start:**
+  - **The terms:** one sentence in the README's license section, that the texts and the pictures go out under the code's license, or the name of the license that they go out under instead.
+  - **The one document that nobody checked:** dressing for the weather awaits the fact check and the author's review that the rest of the advice had.
 
 ### The README as a portfolio page
 
