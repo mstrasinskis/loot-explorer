@@ -84,12 +84,12 @@ def test_values_that_webcrypto_sealed_open_here() -> None:
     nonce of 12 bytes 0x31, so the format of a sealed value is WebCrypto's."""
     secret = "loot_" + "ab" * 16
     hkdf = HKDF(
-        algorithm=hashes.SHA256(), length=32, salt=ACCOUNT_ID.bytes, info=b"minifull token key v1"
+        algorithm=hashes.SHA256(), length=32, salt=ACCOUNT_ID.bytes, info=b"webcrypto test key v1"
     )
     derived = Key(hkdf.derive(secret.encode()))
     wrapped = bytes.fromhex(
-        "012121212121212121212121213f12612f8612f667b742958f279ea3caf9a902ad2fc39b1c04a2d6fcdbdac508"
-        "d10b9024c353ece2a6bbcb9367279f1c"
+        "01212121212121212121212121776831710681124bbcaf282fe8c164648deb586489e3ee2afbca5d788c9c345f"
+        "afb6c6a0c4296f2a8eb565e00096f67a"
     )
     value = bytes.fromhex(
         "01313131313131313131313131d8f3588dba5ec4379d77f1f0eb9727e7805bb12d3ef8b9e7e404b0bde031dced"
