@@ -60,4 +60,4 @@ Most of this ADR is built ([architecture.md](../architecture.md#releases)): both
 - **A changed instance names its source only if whoever runs it sets `SOURCE_URL`.** The app cannot tell that it was changed.
 - **GitHub may create the image's package private.** The first release ends with a look at its visibility.
 - **A published tag stays where it is.** A release that went out wrong gets a patch release after it, never a tag moved to another commit, because instances and registries hold what the tag named.
-- **Nothing is published before the repository is public,** and that waits on the [backlog](../backlog.md#the-self-hosted-release): a history without the secrets it holds, and the sources of the knowledge base.
+- **Nothing is published before the repository is public,** and that waits on a history without the secrets it holds ([backlog](../backlog.md#a-history-without-secrets)).

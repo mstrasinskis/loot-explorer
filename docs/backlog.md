@@ -56,13 +56,10 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
     - **The old commits on GitHub:** after a forced push GitHub can still serve an old commit by its hash, so the sure way is a new repository in the old one's place, which costs little while this one has no issue, no pull request, no release and no package.
   - **Run a scanner over the whole history first** ([Secret scanning](#secret-scanning)).
 
-### The sources of the knowledge base
+### The advice that nobody checked
 
-- **Blocks:** publishing the repository.
-- **Why:** the texts in `backend/knowledge/` ship in the image, and nothing says under what terms they may be passed on. Where they came from is written down: a model wrote the advice for this repository, with nothing copied from a website, a manual or a book, and the help describes the app ([architecture.md](architecture.md#library)). The [README](../README.md#license) puts the code under its license, and names neither these texts nor the pictures, such as the generated photos in `demo-stuff/`.
-- **Where to start:**
-  - **The terms:** one sentence in the README's license section, that the texts and the pictures go out under the code's license, or the name of the license that they go out under instead.
-  - **The one document that nobody checked:** dressing for the weather awaits the fact check and the author's review that the rest of the advice had.
+- **Why:** the advice in `backend/knowledge/` ships in the image, and wrong care advice can damage belongings. A model wrote it, a fact check by models compared it with sources, and the author approved it after that; the document on dressing for the weather came later and has had neither ([architecture.md](architecture.md#library)).
+- **Where to start:** the same check of that document against sources, then the author's review.
 
 ### The README as a portfolio page
 
