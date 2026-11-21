@@ -1,10 +1,16 @@
 # The app in one container (docs/adr/0033-one-image-with-sqlite.md). `docker compose up -d`
 # beside this file builds the image and serves the app at http://localhost:8000, with its data in
 # data/ beside this file and its settings in .env, a copy of .env.example.
+#
+# The image carries the name that a release publishes, with the tag of this version's line, X.Y
+# before 1.0.0 and X from it, which scripts/release.py writes (docs/adr/0035-releases-and-versions.md).
+# `pull_policy: build` builds it from the source beside this file at every `up` and never pulls
+# it, so that a clone runs its own code, whether or not a release of that tag is published.
 services:
   loot-explorer:
+    image: ghcr.io/mstrasinskis/loot-explorer:0.1
     build: .
-    image: loot-explorer
+    pull_policy: build
     container_name: loot-explorer
     restart: unless-stopped
     ports:
