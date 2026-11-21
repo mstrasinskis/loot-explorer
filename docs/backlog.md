@@ -44,16 +44,25 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 
 - **Blocks:** publishing the repository.
 - **Why:** the tree holds no secret, and the history holds two: the cloud's sign-up password, in the README from commit `96d0fdb6` on, and a demo token, in commit `f188cc22` ([security review, O-9](security-review.md#o-9--low--accepted--the-demo-credentials-in-the-history)). The scan of [AGENTS.md](../AGENTS.md#secrets) reads what a commit adds, never the history.
+- **What a look through the history finds:** those two and nothing else. A script read every line that a commit of any branch adds, for the formats of the keys and tokens of the services that the project has used and of the common providers, and for long strings that look random. Whatever else it turned up is an image's digest, a hash in a lock file or in an eval's result, a test's made-up value or a picture written as text. It was a script of the moment and not a scanner with its rules, so a scanner's run is still worth its minutes.
+- **What else goes public with the repository:**
+  - **The author's e-mail addresses,** one in every commit. A rewrite can put the `noreply` address that GitHub gives an account in their place, with `git filter-repo --mailmap`.
+  - **The other branches on the remote,** each merged into `main`, the tag `v0.1.0`, and the logs of the workflows' runs.
+  - **A link that opens for nobody else:** [style-guide.md](style-guide.md) links the author's design canvas, a private page.
 - **Where to start:**
   - **End what the two open:** a new `SIGNUP_PASSWORD` in Render, or the cloud of the release 0.1.0 taken down, and the demo account deleted. After that the history holds two strings that open nothing.
   - **Then choose:** publish the history as it is, or rewrite it with `git filter-repo --replace-text`, which replaces the two strings in every commit. A rewrite gives every commit a new hash and needs a forced push, which costs nothing while the repository is private and has one author.
+    - **The hashes in the documents:** they cite about thirty commits by their hashes, most of them in the [security review](security-review.md). The rewrite writes a map from the old hashes to the new ones, by which a script can replace them.
+    - **The old commits on GitHub:** after a forced push GitHub can still serve an old commit by its hash, so the sure way is a new repository in the old one's place, which costs little while this one has no issue, no pull request, no release and no package.
   - **Run a scanner over the whole history first** ([Secret scanning](#secret-scanning)).
 
 ### The sources of the knowledge base
 
 - **Blocks:** publishing the repository.
-- **Why:** the texts in `backend/knowledge/` ship in the image, and nothing says where each came from or under what terms it may be passed on.
-- **Where to start:** a line of source in each document's front matter, or one statement that the author wrote them, and whether they go out under the code's license.
+- **Why:** the texts in `backend/knowledge/` ship in the image, and nothing says under what terms they may be passed on. Where they came from is written down: a model wrote the advice for this repository, with nothing copied from a website, a manual or a book, and the help describes the app ([architecture.md](architecture.md#library)). The [README](../README.md#license) puts the code under its license, and names neither these texts nor the pictures, such as the generated photos in `demo-stuff/`.
+- **Where to start:**
+  - **The terms:** one sentence in the README's license section, that the texts and the pictures go out under the code's license, or the name of the license that they go out under instead.
+  - **The one document that nobody checked:** dressing for the weather awaits the fact check and the author's review that the rest of the advice had.
 
 ### The README as a portfolio page
 
