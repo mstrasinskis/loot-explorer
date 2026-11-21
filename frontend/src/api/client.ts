@@ -15,7 +15,8 @@ const logged = (error: ApiRequestError | ServerUnreachableError) => {
 
 type ApiRequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
-  body?: FormData;
+  /** A form, or a file sent as it is, such as a catalog to import. */
+  body?: FormData | Blob;
   /** Sent as the JSON body instead of `body`. */
   json?: unknown;
   signal?: AbortSignal;
