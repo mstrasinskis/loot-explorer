@@ -19,7 +19,7 @@ This ADR revises the recovery and rotation of [ADR-0006](0006-token-accounts.md)
 ## Decision
 
 - **A passkey is one more wrapping of the account key:**
-  - **Its key** is HKDF-SHA256 of the passkey's PRF bytes, with the account's ID as the salt and `minifull passkey key v1` as the info, 256 bits. It seals the account key once more, in `passkeys.wrapped_key`. The token's derivation has `minifull token key v1` and a sign-in's `minifull sign-in key v1`, so no two kinds of credential derive the same key.
+  - **Its key** is HKDF-SHA256 of the passkey's PRF bytes, with the account's ID as the salt and an info of the passkey's own, 256 bits. It seals the account key once more, in `passkeys.wrapped_key`. The token's derivation and a sign-in's each have an info of their own, so no two kinds of credential derive the same key.
   - **The PRF's salt** is a constant of the app, `PRF_SALT` in `app/auth/passkeys.py`, the same for every passkey: the output is the passkey's own.
   - **User verification** is required at the creation and at every sign-in, because the PRF output differs with and without it.
 - **The PRF bytes follow the token's rules.** They travel in the body of the three requests that need them, creating a catalog with a passkey, adding a passkey and signing in, to the server alone, and nothing stores or logs them. `redact_tokens` cannot find them, since they have no prefix, so the routes log nothing of their bodies.

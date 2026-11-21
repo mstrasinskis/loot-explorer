@@ -210,10 +210,10 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### The boards with an earlier name
 
-- **Blocks:** nothing. Where a render differs from the guide, the guide wins.
-- **Why:** the canvas draws the wordmark of an earlier name, and the repository cannot render a board. Twenty-one renders in `docs/style-guide/` show that name, each screen in both themes: the home, the menu, the capture review and the item on the phone and on the desktop, decluttering and Settings on the desktop, and the logo's board, `logo.png`.
-- **Where to start:** the wordmark on the canvas as the guide's [logo](style-guide.md#the-logo) writes it, then those renders made again into `docs/style-guide/`.
-- **Done when:** no render shows the earlier name.
+- **Blocks:** nothing. The renders in `docs/style-guide/` show the wordmark as the guide writes it.
+- **Why:** the canvas still draws the wordmark of an earlier name, in the headers of its boards and on the logo's board, and has that name in its title. The renders come from copies of the boards that write *Loot Explorer*, and on the logo's board the lockup's name is 72 px and its tagline 26 px, where the canvas has 100 and 30, since the longer name does not fit the panel at that size. A render made from the canvas as it is would bring the earlier name back.
+- **Where to start:** the wordmark on the canvas as the guide's [logo](style-guide.md#the-logo) writes it, in the boards' headers and on the logo's board, with the lockup as `logo.png` shows it, and the canvas's title. A board renders outside the canvas, from its file and the canvas's runtime in a headless Chromium at the board's size, a phone board at twice it: the six boards without a wordmark come out pixel for pixel as their renders.
+- **Done when:** a render of each board from the canvas equals its picture in `docs/style-guide/`.
 
 ## Features
 
