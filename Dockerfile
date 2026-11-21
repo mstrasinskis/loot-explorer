@@ -58,5 +58,16 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
     CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/api/health' % (os.environ.get('PORT') or 8000), timeout=4)"]
 
+# What the image is, under the names of the OCI annotations (docs/adr/0035-releases-and-versions.md):
+# the release workflow passes the version, the commit and the source's address, and a plain
+# `docker build .` leaves them empty. Last, so that a new commit builds no layer again.
+ARG VERSION=""
+ARG REVISION=""
+ARG SOURCE=""
+LABEL org.opencontainers.image.version="${VERSION}" \
+    org.opencontainers.image.revision="${REVISION}" \
+    org.opencontainers.image.source="${SOURCE}" \
+    org.opencontainers.image.licenses="AGPL-3.0-only"
+
 # As root, which the start leaves once the data directory is the image's user's (ADR-0033)
 CMD ["python", "-m", "app.start"]

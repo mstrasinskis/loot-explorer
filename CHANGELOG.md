@@ -28,6 +28,7 @@ What each release changes for the people who run the app and use it. The format 
 - Export and import in Settings. *Export catalog* saves the catalog as a ZIP file, the things with their notes, functions and photos and the notes about you, not encrypted, so it is yours to keep safe. *Import* adds the things of such a file to the open catalog, on this server or another, each as a new one, and the notes about you that it lacks; it makes them searchable again, which spends AI credits, and counts as one request against the limit of a minute. A file that is damaged, from a version that this one cannot read, or larger than `MAX_IMPORT_BYTES`, 512 MiB by default, adds nothing.
 - `/api/health` answers with the version beside the status, and with the address of its source, `SOURCE_URL`, by default the app's repository at that version's tag. Whoever runs a changed version sets `SOURCE_URL` to its source. The image's start names it among the settings in effect, and stops on a value that is not an http or https address.
 - *Version* at the end of Settings names the version that the server runs, to give in a report of a problem, with *Source code*, a link to its source.
+- The image's labels name its version, the commit it was built from, the address of its source and its license, under the names of the OCI annotations, which `docker inspect` shows. An image built from a clone leaves the first three empty.
 
 ### Changed
 
