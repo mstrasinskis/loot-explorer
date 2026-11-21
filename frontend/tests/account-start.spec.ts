@@ -4,6 +4,7 @@ import type { components } from '../src/api/schema.gen';
 import { mockEmptyConversation } from './utils/assistant-utils';
 import { makeSignInSecret, storeSignIn } from './utils/account-utils';
 import { mockNoTrials } from './utils/trial-utils';
+import { mockVersion } from './utils/version-utils';
 
 type AccountResponse = components['schemas']['AccountResponse'];
 type CreateAccountRequest = components['schemas']['CreateAccountRequest'];
@@ -36,8 +37,8 @@ const signInResponse = (secret: string): SignInResponse => ({
 
 /**
  * Answer the reads of Settings, GET /api/accounts/me, /api/usage, /api/profile and
- * /api/passkeys, for `secret`, and 401 for any other secret. The profile holds one note, and the
- * passkeys are `passkeys` as they are at each read.
+ * /api/passkeys, for `secret`, and 401 for any other secret, and the version, which needs no
+ * sign-in. The profile holds one note, and the passkeys are `passkeys` as they are at each read.
  */
 const mockAccount = async (
   page: Page,
@@ -68,6 +69,7 @@ const mockAccount = async (
   await page.route('**/api/usage', (route) => answer(route, usage));
   await page.route('**/api/profile', (route) => answer(route, profile));
   await page.route('**/api/passkeys', (route) => answer(route, { passkeys: [...passkeys] }));
+  await mockVersion(page);
 };
 
 /**
@@ -506,6 +508,7 @@ test('brings back the start screen when the server rejects the stored sign-in', 
   page,
 }) => {
   await storeSignIn(page, makeSignInSecret());
+  await mockVersion(page);
   for (const url of ['**/api/accounts/me', '**/api/usage', '**/api/profile', '**/api/passkeys']) {
     await page.route(url, (route) =>
       route.fulfill({ status: 401, json: apiError('unauthorized') }),

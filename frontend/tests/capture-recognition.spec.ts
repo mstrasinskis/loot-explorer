@@ -6,6 +6,7 @@ import { makeSignInSecret, storeSignIn } from './utils/account-utils';
 import { makeApiItem } from './utils/item-utils';
 import { uploadPhoto } from './utils/photo-utils';
 import { mockNoTrials } from './utils/trial-utils';
+import { mockVersion } from './utils/version-utils';
 
 type AccountResponse = components['schemas']['AccountResponse'];
 type DetectedItem = components['schemas']['DetectedItem'];
@@ -214,6 +215,7 @@ test('shows the usage that the server recorded, with dictation and privacy check
   await page.route('**/api/usage', (route) => route.fulfill({ json: usage }));
   await page.route('**/api/profile', (route) => route.fulfill({ json: profile }));
   await page.route('**/api/passkeys', (route) => route.fulfill({ json: passkeys }));
+  await mockVersion(page);
   const sentRequest = page.waitForRequest('**/api/usage');
 
   await page.goto('/settings');
