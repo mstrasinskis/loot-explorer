@@ -1,10 +1,10 @@
 """The assistant's routes on the test database, with a scripted model: the stream of steps and
 the answer, the conversation that the server keeps, replays, trims and clears, a message sent
 again, each account's own, the bodies it rejects, the errors of a run with the usage records, a
-failed tool, the offers of decluttering and of a Before you buy session, the log line, the trace
-under the request's ID, and a client that leaves mid-run. One test runs the real client against
-a mocked OpenRouter, and checks that no transaction is open while the route waits for the
-model."""
+failed tool, the offer of a Before you buy session, the log line, the trace under the request's
+ID, and a client that leaves mid-run. One test runs the real client against a mocked OpenRouter,
+and checks that no transaction is open while the route waits for the model.
+tests/test_assistant_replaceable.py has the search for replaceable things."""
 
 import itertools
 import json
@@ -207,7 +207,7 @@ async def test_the_reply_carries_the_cited_items_sources_tool_calls_and_usage(
             "costCents": 0.030024,
         },
         "needsLocation": False,
-        "offersDecluttering": False,
+        "replaceable": None,
         "purchase": None,
         "openItemId": None,
     }
@@ -580,7 +580,6 @@ async def test_the_log_line_has_counts_but_no_message_text(
         "dropped_item_ids": ["not-an-id"],
         "dropped_chunk_ids": [INVENTED_CHUNK],
         "needs_location": False,
-        "offers_decluttering": False,
         "offers_before_you_buy": False,
         "opens_item": False,
     }
@@ -749,33 +748,6 @@ async def test_without_a_location_or_a_place_the_response_asks_for_the_location(
     }
 
 
-async def test_a_request_to_declutter_a_part_of_the_catalog_offers_decluttering(
-    api: httpx.AsyncClient,
-    use_model: Callable[[BaseChatModel], None],
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    token = await create_account(api)
-    boots = await add_item(api, token, "Brown Chelsea boots", category="footwear")
-    sneakers = await add_item(api, token, "White sneakers", category="footwear")
-    model = scripted(
-        tool_calls(("list_catalog", {"categories": ["footwear"]})),
-        reply(
-            "You have the boots and the sneakers. The app can now look for excess among them.",
-            item_ids=[handle(2), handle(1)],
-            offers_decluttering=True,
-        ),
-    )
-    use_model(model)
-
-    with caplog.at_level(logging.INFO):
-        response = await post_message(api, token, "Help me declutter my shoes")
-
-    body = answer_of(response)
-    assert body["offersDecluttering"] is True
-    assert [item["id"] for item in body["items"]] == [sneakers, boots]
-    assert log_fields(caplog)["offers_decluttering"] is True
-
-
 async def test_a_request_to_change_an_item_changes_it_and_opens_it(
     api: httpx.AsyncClient,
     use_model: Callable[[BaseChatModel], None],
@@ -843,7 +815,7 @@ async def test_a_purchase_being_thought_over_comes_with_the_thing(
         "colors": ["black"],
         "purchasePrice": 89,
     }
-    assert (body["purchase"], body["offersDecluttering"]) == (thing, False)
+    assert (body["purchase"], body["replaceable"]) == (thing, None)
     assert [item["id"] for item in body["items"]] == [jacket]
     # The app starts the session with the thing as it came.
     assert (

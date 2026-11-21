@@ -186,6 +186,39 @@
         "title": "AssistantMessage",
         "type": "object"
       },
+      "AssistantProgressEvent": {
+        "description": "The search for the things that could replace each other, while it compares pairs of items\nwith a model: sent as the comparing starts and after each of its calls.",
+        "properties": {
+          "pairsCompared": {
+            "description": "Those compared so far",
+            "title": "Pairscompared",
+            "type": "integer"
+          },
+          "pairsTotal": {
+            "description": "The pairs that this search compares",
+            "title": "Pairstotal",
+            "type": "integer"
+          },
+          "secondsLeft": {
+            "description": "About how long the comparing still takes: an estimate",
+            "title": "Secondsleft",
+            "type": "integer"
+          },
+          "type": {
+            "const": "progress",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "pairsTotal",
+          "pairsCompared",
+          "secondsLeft"
+        ],
+        "title": "AssistantProgressEvent",
+        "type": "object"
+      },
       "AssistantRequest": {
         "additionalProperties": false,
         "properties": {
@@ -248,11 +281,6 @@
             "title": "Needslocation",
             "type": "boolean"
           },
-          "offersDecluttering": {
-            "description": "True when the person asked to declutter a part of their catalog, or one item, and `items` holds it: the app then offers to look at the items for what could go, a start of a decluttering session, `POST /api/decluttering/sessions` with their IDs.",
-            "title": "Offersdecluttering",
-            "type": "boolean"
-          },
           "openItemId": {
             "anyOf": [
               {
@@ -288,6 +316,17 @@
             ],
             "description": "A clarifying question, when the request was ambiguous. Null otherwise.",
             "title": "Question"
+          },
+          "replaceable": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Replaceable"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the search for the things that could replace each other found, when the run made one: the app shows the groups under the reply, each item with the buttons that mark it. Null otherwise."
           },
           "reply": {
             "description": "The answer, in plain text",
@@ -330,7 +369,6 @@
           "toolCalls",
           "usage",
           "needsLocation",
-          "offersDecluttering",
           "purchase",
           "openItemId"
         ],
@@ -2960,6 +2998,98 @@
         "title": "RegisterPasskeyRequest",
         "type": "object"
       },
+      "Replaceable": {
+        "description": "What the search for the things that could replace each other found\n(docs/adr/0036-decluttering-in-the-chat.md). The items' marks are not in it: the app reads\nthem from the catalog, so that an earlier answer shows the marks of today.",
+        "properties": {
+          "groups": {
+            "description": "Twelve at most, the nearest first",
+            "items": {
+              "$ref": "#/components/schemas/ReplaceableGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "moreGroups": {
+            "description": "The groups beyond those in `groups`",
+            "title": "Moregroups",
+            "type": "integer"
+          },
+          "pairsCompared": {
+            "description": "The pairs of items whose verdicts the groups rest on, those that this search compared and those compared before",
+            "title": "Pairscompared",
+            "type": "integer"
+          },
+          "pairsWaiting": {
+            "description": "The pairs that this search did not get to, which the next one compares",
+            "title": "Pairswaiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "groups",
+          "moreGroups",
+          "pairsCompared",
+          "pairsWaiting"
+        ],
+        "title": "Replaceable",
+        "type": "object"
+      },
+      "ReplaceableGroup": {
+        "description": "Items that do one job in the person's life, of which at least one could go.",
+        "properties": {
+          "items": {
+            "description": "Two or more, the nearest pair first",
+            "items": {
+              "$ref": "#/components/schemas/ReplaceableItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "job": {
+            "description": "The job that the items share, in a few words",
+            "title": "Job",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job",
+          "items"
+        ],
+        "title": "ReplaceableGroup",
+        "type": "object"
+      },
+      "ReplaceableItem": {
+        "description": "An item of a group of things that could replace each other.",
+        "properties": {
+          "canGo": {
+            "description": "True when another item of the group does this item's job, so that it could go. Never true of an item that the person marked as loved.",
+            "title": "Cango",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "only": {
+            "description": "What only this item does for the person and the others of the group do not, in a few words, or empty",
+            "title": "Only",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "only",
+          "canGo"
+        ],
+        "title": "ReplaceableItem",
+        "type": "object"
+      },
       "Replacement": {
         "description": "An item that could replace the target, as the search found it.",
         "properties": {
@@ -4037,7 +4167,7 @@
         "summary": "Read Conversation"
       },
       "post": {
-        "description": "Send a message to the assistant, and follow its run as server-sent events.\n\nThe server keeps the conversation: its last ten exchanges, which `GET` returns, go before\nthe message as the assistant's history, text only, and the exchange joins them once the run\nhas answered, so that a reload shows it and the next message follows it. The notes about the\nperson, which `PUT /api/profile` writes, go into the assistant's prompt. A run that fails\nstores nothing, and an answer that cannot be stored still goes out. `id` is the message's,\nmade by the client: a request sent again with the ID of a stored message, after its answer\nwas lost on its way, gets that answer as its one event and starts no run.\n\nEach event's data is a JSON object with its `type`: a `step` for each tool call once it has\nended, then one last event, the `answer`, or an `error` with the API's error body and the\ncode `call_limit_exceeded`, `invalid_model_output`, `provider_error` or `provider_timeout`.\nThe response is 200 once the run starts: only a request that fails before it gets an error\nstatus. A comment line keeps the connection alive every 15 seconds.\n\nThe assistant answers from the account's catalog and the knowledge base, through its tools,\nand cites the items and the chunks it draws on. A tool's failure is not an error of the\nrequest: the reply reports it. Each model call and each embedding that the provider billed\ncounts in `GET /api/usage`, in a failed run too, and so does each one that ended before the\nclient left, which cancels the run.\n\nFor what to wear, the weather tool reads the forecast at `location`, the person's own, when\nthe question names no place, and `today` lets the assistant resolve \"tomorrow\". Nothing\nstores or logs the location. Without one, when the question names no place, the reply asks\nfor it and `needsLocation` is true.\n\nA request to declutter a part of the catalog, such as a category, gets that part in `items`\nand `offersDecluttering` true: the app then offers a run of `POST /api/decluttering/analysis`\non their IDs.\n\nA request to see, change or delete an item gets the item in `openItemId`, and the app opens\nits card. A change to the item's name, category, colors, price, upkeep or usage frequency is\nwritten at once, by the tool `update_item`, which `toolCalls` shows: the app then reads the\ncatalog again. Nothing deletes an item on the assistant's behalf: the card does, after a\nconfirmation.",
+        "description": "Send a message to the assistant, and follow its run as server-sent events.\n\nThe server keeps the conversation: its last ten exchanges, which `GET` returns, go before\nthe message as the assistant's history, text only, and the exchange joins them once the run\nhas answered, so that a reload shows it and the next message follows it. The notes about the\nperson, which `PUT /api/profile` writes, go into the assistant's prompt. A run that fails\nstores nothing, and an answer that cannot be stored still goes out. `id` is the message's,\nmade by the client: a request sent again with the ID of a stored message, after its answer\nwas lost on its way, gets that answer as its one event and starts no run.\n\nEach event's data is a JSON object with its `type`: a `step` for each tool call once it has\nended, a `progress` while the search for replaceable things compares, then one last event,\nthe `answer`, or an `error` with the API's error body and the code `call_limit_exceeded`,\n`invalid_model_output`, `provider_error` or `provider_timeout`.\nThe response is 200 once the run starts: only a request that fails before it gets an error\nstatus. A comment line keeps the connection alive every 15 seconds.\n\nThe assistant answers from the account's catalog and the knowledge base, through its tools,\nand cites the items and the chunks it draws on. A tool's failure is not an error of the\nrequest: the reply reports it. Each model call and each embedding that the provider billed\ncounts in `GET /api/usage`, in a failed run too, and so does each one that ended before the\nclient left, which cancels the run.\n\nFor what to wear, the weather tool reads the forecast at `location`, the person's own, when\nthe question names no place, and `today` lets the assistant resolve \"tomorrow\". Nothing\nstores or logs the location. Without one, when the question names no place, the reply asks\nfor it and `needsLocation` is true.\n\nA request to declutter, the whole catalog, a part of it or one item, runs the search for\nthe things that could replace each other, the tool `find_replaceable`, and gets its groups in\n`replaceable`, beside the reply: each a job with the items that share it, of which one could\ngo. The search compares pairs of items with a model, for up to three minutes beside the\nrun's own time, and keeps its verdicts, so that the next search compares only the pairs that\nare new. While it compares, `progress` events carry the pairs to compare, those compared and\nan estimate of the seconds left. The app shows the groups with the buttons that mark an\nitem, `PUT /api/items/{id}` with its `mark`.\n\nA request to see, change or delete an item gets the item in `openItemId`, and the app opens\nits card. A change to the item's name, category, colors, price, upkeep or usage frequency is\nwritten at once, by the tool `update_item`, which `toolCalls` shows: the app then reads the\ncatalog again. Nothing deletes an item on the assistant's behalf: the card does, after a\nconfirmation.",
         "operationId": "send_message",
         "parameters": [
           {
@@ -4082,6 +4212,7 @@
                           "mapping": {
                             "answer": "#/components/schemas/AssistantAnswerEvent",
                             "error": "#/components/schemas/AssistantErrorEvent",
+                            "progress": "#/components/schemas/AssistantProgressEvent",
                             "step": "#/components/schemas/AssistantStepEvent"
                           },
                           "propertyName": "type"
@@ -4089,6 +4220,9 @@
                         "oneOf": [
                           {
                             "$ref": "#/components/schemas/AssistantStepEvent"
+                          },
+                          {
+                            "$ref": "#/components/schemas/AssistantProgressEvent"
                           },
                           {
                             "$ref": "#/components/schemas/AssistantAnswerEvent"

@@ -107,8 +107,9 @@ export interface paths {
          *     was lost on its way, gets that answer as its one event and starts no run.
          *
          *     Each event's data is a JSON object with its `type`: a `step` for each tool call once it has
-         *     ended, then one last event, the `answer`, or an `error` with the API's error body and the
-         *     code `call_limit_exceeded`, `invalid_model_output`, `provider_error` or `provider_timeout`.
+         *     ended, a `progress` while the search for replaceable things compares, then one last event,
+         *     the `answer`, or an `error` with the API's error body and the code `call_limit_exceeded`,
+         *     `invalid_model_output`, `provider_error` or `provider_timeout`.
          *     The response is 200 once the run starts: only a request that fails before it gets an error
          *     status. A comment line keeps the connection alive every 15 seconds.
          *
@@ -123,9 +124,14 @@ export interface paths {
          *     stores or logs the location. Without one, when the question names no place, the reply asks
          *     for it and `needsLocation` is true.
          *
-         *     A request to declutter a part of the catalog, such as a category, gets that part in `items`
-         *     and `offersDecluttering` true: the app then offers a run of `POST /api/decluttering/analysis`
-         *     on their IDs.
+         *     A request to declutter, the whole catalog, a part of it or one item, runs the search for
+         *     the things that could replace each other, the tool `find_replaceable`, and gets its groups in
+         *     `replaceable`, beside the reply: each a job with the items that share it, of which one could
+         *     go. The search compares pairs of items with a model, for up to three minutes beside the
+         *     run's own time, and keeps its verdicts, so that the next search compares only the pairs that
+         *     are new. While it compares, `progress` events carry the pairs to compare, those compared and
+         *     an estimate of the seconds left. The app shows the groups with the buttons that mark an
+         *     item, `PUT /api/items/{id}` with its `mark`.
          *
          *     A request to see, change or delete an item gets the item in `openItemId`, and the app opens
          *     its card. A change to the item's name, category, colors, price, upkeep or usage frequency is
@@ -1114,6 +1120,33 @@ export interface components {
              */
             text: string;
         };
+        /**
+         * AssistantProgressEvent
+         * @description The search for the things that could replace each other, while it compares pairs of items
+         *     with a model: sent as the comparing starts and after each of its calls.
+         */
+        AssistantProgressEvent: {
+            /**
+             * Pairscompared
+             * @description Those compared so far
+             */
+            pairsCompared: number;
+            /**
+             * Pairstotal
+             * @description The pairs that this search compares
+             */
+            pairsTotal: number;
+            /**
+             * Secondsleft
+             * @description About how long the comparing still takes: an estimate
+             */
+            secondsLeft: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "progress";
+        };
         /** AssistantRequest */
         AssistantRequest: {
             /**
@@ -1148,11 +1181,6 @@ export interface components {
              */
             needsLocation: boolean;
             /**
-             * Offersdecluttering
-             * @description True when the person asked to declutter a part of their catalog, or one item, and `items` holds it: the app then offers to look at the items for what could go, a start of a decluttering session, `POST /api/decluttering/sessions` with their IDs.
-             */
-            offersDecluttering: boolean;
-            /**
              * Openitemid
              * @description The ID of the item to open on the screen, one of `items`, when the person asked to see, open, change or delete it: the app opens the item's card, where the edit and the delete are. Null otherwise.
              */
@@ -1164,6 +1192,8 @@ export interface components {
              * @description A clarifying question, when the request was ambiguous. Null otherwise.
              */
             question: string | null;
+            /** @description What the search for the things that could replace each other found, when the run made one: the app shows the groups under the reply, each item with the buttons that mark it. Null otherwise. */
+            replaceable?: components["schemas"]["Replaceable"] | null;
             /**
              * Reply
              * @description The answer, in plain text
@@ -2409,6 +2439,73 @@ export interface components {
             registration: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * Replaceable
+         * @description What the search for the things that could replace each other found
+         *     (docs/adr/0036-decluttering-in-the-chat.md). The items' marks are not in it: the app reads
+         *     them from the catalog, so that an earlier answer shows the marks of today.
+         */
+        Replaceable: {
+            /**
+             * Groups
+             * @description Twelve at most, the nearest first
+             */
+            groups: components["schemas"]["ReplaceableGroup"][];
+            /**
+             * Moregroups
+             * @description The groups beyond those in `groups`
+             */
+            moreGroups: number;
+            /**
+             * Pairscompared
+             * @description The pairs of items whose verdicts the groups rest on, those that this search compared and those compared before
+             */
+            pairsCompared: number;
+            /**
+             * Pairswaiting
+             * @description The pairs that this search did not get to, which the next one compares
+             */
+            pairsWaiting: number;
+        };
+        /**
+         * ReplaceableGroup
+         * @description Items that do one job in the person's life, of which at least one could go.
+         */
+        ReplaceableGroup: {
+            /**
+             * Items
+             * @description Two or more, the nearest pair first
+             */
+            items: components["schemas"]["ReplaceableItem"][];
+            /**
+             * Job
+             * @description The job that the items share, in a few words
+             */
+            job: string;
+        };
+        /**
+         * ReplaceableItem
+         * @description An item of a group of things that could replace each other.
+         */
+        ReplaceableItem: {
+            /**
+             * Cango
+             * @description True when another item of the group does this item's job, so that it could go. Never true of an item that the person marked as loved.
+             */
+            canGo: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Only
+             * @description What only this item does for the person and the others of the group do not, in a few words, or empty
+             */
+            only: string;
         };
         /**
          * Replacement

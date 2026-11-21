@@ -120,7 +120,7 @@ def test_the_eval_counts_the_candidates_and_the_shortlist(
     # The pairs made alike are the candidates at every threshold, the one of the settings in bold.
     counts = ["6", "12 of 66", "4 of 4", "1 of 3", "1 of 1", "0"]
     assert table_row(report, "| 0.7 |")[1:] == counts
-    assert table_row(report, "| **0.8** |")[1:] == counts
+    assert table_row(report, "| **0.75** |")[1:] == counts
     assert table_row(report, "| 0.9 |")[1:] == counts
     assert table_row(report, "| replaceable | Gray weekender duffel, Olive roll-top backpack")[
         2:

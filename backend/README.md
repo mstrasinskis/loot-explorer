@@ -35,7 +35,7 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `PRIVACY_MODEL` | `google/gemini-3.5-flash-lite` | OpenRouter model ID for the privacy check of photos ([ADR-0026](../docs/adr/0026-photo-privacy-check.md)). It must take an image and a strict JSON schema. |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | |
 | `OPENROUTER_TIMEOUT_SECONDS` | `60` | |
-| `FUNCTION_MATCH_THRESHOLD` | `0.8` | The cosine similarity from which a function of another item counts as a match of one of an item's, in the replacements that decluttering proposes. Provisional until a run over the seed calibrates it. |
+| `FUNCTION_MATCH_THRESHOLD` | `0.75` | The cosine similarity of two functions from which their two items are a pair that the search for replaceable things has the chat model judge. Provisional until a run of the replaceable eval's judged stage calibrates it. |
 | `MAX_UPLOAD_BYTES` | `8388608` | Largest accepted photo, 8 MiB |
 | `MAX_IMPORT_BYTES` | `536870912` | Largest catalog archive that *Import* takes, 512 MiB, the body of `POST /api/catalog/import`, which may also unpack to no more than that beside its `catalog.json`. Each photo in it stays within `MAX_UPLOAD_BYTES`. |
 | `MODEL_REQUESTS_PER_MINUTE` | `20` | The requests that call a model that one account may send in a sliding minute, beyond which they get 429 `rate_limited` with `Retry-After` |

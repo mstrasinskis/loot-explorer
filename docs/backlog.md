@@ -168,11 +168,11 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
   - a check only of the crops that come out much finer than the checked scene, the small items'
 - **Not chosen:** cutting the crops from the checked photo closes the gap, and leaves a small item's photo only the pixels it had in the 1,024 px scene. The author keeps the detail.
 
-### The function-match threshold not calibrated
+### The search for replaceable things not calibrated
 
-- **Blocks:** nothing. The matches are leads, which the assessment judges and the session's page shows with their similarity.
-- **Why it is open:** `FUNCTION_MATCH_THRESHOLD`, the cosine similarity from which a function of another item counts as a match of one of an item's ([ADR-0023](adr/0023-decluttering-by-item.md)), is 0.8 by a guess for the embedding model: too low, and the shortlist fills with alike wording of different capabilities; too high, and two wordings of one capability are not found. The replaceable eval measured it on the seed ([testing.md](testing.md#replaceable-eval)) and found no threshold that keeps the answer key's pairs and loses the rest: at 0.8 the search finds three of the four pairs that replace each other among 112 pairs, at 0.75 all four among 191, and the pairs that the key keeps apart lie above them all.
-- **To resolve:** the author picks the threshold from the eval's table, by the pairs that a judgment after the search can take, since none separates the pairs, and sets the default in `backend/app/config.py`, recorded in [architecture.md](architecture.md#the-target-replacements-shortlist-assessment). Then this entry goes.
+- **Blocks:** nothing. The groups that the search shows are leads, which the person decides on with a mark.
+- **Why it is open:** every number of the search is a guess ([ADR-0036](adr/0036-decluttering-in-the-chat.md)). `FUNCTION_MATCH_THRESHOLD`, the cosine similarity from which two functions make their items a pair for the judge, is 0.75, where the replaceable eval still found all four planted pairs of the seed, among 191 ([testing.md](testing.md#replaceable-eval)). The judge reads twenty pairs a call at a medium reasoning effort, six calls run at once, and a search judges 240 new pairs at most within three minutes. The chat's estimate counts 45 seconds for a round of calls. No run has measured the judge: how many of the answer key's pairs it gets right, what a search costs, and how long a round takes.
+- **To resolve:** the author runs the judged stage of the replaceable eval on the seed, reads the verdicts against the answer key with the cost and the time of a round, and sets the numbers, in `backend/app/config.py`, `backend/app/decluttering/judgment.py` and `backend/app/decluttering/search.py`. A change to the judge's prompt or to what it reads raises `JUDGE_VERSION`. Then this entry goes.
 
 ### Duplicate threshold not calibrated for template version 3
 
@@ -354,7 +354,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 ### Three steps of strictness
 
 - **Why:** the replacements are found from `FUNCTION_MATCH_THRESHOLD` ([ADR-0023](adr/0023-decluttering-by-item.md)), one number for every account, which the author calibrates on the seed. A person whose catalog turns up too much, or too little, has no way to say so, and a number in Settings would be no way to say it either.
-- **Where to start:** three steps, strict, usual and loose, kept in the browser beside the theme and sent in the body of `POST /api/decluttering/sessions`, as the chat sends the location, each a threshold around the calibrated one; the server stores nothing, and the checks run at the default. The calibration says what the steps should be, so this waits for it ([The function-match threshold not calibrated](#the-function-match-threshold-not-calibrated)).
+- **Where to start:** three steps, strict, usual and loose, kept in the browser beside the theme and sent in the body of `POST /api/decluttering/sessions`, as the chat sends the location, each a threshold around the calibrated one; the server stores nothing, and the checks run at the default. The calibration says what the steps should be, so this waits for it ([The search for replaceable things not calibrated](#the-search-for-replaceable-things-not-calibrated)).
 
 ### The functions in the embedding template
 

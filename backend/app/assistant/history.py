@@ -16,7 +16,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import models
-from app.assistant.schemas import AssistantResponse
+from app.assistant.schemas import AssistantResponse, ReplaceableGroup
 from app.crypto import Key, place, seal_json, unseal_json
 
 # How many exchanges the server keeps and a request replays: 20 messages, the cap of a request
@@ -75,8 +75,25 @@ def storable_json(value: Any) -> Any:
 
 
 def answer_text(answer: AssistantResponse) -> str:
-    """The answer as the chat shows it: the reply, with the clarifying question under it."""
-    return answer.reply if answer.question is None else f"{answer.reply}\n\n{answer.question}"
+    """The answer as the chat shows it, in text: the reply, the clarifying question under it,
+    and the groups of a search for replaceable things, a line each, the job and the names with
+    what the search said of each item."""
+    parts = [answer.reply]
+    if answer.question is not None:
+        parts.append(answer.question)
+    if answer.replaceable is not None and answer.replaceable.groups:
+        lines = ["The app showed these groups of things that could replace each other:"]
+        lines += [_group_line(group) for group in answer.replaceable.groups]
+        parts.append("\n".join(lines))
+    return "\n\n".join(parts)
+
+
+def _group_line(group: ReplaceableGroup) -> str:
+    items = []
+    for item in group.items:
+        said = [text for text in ("could go" if item.can_go else "", item.only) if text]
+        items.append(f"{item.name} ({'; '.join(said)})" if said else item.name)
+    return f"- {group.job}: {', '.join(items)}"
 
 
 def history_messages(stored: Sequence[Exchange]) -> list[BaseMessage]:

@@ -103,9 +103,9 @@ The instance key that a new `ENCRYPTION_KEY` replaces. The next start seals ever
 
 Where *Source code*, under *Version* in Settings, leads. Whoever runs a changed version of the app sets it to the source of that version, as the license asks of them ([ADR-0035](adr/0035-releases-and-versions.md)). The start stops on a value that is not an `http` or `https` address with a host.
 
-**`FUNCTION_MATCH_THRESHOLD`** · default `0.8` · example: `FUNCTION_MATCH_THRESHOLD=0.85`
+**`FUNCTION_MATCH_THRESHOLD`** · default `0.75` · example: `FUNCTION_MATCH_THRESHOLD=0.8`
 
-How alike, from 0 to 1, a function of one thing must be to a function of another for decluttering to count it as covered. Higher finds fewer replacements, each closer. The default is provisional: no run has calibrated it ([backlog](backlog.md#the-function-match-threshold-not-calibrated)).
+How alike, from 0 to 1, a function of one thing must be to a function of another for the search for things that could replace each other to compare the two things. The chat model then decides about every such pair, so a higher value means fewer pairs: a quicker and cheaper search, which misses more. The default is provisional: no run has calibrated it ([backlog](backlog.md#the-search-for-replaceable-things-not-calibrated)).
 
 **`PERIODIC_JOBS`** · default `true` · example: `PERIODIC_JOBS=false`
 

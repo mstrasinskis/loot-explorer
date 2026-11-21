@@ -278,6 +278,39 @@ class Trial(Base):
     ended_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
 
+class PairVerdict(Base):
+    """What the judge of the search for replaceable things said of a pair of an account's items
+    (ADR-0036): whether either could go because the other does its job, kept so that a later
+    search judges only the pairs that are new. One row per pair, the first item the one whose
+    ID sorts first.
+
+    The foreign keys to `items` include the account, so a verdict never points into another
+    account, and the deletion of either item takes it.
+    """
+
+    __tablename__ = "pair_verdicts"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_id", "first_item_id"], ["items.account_id", "items.id"], ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(
+            ["account_id", "second_item_id"], ["items.account_id", "items.id"], ondelete="CASCADE"
+        ),
+        Index(
+            "ix_pair_verdicts_pair", "account_id", "first_item_id", "second_item_id", unique=True
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
+    first_item_id: Mapped[uuid.UUID]
+    second_item_id: Mapped[uuid.UUID]
+    # The verdict with the hash of what the judge read of the two items, as JSON, sealed by the
+    # account key (app/decluttering/verdicts.py)
+    verdict: Mapped[bytes]
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
 class BeforeYouBuySession(Base):
     """A Before you buy session: the thing that the person is thinking of buying, with the
     thumbnail of its crop, the account's items nearest to it, and the turns, the person's text,

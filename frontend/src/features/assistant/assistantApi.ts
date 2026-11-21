@@ -12,6 +12,7 @@ export type ToolCall = components['schemas']['ToolCall'];
 export type Location = components['schemas']['Location'];
 type AssistantEvent =
   | components['schemas']['AssistantStepEvent']
+  | components['schemas']['AssistantProgressEvent']
   | components['schemas']['AssistantAnswerEvent']
   | components['schemas']['AssistantErrorEvent'];
 
@@ -84,7 +85,9 @@ export const sendMessage = async (
       json: body,
       signal: AbortSignal.timeout(ASSISTANT_TIMEOUT_MS),
       last: 'answer',
-      onEvent: (step) => onStep(step.toolCall),
+      onEvent: (event) => {
+        if (event.type === 'step') onStep(event.toolCall);
+      },
     });
     return answer;
   } catch (error) {

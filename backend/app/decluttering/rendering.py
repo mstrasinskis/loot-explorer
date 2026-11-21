@@ -35,6 +35,9 @@ class CatalogItem:
     notes: tuple[CatalogNote, ...]
     # What the item can do, a short phrase each (docs/adr/0022-item-functions.md)
     functions: tuple[str, ...] = ()
+    # `loved`, `in_question` or none: what the person marked it as
+    # (docs/adr/0036-decluttering-in-the-chat.md)
+    mark: str | None = None
 
 
 @dataclass(frozen=True)

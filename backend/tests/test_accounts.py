@@ -59,9 +59,11 @@ from app.catalog.photo_deletions import delete_queued_photos
 from app.config import Settings
 from app.crypto import SealError, place, seal, unseal
 from app.db import Base
+from app.decluttering.judgment import Verdict
 from app.decluttering.schemas import Assessment, Target
 from app.decluttering.sessions import create_session
 from app.decluttering.trials import start_trial
+from app.decluttering.verdicts import StoredVerdict, store_verdicts
 from app.errors import ApiError
 from app.main import create_app
 from app.models import Account, PhotoDeletion, SignIn
@@ -226,10 +228,10 @@ def clock(app: FastAPI) -> Clock:
 async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, token: str) -> None:
     """Give the account of the sign-in `token` a row in every table that holds an account's rows:
     an item with its note and its function, a photo, a note about the person, a usage record, a
-    decluttering session on the item, a trial, a Before you buy session, an exchange of the
-    assistant chat, a passkey, a second sign-in and the challenge of a registration not
-    finished."""
-    item_id = new_id()
+    second item with the verdict of the pair, a decluttering session on the item, a trial, a
+    Before you buy session, an exchange of the assistant chat, a passkey, a second sign-in and
+    the challenge of a registration not finished."""
+    item_id, second_id = sorted([new_id(), new_id()])
     authenticator = FakeAuthenticator()
     added, _ = await add_passkey(api, token, authenticator)
     assert added.status_code == 201, added.text
@@ -237,6 +239,7 @@ async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, t
     assert (await api.post("/api/passkeys/options", headers=bearer(token))).status_code == 200
     with_function = ITEM | {"functions": [function("boils water", "user")]}
     assert (await put_item(api, token, item_id, with_function)).status_code == 201
+    assert (await put_item(api, token, second_id, ITEM)).status_code == 201
     profile = {"notes": [note("I cycle to work", "user")]}
     assert (await api.put("/api/profile", json=profile, headers=bearer(token))).status_code == 200
     photo = io.BytesIO()
@@ -264,6 +267,16 @@ async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, t
             session, account.key, account_id, uuid.UUID(item_id), 7, "", now, stored.id
         )
         session.add(new_session(account.key, account_id, THING, None, [uuid.UUID(item_id)], now))
+        verdict = Verdict(
+            job="Boiling water",
+            first_only="",
+            second_only="",
+            first_can_go=True,
+            second_can_go=False,
+        )
+        pair = (uuid.UUID(item_id), uuid.UUID(second_id))
+        verdicts = {pair: StoredVerdict(verdict, "0" * 64)}
+        assert await store_verdicts(session, account.key, account_id, verdicts, now) == 1
         await append_message(
             session,
             account.key,
@@ -712,7 +725,7 @@ async def test_deleting_the_account_removes_its_records_and_files_and_rejects_it
     assert response.status_code == 401
     assert response.json() == error("unauthorized", INVALID_SIGN_IN)
     response = await api.get("/api/accounts/me", headers=bearer(other_token))
-    assert response.json()["itemCount"] == 1
+    assert response.json()["itemCount"] == 2
 
 
 async def test_deleting_the_account_from_a_passkeys_sign_in_frees_its_name(
