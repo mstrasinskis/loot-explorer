@@ -5,7 +5,6 @@ import { mockEmptyConversation } from './utils/assistant-utils';
 import { makeSignInSecret, storeSignIn } from './utils/account-utils';
 import { makeApiItem } from './utils/item-utils';
 import { uploadPhoto } from './utils/photo-utils';
-import { mockNoTrials } from './utils/trial-utils';
 import { mockVersion } from './utils/version-utils';
 
 type AccountResponse = components['schemas']['AccountResponse'];
@@ -85,7 +84,6 @@ test.beforeEach(async ({ page }) => {
   // The glob above does not match this path. No stored item looks like a recognized one.
   await mockDuplicateCheck(page, () => []);
   // Saving or cancelling the review returns to the home page.
-  await mockNoTrials(page);
   await mockEmptyConversation(page);
 });
 

@@ -21,7 +21,6 @@ from app.auth.schemas import CreateAccountRequest
 from app.before_you_buy.schemas import BeforeYouBuyMessageInput, BeforeYouBuySessionStart
 from app.catalog.schemas import ItemInput
 from app.config import Settings
-from app.decluttering.schemas import DeclutteringMessageInput
 from app.search.schemas import DuplicatesRequest
 from app.seed import read_seed_items
 from app.transcription.duration import audio_seconds
@@ -34,7 +33,8 @@ from tests.conftest import TEST_ENCRYPTION_KEY
 
 pytestmark = pytest.mark.anyio
 
-TARGET = "5eed0000-0000-4000-8000-000000000057"
+DUFFEL = "5eed0000-0000-4000-8000-000000000057"
+BACKPACK = "5eed0000-0000-4000-8000-000000000058"
 SIGNUP_PASSWORD = "the run's sign-up password"
 SEED_ITEMS = read_seed_items()
 TRANSCRIPTS = {
@@ -66,7 +66,7 @@ def answer(reply: str = "Here.", **fields: Any) -> dict[str, Any]:
         "items": [],
         "sources": [],
         "toolCalls": [],
-        "offersDecluttering": False,
+        "replaceable": None,
         "purchase": None,
         **fields,
     }
@@ -90,7 +90,6 @@ class FakeApp:
         self.cents = 0.0
         self.items: dict[str, dict[str, Any]] = {
             KINDLE: {"name": "Kindle Paperwhite", "purchasePrice": 0, "functions": []},
-            TARGET: {"name": "Canvas tote bag", "purchasePrice": 15, "functions": []},
         }
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -122,21 +121,6 @@ class FakeApp:
             case "GET /api/items/{id}":
                 item_id = request.url.path.rsplit("/", 1)[1]
                 return httpx.Response(200, json={"id": item_id, **self.items[item_id]})
-            case "POST /api/decluttering/sessions":
-                if not good:
-                    return stream({"type": "nothing", "reason": "no_replacements"})
-                assessment = {"verdict": "confident", "why": "Another bag carries the same."}
-                turn = {"reply": "Your tote bag looks spare.", "question": None}
-                session = {
-                    "id": str(uuid.uuid4()),
-                    "target": {"itemId": TARGET, "assessment": assessment},
-                    "messages": [{"text": "Start", "turn": turn}],
-                }
-                opening = {"type": "step", "step": "opening"}
-                return stream(opening, {"type": "session", "session": session})
-            case "POST /api/decluttering/sessions/{id}/messages":
-                body(request, DeclutteringMessageInput)
-                return httpx.Response(200, json={"reply": "Try a trial.", "question": None})
             case "POST /api/before-you-buy/sessions":
                 body(request, BeforeYouBuySessionStart)
                 turn = {"reply": "You own a rain jacket.", "itemIds": [KINDLE] if good else []}
@@ -183,7 +167,20 @@ class FakeApp:
                 self.items[KINDLE]["purchasePrice"] = 120
                 result = answer(items=[kindle], toolCalls=[tool("update_item")])
             case "Help me declutter my bags":
-                result = answer(offersDecluttering=True)
+                group = {
+                    "job": "Carrying clothes for a weekend",
+                    "items": [
+                        {"id": DUFFEL, "name": "Gray weekender duffel", "only": "", "canGo": True},
+                        {
+                            "id": BACKPACK,
+                            "name": "Olive roll-top backpack",
+                            "only": "",
+                            "canGo": False,
+                        },
+                    ],
+                }
+                found = {"groups": [group], "moreGroups": 0, "pairsCompared": 9, "pairsWaiting": 0}
+                result = answer(replaceable=found, toolCalls=[tool("find_replaceable")])
             case "I'm thinking of buying a black rain jacket":
                 result = answer(purchase=checks.BLACK_RAIN_JACKET)
             case _:

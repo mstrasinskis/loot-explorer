@@ -197,7 +197,7 @@ def render_item(item: CatalogItem, catalog: Catalog) -> list[str]:
     """An item as the judge reads it: its line, with its use and its cost, its functions and its
     notes. The mark is left out: a mark changes what the search offers, not what the judge
     says."""
-    summary = item_summary(item, catalog.names, with_cost=True)
+    summary = item_summary(item, catalog.names)
     lines = [f"- {catalog.labels[item.id]}: {item.name} ({summary})"]
     lines += render_functions(item, "  ")
     lines += [f"  - {note_line(note, catalog.names, catalog.labels)}" for note in item.notes]

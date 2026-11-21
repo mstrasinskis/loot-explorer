@@ -3,7 +3,6 @@ import type { components } from '../src/api/schema.gen';
 import { makeSignInSecret, storeSignIn } from './utils/account-utils';
 import { mockEmptyConversation } from './utils/assistant-utils';
 import { makeApiItem } from './utils/item-utils';
-import { mockNoTrials } from './utils/trial-utils';
 
 type AssistantRequest = components['schemas']['AssistantRequest'];
 type AssistantResponse = components['schemas']['AssistantResponse'];
@@ -124,7 +123,6 @@ test.beforeEach(async ({ page }) => {
   // The chat reads the catalog for the thumbnails of the cited items.
   const catalog: ItemListResponse = { items: [BOOTS] };
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
-  await mockNoTrials(page);
   await mockEmptyConversation(page);
 });
 

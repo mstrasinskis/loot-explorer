@@ -4,7 +4,6 @@ import type { components } from '../src/api/schema.gen';
 import { mockEmptyConversation } from './utils/assistant-utils';
 import { makeSignInSecret, storeSignIn } from './utils/account-utils';
 import { makeApiItem } from './utils/item-utils';
-import { mockNoTrials } from './utils/trial-utils';
 import { mockVersion } from './utils/version-utils';
 
 type AccountResponse = components['schemas']['AccountResponse'];
@@ -38,7 +37,6 @@ type Server = { items: ApiItem[]; notes: Profile['notes'] };
  * the person, no passkeys and the version.
  */
 const mockServer = async (page: Page, server: Server): Promise<void> => {
-  await mockNoTrials(page);
   await mockEmptyConversation(page);
   await page.route('**/api/items', (route) => route.fulfill({ json: { items: server.items } }));
   await page.route(/\/api\/items\/[^/]+\/(thumbnail|photo)$/, (route) =>

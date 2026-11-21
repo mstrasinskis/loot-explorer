@@ -34,7 +34,7 @@ const itemQueryKeys = {
     ['item-pictures', kind, itemId, photoVersion] as const,
 };
 
-/** Fetch every item query again, after a write outside the item API, such as a trial's note. */
+/** Fetch every item query again, after a write outside the item API, such as the assistant's. */
 export const invalidateItems = (queryClient: QueryClient) =>
   queryClient.invalidateQueries({ queryKey: ITEM_QUERY_KEY });
 

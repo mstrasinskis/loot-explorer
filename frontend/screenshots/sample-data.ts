@@ -1,7 +1,7 @@
 /**
- * The sample account behind the README's pictures: one catalog, written by hand, with the
- * conversation, the decluttering session and the Before you buy session that its things take part
- * in, and the answer to the capture's recognition. No model wrote any of it.
+ * The sample account behind the README's pictures: one catalog, written by hand, with the two
+ * conversations and the Before you buy session that its things take part in, and the answer to the
+ * capture's recognition. No model wrote any of it.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -11,11 +11,8 @@ import { makeApiItem } from '../tests/utils/item-utils';
 type ApiItem = components['schemas']['Item'];
 type AssistantConversation = components['schemas']['AssistantConversation'];
 type BeforeYouBuySession = components['schemas']['BeforeYouBuySession'];
-type DeclutteringSession = components['schemas']['DeclutteringSession'];
-type DeclutteringSessionSummary = components['schemas']['DeclutteringSessionSummary'];
 type DetectedItem = components['schemas']['DetectedItem'];
 type RecognizeResponse = components['schemas']['RecognizeResponse'];
-type TrialList = components['schemas']['TrialList'];
 type Usage = components['schemas']['Usage'];
 
 export const PHOTOS_DIR = path.join(import.meta.dirname, 'photos');
@@ -568,17 +565,21 @@ const usage = (model: string, promptTokens: number, completionTokens: number, co
 const CHAT_MODEL = 'openai/gpt-5.6-luna';
 const VISION_MODEL = 'google/gemini-3.5-flash-lite';
 
-// The decluttering session on the wok, which saved a note on it.
+// What the person did after the search for the things that could replace each other: a note on the
+// wok and the mark that it is one to rethink, and the mark that the skillet stays.
 const WOK = item('Carbon-steel wok');
-const WOK_NOTE = 'Last used last spring, for a big stir-fry with friends.';
-const WOK_NOTE_TIME = NOW - 6 * 60 * 1000;
+const SKILLET = item('Cast-iron skillet');
+const MARKED_TIME = NOW - 6 * 60 * 1000;
 WOK.notes.push({
-  text: WOK_NOTE,
-  source: 'decluttering',
+  text: 'Last used last spring, for a big stir-fry with friends.',
+  source: 'user',
   relatedItemId: null,
-  createdAt: WOK_NOTE_TIME,
+  createdAt: MARKED_TIME,
 });
-WOK.lastEditedTime = WOK_NOTE_TIME;
+WOK.mark = 'in_question';
+WOK.lastEditedTime = MARKED_TIME;
+SKILLET.mark = 'loved';
+SKILLET.lastEditedTime = MARKED_TIME;
 
 export const CATALOG = { items: CATALOG_ITEMS };
 
@@ -651,136 +652,82 @@ export const CONVERSATION: AssistantConversation = {
 
 // --- Decluttering ---
 
-const SKILLET = item('Cast-iron skillet');
 const FRYING_PAN = item('Nonstick frying pan');
-
-export const DECLUTTERING_SESSION: DeclutteringSession = {
-  id: sampleId(4, 1),
-  createdAt: NOW - 14 * 60 * 1000,
-  updatedAt: WOK_NOTE_TIME,
-  status: 'open',
-  outcome: null,
-  target: {
-    itemId: WOK.id,
-    replacements: [
-      {
-        itemId: SKILLET.id,
-        matches: [
-          {
-            function: 'sears meat and vegetables',
-            replacementFunction: 'sears at high heat',
-            similarity: 0.91,
-          },
-          {
-            function: 'stir-fries at high heat',
-            replacementFunction: 'sears at high heat',
-            similarity: 0.82,
-          },
-        ],
-      },
-      {
-        itemId: FRYING_PAN.id,
-        matches: [
-          {
-            function: 'stir-fries at high heat',
-            replacementFunction: 'cooks with little oil',
-            similarity: 0.74,
-          },
-        ],
-      },
-    ],
-    assessment: {
-      verdict: 'confident',
-      why:
-        'The skillet and the frying pan already sear and stir-fry, and the wok comes off its ' +
-        'rail once or twice a year.',
-      covered: [
-        { function: 'sears meat and vegetables', replacementIds: [SKILLET.id] },
-        { function: 'stir-fries at high heat', replacementIds: [SKILLET.id, FRYING_PAN.id] },
-      ],
-      uncovered: ['deep-fries in less oil'],
-      doubt: 'A flat pan holds less food when you toss a big stir-fry.',
-    },
-  },
-  messages: [
-    {
-      text: 'Start the session.',
-      turn: {
-        reply:
-          'Your carbon-steel wok gets used once or twice a year, and the cast-iron skillet ' +
-          'already sears and stir-fries at high heat. The one thing only the wok does is ' +
-          'deep-frying in little oil.',
-        question: 'When did you last cook something that needed the wok?',
-        savedNotes: [],
-        trials: [],
-      },
-      usage: usage(CHAT_MODEL, 4210, 96, 0.0214),
-    },
-    {
-      text: 'Last spring, I think. I made a big stir-fry for friends.',
-      turn: {
-        reply:
-          'A big stir-fry for guests is where its deep bowl helps. In the skillet it takes two ' +
-          'batches, a few minutes more. I noted when you last used it.',
-        question: 'Would you try two weeks without it, with the skillet instead?',
-        savedNotes: [{ itemId: WOK.id, relatedItemId: null, text: WOK_NOTE }],
-        trials: [],
-      },
-      usage: usage(CHAT_MODEL, 4630, 118, 0.0241),
-    },
-  ],
-};
-
 const KETTLE = item('Red stovetop kettle');
 const ELECTRIC_KETTLE = item('Electric kettle');
 
-/** A session closed two weeks before, on another item, which the page lists under the open one. */
-const KETTLE_SESSION: DeclutteringSessionSummary = {
-  id: sampleId(4, 2),
-  createdAt: NOW - 15 * DAY,
-  updatedAt: NOW - 15 * DAY + 20 * 60 * 1000,
-  status: 'closed',
-  outcome: 'keep',
-  target: {
-    itemId: KETTLE.id,
-    replacements: [
-      {
-        itemId: ELECTRIC_KETTLE.id,
-        matches: [
+/** The conversation of the decluttering picture: a search over the whole catalog, and its groups. */
+export const DECLUTTERING_CONVERSATION: AssistantConversation = {
+  messages: [
+    {
+      id: sampleId(4, 1),
+      text: 'Help me declutter',
+      answer: {
+        reply:
+          'Two groups of your kitchen things do the same job: the pans, and the kettles. Mark ' +
+          'the things you love, and the ones you want to rethink.',
+        question: null,
+        items: [],
+        sources: [],
+        toolCalls: [
           {
-            function: 'heats water on a hob',
-            replacementFunction: 'boils water fast',
-            similarity: 0.86,
+            name: 'find_replaceable',
+            arguments: {},
+            status: 'ok',
+            durationMs: 38_400,
+            summary: '2 groups',
           },
         ],
+        needsLocation: false,
+        openItemId: null,
+        purchase: null,
+        replaceable: {
+          groups: [
+            {
+              job: 'Frying and searing on the hob',
+              items: [
+                {
+                  id: SKILLET.id,
+                  name: SKILLET.name,
+                  only: 'goes from the hob into the oven',
+                  canGo: false,
+                },
+                {
+                  id: WOK.id,
+                  name: WOK.name,
+                  only: 'deep-fries in less oil',
+                  canGo: true,
+                },
+                {
+                  id: FRYING_PAN.id,
+                  name: FRYING_PAN.name,
+                  only: 'fries eggs and pancakes without sticking',
+                  canGo: false,
+                },
+              ],
+            },
+            {
+              job: 'Boiling water for tea',
+              items: [
+                { id: ELECTRIC_KETTLE.id, name: ELECTRIC_KETTLE.name, only: '', canGo: false },
+                {
+                  id: KETTLE.id,
+                  name: KETTLE.name,
+                  only: 'works on a gas hob, without power',
+                  canGo: true,
+                },
+              ],
+            },
+          ],
+          moreGroups: 0,
+          pairsCompared: 41,
+          pairsWaiting: 0,
+        },
+        usage: usage(CHAT_MODEL, 6240, 58, 0.0302),
       },
-    ],
-    assessment: {
-      verdict: 'tentative',
-      why: 'The electric kettle boils water faster for the same uses.',
-      covered: [{ function: 'heats water on a hob', replacementIds: [ELECTRIC_KETTLE.id] }],
-      uncovered: ['whistles when ready'],
-      doubt: 'It works without power, on a gas hob.',
     },
-  },
-};
-
-export const DECLUTTERING_SESSIONS: { sessions: DeclutteringSessionSummary[] } = {
-  sessions: [
-    {
-      id: DECLUTTERING_SESSION.id,
-      createdAt: DECLUTTERING_SESSION.createdAt,
-      updatedAt: DECLUTTERING_SESSION.updatedAt,
-      status: DECLUTTERING_SESSION.status,
-      outcome: DECLUTTERING_SESSION.outcome,
-      target: DECLUTTERING_SESSION.target,
-    },
-    KETTLE_SESSION,
   ],
 };
-
-/** No trial runs: one would stand above the chat on the home page. */
-export const TRIALS: TrialList = { trials: [] };
 
 // --- Before you buy ---
 

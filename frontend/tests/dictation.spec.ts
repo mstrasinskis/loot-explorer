@@ -4,15 +4,11 @@ import type { components } from '../src/api/schema.gen';
 import { makeSignInSecret, storeSignIn } from './utils/account-utils';
 import { mockEmptyConversation } from './utils/assistant-utils';
 import { makeApiItem } from './utils/item-utils';
-import { mockNoTrials } from './utils/trial-utils';
 
 type TranscriptionResponse = components['schemas']['TranscriptionResponse'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 type ErrorCode = ErrorResponse['error']['code'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
-type DeclutteringSession = components['schemas']['DeclutteringSession'];
-type DeclutteringSessionSummary = components['schemas']['DeclutteringSessionSummary'];
-type DeclutteringSessionList = components['schemas']['DeclutteringSessionList'];
 type BeforeYouBuySession = components['schemas']['BeforeYouBuySession'];
 
 // Chromium's fake microphone, which plays a beep, with the permission granted
@@ -34,48 +30,6 @@ const USAGE = {
   costCents: 0.0148,
 };
 const UNAVAILABLE_MESSAGE = 'Dictation is unavailable right now. Try again later.';
-
-const DECLUTTERING_SUMMARY: DeclutteringSessionSummary = {
-  id: randomUUID(),
-  status: 'open',
-  outcome: null,
-  createdAt: Date.now(),
-  updatedAt: Date.now(),
-  target: {
-    itemId: COAT.id,
-    replacements: [
-      {
-        itemId: PARKA.id,
-        matches: [
-          { function: 'keeps warm', replacementFunction: 'keeps warm in winter', similarity: 0.91 },
-        ],
-      },
-    ],
-    assessment: {
-      verdict: 'tentative',
-      why: 'The parka keeps you as warm, but it is not as smart.',
-      covered: [{ function: 'keeps warm', replacementIds: [PARKA.id] }],
-      uncovered: [],
-      doubt: null,
-    },
-  },
-};
-
-const DECLUTTERING_SESSION: DeclutteringSession = {
-  ...DECLUTTERING_SUMMARY,
-  messages: [
-    {
-      text: 'Start the session.',
-      turn: {
-        reply: 'Your parka covers what the coat does. When did you last wear the coat?',
-        question: null,
-        savedNotes: [],
-        trials: [],
-      },
-      usage: null,
-    },
-  ],
-};
 
 const BEFORE_YOU_BUY_SESSION: BeforeYouBuySession = {
   id: randomUUID(),
@@ -199,7 +153,6 @@ test.beforeEach(async ({ page }) => {
   await watchMicrophone(page);
   const catalog: ItemListResponse = { items: [COAT, PARKA] };
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
-  await mockNoTrials(page);
   await mockEmptyConversation(page);
 });
 
@@ -399,38 +352,23 @@ test('stops at a minute and transcribes what it recorded', async ({ page }) => {
   await expect.poll(() => microphone(page)).toEqual({ streams: 1, live: 0 });
 });
 
-test('dictates in a decluttering session, and leaving it turns the microphone off', async ({
+test('dictates in a Before you buy session, and leaving it turns the microphone off', async ({
   page,
 }) => {
-  const list: DeclutteringSessionList = { sessions: [DECLUTTERING_SUMMARY] };
-  await page.route('**/api/decluttering/sessions', (route) => route.fulfill({ json: list }));
-  await page.route(`**/api/decluttering/sessions/${DECLUTTERING_SESSION.id}`, (route) =>
-    route.fulfill({ json: DECLUTTERING_SESSION }),
-  );
-  const requests = await mockTranscription(page, [transcribed('I wore it last winter.')]);
-  await page.goto(`/decluttering/sessions/${DECLUTTERING_SESSION.id}`);
-  const input = page.getByTestId('decluttering-session-input');
-
-  await dictate(page);
-  await expect(input).toHaveValue('I wore it last winter.');
-
-  await page.getByTestId('dictation-start').click();
-  await expect(page.getByTestId('dictation-status')).toContainText('Recording');
-  await page.getByTestId('decluttering-session-back-link').click();
-  await expect(input).toHaveCount(0);
-  await expect.poll(() => microphone(page)).toEqual({ streams: 2, live: 0 });
-  expect(requests).toHaveLength(1);
-});
-
-test('dictates in a Before you buy session', async ({ page }) => {
   await page.route(`**/api/before-you-buy/sessions/${BEFORE_YOU_BUY_SESSION.id}`, (route) =>
     route.fulfill({ json: BEFORE_YOU_BUY_SESSION }),
   );
-  await mockTranscription(page, [transcribed('I make espresso every morning.')]);
+  const requests = await mockTranscription(page, [transcribed('I make espresso every morning.')]);
   await page.goto(`/before-you-buy/sessions/${BEFORE_YOU_BUY_SESSION.id}`);
+  const input = page.getByTestId('before-you-buy-session-input');
 
   await dictate(page);
-  await expect(page.getByTestId('before-you-buy-session-input')).toHaveValue(
-    'I make espresso every morning.',
-  );
+  await expect(input).toHaveValue('I make espresso every morning.');
+
+  await page.getByTestId('dictation-start').click();
+  await expect(page.getByTestId('dictation-status')).toContainText('Recording');
+  await page.getByTestId('before-you-buy-session-back-link').click();
+  await expect(input).toHaveCount(0);
+  await expect.poll(() => microphone(page)).toEqual({ streams: 2, live: 0 });
+  expect(requests).toHaveLength(1);
 });

@@ -20,7 +20,7 @@ OTHER_ACCOUNT = uuid.UUID(int=2)
 SESSION_ID = uuid.UUID(int=3)
 
 # Every route whose request calls a model, the import among them for its embeddings. The saves of
-# the items and the needs of the trials, whose background tasks embed, stay outside.
+# the items, whose background tasks embed, stay outside.
 LIMITED_ROUTES = {
     ("POST", "/api/catalog/import"),
     ("POST", "/api/recognize"),
@@ -29,8 +29,6 @@ LIMITED_ROUTES = {
     ("POST", "/api/items/duplicates"),
     ("POST", "/api/functions/refresh"),
     ("POST", "/api/assistant/messages"),
-    ("POST", "/api/decluttering/sessions"),
-    ("POST", "/api/decluttering/sessions/{session_id}/messages"),
     ("POST", "/api/before-you-buy/recognize"),
     ("POST", "/api/before-you-buy/sessions"),
     ("POST", "/api/before-you-buy/sessions/{session_id}/messages"),

@@ -16,7 +16,7 @@ class CatalogImport(ApiModel):
     )
     embedded: bool = Field(
         description="Whether every item added and its functions got their embeddings. False when "
-        "an embedding request failed: the items stay, and the search and decluttering miss those "
+        "an embedding request failed: the items stay, and the searches miss those "
         "without one until their next save."
     )
     usage: Usage | None = Field(

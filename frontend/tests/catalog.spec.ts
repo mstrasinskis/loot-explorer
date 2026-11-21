@@ -3,7 +3,6 @@ import type { components } from '../src/api/schema.gen';
 import { mockEmptyConversation } from './utils/assistant-utils';
 import { makeSignInSecret, storeSignIn } from './utils/account-utils';
 import { makeApiItem } from './utils/item-utils';
-import { mockNoTrials } from './utils/trial-utils';
 
 type ApiItem = components['schemas']['Item'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
@@ -71,7 +70,6 @@ const tile = (page: Page, name: string) =>
 
 test.beforeEach(async ({ page }) => {
   await storeSignIn(page, SECRET);
-  await mockNoTrials(page);
   await mockEmptyConversation(page);
 });
 

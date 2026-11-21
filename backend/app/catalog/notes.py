@@ -1,6 +1,5 @@
 """The notes of an item, or of the person: how a save checks their links and replaces their
-list, and how decluttering adds one. Each note's text is sealed by the account's key in its row
-(app/catalog/content.py)."""
+list. Each note's text is sealed by the account's key in its row (app/catalog/content.py)."""
 
 import uuid
 from collections.abc import Sequence
@@ -14,10 +13,6 @@ from app.catalog.schemas import NoteInput
 from app.crypto import Key
 from app.errors import FieldError
 from app.models import Item, Note
-
-
-class NotesFull(Exception):
-    """The list has its limit of notes."""
 
 
 def _owned_by(account_id: uuid.UUID, item_id: uuid.UUID | None) -> tuple[object, ...]:
@@ -121,30 +116,3 @@ async def replace_notes(
     await session.execute(delete(Note).where(*owned, Note.id.not_in(kept)))
     session.add_all(added)
     await session.flush()
-
-
-async def append_note(
-    session: AsyncSession,
-    key: Key,
-    account_id: uuid.UUID,
-    item_id: uuid.UUID | None,
-    note: NoteInput,
-    limit: int,
-    now: datetime,
-) -> OpenNote:
-    """Add the note at the end of the item's notes, or of the person's for no item, and return
-    it, opened: the note with its text and related item that is there already, which stays as it
-    is, or a new one. The caller checks the note's link and commits.
-
-    Raises NotesFull when the list has `limit` notes.
-    """
-    stored = await read_notes(session, key, account_id, item_id)
-    for opened in stored:
-        if (opened.text, opened.related_item_id) == (note.text, note.related_item_id):
-            return opened
-    if len(stored) >= limit:
-        raise NotesFull
-    row = new_note(key, account_id, item_id, note, len(stored), now)
-    session.add(row)
-    await session.flush()
-    return open_note(key, row)

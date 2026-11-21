@@ -39,7 +39,7 @@ from app.search.catalog import search_catalog as nearest_items
 from app.search.template import render
 from app.usage.service import with_usage
 
-# A turn's history holds this many of the session's last turns, as a decluttering session's does.
+# A turn's history holds this many of the session's last turns.
 MAX_REPLAYED_TURNS = 10
 
 

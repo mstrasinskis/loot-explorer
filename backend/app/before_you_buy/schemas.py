@@ -12,10 +12,25 @@ from pydantic_core import PydanticCustomError
 
 from app.assistant.schemas import MAX_MESSAGE_LENGTH, Source
 from app.before_you_buy.thing import BeforeYouBuyThing, BeforeYouBuyThingInput
-from app.decluttering.schemas import MessageText
+from app.catalog.fields import Storable
 from app.schemas import ApiModel, StrictApiModel, Usage
 
 Outcome = Literal["skip", "buy"]
+
+
+def _check_message_not_blank(value: str) -> str:
+    if not value.strip():
+        raise PydanticCustomError("blank", "A message must not be blank")
+    return value
+
+
+# What the person says in a session, with the assistant's limit
+MessageText = Annotated[
+    str,
+    StringConstraints(max_length=MAX_MESSAGE_LENGTH),
+    Storable,
+    AfterValidator(_check_message_not_blank),
+]
 # The photo's crop as the frontend sends it, already small: the server makes the thumbnail.
 MAX_PHOTO_LENGTH = 2_000_000
 _DATA_URL = re.compile(r"data:image/[a-z]+;base64,(?P<data>[A-Za-z0-9+/]*={0,2})")

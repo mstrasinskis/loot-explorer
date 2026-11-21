@@ -330,8 +330,8 @@ async def read_item_embeddings(
 async def read_function_embeddings(
     session: AsyncSession, key: Key, account_id: uuid.UUID, model: str
 ) -> AccountVectors:
-    """The account's function embeddings of `model`, opened, for the replacements of
-    decluttering."""
+    """The account's function embeddings of `model`, opened, for the search for replaceable
+    things."""
     return await _read_account_vectors(session, key, account_id, model, "function_embeddings")
 
 

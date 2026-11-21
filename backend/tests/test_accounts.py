@@ -60,9 +60,6 @@ from app.config import Settings
 from app.crypto import SealError, place, seal, unseal
 from app.db import Base
 from app.decluttering.judgment import Verdict
-from app.decluttering.schemas import Assessment, Target
-from app.decluttering.sessions import create_session
-from app.decluttering.trials import start_trial
 from app.decluttering.verdicts import StoredVerdict, store_verdicts
 from app.errors import ApiError
 from app.main import create_app
@@ -228,8 +225,7 @@ def clock(app: FastAPI) -> Clock:
 async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, token: str) -> None:
     """Give the account of the sign-in `token` a row in every table that holds an account's rows:
     an item with its note and its function, a photo, a note about the person, a usage record, a
-    second item with the verdict of the pair, a decluttering session on the item, a trial, a
-    Before you buy session, an exchange of the assistant chat, a passkey, a second sign-in and
+    second item with the verdict of the pair, a Before you buy session, an exchange of the assistant chat, a passkey, a second sign-in and
     the challenge of a registration not finished."""
     item_id, second_id = sorted([new_id(), new_id()])
     authenticator = FakeAuthenticator()
@@ -253,19 +249,11 @@ async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, t
     with respx.mock:
         answer_with_an_item()
         assert (await recognize(api, token)).status_code == 200
-    # A decluttering session without its turns, and a trial it started, through the services
+    # A Before you buy session without its turns, the verdict and the exchange, through the services
     async with db_session(db_connection) as session:
         account = await keyed_account(db_connection, token)
         account_id = account.id
         now = datetime.now(UTC)
-        assessment = Assessment(
-            verdict="none", why="Nothing covers it.", covered=[], uncovered=[], doubt=None
-        )
-        target = Target(item_id=uuid.UUID(item_id), replacements=[], assessment=assessment)
-        stored = await create_session(session, account.key, account_id, target, now)
-        await start_trial(
-            session, account.key, account_id, uuid.UUID(item_id), 7, "", now, stored.id
-        )
         session.add(new_session(account.key, account_id, THING, None, [uuid.UUID(item_id)], now))
         verdict = Verdict(
             job="Boiling water",
