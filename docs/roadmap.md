@@ -2,7 +2,7 @@
 
 Loot Explorer is a personal inventory. It recognizes belongings in photos, lets the user review and save them, answers questions about them, and helps declutter them: it finds things that cover the same purpose, which the user may try living without. Before a purchase, it shows what the user already owns like the thing, and talks the purchase over. The app started as a browser-only SPA. Its stages moved the AI calls and then the catalog to a FastAPI backend in the same repository, and Stage 9 makes it one image that a person runs for themselves.
 
-The plans of the stages before Stage 9 are in git's history, each with its stage's design, commit sequence and outcome, which `git show 80d35e9:docs/plans/` lists, beside the original product requirements that the ADRs superseded point by point, `git show 80d35e9:docs/prd.md`.
+The plans of the stages before Stage 9 are in git's history, each with its stage's design, commit sequence and outcome, which `git show 109bed9:docs/plans/` lists, beside the original product requirements that the ADRs superseded point by point, `git show 109bed9:docs/prd.md`.
 
 ## Principles
 

@@ -43,7 +43,7 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 ### A history without secrets
 
 - **Blocks:** publishing the repository.
-- **Why:** the tree holds no secret, and the history holds two: the cloud's sign-up password, in the README from commit `96d0fdb6` on, and a demo token, in commit `f188cc22` ([security review, O-9](security-review.md#o-9--low--accepted--the-demo-credentials-in-the-history)). The scan of [AGENTS.md](../AGENTS.md#secrets) reads what a commit adds, never the history.
+- **Why:** the tree holds no secret, and the history holds two: the cloud's sign-up password, in the README from commit `c97a9347` on, and a demo token, in commit `5869b58b` ([security review, O-9](security-review.md#o-9--low--accepted--the-demo-credentials-in-the-history)). The scan of [AGENTS.md](../AGENTS.md#secrets) reads what a commit adds, never the history.
 - **What a look through the history finds:** those two and nothing else. A script read every line that a commit of any branch adds, for the formats of the keys and tokens of the services that the project has used and of the common providers, and for long strings that look random. Whatever else it turned up is an image's digest, a hash in a lock file or in an eval's result, a test's made-up value or a picture written as text. It was a script of the moment and not a scanner with its rules, so a scanner's run is still worth its minutes.
 - **What else goes public with the repository:**
   - **The author's e-mail addresses,** one in every commit. A rewrite can put the `noreply` address that GitHub gives an account in their place, with `git filter-repo --mailmap`.
@@ -129,7 +129,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
   - The choice was not measured.
   - It is not the most common default either. That default is `openai/text-embedding-3-small`, which costs the same, has 1536 dimensions and is older.
 - **To resolve:**
-  - Restore the search eval from git, `git show 09f6256:backend/evals/search/` ([testing.md](testing.md#evals-in-git)), and run it with `voyageai/voyage-4-lite`, with `openai/text-embedding-3-small` as the common baseline and optionally with one stronger model.
+  - Restore the search eval from git, `git show d324829:backend/evals/search/` ([testing.md](testing.md#evals-in-git)), and run it with `voyageai/voyage-4-lite`, with `openai/text-embedding-3-small` as the common baseline and optionally with one stronger model.
   - Compare search recall and MRR per query class, knowledge-base recall, and the duplicate check's precision and recall.
   - Record the choice in an ADR.
 - **Cost of a switch:**
@@ -179,13 +179,13 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 - **Blocks:** nothing. The matches are leads, which the assessment judges and the session's page shows with their similarity.
 - **Why it is open:** `FUNCTION_MATCH_THRESHOLD`, the cosine similarity from which a function of another item counts as a match of one of an item's ([ADR-0023](adr/0023-decluttering-by-item.md)), is 0.8 by a guess for the embedding model, and no run has measured it: too low, and the shortlist fills with alike wording of different capabilities; too high, and two wordings of one capability are not found.
-- **To resolve:** a run over the seed that writes the nearest functions of every pair of the planted items, which the answer key in `backend/seed/README.md` lists, and of the nearest pairs outside them, as the recommendation of the decluttering checks did (`git show 09f6256:backend/evals/decluttering/recommend.py`). The author picks the threshold that keeps the planted replacements and loses the rest, and sets the default in `backend/app/config.py`, recorded in [architecture.md](architecture.md#the-target-replacements-shortlist-assessment). Then this entry goes.
+- **To resolve:** a run over the seed that writes the nearest functions of every pair of the planted items, which the answer key in `backend/seed/README.md` lists, and of the nearest pairs outside them, as the recommendation of the decluttering checks did (`git show d324829:backend/evals/decluttering/recommend.py`). The author picks the threshold that keeps the planted replacements and loses the rest, and sets the default in `backend/app/config.py`, recorded in [architecture.md](architecture.md#the-target-replacements-shortlist-assessment). Then this entry goes.
 
 ### Duplicate threshold not calibrated for template version 3
 
 - **Blocks:** nothing. The duplicate check only warns.
 - **Why it is open:** on 2026-09-27 the long description was merged into the description. That changed the recognition prompt and made version 2 of the embedding template. The duplicate threshold of 0.85 was calibrated for version 1 ([Duplicate check](architecture.md#duplicate-check)) and was carried over. The captures and the results of both evals were made with the old prompt. Later that day, the prompt's wording was fixed too: the low-confidence rule said "not enough unreliable", and the first category was indented deeper than the others. The same runs cover both changes. On 2026-09-28 the prompt changed once more: the size, with its minimum weights, and the volume estimate went, and the model gives only the dimensions in centimeters. The embedding template holds neither, but the capture round sees the new prompt, so the same runs cover that change too. On 2026-10-10 the prompt changed once more: the model names one to three colors instead of one, and the template, still version 2, puts them on one line. The same runs cover that change too. On 2026-10-11 notes replaced the description, the tags, the material, the weight and the dimensions ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)): the prompt asks for three to six notes in their place, and the template, now version 3, renders the name, the category, the colors, then one line per note. The captures from before the notes read as items with one note, their description. The same runs cover that change too. On 2026-10-19 the prompt began to ask for the functions of each item ([ADR-0022](adr/0022-item-functions.md)), which the template does not hold, so the same runs cover that change too.
-- **To resolve:** the author restores the search eval from git, `git show 09f6256:backend/evals/search/` ([testing.md](testing.md#evals-in-git)), runs its capture round and the eval with the current prompt, calibrates the threshold again and records it in [architecture.md](architecture.md#duplicate-check). Then this entry goes.
+- **To resolve:** the author restores the search eval from git, `git show d324829:backend/evals/search/` ([testing.md](testing.md#evals-in-git)), runs its capture round and the eval with the current prompt, calibrates the threshold again and records it in [architecture.md](architecture.md#duplicate-check). Then this entry goes.
 
 ### The prompts of Before you buy checked only by the smoke checks
 
@@ -295,7 +295,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 ### An LLM judge over the decluttering journey
 
 - **Why:** the decluttering tests run on scripted model turns, and the smoke checks see only that a start over the whole seed finds a target and that its session answers; a start over a part of the catalog, or on one item, as the chat starts one, has only the API tests. Nothing measures the sessions' quality: whether the target and its replacements are plausible, whether a question changed the decision, whether a trap survived. The brief's stopping rule over the seed's planted targets and traps ([product-direction.md](product-direction.md#stopping-rule)) has no check, and the decluttering checks that read it, with their answer key, are in git ([testing.md](testing.md#evals-in-git)). The brief says that a review on a real collection decides whether the reduction decision is trustworthy, and the privacy gate governs it ([D3](#privacy-and-legal-terms-d3)).
-- **Where to start:** the shape of the assistant checks in git, `git show 09f6256:backend/evals/assistant/`, over recorded sessions: cases with the seed's planted targets and traps, a judge model over the turns, and the same results folders. The real-collection review waits for D3.
+- **Where to start:** the shape of the assistant checks in git, `git show d324829:backend/evals/assistant/`, over recorded sessions: cases with the seed's planted targets and traps, a judge model over the turns, and the same results folders. The real-collection review waits for D3.
 
 ### What you let go this year
 
@@ -415,7 +415,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
   - **O-8:**
     - on the author's machine: a Host check in the backend, `allowedHosts` of Vite limited to the local names, and `SIGNUP_PASSWORD` set
     - on an instance that others reach: a Host check against `BASE_URL`, `Cache-Control: no-store` on the API's JSON, and HSTS
-- **O-3** needs a paid check with an injection case on every change of a prompt or a model. The assistant checks held one, an item whose notes carry an instruction (`git show 09f6256:backend/evals/assistant/cases.json`); the smoke checks have none.
+- **O-3** needs a paid check with an injection case on every change of a prompt or a model. The assistant checks held one, an item whose notes carry an instruction (`git show d324829:backend/evals/assistant/cases.json`); the smoke checks have none.
 
 ## Repository hygiene
 
