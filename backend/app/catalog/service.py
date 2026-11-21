@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.catalog.content import (
     ItemContent,
     OpenItem,
+    StoredFunction,
     open_content,
     open_item,
     open_thumbnail,
@@ -67,6 +68,22 @@ async def count_items(session: AsyncSession, account_id: uuid.UUID) -> int:
     return result.scalar_one()
 
 
+def item_content(item: ItemInput, stored: Sequence[StoredFunction], now: int) -> ItemContent:
+    """The payload of an item saved as `item`, whose payload held the functions `stored`, at
+    `now`, in Unix milliseconds."""
+    return ItemContent(
+        name=item.name,
+        colors=list(item.colors),
+        category=item.category,
+        purchase_date=item.purchase_date,
+        purchase_price=item.purchase_price,
+        annual_upkeep=item.annual_upkeep,
+        days_between_uses=item.days_between_uses,
+        is_container=item.is_container,
+        functions=merge_functions(stored, item.functions, now),
+    )
+
+
 async def save_item(
     session: AsyncSession,
     key: Key,
@@ -95,17 +112,7 @@ async def save_item(
         )
     ).one_or_none()
     stored = [] if existing is None else open_content(key, item_id, existing.payload).functions
-    content = ItemContent(
-        name=item.name,
-        colors=list(item.colors),
-        category=item.category,
-        purchase_date=item.purchase_date,
-        purchase_price=item.purchase_price,
-        annual_upkeep=item.annual_upkeep,
-        days_between_uses=item.days_between_uses,
-        is_container=item.is_container,
-        functions=merge_functions(stored, item.functions, unix_ms(now)),
-    )
+    content = item_content(item, stored, unix_ms(now))
     columns = {"payload": seal_content(key, item_id, content), "stored_in": item.stored_in}
 
     if existing is not None:

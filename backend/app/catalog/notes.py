@@ -36,7 +36,7 @@ async def read_notes(
     return [open_note(key, note) for note in notes]
 
 
-def _new_note(
+def new_note(
     key: Key,
     account_id: uuid.UUID,
     item_id: uuid.UUID | None,
@@ -44,6 +44,7 @@ def _new_note(
     position: int,
     now: datetime,
 ) -> Note:
+    """A new row of the note at `position` in its list, its text sealed, which the caller adds."""
     note_id = uuid.uuid4()
     return Note(
         id=note_id,
@@ -112,7 +113,7 @@ async def replace_notes(
     for position, note in enumerate(notes):
         row = stored.get((note.text, note.related_item_id))
         if row is None:
-            added.append(_new_note(key, account_id, item_id, note, position, now))
+            added.append(new_note(key, account_id, item_id, note, position, now))
         else:
             row.position = position
             kept.append(row.id)
@@ -143,7 +144,7 @@ async def append_note(
             return opened
     if len(stored) >= limit:
         raise NotesFull
-    row = _new_note(key, account_id, item_id, note, len(stored), now)
+    row = new_note(key, account_id, item_id, note, len(stored), now)
     session.add(row)
     await session.flush()
     return open_note(key, row)
