@@ -4,7 +4,7 @@
 
 A personal inventory that you run yourself: photograph your belongings, let AI list them, and see what each one costs you per use, with an assistant that knows your things, decluttering that finds what you could live without, and a second thought before you buy.
 
-<img src="docs/screenshots/assistant-desktop.png" width="800" alt="The assistant on a desktop: a question about the catalog, and the answer with the things it cites as photos">
+<img src="docs/screenshots/assistant-desktop.png" width="800" alt="The assistant on a desktop: asked what to wear tomorrow, a short answer with six cited things as photo cards, the sources, the credit to Open-Meteo, and the line of tool calls and cost">
 
 The pictures on this page are the real frontend over hand-written sample API responses, not model output, taken by `npm run screenshots` in `frontend/`.
 
@@ -33,23 +33,23 @@ and open <http://localhost:8000>, where *Create a new catalog* makes yours. Comp
 One photo of a shelf or a drawer, and one model call lists every thing in it with its box, name, category, colors, price, notes and functions, what it can do. The browser crops each thing, and you review the list, with the price and the use on sliders, before anything is saved. Before any model sees a photo, a privacy check looks for faces, documents, names, addresses and the like, and a photo with any of them is stored nowhere. The things about to be saved are compared with the catalog, and a likely duplicate gets a warning, never a merge or a block ([Capture and save](docs/architecture.md#capture-and-save), [Photo privacy check](docs/architecture.md#photo-privacy-check), [Catalog search](docs/architecture.md#catalog-search)).
 
 <p>
-  <img src="docs/screenshots/capture-desktop.png" width="600" alt="The capture review on a desktop: the photo with a marker on each recognized thing, and a row for each thing with its price and use">
-  <img src="docs/screenshots/capture-phone.png" width="190" alt="The capture review on a phone">
+  <img src="docs/screenshots/capture-desktop.jpg" width="600" alt="The capture review on a desktop: 23 things found in a photo of outdoor gear, with a marker on each, a card asking for a look at a possible duplicate, and the rows to review">
+  <img src="docs/screenshots/capture-phone.jpg" width="190" alt="The capture review on a phone">
 </p>
 
 ### Ask the assistant
 
 The home page is a chat with an agent of seven tools. It searches and sums up the catalog, answers care questions from a library of 16 documents of advice, and questions about the app from 8 of help, both searched by vector and by full text and fused with Reciprocal Rank Fusion, picks from your clothes for the forecast from Open-Meteo, and changes a thing's fields when you ask. An answer streams its tool calls, cites the things and the sources it used, opens a thing's card when you ask to see it, and can offer a decluttering run or a talk about a purchase ([Assistant](docs/architecture.md#assistant), [Knowledge base](docs/architecture.md#knowledge-base-rag), [ADR-0018](docs/adr/0018-open-meteo-weather.md)).
 
-<img src="docs/screenshots/assistant-phone.png" width="260" alt="The assistant on a phone: an answer with the things it cites">
+<img src="docs/screenshots/assistant-phone.png" width="260" alt="The assistant on a phone: the answer about what to wear tomorrow, with the things it cites">
 
 ### Your things
 
 Every thing as a photo, with a search over the names, the functions and the notes, the categories and four orders, and the thing's card beside the grid: its age and its cost per use, from its price, purchase date, upkeep and how often it is used ([The user's journey](docs/architecture.md#the-users-journey)).
 
 <p>
-  <img src="docs/screenshots/things-desktop.png" width="600" alt="Your things on a desktop: the catalog as a grid of photos, with the search, the categories and the order">
-  <img src="docs/screenshots/things-phone.png" width="190" alt="Your things on a phone">
+  <img src="docs/screenshots/things-desktop.jpg" width="600" alt="Your things on a desktop: 33 things as a grid of photos with the search and the categories, and one thing's card beside it with its cost per use, price, age, usage and functions">
+  <img src="docs/screenshots/things-phone.jpg" width="190" alt="Your things on a phone: the grid of photos">
 </p>
 
 ### Declutter
@@ -57,7 +57,7 @@ Every thing as a photo, with a search over the names, the functions and the note
 A run finds a thing that other things could replace, by the vectors of what each can do, has the chat model assess a shortlist of them in one call, and opens a session on the one it recommends. A second agent talks it over with you, saves what you tell it as notes, and can start a trial of living without the thing for 14, 30 or 90 days. From the chat, a run looks only at the things that an answer named ([Decluttering](docs/architecture.md#decluttering)).
 
 <p>
-  <img src="docs/screenshots/decluttering-desktop.png" width="600" alt="A decluttering session on a desktop: the chat about one thing, beside the thing with its replacements and the assessment">
+  <img src="docs/screenshots/decluttering-desktop.png" width="600" alt="A decluttering session on a desktop about a carbon-steel wok: the assessment with the functions covered and not, two replacements with their similarities, two turns of the talk, a saved note and the trial control">
   <img src="docs/screenshots/decluttering-phone.png" width="190" alt="A decluttering session on a phone">
 </p>
 
@@ -66,7 +66,7 @@ A run finds a thing that other things could replace, by the vectors of what each
 A photo of a thing you may buy, or a purchase you mention in the chat, opens a talk with a third agent. It sets the thing beside the ten things you own nearest to it, and kindly tries to talk you out of it, until you give a good reason ([Before you buy](docs/architecture.md#before-you-buy)).
 
 <p>
-  <img src="docs/screenshots/before-you-buy-desktop.png" width="600" alt="Before you buy on a desktop: the thing to think over, and the talk about buying it">
+  <img src="docs/screenshots/before-you-buy-desktop.png" width="600" alt="Before you buy on a desktop: a drip coffee maker beside three things already owned for coffee, and two turns of the talk about buying it">
   <img src="docs/screenshots/before-you-buy-phone.png" width="190" alt="Before you buy on a phone">
 </p>
 
