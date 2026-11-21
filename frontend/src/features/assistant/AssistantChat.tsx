@@ -17,6 +17,7 @@ import {
   type Location,
   MAX_MESSAGE_LENGTH,
   type OutgoingMessage,
+  type SearchProgress,
   sendMessage,
   useConversation,
 } from './assistantApi';
@@ -27,6 +28,17 @@ import { LOCATION_FAILED_MESSAGE, readLocation } from './geolocation';
 const USE_MY_LOCATION = 'Use my location';
 
 const CONVERSATION_LOAD_MESSAGE = 'The conversation could not be loaded.';
+
+/** About how long a search still takes, in words: the server's figure is an estimate. */
+const timeLeft = (seconds: number): string => {
+  if (seconds <= 0) return 'Almost done.';
+  if (seconds < 60) return 'Less than a minute left.';
+  const minutes = Math.ceil(seconds / 60);
+  return minutes === 1 ? 'About a minute left.' : `About ${minutes} minutes left.`;
+};
+
+// The tool that searches for the things that could replace each other
+const SEARCH_TOOL = 'find_replaceable';
 
 // The question that the intro's button sends: an ordinary message, which the assistant answers
 // from the help with the app.
@@ -71,6 +83,8 @@ const AssistantChat: React.FC = () => {
   // The tool calls of the run in progress, each shown once it has ended
   const [steps, setSteps] = useState<ToolCallRow[]>([]);
   const nextStepId = useRef(0);
+  // Where the run's search for replaceable things stands, while it compares pairs of things
+  const [searchProgress, setSearchProgress] = useState<SearchProgress | null>(null);
   // The IDs of the messages sent since the chat opened, whose exchanges stand after the saved items
   const sentIds = useRef(new Set<string>());
   const endRef = useRef<HTMLDivElement>(null);
@@ -87,10 +101,18 @@ const AssistantChat: React.FC = () => {
 
   const send = useMutation({
     mutationFn: (message: OutgoingMessage) =>
-      sendMessage(message, (call) =>
-        setSteps((previous) => [...previous, { ...call, id: nextStepId.current++ }]),
-      ),
-    onMutate: () => setSteps([]),
+      sendMessage(message, {
+        onStep: (call) => {
+          setSteps((previous) => [...previous, { ...call, id: nextStepId.current++ }]);
+          // The search has ended, and the run thinks about its result.
+          if (call.name === SEARCH_TOOL) setSearchProgress(null);
+        },
+        onProgress: setSearchProgress,
+      }),
+    onMutate: () => {
+      setSteps([]);
+      setSearchProgress(null);
+    },
     // A failed request shows its retry button at once, and the user decides.
     retry: false,
     onSuccess: (answer, { id, text }) => {
@@ -145,7 +167,15 @@ const AssistantChat: React.FC = () => {
   // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when a turn or a step arrives, a request or a start begins or ends, or a notice shows
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
-  }, [exchanges, steps, send.isPending, send.isError, thinkItOver.isPending, locationNotice]);
+  }, [
+    exchanges,
+    steps,
+    searchProgress === null,
+    send.isPending,
+    send.isError,
+    thinkItOver.isPending,
+    locationNotice,
+  ]);
 
   const sendTurn = (text: string, shared: Location | null) => {
     const id = uuidv4();
@@ -310,13 +340,24 @@ const AssistantChat: React.FC = () => {
                 ))}
               </ul>
             )}
-            <p
-              data-test-id="assistant-progress"
-              role="status"
-              className="animate-pulse text-muted-foreground"
-            >
-              Thinking… this can take up to a minute and a half.
-            </p>
+            {searchProgress === null ? (
+              <p
+                data-test-id="assistant-progress"
+                role="status"
+                className="animate-pulse text-muted-foreground"
+              >
+                Thinking… this can take up to a minute and a half.
+              </p>
+            ) : (
+              <p
+                data-test-id="assistant-search-progress"
+                role="status"
+                className="animate-pulse text-muted-foreground"
+              >
+                Comparing your things: {searchProgress.pairsCompared} of {searchProgress.pairsTotal}{' '}
+                pairs. {timeLeft(searchProgress.secondsLeft)} I'll answer when this is done.
+              </p>
+            )}
           </div>
         )}
         {send.error !== null && !send.isPending && (

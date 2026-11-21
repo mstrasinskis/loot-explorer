@@ -9,6 +9,10 @@ export type AssistantResponse = components['schemas']['AssistantResponse'];
 export type Exchange = components['schemas']['AssistantMessage'];
 type AssistantConversation = components['schemas']['AssistantConversation'];
 export type ToolCall = components['schemas']['ToolCall'];
+/** What a search for the things that could replace each other found. */
+export type Replaceable = components['schemas']['Replaceable'];
+/** Where such a search stands, while it compares pairs of things. */
+export type SearchProgress = components['schemas']['AssistantProgressEvent'];
 export type Location = components['schemas']['Location'];
 type AssistantEvent =
   | components['schemas']['AssistantStepEvent']
@@ -26,6 +30,9 @@ const CONVERSATION_QUERY_KEY = ['assistant', 'conversation'] as const;
 
 // Longer than the backend's 90 s deadline for a run, so that its provider_timeout arrives first.
 const ASSISTANT_TIMEOUT_MS = 100_000;
+// What a search for replaceable things may take besides, the backend's three minutes: a run
+// gets them once its search has started.
+const SEARCH_TIMEOUT_MS = 180_000;
 
 const UNAVAILABLE_MESSAGE = 'The assistant is unavailable right now. Try again later.';
 const NO_ANSWER_MESSAGE = 'The assistant could not work out an answer. Try asking differently.';
@@ -67,31 +74,54 @@ export type OutgoingMessage = {
   location: Location | null;
 };
 
+type RunListeners = {
+  /** Called with each tool call of the run, once it has ended. */
+  onStep: (call: ToolCall) => void;
+  /** Called with the state of a search for replaceable things, as it starts and as it goes on. */
+  onProgress: (progress: SearchProgress) => void;
+};
+
 /**
  * Send a message, with the date of today and the location when the person has shared it, pass
- * each tool call of the run to `onStep` once it has ended, and return the assistant's answer. The
- * server puts the conversation before the message. A failure throws an Error whose message is for
- * the user.
+ * the run's tool calls and the progress of its search to the listeners, and return the
+ * assistant's answer. The server puts the conversation before the message. A failure throws an
+ * Error whose message is for the user.
  */
 export const sendMessage = async (
   { id, text, location }: OutgoingMessage,
-  onStep: (call: ToolCall) => void,
+  { onStep, onProgress }: RunListeners,
 ): Promise<AssistantResponse> => {
   const body: AssistantRequest = { id, text, today: localDate() };
   if (location !== null) body.location = location;
+  // The request's deadline, which a search moves once, when it starts.
+  const deadline = new AbortController();
+  const expire = () => deadline.abort(new DOMException('The request timed out.', 'TimeoutError'));
+  let timer = setTimeout(expire, ASSISTANT_TIMEOUT_MS);
+  let searching = false;
   try {
     const { answer } = await apiRequestEvents<AssistantEvent, 'answer'>(PATH, {
       method: 'POST',
       json: body,
-      signal: AbortSignal.timeout(ASSISTANT_TIMEOUT_MS),
+      signal: deadline.signal,
       last: 'answer',
       onEvent: (event) => {
-        if (event.type === 'step') onStep(event.toolCall);
+        if (event.type === 'step') {
+          onStep(event.toolCall);
+          return;
+        }
+        if (!searching) {
+          searching = true;
+          clearTimeout(timer);
+          timer = setTimeout(expire, ASSISTANT_TIMEOUT_MS + SEARCH_TIMEOUT_MS);
+        }
+        onProgress(event);
       },
     });
     return answer;
   } catch (error) {
     throw new Error(userMessage(error, UNAVAILABLE_MESSAGE, ERROR_MESSAGES));
+  } finally {
+    clearTimeout(timer);
   }
 };
 
