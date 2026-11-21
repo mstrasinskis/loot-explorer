@@ -13,6 +13,7 @@
     "format": "biome format --write .",
     "api:types": "openapi-typescript ../backend/openapi.json -o src/api/schema.gen.ts",
     "test:e2e": "playwright test",
+    "screenshots": "playwright test -c playwright.screenshots.config.ts",
     "preview": "vite preview"
   },
   "dependencies": {
