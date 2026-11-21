@@ -67,7 +67,7 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 - **Where to start:**
   - **A recording:** one short recording of a photo becoming items, beside the pictures.
   - **Badges of the release and the license,** beside that of the Checks workflow, once the first release gives them something to show ([ADR-0035](adr/0035-releases-and-versions.md)).
-  - **The repository on GitHub:** its description, its topics and its social preview.
+  - **The repository on GitHub:** its social preview. Its description and its topics are set.
 
 ### Releases and versions
 
