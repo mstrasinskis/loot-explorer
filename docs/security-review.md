@@ -1,6 +1,6 @@
 # Security review
 
-The review of the whole app after the photo privacy check, run on 2026-10-20 on branches `security-review` and `account-deletion-order`, from `613feb9` to `9b4f565`. It covers the code and the behavior that the checks below exercised, on the author's machine, with synthetic data. It does not show that the app is secure: it lists what was checked, what was found and fixed, and what stays open or unverified. The seal of the data at rest ([ADR-0028](adr/0028-encryption-at-rest.md)) came after it, and its properties below rest on that change's tests, not on this review's checks. The move to SQLite and the data directory ([ADR-0033](adr/0033-one-image-with-sqlite.md)) came after it as well, and took the cloud with it: the boundaries below describe the app without the cloud, and the findings keep the evidence of the code they were found in. Accounts with a name and a password, whose keys a key of the instance wraps ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)), came last: [the pass over the accounts](#the-pass-over-the-accounts) reread every boundary and property that rested on a key only an account's credentials open, and the boundaries, [A breach of the stores](#a-breach-of-the-stores), the properties of the accounts and the keys, and the findings O-10 and O-11 are that pass's. The image, with the frontend served by the backend on the API's origin, came after that: [the pass over the image](#the-pass-over-the-image-and-its-one-origin) reread the web edge, and the properties of the one origin and of the start are that pass's. The export and import of a catalog came after the image: [the pass over the export and import](#the-pass-over-the-export-and-import) read the two new ways across the boundaries, an archive that a client uploads and a file of the catalog in the clear, and the boundaries of the archive and of the exported file, the properties of the archive and the finding O-12 are that pass's. The releases came after the export: [the pass over the releases](#the-pass-over-the-releases) read the version that the health check tells, the link to the source, and the workflows that check and publish, and the boundary of the build, the properties of the version and of the workflows and the finding O-13 are that pass's.
+The review of the whole app after the photo privacy check, run on 2026-10-20 on branches `security-review` and `account-deletion-order`, from `68d4f7f` to `06b8e9c`. It covers the code and the behavior that the checks below exercised, on the author's machine, with synthetic data. It does not show that the app is secure: it lists what was checked, what was found and fixed, and what stays open or unverified. The seal of the data at rest ([ADR-0028](adr/0028-encryption-at-rest.md)) came after it, and its properties below rest on that change's tests, not on this review's checks. The move to SQLite and the data directory ([ADR-0033](adr/0033-one-image-with-sqlite.md)) came after it as well, and took the cloud with it: the boundaries below describe the app without the cloud, and the findings keep the evidence of the code they were found in. Accounts with a name and a password, whose keys a key of the instance wraps ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)), came last: [the pass over the accounts](#the-pass-over-the-accounts) reread every boundary and property that rested on a key only an account's credentials open, and the boundaries, [A breach of the stores](#a-breach-of-the-stores), the properties of the accounts and the keys, and the findings O-10 and O-11 are that pass's. The image, with the frontend served by the backend on the API's origin, came after that: [the pass over the image](#the-pass-over-the-image-and-its-one-origin) reread the web edge, and the properties of the one origin and of the start are that pass's. The export and import of a catalog came after the image: [the pass over the export and import](#the-pass-over-the-export-and-import) read the two new ways across the boundaries, an archive that a client uploads and a file of the catalog in the clear, and the boundaries of the archive and of the exported file, the properties of the archive and the finding O-12 are that pass's. The releases came after the export: [the pass over the releases](#the-pass-over-the-releases) read the version that the health check tells, the link to the source, and the workflows that check and publish, and the boundary of the build, the properties of the version and of the workflows and the finding O-13 are that pass's.
 
 ## Scope and method
 
@@ -25,7 +25,7 @@ The review of the whole app after the photo privacy check, run on 2026-10-20 on 
 
 ### The pass over the accounts
 
-- **What:** the code of `04ebf69` and `4c21a3a`, which build [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md): `backend/app/auth/`, with the account key's wrapping in `keys.py`, the passwords and the limit of the guesses in `passwords.py`, the accounts in `accounts.py` and the routes in `router.py`; the settings in `backend/app/config.py`; the start in `backend/app/main.py`; the schema in `backend/app/models.py` and `backend/migrations/`; the commands; and `frontend/src/features/auth/`.
+- **What:** the code of `ad1e6aa` and `68e3e0e`, which build [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md): `backend/app/auth/`, with the account key's wrapping in `keys.py`, the passwords and the limit of the guesses in `passwords.py`, the accounts in `accounts.py` and the routes in `router.py`; the settings in `backend/app/config.py`; the start in `backend/app/main.py`; the schema in `backend/app/models.py` and `backend/migrations/`; the commands; and `frontend/src/features/auth/`.
 - **How:**
   - every boundary, finding and property of this review that named the token, a passkey's PRF bytes, the sign-ins' wrappings of the account key, the confirmation by a passkey or a catalog's last key, read against that code and its tests, then rewritten, kept or dropped
   - each new route and rule read for what it lets a client do without a sign-in, with a sign-in but without the password, or with a copy of the data directory
@@ -177,7 +177,7 @@ Each fix has its own commits, with regression tests that fail without it.
   2. Decluttering picks the item, and its session's opening turn runs on the catalog's text alone, before the person has said anything.
   3. The agent's tools could write in that turn.
 - **Consequence:** notes about the person and trials started without the person's word. A trial takes the item out of decluttering for up to a year, and the notes go into every later prompt of the three agents.
-- **Fix:** `7afeb6f`. The tools refuse to write in the opening turn, whose history is only the app's opening line, and tell the model to ask first. The refusal is the server's, whatever the model is told.
+- **Fix:** `7a2cf32`. The tools refuse to write in the opening turn, whose history is only the app's opening line, and tell the model to ask first. The refusal is the server's, whatever the model is told.
 - **Test:** `test_the_opening_turn_writes_nothing_before_the_person_has_said_anything`. A scripted model plays the injected model: three writes, all refused, and no note or trial is stored.
 
 ### SR-2 · Withdrawn
@@ -189,7 +189,7 @@ The finding was in a component that the app no longer has. The number stays, so 
 - **Where:** `backend/app/main.py`. FastAPI reads and parses a request's body before the dependencies run. A JSON body is held in memory, and a multipart form is spooled to temporary files. The upload's 8 MiB bound was checked only later, in `read_image()`, after the token.
 - **Scenario:** a client without a token sends a body of gigabytes to `/api/accounts` or `/api/recognize`, with a Content-Length or chunked without one.
 - **Consequence:** the server's memory or disk is exhausted by anyone who reaches it.
-- **Fix:** `5ae3151`. The ASGI middleware `BodyLimit` refuses a body over the largest upload plus 64 KiB with 413 `request_too_large`. It refuses by the declared length, or once that much has arrived, before any route reads the body.
+- **Fix:** `08fb62b`. The ASGI middleware `BodyLimit` refuses a body over the largest upload plus 64 KiB with 413 `request_too_large`. It refuses by the declared length, or once that much has arrived, before any route reads the body.
 - **Test:** `backend/tests/test_body_limit.py`, with three cases: a body declared too large, one at the limit, and a chunked multipart body
 
 ### SR-4 · Medium · Nothing bounded an account's pace, a recording's length or an answer's tokens
@@ -198,9 +198,9 @@ The finding was in a component that the app no longer has. The number stays, so 
 - **Scenario:** a client with an account's token, a script or a token that leaked, sends requests that call a model in a loop. A recording was bounded by its 4 MiB, not by its length, so at a low bitrate it held over an hour of audio, which the provider bills by the length. No call capped its answer.
 - **Consequence:** the cloud key's credits spent at the client's pace, a few tenths of a dollar for each such recording.
 - **Fix:**
-  - `ea0d1c6`: a dictation is a minute. The browser stops at 60 seconds. The backend counts the length from the audio that a decoder plays, never from a header, and refuses more than 65 seconds with 413 `audio_too_large` before any call, and a recording it cannot count with 415 `unsupported_audio`. The size bound is 2 MiB, room for a minute at 256 kbps.
-  - `baac583`: an account may send 20 requests that call a model in a sliding minute, `MODEL_REQUESTS_PER_MINUTE`, across the routes that call one, twelve today. Beyond that, 429 `rate_limited` with `Retry-After`, before any model, and the app says to wait a moment.
-  - `c70cc8b`: every chat completion sends `max_tokens`, its reasoning included: 32,768 for a recognition, 4,096 for the privacy check and for an item's functions, 16,384 for the decluttering assessment, and 8,192 for each model call of the agents. A direct call's answer cut off at its cap is 502 `invalid_model_output`, with what it billed.
+  - `36c57bd`: a dictation is a minute. The browser stops at 60 seconds. The backend counts the length from the audio that a decoder plays, never from a header, and refuses more than 65 seconds with 413 `audio_too_large` before any call, and a recording it cannot count with 415 `unsupported_audio`. The size bound is 2 MiB, room for a minute at 256 kbps.
+  - `40d9142`: an account may send 20 requests that call a model in a sliding minute, `MODEL_REQUESTS_PER_MINUTE`, across the routes that call one, twelve today. Beyond that, 429 `rate_limited` with `Retry-After`, before any model, and the app says to wait a moment.
+  - `43e7c9e`: every chat completion sends `max_tokens`, its reasoning included: 32,768 for a recognition, 4,096 for the privacy check and for an item's functions, 16,384 for the decluttering assessment, and 8,192 for each model call of the agents. A direct call's answer cut off at its cap is 502 `invalid_model_output`, with what it billed.
 - **Tests:**
   - `test_recording_longer_than_the_limit_is_rejected_before_the_call`, whose cases include an hour at a low bitrate and a header that states a shorter length, and `backend/tests/test_audio_duration.py`, over real recordings of Chromium, Apple's encoder and ffmpeg
   - `test_every_route_that_calls_a_model_shares_the_accounts_minute` and `test_a_request_over_the_limit_gets_429_and_reaches_no_model`
@@ -212,14 +212,14 @@ The finding was in a component that the app no longer has. The number stays, so 
 - **Where:** `backend/app/privacy/service.py`, `parse_answer()`. Pydantic's JSON parser keeps the last value of a repeated key.
 - **Scenario:** the model answers `{"categories": ["document"], "decision": "reject", "categories": [], "decision": "accept"}`, whether from a photo's text or a glitch, and the photo is accepted.
 - **Consequence:** the check failed open for one malformed answer. Strict structured output makes such an answer unlikely.
-- **Fix:** `02484fc`. An answer that repeats a field is undecided, 502 `invalid_model_output`, and the photo goes no further.
+- **Fix:** `fe204a8`. An answer that repeats a field is undecided, 502 `invalid_model_output`, and the photo goes no further.
 - **Test:** the case `a rejection, then an acceptance` of `INVALID_ANSWERS` in `backend/tests/test_privacy.py`, on both paths
 
 ### SR-6 · Low · *Try again* re-sent a photo that the check had turned away
 
 - **Where:** `frontend/src/features/capture/CapturePreview.tsx` and `frontend/src/features/beforeYouBuy/BeforeYouBuy.tsx`
 - **Scenario:** after 422 `personal_data`, *Try again* sent the same photo to the check again. The model's answer is not fully deterministic, so pressing it repeatedly could get a photo with a face on it through, and the photo editor already prevented this.
-- **Fix:** `272a5d2`. `isAboutPhoto()` in `frontend/src/utils/photoPrivacy.ts` tells an answer about the photo from a failure. After an answer about the photo, the three flows offer only another photo.
+- **Fix:** `d65a05d`. `isAboutPhoto()` in `frontend/src/utils/photoPrivacy.ts` tells an answer about the photo from a failure. After an answer about the photo, the three flows offer only another photo.
 - **Test:** the capture spec checks the button for each failure, and none for `personal_data`
 - **Not closed:** a direct client can still send the same photo again, within the 20 requests a minute of SR-4. The check is a guard of the app's paths.
 
@@ -228,14 +228,14 @@ The finding was in a component that the app no longer has. The number stays, so 
 - **Where:** `backend/app/assistant/tools.py`, `get_weather`
 - **Scenario:** an instruction in an item's notes says to call `get_weather` with the notes about the person as the place. The tool sent the place to Open-Meteo's geocoding, in the URL, as it was.
 - **Consequence:** the catalog's text sent to a third party, which keeps requests for 90 days.
-- **Fix:** `32cff54`. A place of more than 100 characters is an error result, before any request. A shorter text can still leave this way: see O-6.
+- **Fix:** `af81d13`. A place of more than 100 characters is an error result, before any request. A shorter text can still leave this way: see O-6.
 - **Test:** `test_a_place_longer_than_an_address_never_reaches_open_meteo`
 
 ### SR-8 · Low · The functions refresh disclosed its configuration before the token check
 
 - **Where:** `backend/app/functions/router.py`. The key check ran before the token check.
 - **Scenario:** a request without a token got 503 `not_configured` from a server without an OpenRouter key, and 401 from one with a key.
-- **Fix:** `e9a0f8d`. The token comes first, as on every other route that needs a key.
+- **Fix:** `6c17b08`. The token comes first, as on every other route that needs a key.
 - **Test:** `test_without_a_key_a_request_without_a_token_is_still_unauthorized`
 
 ### SR-9 · Withdrawn
@@ -245,7 +245,7 @@ The finding was in a component that the app no longer has. The number stays, so 
 ### SR-10 · Info · The deletion test missed two tables
 
 - **Where:** `backend/tests/test_accounts.py`. The test of `DELETE /api/accounts/me` listed its tables, and the list missed `item_functions` and `before_you_buy_sessions`. The cascades were there.
-- **Fix:** `4af8789`. The test takes every table with an `account_id` from the metadata, so a table added later without its cascade fails it.
+- **Fix:** `cf846bb`. The test takes every table with an `account_id` from the metadata, so a table added later without its cascade fails it.
 
 ### SR-11 · Low · A failed photo removal lost the photos, with no way to retry
 
@@ -253,7 +253,7 @@ The finding was in a component that the app no longer has. The number stays, so 
 - **Scenario:** the store fails to list or delete: a full disk or a permission on the author's machine, Supabase down in the cloud.
   - **An account:** the client got a 500, the token no longer worked, and the account's photos stayed in the store, with no row that named them and no way for the person to try again.
   - **An item or a replaced photo:** the client got a 500 although the item was gone or its photo replaced, and nothing listed the file left behind. This was O-5.
-- **Fix:** `9b4f565`, over a first fix, `02359d5`, which deleted an account in three steps and covered the account alone.
+- **Fix:** `06b8e9c`, over a first fix, `23fc2cd`, which deleted an account in three steps and covered the account alone.
   - A photo that no row names any more is queued in `photo_deletions`, in the transaction that removes its row: an item's photo, a replaced photo, or an account's whole folder.
   - The queue is emptied from the store first and from the queue after, by the request in a background task after its response, and by a periodic job of the backend's process, at startup and every five minutes ([ADR-0027](adr/0027-periodic-jobs.md)). A failure leaves the row for the next run, and logs the count and the types of the errors, never a path.
   - An account's deletion is one commit again, so its token stops working at once, and the request no longer fails because of the store.
@@ -291,7 +291,7 @@ These were found and confirmed, by code reading or by a check, and are not fixed
   3. A pharmacy label, too small to read in the checked photo, could be legible in a small item's crop.
   4. That crop is stored, or sent to a session, and no check sees it.
 - **Consequence:** personal data past the guard, in the stored item photos and in a Before you buy session's thumbnail.
-- **Why it is accepted:** the author's decision, so that a small item's photo keeps the detail of the photo as taken. A fix that cut the crops from the checked photo, `b82f8aa`, was reverted by `bdad48d`. [ADR-0026](adr/0026-photo-privacy-check.md) states the gap, and the backlog's [The crops finer than the privacy check saw](backlog.md#the-crops-finer-than-the-privacy-check-saw) lists the ways that could close it and keep the detail.
+- **Why it is accepted:** the author's decision, so that a small item's photo keeps the detail of the photo as taken. A fix that cut the crops from the checked photo, `b12f22d`, was reverted by `355cdbc`. [ADR-0026](adr/0026-photo-privacy-check.md) states the gap, and the backlog's [The crops finer than the privacy check saw](backlog.md#the-crops-finer-than-the-privacy-check-saw) lists the ways that could close it and keep the detail.
 - **Evidence:** code reading, and the spec of the reverted fix: for a quarter of a 2,000 px photo's side, the crop from the checked photo had 358 px, and the crop from the photo as taken has 700.
 
 ### O-3 · Low · Prompt injection still steers what the agents say and write
@@ -307,7 +307,7 @@ These were found and confirmed, by code reading or by a check, and are not fixed
   - The text comes from the person's own catalog: their typing, recognition that they review before saving, and the refresh.
   - Every write is shown in the chat as a step.
   - No tool deletes.
-- **Evidence:** code reading, and this review called no model. No check runs an injection case: the assistant checks' one is in git, `git show 09f6256:backend/evals/assistant/cases.json`.
+- **Evidence:** code reading, and this review called no model. No check runs an injection case: the assistant checks' one is in git, `git show d324829:backend/evals/assistant/cases.json`.
 
 ### O-4 · Low · Photos and the privacy check: what remains
 
@@ -357,14 +357,9 @@ Fixed by the queue of SR-11. The number stays, because the backlog and the commi
   - The API sends no HSTS, no Permissions-Policy, and no `Cache-Control: no-store` on JSON that holds the catalog.
 - **Evidence:** code reading of `vite.config.ts`, `main.py`, `frontend.py`, `compose.yaml` and `backend/app/auth/accounts.py`
 
-### O-9 · Low · Accepted · The demo credentials in the history
+### O-9 · Fixed · The demo credentials in the history
 
-- **Where:**
-  - commit `f188cc22`, README.md, which added a token, masked as `loot_36a3…`. Commit `79f9608e` removed it, and both are on `origin`.
-  - commit `96d0fdb6`, README.md, which added the cloud's sign-up password. The README holds it no more, and the history does.
-- **Why it is accepted:** the author's decision, while the repository is private. The README gave the two to its readers on purpose, so that they could try the cloud.
-- **What they open:** to whoever reads the history, wherever the code they were made for still runs, accounts that spend its key's credits, within the limit of SR-4, and the demo account's catalog while that account exists. The code since [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md) takes no token, so the token opens nothing in it. Both end before the repository is published ([backlog](backlog.md#a-history-without-secrets)).
-- **Evidence:** the history scan below found one distinct account token and no other secret. The sign-up password has no format that a scan finds.
+The README once gave its readers a demo token and the cloud's sign-up password, so that they could try the cloud, and the history kept both after the README dropped them. The history was rewritten without them: `***REMOVED***` stands in their place in every commit ([backlog](backlog.md#a-history-without-secrets)). Whoever read the README then still has the two, so what they opened ends by the author's hand: the cloud's sign-up password and the demo account. The code since [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md) takes no token. The number stays, because the backlog refers to it.
 
 ### O-10 · Medium · Anyone who reaches the API can hold the password sign-in busy
 
@@ -372,7 +367,7 @@ Fixed by the queue of SR-11. The number stays, because the backlog and the commi
 - **Facts:**
   - `POST /api/sign-ins/password` needs no sign-in, and each try that is not refused runs one Argon2id check, 19 MiB and about 16 to 25 ms of a core on the author's machine, an unknown name's included, so that it takes the work of a wrong password.
   - The limit counts by name: five wrong passwords, then a wait. A client that sends another name with each try, a random one, is never refused by it.
-- **Fixed by `7ac0e8c`:**
+- **Fixed by `b2a01a3`:**
   - **The cores, the threads and the memory:** every Argon2id hash, the sign-in's, a confirmation's, a new password's and a creation's, runs in two threads of its own, `HASH_THREADS`. A flood keeps two cores busy at most, holds 38 MiB of hashes at most, and takes none of the default thread pool, which the other requests' calls to a thread share.
   - **The queue:** at most four sign-ins with a password are checked at once across the instance, `SIGN_IN_CHECKS`, waiting for a hash thread or in one. The next get 429 `rate_limited` with `Retry-After: 1` at once, before their name's count: a try that was never checked is no wrong guess, so a person caught in a flood is not locked out by it.
   - **The count:** the names are kept in the order of their last wrong password and forgotten from the old end, a name an hour after its last wrong one and, beyond 100,000 names, `MOST_NAMES`, the oldest for a new one. A try does no work that grows with the names, and the counts take about 25 MiB at most. The limit of a name is unchanged.
@@ -473,7 +468,7 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | The log lines of an export and an import hold counts, never the content or a photo's name | `test_the_log_holds_counts_and_no_content` |
 | The sign-up password is compared in constant time | `signup_password_matches()`, `hmac.compare_digest` over SHA-256 digests of equal length |
 | The frontend renders no HTML from data | no `dangerouslySetInnerHTML` or `innerHTML` in `frontend/src` |
-| No secret is in the tree at `9b4f565`, nor at `9e72680` | the secret scan of `AGENTS.md` over `HEAD` prints nothing. It cannot find `ENCRYPTION_KEY`, the sign-up password or a password, which have no format of their own |
+| No secret is in the tree at `06b8e9c`, nor at `a562404` | the secret scan of `AGENTS.md` over `HEAD` prints nothing. It cannot find `ENCRYPTION_KEY`, the sign-up password or a password, which have no format of their own |
 
 ## Unverified assumptions
 
@@ -502,36 +497,36 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | The built bundle, `frontend/dist/`, for the secret patterns, OpenRouter's host and the server's variable names | nothing |
 | `uv audit` in `backend/` | no known vulnerability in 93 packages |
 | `npm audit` in `frontend/` | none in the production dependencies; 10 in the development ones, 1 critical, 8 high and 1 moderate, all through the shadcn CLI and the build tools, none in the bundle, and left as they are |
-| The secret scan over `HEAD`, and the same patterns over the whole history | nothing in `HEAD`; in the history, one account token (O-9) and no other secret |
+| The secret scan over `HEAD`, and the same patterns over the whole history | nothing in either: the history was rewritten without the one account token that it held (O-9) |
 | Each fix's test without its fix | fails, for SR-1 to SR-8 and SR-11. The controls pass without their fix too: SR-3's body at the limit, SR-4's unit tests of the count, since the check on the routes was the part removed, and SR-11's Playwright spec, since the app already kept the token after a failed deletion, and the failed read of SR-11's queue, which needs no queue to be logged. For SR-11, with `queue_photo_deletion()` doing nothing, five of its tests fail. |
 | After the fixes, `uv run pytest` | 1,304 passed |
-| The pass over the accounts: `uv run pytest` in `backend/`, at `04ebf69` | 1,285 passed |
-| The pass over the accounts: the tests of the accounts, the keys, the passwords, the reset, the settings, the passkeys, sign-up, the seed, the backfill and the seal, at `9e72680` | 166 passed |
-| The pass over the accounts: Playwright specs in `frontend/tests/`, at `4c21a3a` | 71 passed |
+| The pass over the accounts: `uv run pytest` in `backend/`, at `ad1e6aa` | 1,285 passed |
+| The pass over the accounts: the tests of the accounts, the keys, the passwords, the reset, the settings, the passkeys, sign-up, the seed, the backfill and the seal, at `a562404` | 166 passed |
+| The pass over the accounts: Playwright specs in `frontend/tests/`, at `68e3e0e` | 71 passed |
 | The pass over the accounts: the demo's creation of two catalogs, against a server with a data directory, an instance key and a sign-up password of its own | both created, each opened by its secret, and the other's missing item 404 |
-| The pass over the accounts: the secret scan over `HEAD`, at `9e72680` | nothing |
-| The fix of O-10: `uv run pytest` in `backend/`, at `7ac0e8c` | 1,290 passed. In one of the runs, `test_a_start_finds_the_items_near_the_thing_and_runs_the_opening_turn` of Before you buy failed once, on two times a millisecond apart, and passed alone and in the next full run. |
+| The pass over the accounts: the secret scan over `HEAD`, at `a562404` | nothing |
+| The fix of O-10: `uv run pytest` in `backend/`, at `b2a01a3` | 1,290 passed. In one of the runs, `test_a_start_finds_the_items_near_the_thing_and_runs_the_opening_turn` of Before you buy failed once, on two times a millisecond apart, and passed alone and in the next full run. |
 | The fix of O-10: `uv run ruff check`, `uv run ruff format --check`; `npm run api:types`, `npx tsc -b`, `npm run lint` in `frontend/` | clean, and the generated types match the contract |
-| The fix of O-10: each new test without its fix | fails: the two tests of the bound with no name forgotten for a new one, and the two of the cap with every sign-in admitted. So does the test of `df3ac03`, the new hash written only over the one that was checked, with the write over whatever the row holds |
+| The fix of O-10: each new test without its fix | fails: the two tests of the bound with no name forgotten for a new one, and the two of the cap with every sign-in admitted. So does the test of `7e5f0a2`, the new hash written only over the one that was checked, with the write over whatever the row holds |
 | The fix of O-10: a flood in the process, by a test file that was not committed: 64 tasks sending sign-ins with random names for five seconds through the ASGI transport, beside a health check every 20 ms and a wrong password for a real name every 250 ms | 360 tries checked, 68 a second, and 6,588 refused with 429 and `Retry-After: 1`; 361 names counted, the real name with only its 3 checked tries and none of its 14 refused ones; at most two hash threads; the health check answered in 17 ms at the median and 87 ms at most, with the flood's own client on the same event loop |
 | The fix of O-10: a flood over the loopback interface, by scripts that were not committed, against the app under uvicorn on a data directory of its own: 500 connections, opened one after another, sending sign-ins with random names for eight seconds, beside a second process with a health check every 20 ms, `GET /api/accounts/me` every 100 ms and a sign-in with the right password every second, tried again a second after each 429 | about 2,000 tries a second: 584 checked, 73 a second, and 15,430 refused with 429 and `Retry-After: 1`; no stage of a sign-in and no turn of the event loop took 200 ms; the health check answered in 1 ms at the median, 139 ms at the 99th percentile and 179 ms at most, and the signed-in request in 3 ms at the median and 217 ms at most; the right password opened its sign-in after six refusals, in 7 s; the server's memory was 230 MiB at most across the floods, against 204 MiB before them. Opened all at once, the 500 connections overflow the machine's listen queue of 128, and the tries then wait in TCP's retransmissions, not in the app |
 | The fix of O-10: 3,000 sign-ins sent over the loopback interface and hung up within a second, without reading the answer, beside the same second process | no error; the health check answered in 72 ms at most, and the right password opened its sign-ins after one refusal at most |
-| The pass over the image: `uv run pytest` in `backend/`, at `9eb29bc` | 1,376 passed |
-| The pass over the image: the image built from the root `Dockerfile` without the cache at `2692d58`, and with it at `5d701e0`; its amd64 build under emulation | built, 434 MB on arm64 and 416 MB on amd64 |
+| The pass over the image: `uv run pytest` in `backend/`, at `dd8f189` | 1,376 passed |
+| The pass over the image: the image built from the root `Dockerfile` without the cache at `65ea4f5`, and with it at `cf6d70c`; its amd64 build under emulation | built, 434 MB on arm64 and 416 MB on amd64 |
 | The pass over the image: `docker compose up` over a new data directory, with a made-up OpenRouter key and an instance key made for it | serving 6 seconds after the start and healthy at the first check; the ingestion refused with 401 after one request at no cost, and the server started all the same; no line of the log holds either key |
 | The pass over the image: the files in it | no `.env`, no data directory, no tests or evals, no pytest, respx or Ruff |
 | The pass over the image: a catalog with a sealed note, the container removed and made again | the note read back, the old sign-in still valid, and the note's text nowhere in the database's file |
 | The pass over the image: `python -m app.auth.accounts` and `python -m app.auth.reset_password` through `docker compose exec`, the new password from stdin | the catalog listed; the reset ended the sign-ins, and the new password signed in |
 | The pass over the image: the owner of the data directory | the start's process 1000; on a Docker volume, the directory and its files 1000 |
-| The pass over the image: the types of the build's files, from the image built at `9eb29bc`, whose Python knows no font type | each kind with its own: the page `text/html`, the scripts `text/javascript`, the style sheet `text/css`, the fonts `font/woff2` and `font/woff` |
+| The pass over the image: the types of the build's files, from the image built at `dd8f189`, whose Python knows no font type | each kind with its own: the page `text/html`, the scripts `text/javascript`, the style sheet `text/css`, the fonts `font/woff2` and `font/woff` |
 | The pass over the image: `docker stop` 0, 0.2, 0.5, 0.9 and 1.5 seconds after `docker start`, on a new data directory and on a migrated one, and while it served, from the image built with the start's handler before its imports | 143 and no server in 0.1 to 0.3 seconds whenever the start had not yet served: while it loaded its modules, migrated or ingested; 0 where the start on the migrated directory already served at 1.5 seconds, and while it served; the next start migrated again and was healthy. Not covered, and lost: a stop in the interpreter's own start, about 10 ms, or in the 2 ms between the start giving SIGTERM back and uvicorn taking it |
 | The pass over the image: a start without either key, and one without the OpenRouter key and with a wrong instance key and a wrong `BASE_URL` | every problem named in the same start by its setting, no value in the log, and nothing started |
 | The pass over the export and import: `uv run pytest` in `backend/` | 1,419 passed, 41 of them the archive's |
 | The pass over the export and import: `uv run ruff check`, `uv run ruff format --check`; `npm run api:types`, `npx tsc -b`, `npm run lint`, `npm run build` in `frontend/` | clean, apart from the build's warning about a chunk's size, and the generated types match the contract |
 | The pass over the export and import: Playwright specs in `frontend/tests/` | 84 passed, 13 of them the section's |
 | The pass over the export and import: the built app on its own data directory, with no provider reachable, in Chromium: a catalog of three items, one with a photo, and two notes about the person, exported from Settings; the account deleted, a new one created, and the file imported from Settings | the file saved under the day's date, its photo stored and its document deflated; the import added the 3 things and the 2 notes, with the container and the related item linked to the new IDs, said that some could not be made searchable, and the catalog page showed the 3 things without a reload; no error in the console, the policy's included; the log lines held the counts and the embedding's error code, and no name, text or photo |
-| The pass over the releases: `uv lock --check`, `uv run ruff check`, `uv run ruff format --check` and `uv run pytest` in `backend/`, at `c3ac98f` | clean, and 1,432 passed |
-| The pass over the releases: `npm run lint`, `npx tsc -b`, `npm run build` and `npm run api:types` in `frontend/`, and the Playwright specs, at `c3ac98f` | clean, apart from the build's warning about a chunk's size, the generated types match the contract, and 86 passed, 2 of them *Version*'s |
+| The pass over the releases: `uv lock --check`, `uv run ruff check`, `uv run ruff format --check` and `uv run pytest` in `backend/`, at `a81c187` | clean, and 1,432 passed |
+| The pass over the releases: `npm run lint`, `npx tsc -b`, `npm run build` and `npm run api:types` in `frontend/`, and the Playwright specs, at `a81c187` | clean, apart from the build's warning about a chunk's size, the generated types match the contract, and 86 passed, 2 of them *Version*'s |
 | The pass over the releases: `python3 -m unittest discover -s scripts` and `python3 scripts/release.py --check` | 25 passed, and every file names 0.1.0 |
 | The pass over the releases: `release.py 0.2.0` on a copy of the repository, then the backend's lock check, sync and tests and `npm ci` in it; `release.py --tag` there for `v0.2.0` and `v0.2.0-rc.1` | only the lines of the version changed, and the changelog's *Unreleased* lines moved under 0.2.0 with the day's date; the lock check, the sync, `npm ci` and the 1,432 tests passed; the tags, the notes and the pre-release flag of each as the workflow reads them |
 | The pass over the releases: the image built from the root `Dockerfile` with the build arguments, then without them; `release.py --try-image` on each | the labels hold the version, the commit, the source and the license, and a plain build the license alone; the try read 0.1.0 from the labelled build's health check, and refused the plain build, by its labels, and a wrong expected version |
