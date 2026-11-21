@@ -111,6 +111,7 @@ export const buildPendingItems = async (
         daysBetweenUses: DEFAULT_DAYS_BETWEEN_USES,
         storedIn: '',
         isContainer: false,
+        mark: null,
         ignored: false,
       };
     }),

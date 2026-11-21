@@ -18,7 +18,7 @@ from app.catalog.content import (
     seal_content,
     seal_thumbnail,
 )
-from app.crypto import KEY_BYTES, Key, SealError
+from app.crypto import KEY_BYTES, Key, SealError, place, seal_json
 from app.models import Item, Note
 from tests.conftest import bearer, create_account
 from tests.items import ITEM, function, new_id, note, put_item
@@ -39,6 +39,7 @@ CONTENT = ItemContent(
     annual_upkeep=0.0,
     days_between_uses=1.0,
     is_container=False,
+    mark="loved",
     functions=[
         StoredFunction("boils water", "refresh", 1_792_000_000_000, bytes(range(32))),
         StoredFunction("keeps water hot", "user", 1_792_000_000_001),
@@ -48,6 +49,23 @@ CONTENT = ItemContent(
 
 def test_the_content_opens_as_it_was_sealed() -> None:
     assert open_content(KEY, ITEM_ID, seal_content(KEY, ITEM_ID, CONTENT)) == CONTENT
+
+
+def test_a_payload_sealed_before_the_mark_opens_without_one() -> None:
+    value = {
+        "name": "Electric kettle",
+        "colors": ["white"],
+        "category": "kitchen",
+        "purchase_date": -1,
+        "purchase_price": 39.5,
+        "annual_upkeep": 0.0,
+        "days_between_uses": 1.0,
+        "is_container": False,
+        "functions": [],
+    }
+    payload = seal_json(KEY, value, place("items", "payload", ITEM_ID))
+
+    assert open_content(KEY, ITEM_ID, payload) == ItemContent(**value, mark=None)
 
 
 def test_the_content_opens_only_with_its_key_in_its_item_and_column() -> None:

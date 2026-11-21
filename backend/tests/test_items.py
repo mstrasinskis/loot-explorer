@@ -93,6 +93,25 @@ async def test_put_stores_the_numbers_as_sent(api: httpx.AsyncClient) -> None:
     assert {key: response.json()[key] for key in numbers} == numbers
 
 
+async def test_put_stores_the_mark_and_a_save_without_one_clears_it(
+    api: httpx.AsyncClient,
+) -> None:
+    token = await create_account(api)
+    item_id = new_id()
+
+    for mark in ("loved", "in_question", None):
+        response = await put_item(api, token, item_id, ITEM | {"mark": mark})
+
+        assert response.json()["mark"] == mark
+        assert (await get_item(api, token, item_id)).json()["mark"] == mark
+    await put_item(api, token, item_id, ITEM | {"mark": "loved"})
+
+    # A body without the field, as a client older than the mark sends it
+    response = await put_item(api, token, item_id, without(ITEM, "mark"))
+
+    assert response.json()["mark"] is None
+
+
 async def test_an_item_cannot_hold_itself(api: httpx.AsyncClient) -> None:
     token = await create_account(api)
     item_id = new_id()
@@ -389,6 +408,7 @@ INVALID_ITEMS: dict[str, tuple[dict[str, Any], str, str]] = {
     "not_a_number": (ITEM | {"purchasePrice": math.nan}, "body.purchasePrice", "finite_number"),
     "infinity": (ITEM | {"annualUpkeep": math.inf}, "body.annualUpkeep", "finite_number"),
     "unknown_category": (ITEM | {"category": "toys"}, "body.category", "literal_error"),
+    "unknown_mark": (ITEM | {"mark": "hated"}, "body.mark", "literal_error"),
     "long_name": (ITEM | {"name": "n" * 201}, "body.name", "string_too_long"),
     "unknown_color": (ITEM | {"colors": ["chartreuse"]}, "body.colors.0", "literal_error"),
     "no_color": (ITEM | {"colors": []}, "body.colors", "too_short"),

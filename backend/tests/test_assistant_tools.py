@@ -298,6 +298,43 @@ async def test_list_catalog_matches_any_of_an_items_colors(
         assert result["items"][0]["colors"] == ["navy", "white"]
 
 
+async def test_list_catalog_lists_the_marked_items_with_their_marks(
+    session: AsyncSession, db_connection: AsyncConnection, embeddings: OpenRouterEmbeddings
+) -> None:
+    account = await new_keyed_account(session)
+    await add(session, account, "Wool blazer", mark="loved")
+    await add(session, account, "Duffel bag", mark="in_question")
+    await add(session, account, "Sun hat")
+    context = make_context(db_connection, account, embeddings)
+
+    listed = {
+        marks: await call(context, "list_catalog", marks=list(marks))
+        for marks in [("loved",), ("in_question",), ("loved", "in_question")]
+    }
+    everything = await call(context, "list_catalog")
+
+    assert {
+        marks: [(item["name"], item["mark"]) for item in result["items"]]
+        for marks, result in listed.items()
+    } == {
+        ("loved",): [("Wool blazer", "loved")],
+        ("in_question",): [("Duffel bag", "in_question")],
+        ("loved", "in_question"): [("Duffel bag", "in_question"), ("Wool blazer", "loved")],
+    }
+    # An item without a mark has no such field.
+    assert [item.get("mark", "none") for item in everything["items"]] == [
+        "in_question",
+        "none",
+        "loved",
+    ]
+
+
+async def test_list_catalog_rejects_an_unknown_mark(context: ToolContext) -> None:
+    result = await call(context, "list_catalog", marks=["favorite"])
+
+    assert result == {"error": "Unknown marks: favorite. The marks are: loved, in_question."}
+
+
 async def test_list_catalog_rejects_an_unknown_color(context: ToolContext) -> None:
     result = await call(context, "list_catalog", colors=["BLUE", "chartreuse"])
 

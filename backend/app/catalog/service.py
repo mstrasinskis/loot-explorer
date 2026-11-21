@@ -80,6 +80,7 @@ def item_content(item: ItemInput, stored: Sequence[StoredFunction], now: int) ->
         annual_upkeep=item.annual_upkeep,
         days_between_uses=item.days_between_uses,
         is_container=item.is_container,
+        mark=item.mark,
         functions=merge_functions(stored, item.functions, now),
     )
 

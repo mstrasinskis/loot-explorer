@@ -2130,6 +2130,11 @@ export interface components {
              * @description Unix milliseconds, set by the server
              */
             lastEditedTime: number;
+            /**
+             * Mark
+             * @description `loved`, `in_question`, or null for no mark
+             */
+            mark: ("loved" | "in_question") | null;
             /** Name */
             name: string;
             /** Notes */
@@ -2188,6 +2193,11 @@ export interface components {
             functions?: components["schemas"]["FunctionInput"][];
             /** Iscontainer */
             isContainer: boolean;
+            /**
+             * Mark
+             * @description What the person says of the item: `loved`, never to be let go, or `in_question`, a thing to rethink, or null. Only the person sets it.
+             */
+            mark?: ("loved" | "in_question") | null;
             /** Name */
             name: string;
             /**
@@ -2271,7 +2281,7 @@ export interface components {
             relatedItemId: string | null;
             /**
              * Source
-             * @description Who wrote the note: the recognition, the user or the decluttering agent. A note that a save keeps also keeps its source.
+             * @description Who wrote the note: the recognition, the user, or a decluttering session of an earlier version. A note that a save keeps also keeps its source.
              * @enum {string}
              */
             source: "recognition" | "user" | "decluttering";
@@ -2295,7 +2305,7 @@ export interface components {
             relatedItemId: string | null;
             /**
              * Source
-             * @description Who wrote the note: the recognition, the user or the decluttering agent. A note that a save keeps also keeps its source.
+             * @description Who wrote the note: the recognition, the user, or a decluttering session of an earlier version. A note that a save keeps also keeps its source.
              * @enum {string}
              */
             source: "recognition" | "user" | "decluttering";

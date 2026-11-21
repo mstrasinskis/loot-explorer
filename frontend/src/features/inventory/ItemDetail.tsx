@@ -19,6 +19,7 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import LoadError from '../../components/app/LoadError';
 import ItemEditDialog from './ItemEditDialog';
+import ItemMarkButtons from './ItemMarkButtons';
 import PhotoEditDialog from './PhotoEditDialog';
 
 /** A figure of the grid: its value as a Heading, and its label under it. */
@@ -44,8 +45,8 @@ type ItemDetailProps = {
 };
 
 /**
- * An item's photo, its name with the line of its category, colours and container, its cost per
- * use and its other figures, its functions as chips, its notes, and at the foot its actions, which
+ * An item's photo, its name with the line of its category, colours and container, its marks, its
+ * cost per use and its other figures, its functions as chips, its notes, and at the foot its actions, which
  * stay in view.
  */
 const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
@@ -193,6 +194,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
               </>
             )}
           </p>
+          <ItemMarkButtons item={item} testId="item-detail-mark" className="pt-3" />
         </div>
 
         <div className="flex flex-col divide-y divide-border">

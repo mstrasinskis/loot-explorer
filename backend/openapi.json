@@ -2347,6 +2347,22 @@
             "title": "Lasteditedtime",
             "type": "integer"
           },
+          "mark": {
+            "anyOf": [
+              {
+                "enum": [
+                  "loved",
+                  "in_question"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`loved`, `in_question`, or null for no mark",
+            "title": "Mark"
+          },
           "name": {
             "maxLength": 200,
             "title": "Name",
@@ -2403,6 +2419,7 @@
           "storedIn",
           "isContainer",
           "category",
+          "mark",
           "id",
           "creationTime",
           "lastEditedTime",
@@ -2496,6 +2513,22 @@
           "isContainer": {
             "title": "Iscontainer",
             "type": "boolean"
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "enum": [
+                  "loved",
+                  "in_question"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the person says of the item: `loved`, never to be let go, or `in_question`, a thing to rethink, or null. Only the person sets it.",
+            "title": "Mark"
           },
           "name": {
             "maxLength": 200,
@@ -2637,7 +2670,7 @@
             "title": "Relateditemid"
           },
           "source": {
-            "description": "Who wrote the note: the recognition, the user or the decluttering agent. A note that a save keeps also keeps its source.",
+            "description": "Who wrote the note: the recognition, the user, or a decluttering session of an earlier version. A note that a save keeps also keeps its source.",
             "enum": [
               "recognition",
               "user",
@@ -2680,7 +2713,7 @@
             "title": "Relateditemid"
           },
           "source": {
-            "description": "Who wrote the note: the recognition, the user or the decluttering agent. A note that a save keeps also keeps its source.",
+            "description": "Who wrote the note: the recognition, the user, or a decluttering session of an earlier version. A note that a save keeps also keeps its source.",
             "enum": [
               "recognition",
               "user",

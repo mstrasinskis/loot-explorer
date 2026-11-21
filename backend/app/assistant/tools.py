@@ -29,7 +29,7 @@ from app.assistant.weather import (
     summarize,
 )
 from app.catalog.content import OpenItem, open_item
-from app.catalog.fields import CATEGORIES, COLORS, USAGE_FREQUENCIES
+from app.catalog.fields import CATEGORIES, COLORS, MARKS, USAGE_FREQUENCIES
 from app.catalog.handles import handle, parse_handle
 from app.catalog.schemas import ItemInput
 from app.catalog.service import find_item_by_number, save_item
@@ -231,24 +231,33 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         categories: list[str] | None = None,
         colors: list[str] | None = None,
         container: str | None = None,
+        marks: list[str] | None = None,
     ) -> str:
         """List the user's items that match every given filter exactly, without ranking. Use it
-        for "show all", "which", "list" and "how many" questions about a category, a color or the
-        contents of a container. `categories` holds exact values from: accessories, bags, cable,
+        for "show all", "which", "list" and "how many" questions about a category, a color, the
+        contents of a container or the things the user marked. `categories` holds exact values from: accessories, bags, cable,
         care, cleaning, clothing, electronics, footwear, furniture, hobbies, home, kitchen,
         mobility, paper, pets, sports, storage, textiles, tools, other. `colors` holds exact
         values from: red, orange, yellow, green, blue, purple, pink, brown, navy, olive, maroon,
         black, white, gray, beige, silver, gold, rose gold, transparent, multicolor; an item of
         several colors matches each of them. `container` is the ID of the item whose contents to
-        list, as search_catalog returns it; find it there first. The values of one filter combine with OR, and
+        list, as search_catalog returns it; find it there first. `marks` holds exact values
+        from: loved, the things the user marked as loved, never to be let go, and in_question,
+        the things they marked to rethink. The values of one filter combine with OR, and
         the filters with AND. Without filters, it lists the whole catalog. The result has the
         matching items, ordered by name, at most 50, each with its ID, name, category, colors
-        with the dominant first, purchase price and annual upkeep in dollars, and how often it is
-        used, with `totalCount` and `hasMore`, which says that the list is cut."""
-        arguments = {"categories": categories, "colors": colors, "container": container}
+        with the dominant first, purchase price and annual upkeep in dollars, how often it is
+        used, and its mark if the user set one, with `totalCount` and `hasMore`, which says that
+        the list is cut."""
+        arguments = {
+            "categories": categories,
+            "colors": colors,
+            "container": container,
+            "marks": marks,
+        }
         given = {name: value for name, value in arguments.items() if value is not None}
         return await context.run(
-            "list_catalog", given, list_items(context, categories, colors, container)
+            "list_catalog", given, list_items(context, categories, colors, container, marks)
         )
 
     @tool
@@ -363,8 +372,9 @@ def _count(number: int, noun: str) -> str:
 
 
 def item_fields(item: OpenItem | ItemInput) -> dict[str, Any]:
-    """The fields of an item as a result lists them, besides its ID."""
-    return {
+    """The fields of an item as a result lists them, besides its ID, with its mark when the
+    person set one."""
+    fields = {
         "name": item.name,
         "category": item.category,
         "colors": item.colors,
@@ -372,6 +382,7 @@ def item_fields(item: OpenItem | ItemInput) -> dict[str, Any]:
         "annualUpkeep": item.annual_upkeep,
         "usageFrequency": USAGE_FREQUENCIES.get(item.days_between_uses),
     }
+    return fields | {"mark": item.mark} if item.mark else fields
 
 
 def _brief(trace: Trace, item: OpenItem) -> dict[str, Any]:
@@ -451,12 +462,14 @@ async def list_items(
     categories: list[str] | None,
     colors: list[str] | None,
     container: str | None,
+    marks: list[str] | None = None,
     offset: int = 0,
 ) -> tuple[dict[str, Any], str]:
     """The items that match every filter, in the order of their names, MAX_LISTED from `offset`
     on, with their count over all, whether more follow, and the summary of the call."""
     _check_values(categories, CATEGORIES, "categories")
     _check_values(colors, COLORS, "colors")
+    _check_values(marks, MARKS, "marks")
     async with context.sessionmaker() as session:
         holder = None
         if container:
@@ -469,6 +482,7 @@ async def list_items(
         if (not categories or item.category in categories)
         and (not colors or set(item.colors) & set(colors))
         and (holder is None or item.stored_in == str(holder.id))
+        and (not marks or item.mark in marks)
     ]
     page = _by_name(matching)[offset : offset + MAX_LISTED]
     result = {
