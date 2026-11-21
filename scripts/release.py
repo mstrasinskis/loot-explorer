@@ -368,8 +368,9 @@ def workflow_outputs(tag: Tag, image: str | None) -> str:
 def next_steps(version: str, written: list[str], day: date) -> str:
     return "\n".join(
         [
-            f"Wrote {version} into {', '.join(name for name in written if name != CHANGELOG)}, "
-            f"with the image's tag {compose_pin(version)} in {COMPOSE}, and moved the lines under "
+            f"Wrote {version} into "
+            f"{', '.join(name for name in written if name not in (CHANGELOG, COMPOSE))}, "
+            f"the image's tag {compose_pin(version)} into {COMPOSE}, and moved the lines under "
             f"{UNRELEASED} in {CHANGELOG} to [{version}] - {day.isoformat()}.",
             "",
             "Next:",
