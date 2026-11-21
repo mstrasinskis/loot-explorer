@@ -41,7 +41,7 @@ Three rules hold the design together:
 - **The browser calls only our API** and keeps only the device's sign-in, the settings and the pictures it has shown, until they change or the catalog closes there ([ADR-0029](docs/adr/0029-pictures-on-the-device.md)). The catalog, the sessions and the assistant's conversation live in SQLite, sealed, so the backend keeps nothing in a process between requests.
 - **Every query is scoped to the request's account,** and the agents' tools are bound to it, so no model can name another account.
 
-The app runs on the machine of whoever runs it, with its data in one directory, the SQLite database and the photos ([The data directory](docs/architecture.md#the-data-directory)). Nothing deploys it: the image that a person runs on a host of their own is a step of [Stage 9](docs/roadmap.md#stage-9-the-self-hosted-release). [docs/architecture.md](docs/architecture.md) is the full account: the components and their modules, the data, the API, the request flows, the search and RAG, the three agents, the data directory, the error scenarios and the known limits.
+The app runs on the machine of whoever runs it, with its data in one directory, the SQLite database and the photos ([The data directory](docs/architecture.md#the-data-directory)). Nothing deploys it: one image runs the whole app, which each release publishes to GitHub's container registry and `docker compose up -d` pulls, or builds from a clone while no release has published it, and the guide to installing it is a step of [Stage 9](docs/roadmap.md#stage-9-the-self-hosted-release). [docs/architecture.md](docs/architecture.md) is the full account: the components and their modules, the data, the API, the request flows, the search and RAG, the three agents, the data directory, the error scenarios and the known limits.
 
 ## Three agents
 
@@ -86,6 +86,8 @@ The backend is the only part that calls a service outside the app, and adding on
 | Open-Meteo | the forecast of What to wear, free for non-commercial use | a place name, or the location rounded to two decimals, which nothing stores or logs | none | [ADR-0018](docs/adr/0018-open-meteo-weather.md) |
 | LangSmith | the traces of the three agents, only when a key is set | whole agent runs | `LANGSMITH_API_KEY` | [ADR-0015](docs/adr/0015-langsmith-tracing.md) |
 
+The build has two services of its own, GitHub Actions, which runs the checks and the releases, and GitHub's container registry, which holds the published image. They get the public source and nothing of an instance ([ADR-0035](docs/adr/0035-releases-and-versions.md)).
+
 In the browser, the app asks for the microphone for dictation and for the location for What to wear, each only when it is needed, and a photo comes from the camera or a file through the browser's own picker.
 
 ## Security and privacy
@@ -118,8 +120,9 @@ flowchart LR
 
 | Layer | What runs | Cost |
 |-------|-----------|------|
-| Backend tests | 1,419 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
-| Frontend checks | the type check, the lint, the build, and 84 Playwright tests in 8 specs, with the API mocked | free |
+| Backend tests | 1,432 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
+| Frontend checks | the type check, the lint, the build, and 86 Playwright tests in 9 specs, with the API mocked | free |
+| Checks workflow | the two rows above, the secret scan and the release script's 25 tests, on GitHub Actions on every push and pull request and before every release | free |
 | Smoke checks | 16 checks through the app's API on the real models, to tell a working app from a broken one | about $0.04 a run |
 | Recognition eval | a candidate model beside the configured one on two synthetic photos, with an HTML report | about $0.08, plus the candidate's |
 | Privacy eval | the privacy check on eight synthetic photos with a known answer, 24 of 24 matched in three rounds | $0.013 |
@@ -160,6 +163,7 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 | [docs/style-guide.md](docs/style-guide.md) | Heather and Mist, the app's style, with the renders of its screens |
 | [docs/README.md](docs/README.md) | How the documents fit together |
 | [CHANGELOG.md](CHANGELOG.md) | What each release changes |
+| [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) | How to offer a change or report a bug, and how to report a vulnerability |
 
 | To check | Open |
 |----------|------|
@@ -193,4 +197,4 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 
 Copyright © 2026 mstrasinskis
 
-The code is free software under the [GNU Affero General Public License, version 3](LICENSE) (`AGPL-3.0-only`). You may run it, study it, change it and pass it on under the same license, and whoever lets other people use a changed version over a network offers them its source. It comes without any warranty.
+The code is free software under the [GNU Affero General Public License, version 3](LICENSE) (`AGPL-3.0-only`). You may run it, study it, change it and pass it on under the same license, and whoever lets other people use a changed version over a network offers them its source. *Version* at the end of Settings names the version that an instance runs, with a link to its source, which `SOURCE_URL` points at a changed version's. It comes without any warranty.

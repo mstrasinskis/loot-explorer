@@ -1,0 +1,92 @@
+# The checks of every push and pull request, which the release workflow runs too
+# (docs/adr/0035-releases-and-versions.md). They need no secret: the tests mock every outbound
+# request, and the evals and the smoke checks stay the author's runs (docs/testing.md).
+name: Checks
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.12.7"
+          working-directory: backend
+          download-from-astral-mirror: false
+      - name: The lock file matches pyproject.toml
+        run: uv lock --check
+      - name: Install
+        run: uv sync --locked
+      - name: Ruff
+        run: uv run --locked ruff check .
+      - name: Ruff's format
+        run: uv run --locked ruff format --check .
+      - name: Tests
+        run: uv run --locked pytest -q
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Biome
+        run: npm run lint
+      - name: Type check and build
+        run: npm run build
+      - name: The API's types match backend/openapi.json
+        run: |
+          npm run api:types
+          git diff --exit-code -- src/api/schema.gen.ts
+      - name: Playwright's browser
+        run: npx playwright install --with-deps chromium
+      - name: Playwright
+        run: npm run test:e2e -- --reporter=line
+
+  repository:
+    name: Secrets and versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The scan of AGENTS.md, which lists the files alone, so that the log never shows a secret
+      - name: The secret scan
+        run: |
+          if git grep --cached -lE 'sk-or-v1-[0-9a-f]{16,}|loot_[0-9a-f]{32}|sb_secret_[A-Za-z0-9_-]{20,}|lsv2_(pt|sk)_[A-Za-z0-9_-]{20,}|postgres(ql)?(\+[a-z0-9]+)?://[^/:@[:space:]]+:[^@[:space:]]+@'; then
+            echo "::error::The files above hold what looks like a secret: remove it, and replace it where it was used."
+            exit 1
+          fi
+      - name: Every file names one version
+        run: python3 scripts/release.py --check
+      - name: The release script's tests
+        run: python3 -m unittest discover -s scripts

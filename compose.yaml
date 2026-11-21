@@ -1,10 +1,19 @@
 # The app in one container (docs/adr/0033-one-image-with-sqlite.md). `docker compose up -d`
-# beside this file builds the image and serves the app at http://localhost:8000, with its data in
-# data/ beside this file and its settings in .env, a copy of .env.example.
+# beside this file serves the app at http://localhost:8000, with its data in data/ beside this
+# file and its settings in .env, a copy of .env.example.
+#
+# The image is the one that a release publishes, at the tag of this version's line, X.Y before
+# 1.0.0 and X from it, which scripts/release.py writes (docs/adr/0035-releases-and-versions.md).
+# `pull_policy: missing` has Compose pull it when the machine holds no image of that tag, and
+# build it from the source beside this file when the registry has none either, as before the
+# first release. An image that the machine holds is started as it is: `docker compose pull`
+# takes the newer one of the line, and `docker compose up -d --build` builds the source beside
+# this file in its place.
 services:
   loot-explorer:
+    image: ghcr.io/mstrasinskis/loot-explorer:0.1
     build: .
-    image: loot-explorer
+    pull_policy: missing
     container_name: loot-explorer
     restart: unless-stopped
     ports:

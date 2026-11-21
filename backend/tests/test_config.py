@@ -1,3 +1,5 @@
+import re
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
@@ -28,6 +30,7 @@ def test_defaults() -> None:
     assert settings.passkey_rp_id == "localhost"
     assert settings.static_dir is None
     assert settings.port == 8000
+    assert settings.source_url == f"{config.REPOSITORY_URL}/tree/v{config.app_version()}"
     assert settings.data_dir == config.BACKEND_DIR / "data"
     assert settings.database_file == config.BACKEND_DIR / "data" / "loot-explorer.db"
     assert settings.photo_dir == config.BACKEND_DIR / "data" / "photos"
@@ -115,6 +118,50 @@ def test_base_url_whose_host_is_no_name_and_no_address_is_refused(
 ) -> None:
     with pytest.raises(ValidationError, match="must be the address that people open"):
         make_settings(base_url=value)
+
+
+def test_the_version_is_the_one_of_the_backends_project() -> None:
+    with (config.BACKEND_DIR / "pyproject.toml").open("rb") as file:
+        project = tomllib.load(file)["project"]
+
+    assert config.app_version() == project["version"]
+    assert re.fullmatch(r"\d+\.\d+\.\d+", config.app_version())
+
+
+@pytest.mark.parametrize(
+    ("value", "kept"),
+    [
+        ("https://example.com/loot-explorer", "https://example.com/loot-explorer"),
+        (
+            " https://git.example.org/me/loot/src/tag/v0.2.0 ",
+            "https://git.example.org/me/loot/src/tag/v0.2.0",
+        ),
+        ("http://192.168.1.20:3000/me/loot", "http://192.168.1.20:3000/me/loot"),
+    ],
+)
+def test_source_url_takes_an_http_or_https_address(
+    make_settings: Callable[..., Settings], value: str, kept: str
+) -> None:
+    assert make_settings(source_url=value).source_url == kept
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "javascript:alert(1)",
+        "ftp://example.com/loot",
+        "example.com/loot",
+        "https://",
+        "https://person@example.com/loot",
+        "https://example.com:99999/loot",
+        "https://example.com/loot explorer",
+    ],
+)
+def test_source_url_of_another_shape_is_refused(
+    make_settings: Callable[..., Settings], value: str
+) -> None:
+    with pytest.raises(ValidationError, match="must be the address of the app's source"):
+        make_settings(source_url=value)
 
 
 def test_relative_static_dir_is_resolved_from_the_backend_directory(

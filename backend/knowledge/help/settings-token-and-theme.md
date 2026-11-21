@@ -1,9 +1,9 @@
 ---
-title: Settings, your account, your passkeys and the theme
-tags: [help, settings, account, name, password, change password, forgot password, passkey, sign in, create a catalog, sign out, sign out everywhere, delete catalog, costs, export, import, backup, zip, move catalog, theme]
+title: Settings, your account, your passkeys, the version and the theme
+tags: [help, settings, account, name, password, change password, forgot password, passkey, sign in, create a catalog, sign out, sign out everywhere, delete catalog, costs, export, import, backup, zip, move catalog, version, source code, report a problem, theme]
 ---
 
-*Settings* in the menu holds your account, your passkeys, the notes about you, the statistics of the AI requests, the refresh of the functions, and the export and import of your catalog. The theme is in the menu itself.
+*Settings* in the menu holds your account, your passkeys, the notes about you, the statistics of the AI requests, the refresh of the functions, the export and import of your catalog, and the version of the app. The theme is in the menu itself.
 
 ## Your name and password
 
@@ -59,6 +59,10 @@ The server lets each catalog make a limited number of AI requests a minute, 20 u
 To move your catalog to another server, export it here and import it there, into a new catalog.
 
 A file that is not an export of the app, a damaged one, one from a version of the app that this one cannot read, one larger than the server takes, or one whose notes about you would make more than 100 with yours adds nothing, and an alert says why.
+
+## Version
+
+*Version*, at the end of Settings, names the version of Loot Explorer that the server runs, such as *Loot Explorer 0.2.0*. Name it when you report a problem. The app is free software under the GNU Affero General Public License, and *Source code* opens the source of this version in a new tab. If the version cannot be read, the section says "Couldn't read the version." with *Try again*, and the rest of Settings works as before.
 
 ## Theme
 

@@ -73,13 +73,17 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 - **Where to start:**
   - **The pictures:** from the seed catalog, in the light theme, at a phone's width and a desktop's: the chat with an answer that cites items, the capture review, *Your things*, a decluttering session and Before you buy. One short recording of a photo becoming items. They live in `docs/screenshots/`, and a script takes them, so that a restyle takes them again.
   - **The first screen:** one line of what the app is, a picture, the start with Compose, then the features, each with its picture.
-  - **Around the README:** badges of the release, the license and the checks, once [ADR-0035](adr/0035-releases-and-versions.md) gives them something to show, and the repository's description, topics and social preview on GitHub.
+  - **Around the README:** badges of the release, the license and the Checks workflow of [ADR-0035](adr/0035-releases-and-versions.md), once the first release and the first run give them something to show, and the repository's description, topics and social preview on GitHub.
 
 ### Releases and versions
 
-- **Blocks:** the first release.
-- **Why:** nothing shows the app's version, no tag names a release, and no workflow builds an image. People pin an image by its version, read what a release changes before they take it, and say which one they run when something breaks.
-- **Where to start:** [ADR-0035](adr/0035-releases-and-versions.md) decides it. Both packages say 0.1.0, [CHANGELOG.md](../CHANGELOG.md) has its entry, and the tag `v0.1.0` names it. Still to build: the release script, the two workflows, and the version in `/api/health` and in Settings, with the link to the source.
+- **Blocks:** the first image that people can pull.
+- **Why:** [ADR-0035](adr/0035-releases-and-versions.md) is built: the version in `/api/health` and in Settings with the link to the source, the image's labels, `scripts/release.py`, and the Checks and Release workflows. No release has used them: no image is published, and neither workflow has run, since the repository has not been pushed to GitHub with them.
+- **Where to start:** the author's first release, once the repository is public ([A history without secrets](#a-history-without-secrets)):
+  - switch on private vulnerability reporting in the repository's settings, *Code security*, which [SECURITY.md](../SECURITY.md) sends reports to
+  - watch the Checks workflow's first run on a push, and fix what a clean runner finds that the author's machine did not
+  - `python3 scripts/release.py 0.2.0`, read the change, commit it as `Release 0.2.0`, push `main`, then the annotated tag `v0.2.0`, or a candidate `v0.2.0-rc.1` first to try the Release workflow without moving `latest`
+  - after the first push of the image, look at the package `loot-explorer` on GitHub: make it public, since GitHub may create it private, and check that it is linked to the repository
 
 ### A backup while the instance runs
 
@@ -114,8 +118,8 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 
 ### The files of a public repository
 
-- **Why:** a public repository is expected to say how to report a vulnerability, how to contribute and what support there is, and to run its checks on every change. This one has no `SECURITY.md`, no `CONTRIBUTING.md`, no issue templates and no workflow.
-- **Where to start:** `SECURITY.md` with a private way to report; a short `CONTRIBUTING.md` from the commands of the two `AGENTS.md` files; the two workflows of [ADR-0035](adr/0035-releases-and-versions.md), which run the checks and publish the image; and updates of the dependencies and of the base image on a schedule.
+- **Why:** a public repository is expected to say how to report a vulnerability, how to contribute and what support there is, and to run its checks on every change. `SECURITY.md`, `CONTRIBUTING.md` and the two workflows of [ADR-0035](adr/0035-releases-and-versions.md) are in place; it has no issue templates, and nothing updates the dependencies, the pinned actions or the base images.
+- **Where to start:** issue templates for a bug, which asks for the version that Settings names, and for an idea; and updates of the dependencies, the actions and the base images on a schedule, which would be one more service or a step of the author's.
 
 ## Provisional decisions
 

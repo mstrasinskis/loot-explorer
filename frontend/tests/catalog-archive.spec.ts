@@ -5,6 +5,7 @@ import { mockEmptyConversation } from './utils/assistant-utils';
 import { makeSignInSecret, storeSignIn } from './utils/account-utils';
 import { makeApiItem } from './utils/item-utils';
 import { mockNoTrials } from './utils/trial-utils';
+import { mockVersion } from './utils/version-utils';
 
 type AccountResponse = components['schemas']['AccountResponse'];
 type ApiItem = components['schemas']['Item'];
@@ -34,7 +35,7 @@ type Server = { items: ApiItem[]; notes: Profile['notes'] };
 /**
  * Answer the reads of the home page, the catalog page and Settings from `server`, which a test
  * changes as an import would: the catalog, the account with its count, the usage, the notes about
- * the person and no passkeys.
+ * the person, no passkeys and the version.
  */
 const mockServer = async (page: Page, server: Server): Promise<void> => {
   await mockNoTrials(page);
@@ -64,6 +65,7 @@ const mockServer = async (page: Page, server: Server): Promise<void> => {
   await page.route('**/api/usage', (route) => route.fulfill({ json: usage }));
   await page.route('**/api/profile', (route) => route.fulfill({ json: { notes: server.notes } }));
   await page.route('**/api/passkeys', (route) => route.fulfill({ json: { passkeys: [] } }));
+  await mockVersion(page);
 };
 
 const note = (text: string): Profile['notes'][number] => ({

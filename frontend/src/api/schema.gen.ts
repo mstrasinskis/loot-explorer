@@ -578,7 +578,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Health */
+        /**
+         * Health
+         * @description The server's status, with the version and the source, which need no sign-in
+         *     (docs/adr/0035-releases-and-versions.md).
+         */
         get: operations["health"];
         put?: never;
         post?: never;
@@ -2067,10 +2071,20 @@ export interface components {
         /** HealthResponse */
         HealthResponse: {
             /**
+             * Sourceurl
+             * @description Where the source of this version is, SOURCE_URL
+             */
+            sourceUrl: string;
+            /**
              * Status
              * @constant
              */
             status: "ok";
+            /**
+             * Version
+             * @description The app's version, MAJOR.MINOR.PATCH
+             */
+            version: string;
         };
         /**
          * Item
