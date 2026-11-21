@@ -21,6 +21,12 @@ ErrorCode = Literal[
     "unsupported_audio",
     "audio_too_large",
     "request_too_large",
+    "not_an_archive",
+    "missing_catalog",
+    "invalid_catalog",
+    "unsupported_catalog_version",
+    "archive_too_large",
+    "too_many_notes",
     "sensitive_content",
     "personal_data",
     "low_confidence",
@@ -47,6 +53,12 @@ ERROR_STATUS: dict[ErrorCode, int] = {
     "unsupported_audio": 415,
     "audio_too_large": 413,
     "request_too_large": 413,
+    "not_an_archive": 400,
+    "missing_catalog": 400,
+    "invalid_catalog": 400,
+    "unsupported_catalog_version": 400,
+    "archive_too_large": 413,
+    "too_many_notes": 400,
     "sensitive_content": 422,
     "personal_data": 422,
     "low_confidence": 422,
@@ -64,7 +76,8 @@ class FieldError(ApiModel):
     """One problem of a failed validation."""
 
     field: str = Field(
-        description="Where in the request, such as `body.name`, `body.tags.3` or `path.item_id`"
+        description="Where in the request, such as `body.name`, `body.tags.3` or `path.item_id`, "
+        "or in an archive's `catalog.json`, such as `items.3.name`"
     )
     code: str = Field(
         description="The rule that failed, one code per rule: Pydantic's error type, such as "
@@ -80,7 +93,8 @@ class ErrorDetail(ApiModel):
     )
     details: list[FieldError] | None = Field(
         default=None,
-        description="The problems of a failed validation, with `invalid_request`. Null otherwise.",
+        description="The problems of a failed validation, with `invalid_request`, or of an "
+        "archive's catalog, with `invalid_catalog`. Null otherwise.",
     )
     categories: list[PrivacyCategory] | None = Field(
         default=None,

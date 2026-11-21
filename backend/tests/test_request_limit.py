@@ -19,9 +19,10 @@ ACCOUNT = uuid.UUID(int=1)
 OTHER_ACCOUNT = uuid.UUID(int=2)
 SESSION_ID = uuid.UUID(int=3)
 
-# Every route whose request calls a model. The saves of the items and the needs of the trials,
-# whose background tasks embed, stay outside.
+# Every route whose request calls a model, the import among them for its embeddings. The saves of
+# the items and the needs of the trials, whose background tasks embed, stay outside.
 LIMITED_ROUTES = {
+    ("POST", "/api/catalog/import"),
     ("POST", "/api/recognize"),
     ("POST", "/api/photos/check"),
     ("POST", "/api/transcribe"),

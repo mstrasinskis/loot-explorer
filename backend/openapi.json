@@ -1006,6 +1006,45 @@
         "title": "Body_transcribe",
         "type": "object"
       },
+      "CatalogImport": {
+        "description": "What an import added to the catalog.",
+        "properties": {
+          "embedded": {
+            "description": "Whether every item added and its functions got their embeddings. False when an embedding request failed: the items stay, and the search and decluttering miss those without one until their next save.",
+            "title": "Embedded",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "The items added, each a new one",
+            "title": "Items",
+            "type": "integer"
+          },
+          "personNotes": {
+            "description": "The notes about the person added, after those the catalog had, but the ones it had already",
+            "title": "Personnotes",
+            "type": "integer"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the embedding requests billed in all, or null when nothing was billed"
+          }
+        },
+        "required": [
+          "items",
+          "personNotes",
+          "embedded",
+          "usage"
+        ],
+        "title": "CatalogImport",
+        "type": "object"
+      },
       "ChangePasswordRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1888,6 +1927,12 @@
               "unsupported_audio",
               "audio_too_large",
               "request_too_large",
+              "not_an_archive",
+              "missing_catalog",
+              "invalid_catalog",
+              "unsupported_catalog_version",
+              "archive_too_large",
+              "too_many_notes",
               "sensitive_content",
               "personal_data",
               "low_confidence",
@@ -1914,7 +1959,7 @@
                 "type": "null"
               }
             ],
-            "description": "The problems of a failed validation, with `invalid_request`. Null otherwise.",
+            "description": "The problems of a failed validation, with `invalid_request`, or of an archive's catalog, with `invalid_catalog`. Null otherwise.",
             "title": "Details"
           },
           "message": {
@@ -1963,7 +2008,7 @@
             "type": "string"
           },
           "field": {
-            "description": "Where in the request, such as `body.name`, `body.tags.3` or `path.item_id`",
+            "description": "Where in the request, such as `body.name`, `body.tags.3` or `path.item_id`, or in an archive's `catalog.json`, such as `items.3.name`",
             "title": "Field",
             "type": "string"
           },
@@ -4717,6 +4762,177 @@
           }
         ],
         "summary": "Send Before You Buy Message"
+      }
+    },
+    "/api/catalog/export": {
+      "get": {
+        "description": "The account's catalog as an archive to download: the items with their fields, notes,\nfunctions and photos, and the notes about the person, unsealed and without a key. The\nsessions, the trials, the conversation and the usage stay out.\n\nThe archive is built as it streams, never on the server's disk, and no cache keeps it. A\nphoto deleted with its item while the archive streams is left out with its item's link to\nit.",
+        "operationId": "export_catalog",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The archive of the catalog, a ZIP of `catalog.json` and the photos, unsealed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Export Catalog"
+      }
+    },
+    "/api/catalog/import": {
+      "post": {
+        "description": "Add the items of an archive that *Export catalog* wrote to the catalog, each as a new one,\nso that an archive imported twice adds its items twice, with their notes, functions and\nphotos, and the notes about the person that the catalog lacks, after its own.\n\nThe archive is checked whole before anything is written, as a save checks an item, and a\nphoto as `PUT /api/items/{id}/photo` checks one, with no privacy check: a refused archive\nadds nothing. Then the items and their functions are embedded again, which spends credits;\na failed embedding keeps the items, with `embedded` false. The body is the archive itself,\nread after the sign-in's check into a temporary file that has no name on the disk and goes\nwith the request.",
+        "operationId": "import_archive",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/zip": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "description": "An archive that *Export catalog* wrote, up to MAX_IMPORT_BYTES",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogImport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_an_archive, missing_catalog, invalid_catalog, unsupported_catalog_version, too_many_notes"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "archive_too_large, request_too_large"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "rate_limited"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Import Archive"
       }
     },
     "/api/decluttering/sessions": {
