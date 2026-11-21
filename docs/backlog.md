@@ -75,7 +75,7 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 ### A backup while the instance runs
 
 - **Why:** ADR-0033 has a backup taken while the container is stopped, as [running.md](running.md#backup-and-restore) describes it. People copy a data directory on a schedule, without stopping anything, and a copy of a SQLite database in the middle of a write may not open.
-- **Where to start:** a command that writes a consistent copy of the database with SQLite's online backup, for the scheduled copy to take, and a try of the restore in a container: the guide's was tried only on the backend started outside Docker ([testing.md](testing.md#what-nothing-checks)).
+- **Where to start:** a command that writes a consistent copy of the database with SQLite's online backup, for the scheduled copy to take.
 
 ### Another provider, or local models
 
