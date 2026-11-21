@@ -38,6 +38,8 @@ Loot Explorer is a personal inventory. The user photographs their belongings, AI
 - `Dockerfile`, `.dockerignore`, `compose.yaml` and `.env.example`: the image of an instance, in two stages, Node building `frontend/` and the backend's image serving the result, with labels of its version, commit, source and license that the release workflow fills, what its build may read, the one service that runs it, under the name and the tag that a release publishes and built from the source beside it at every `up`, never pulled, and the instance's settings, each with its default ([ADR-0033](docs/adr/0033-one-image-with-sqlite.md)). The image's start, `python -m app.start`, migrates, ingests and serves; `backend/AGENTS.md` has its code.
 - `LICENSE`: the GNU Affero General Public License, version 3, which the code is under. Both packages name it as `AGPL-3.0-only`.
 - `CHANGELOG.md`: what each release changes for the people who run the app and use it, with the changes since the last release under *Unreleased*.
+- `SECURITY.md`: which release gets fixes, the latest alone, and how to report a vulnerability, privately through GitHub.
+- `CONTRIBUTING.md`: for a person outside the project, the setup and the checks, the rules of a change from this file, the license of a contribution and what a report of a bug holds.
 
 Each application can be installed, run and tested from a copy of its own directory ([ADR-0001](docs/adr/0001-monorepo-layout.md)). Paths in a nested `AGENTS.md` are relative to its directory.
 
