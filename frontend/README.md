@@ -34,7 +34,7 @@ The app calls the API by its path alone, on the page's own origin: the dev serve
 
 ## README pictures
 
-`npm run screenshots` takes the ten pictures of the repository's README, five screens at a desktop's size and a phone's, into `../docs/screenshots/`. It runs `screenshots/screenshots.spec.ts` with `playwright.screenshots.config.ts`, in Playwright's Chromium, on a dev server of its own on port 5177; `npm run test:e2e` never runs it. The pictures are the real frontend over sample API responses written by hand in `screenshots/`, not a model's output: no backend, model or paid call takes part. The clock, the locale, the time zone and the light theme are fixed, so two runs write the same files.
+`npm run screenshots` takes the ten pictures of the repository's README, five screens at a desktop's size and a phone's, into `../docs/screenshots/`. It runs `screenshots/screenshots.spec.ts` with `playwright.screenshots.config.ts`, in Playwright's Chromium, on a dev server of its own on port 5177; `npm run test:e2e` never runs it. The pictures are the real frontend over sample API responses written by hand in `screenshots/`, not a model's output: no backend, model or paid call takes part. The clock, the locale, the time zone and the light theme are fixed, so two runs write the same files. The capture and *Your things*, the two screens of photographs, are JPEG files, and the other three PNG.
 
 The sample catalog's photos are committed in `screenshots/photos/`: parts of the scenes in `../demo-stuff/` and photos of `../backend/seed/photos/`, which `node screenshots/cut-photos.ts` cuts and copies again when its list changes. It needs the whole repository.
 

@@ -49,11 +49,16 @@ const scrollTo = async (page: Page, top: number): Promise<void> => {
   await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), top);
 };
 
+/** The screens that are mostly photographs, which a JPEG holds in a third of a PNG's bytes. */
+const PHOTO_SCREENS = new Set(['capture', 'things']);
+
 /** Take the picture of the viewport, named by the screen and the project. */
 const shoot = async (page: Page, testInfo: TestInfo, screen: string): Promise<void> => {
   await settle(page);
+  const photos = PHOTO_SCREENS.has(screen);
   await page.screenshot({
-    path: path.join(OUTPUT, `${screen}-${testInfo.project.name}.png`),
+    path: path.join(OUTPUT, `${screen}-${testInfo.project.name}.${photos ? 'jpg' : 'png'}`),
+    ...(photos ? { type: 'jpeg' as const, quality: 90 } : {}),
     animations: 'disabled',
     caret: 'hide',
   });
