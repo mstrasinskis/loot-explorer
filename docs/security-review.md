@@ -357,14 +357,9 @@ Fixed by the queue of SR-11. The number stays, because the backlog and the commi
   - The API sends no HSTS, no Permissions-Policy, and no `Cache-Control: no-store` on JSON that holds the catalog.
 - **Evidence:** code reading of `vite.config.ts`, `main.py`, `frontend.py`, `compose.yaml` and `backend/app/auth/accounts.py`
 
-### O-9 · Low · Accepted · The demo credentials in the history
+### O-9 · Fixed · The demo credentials in the history
 
-- **Where:**
-  - commit `5869b58b`, README.md, which added a token, masked as `loot_36a3…`. Commit `6ed99682` removed it, and both are on `origin`.
-  - commit `c97a9347`, README.md, which added the cloud's sign-up password. The README holds it no more, and the history does.
-- **Why it is accepted:** the author's decision, while the repository is private. The README gave the two to its readers on purpose, so that they could try the cloud.
-- **What they open:** to whoever reads the history, wherever the code they were made for still runs, accounts that spend its key's credits, within the limit of SR-4, and the demo account's catalog while that account exists. The code since [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md) takes no token, so the token opens nothing in it. Both end before the repository is published ([backlog](backlog.md#a-history-without-secrets)).
-- **Evidence:** the history scan below found one distinct account token and no other secret. The sign-up password has no format that a scan finds.
+The README once gave its readers a demo token and the cloud's sign-up password, so that they could try the cloud, and the history kept both after the README dropped them. The history was rewritten without them: `***REMOVED***` stands in their place in every commit ([backlog](backlog.md#a-history-without-secrets)). Whoever read the README then still has the two, so what they opened ends by the author's hand: the cloud's sign-up password and the demo account. The code since [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md) takes no token. The number stays, because the backlog refers to it.
 
 ### O-10 · Medium · Anyone who reaches the API can hold the password sign-in busy
 
@@ -502,7 +497,7 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | The built bundle, `frontend/dist/`, for the secret patterns, OpenRouter's host and the server's variable names | nothing |
 | `uv audit` in `backend/` | no known vulnerability in 93 packages |
 | `npm audit` in `frontend/` | none in the production dependencies; 10 in the development ones, 1 critical, 8 high and 1 moderate, all through the shadcn CLI and the build tools, none in the bundle, and left as they are |
-| The secret scan over `HEAD`, and the same patterns over the whole history | nothing in `HEAD`; in the history, one account token (O-9) and no other secret |
+| The secret scan over `HEAD`, and the same patterns over the whole history | nothing in either: the history was rewritten without the one account token that it held (O-9) |
 | Each fix's test without its fix | fails, for SR-1 to SR-8 and SR-11. The controls pass without their fix too: SR-3's body at the limit, SR-4's unit tests of the count, since the check on the routes was the part removed, and SR-11's Playwright spec, since the app already kept the token after a failed deletion, and the failed read of SR-11's queue, which needs no queue to be logged. For SR-11, with `queue_photo_deletion()` doing nothing, five of its tests fail. |
 | After the fixes, `uv run pytest` | 1,304 passed |
 | The pass over the accounts: `uv run pytest` in `backend/`, at `ad1e6aa` | 1,285 passed |
