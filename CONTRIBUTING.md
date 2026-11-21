@@ -30,7 +30,7 @@ None of them needs a key or spends anything: the tests mock every outbound reque
 
 ## License
 
-The code is under the [GNU Affero General Public License, version 3](LICENSE), `AGPL-3.0-only`, and a contribution comes in under the same license. There is no agreement to sign: opening a pull request offers its change under that license.
+The code is under the [GNU Affero General Public License, version 3](LICENSE), `AGPL-3.0-only`, as are the knowledge base's texts and the pictures, and a contribution comes in under the same license. There is no agreement to sign: opening a pull request offers its change under that license.
 
 ## Reporting a bug
 
