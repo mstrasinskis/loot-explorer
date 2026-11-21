@@ -1,20 +1,18 @@
 # Roadmap
 
-Loot Explorer is a personal inventory. It recognizes belongings in photos, lets the user review and save them, answers questions about them, and helps declutter them: it finds things that cover the same purpose, which the user may try living without. Before a purchase, it shows what the user already owns like the thing, and talks the purchase over. The app started as a browser-only SPA. This roadmap moves AI calls, and later the catalog, to a Python FastAPI backend in the same repository.
+Loot Explorer is a personal inventory. It recognizes belongings in photos, lets the user review and save them, answers questions about them, and helps declutter them: it finds things that cover the same purpose, which the user may try living without. Before a purchase, it shows what the user already owns like the thing, and talks the purchase over. The app started as a browser-only SPA. Its stages moved the AI calls and then the catalog to a FastAPI backend in the same repository, and Stage 9 makes it one image that a person runs for themselves.
 
-Loot Explorer is also the author's course project.
-
-This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split into this roadmap, one plan per stage, the [ADRs](adr/) and the [backlog](backlog.md) on 2026-09-23. Stage numbers changed in the split. Recognition evaluation is now Stage 2, so the draft's Stages 2–5 are now Stages 3–6. The draft's LangGraph workflow became a LangChain agent ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)). The plans left the repository on 2026-10-03, when every stage was done: `git show 80d35e9:docs/plans/` lists them, each with its stage's design, commit sequence and outcome. The PRD, the original product requirements that the ADRs superseded point by point, left with them: `git show 80d35e9:docs/prd.md`.
+The plans of the stages before Stage 9 are in git's history, each with its stage's design, commit sequence and outcome, which `git show 80d35e9:docs/plans/` lists, beside the original product requirements that the ADRs superseded point by point, `git show 80d35e9:docs/prd.md`.
 
 ## Principles
 
-- **One repository, self-contained applications.** `frontend/` and `backend/` can each be installed, run and tested from a copy of their own directory, and two is not a limit: a part of the code that stands on its own may become a package or an application of its own, under the same rules. Review works by copying a directory. There is no export tooling and no separate submission architecture ([ADR-0001](adr/0001-monorepo-layout.md)).
+- **One repository, self-contained applications.** `frontend/` and `backend/` can each be installed, run and tested from a copy of their own directory, and two is not a limit: a part of the code that stands on its own may become a package or an application of its own, under the same rules ([ADR-0001](adr/0001-monorepo-layout.md)).
 - **The backend owns every AI call.** OpenRouter is the only AI provider. Its key stays on the server and never reaches the browser or the repository ([ADR-0002](adr/0002-recognition-on-backend.md)).
 - **Only the backend touches the database.** The catalog lives in SQLite, one file in the data directory beside the photos. The browser talks only to our API, never to the database or to a provider's APIs ([ADR-0033](adr/0033-one-image-with-sqlite.md)).
 - **Accounts with a name and a password, and no other personal data.** The name is one the person picks, the database holds the password only as a hash, and a sign-in's secret never appears in a URL or a log. `ENCRYPTION_KEY`, the instance's key, wraps the key that seals each catalog ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)).
 - **One recognition model in production.** The backend configures it. Candidate models are compared only in the evaluation harness ([ADR-0003](adr/0003-single-recognition-model.md)).
 - **LangChain for search, the assistant and the decluttering and Before you buy sessions.** LangGraph is part of it, and a feature that needs a graph may use it directly. The privacy check of a photo, recognition, the extraction of the functions, the decluttering assessment and the transcription of the dictation stay direct OpenRouter calls ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)).
-- **A tool that writes is explicit.** The tools of a Before you buy session only read, and of the assistant's six, one writes: `update_item`, the fields of an item that the user asked to change, on an item a tool returned in the request. The decluttering agent has two tools that write, a note the person stated and a trial the person agreed to, bound to the request's account. The app shows every write where it can be undone, and no model deletes an item ([ADR-0017](adr/0017-decluttering-with-write-tools.md)).
+- **A tool that writes is explicit.** The tools of a Before you buy session only read, and of the assistant's seven, one writes: `update_item`, the fields of an item that the user asked to change, on an item a tool returned in the request. The decluttering agent has two tools that write, a note the person stated and a trial the person agreed to, bound to the request's account. The app shows every write where it can be undone, and no model deletes an item ([ADR-0017](adr/0017-decluttering-with-write-tools.md)).
 - **The backend's OpenAPI schema is the API contract.** The frontend generates types from it and commits them.
 - **Parity before improvement.** Behavior that is being moved is ported first and changed afterwards, each in its own commit.
 - **Synthetic data only.** No personal inventory data or credentials go into the repository.
@@ -23,26 +21,24 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 
 ## Stages
 
-| # | Stage | Status | Depends on |
-|---|-------|--------|------------|
-| 1 | Recognition on FastAPI | Done | — |
-| 2 | Recognition evaluation and model choice | Done | 1 |
-| 3a | Accounts and catalog storage: token accounts, Postgres, item model, CRUD API, seed data | Done | 1 |
-| 3b | Catalog storage: account deletion | Done | 3a |
-| 4 | Hybrid search, knowledge base and duplicate check (LangChain) | Done | 3a |
-| 5 | Assistant chat with tools (LangChain agent) | Done | 4 |
-| 6 | Release and demonstration | Done | 1–5 |
-| 7 | Cloud deployment: Render and Supabase, prepared for the author to go live | Done | 1–6 |
-| 8 | Decluttering: notes with their provenance, the sessions with two write tools, the trials; since then one item at a time, with its replacements found by the vectors of its functions ([ADR-0023](adr/0023-decluttering-by-item.md)) | Done | 3a, 5 |
-| 9 | The self-hosted release: one image with SQLite, accounts with a name and a password under a key of the instance, releases by version ([ADR-0033](adr/0033-one-image-with-sqlite.md), [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md), [ADR-0035](adr/0035-releases-and-versions.md)) | In progress | 1–8 |
+The ADRs, the backlog and the history name the stages by their numbers. Stages 1 to 8 are done, and Stage 9 is under way:
 
-After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, because search is developed against seed data.
+- **1:** recognition on FastAPI
+- **2:** the recognition eval and the choice of its model
+- **3a:** accounts and the catalog on the server
+- **3b:** the deletion of an account; the daily limit waits in the [backlog](backlog.md#a-daily-limit-per-account)
+- **4:** hybrid search, the knowledge base and the duplicate check
+- **5:** the assistant chat with tools
+- **6:** a release with its demonstration
+- **7:** the cloud deployment on Render and Supabase, which Stage 9 removed
+- **8:** decluttering, from the [proposal](excess-review-proposal.md), one item at a time since [ADR-0023](adr/0023-decluttering-by-item.md); its gate, a pass of the smoke checks, is met ([testing.md](testing.md#smoke-checks))
+- **9:** the self-hosted release, [below](#stage-9-the-self-hosted-release)
 
-Stages 1 to 7 were done by 2026-09-28, and Stage 8 on 2026-10-11, from the [proposal](excess-review-proposal.md), and the decluttering gate, a pass of the smoke checks, was met by their first run on 2026-10-20 ([testing.md](testing.md#smoke-checks)). The course deliverable, due 2026-10-01, needed Stages 1, 3a, 4 and 5, and Stage 2 ran in parallel with 3a. Stage 3b was done without the daily limit, which waits in the [backlog](backlog.md#a-daily-limit-per-account). Going live waits for the gates in [backlog.md](backlog.md#gates).
+Going live waits for the gates in [backlog.md](backlog.md#gates).
 
 ## Stage 9: the self-hosted release
 
-The app becomes open source that a person runs for themselves and a household: one image with SQLite and the photos in one data directory ([ADR-0033](adr/0033-one-image-with-sqlite.md)), accounts with a name and a password under a key of the instance ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)), and releases by version ([ADR-0035](adr/0035-releases-and-versions.md)). Of the three, the database, the image, the name and the export of the first, the accounts of the second and the releases of the last are built: the version in the two packages, the changelog and the tag `v0.1.0`, then SQLite and the data directory, then the name and the password under the instance key, then the image with the frontend served on the API's origin, then Loot Explorer as the app's one name, then the export and import of a catalog, then the version in the health check and Settings, the release script and the two workflows. What is left is the guide for the people who run an instance and the author's steps of publishing: until the author pushes the tag `v0.2.0`, no image is published.
+The app becomes open source that a person runs for themselves and a household: one image with SQLite and the photos in one data directory ([ADR-0033](adr/0033-one-image-with-sqlite.md)), accounts with a name and a password under a key of the instance ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)), and releases by version ([ADR-0035](adr/0035-releases-and-versions.md)). Of the three, the database, the image, the name and the export of the first, the accounts of the second and the releases of the last are built: the version in the two packages, the changelog and the tag `v0.1.0`, then SQLite and the data directory, then the name and the password under the instance key, then the image with the frontend served on the API's origin, then Loot Explorer as the app's one name, then the export and import of a catalog, then the version in the health check and Settings, the release script and the two workflows, then the guides for the people who run an instance and the README. What is left is the author's steps of publishing: until the author pushes the tag `v0.2.0`, no image is published.
 
 The steps, in order. Each is a branch of its own that leaves the tests green and the documents true of what it changed:
 
@@ -53,10 +49,10 @@ The steps, in order. Each is a branch of its own that leaves the tests green and
 5. **The name,** which is done: Loot Explorer in the app, the help, the documents and the names in the code, the packages and the pictures' cache among them, with no name of the database's changed. The renders of the style guide keep an earlier wordmark until the canvas draws them again ([backlog](backlog.md#the-boards-with-an-earlier-name)).
 6. **Export and import** of a catalog, in Settings, which is done: *Export catalog* downloads a ZIP of `catalog.json` and the photos, unsealed, with a version of its own, and *Import* adds such an archive's items as new ones, with the notes about the person that the catalog lacks, after checking it whole within `MAX_IMPORT_BYTES`, and embeds them again.
 7. **Releases,** which is done: `/api/health` answers the version and the source's address, `SOURCE_URL`, by default the repository at the version's tag, and *Version* at the end of Settings shows both; the image's labels name its version, commit, source and license; `scripts/release.py` writes a version into every file that holds it and checks a tag; `compose.yaml` names the image as a release publishes it, pulls it, and builds it from the source while no release has published one; the Checks workflow runs on every push and pull request and the Release workflow on a tag; and the root has `SECURITY.md` and `CONTRIBUTING.md`. The Checks workflow passes on `main`, and the Release workflow waits for its first tag ([backlog](backlog.md#releases-and-versions)).
-8. **The install guide and the README.** The guide for the people who run an instance ([backlog](backlog.md#documentation-for-the-people-who-run-it)), and the README as the page that a visitor reads, with screenshots ([backlog](backlog.md#the-readme-as-a-portfolio-page)).
+8. **The install guide and the README,** which is done: [install.md](install.md) takes a person from two files to a first catalog with Compose, with HTTPS in front and the hosts in the cloud, [settings.md](settings.md) lists every setting, and [running.md](running.md) covers the upgrades, the backups, a forgotten password, a new instance key, the logs and the first errors; the README opens with the app, its screens in `docs/screenshots/`, which `npm run screenshots` in `frontend/` takes over hand-written API responses, and the start in a few lines. The guides' commands ran once under Docker Desktop, with Caddy in front on `localhost`; no host, no domain's certificate and no Tailscale Serve has run the app yet ([testing.md](testing.md#what-nothing-checks)), and what the README still lacks is the author's ([backlog](backlog.md#the-readme-as-a-portfolio-page)).
 9. **Publishing,** the author's steps: the cloud's secrets ended and the history decided ([backlog](backlog.md#a-history-without-secrets)), the sources of the knowledge base ([backlog](backlog.md#the-sources-of-the-knowledge-base)), the repository made public, and the tag `v0.2.0`, which publishes the first image.
 
-What needs the author on the way: the paid runs, which are the ingestion of the help after it changes and the smoke checks over the knowledge base's new ranking and the new accounts ([testing.md](testing.md#smoke-checks)), a try of the image on a real host, a try of the passkeys on real devices ([backlog](backlog.md#passkeys-on-real-devices)), and the first release ([backlog](backlog.md#releases-and-versions)).
+What needs the author on the way: the paid runs, which are the ingestion of the help after it changes and the smoke checks over the knowledge base's new ranking and the new accounts ([testing.md](testing.md#smoke-checks)), a try of the image on a real host, with the install guide's ways of HTTPS in front and its hosts ([testing.md](testing.md#what-nothing-checks)), a try of the passkeys on real devices ([backlog](backlog.md#passkeys-on-real-devices)), and the first release ([backlog](backlog.md#releases-and-versions)).
 
 ## Next steps
 
@@ -80,7 +76,6 @@ The [product direction brief](product-direction.md), drafted on 2026-10-10, set 
 
 | ID | Question | Outcome | Record |
 |----|----------|---------|--------|
-| D0 | When is the course deliverable due, and which stages must it include? | Due 2026-10-01, with Stages 1, 3a, 4 and 5. The Stage 4 duplicate check stays in this sprint. | This table |
 | D1 | After Stage 3, is the server or IndexedDB the source of truth for the catalog? | The server. IndexedDB goes away, and there are no offline writes. | [ADR-0008](adr/0008-server-catalog.md) |
 | D2 | Are confirmed item photos stored on the server or kept only in the browser? | On the server: the confirmed crops and their thumbnails. Original photos are not kept. | [ADR-0008](adr/0008-server-catalog.md) |
 | D4 | Which embedding provider and model? | `voyageai/voyage-4-lite` through OpenRouter, provisionally and without an evaluation | [backlog.md](backlog.md#provisional-embedding-model-d4) |

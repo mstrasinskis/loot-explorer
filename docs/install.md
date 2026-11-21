@@ -1,0 +1,229 @@
+# Installing Loot Explorer
+
+This guide is for whoever runs an instance of Loot Explorer: on their own computer, on a server at home or on a rented machine, for themselves and a few people they trust. One image runs the whole app, its data lives in one directory, and it needs two settings. [settings.md](settings.md) lists every setting, and [running.md](running.md) covers what comes after the start: upgrades, backups, a forgotten password, a new key, the logs and the first errors.
+
+## What you need
+
+- **Docker with Compose:** Docker Desktop on a Mac or on Windows, or Docker Engine with its Compose plugin on Linux ([Docker's install guide](https://docs.docker.com/get-docker/)). The image is built for amd64 and arm64. It has run under Docker Desktop on a Mac; no Linux machine or Windows has run it yet ([testing.md](testing.md#what-nothing-checks)).
+- **An OpenRouter key with a little credit.** Every model of the app runs on [OpenRouter](https://openrouter.ai/), at the cost of whoever runs the instance: the recognition of photos, the check of each photo for personal data, the three chats, the search and the dictation. The first start embeds the app's library of advice and help for under $0.001, a recognition of a photo cost $0.026 in the demonstration, and a question to the assistant under $0.002; the [demo's table](demo.md#what-spends-credits) has the rest. The key's credit, and a limit on it if you set one at OpenRouter, are the only cap on what the instance spends: the app limits the pace of the requests, not their sum.
+- **A way to make the instance key,** 32 random bytes as 64 hex characters. `openssl rand -hex 32` makes one on macOS and Linux.
+
+## Start it
+
+You need two files from the app's repository, `compose.yaml` and `.env.example`, in a directory of their own:
+
+- **From a clone,** which also holds the source that Compose builds the image from while no release has published it:
+
+  ```bash
+  git clone https://github.com/mstrasinskis/loot.git
+  cd loot
+  ```
+
+- **Or the two files alone,** once a release has published the image. They are at the release's tag; take those of the latest release from the [releases](https://github.com/mstrasinskis/loot/releases), here `v0.2.0`:
+
+  ```bash
+  mkdir loot-explorer && cd loot-explorer
+  curl -fsSLO https://raw.githubusercontent.com/mstrasinskis/loot/v0.2.0/compose.yaml
+  curl -fsSLO https://raw.githubusercontent.com/mstrasinskis/loot/v0.2.0/.env.example
+  ```
+
+Copy `.env.example` to `.env`, which holds the instance's settings, and keep it to yourself:
+
+```bash
+cp .env.example .env
+chmod 600 .env
+```
+
+Open `.env` in a text editor and fill in the two required settings:
+
+- `OPENROUTER_API_KEY=`, followed by your OpenRouter key.
+- `ENCRYPTION_KEY=`, followed by what `openssl rand -hex 32` prints. This is the instance key: it seals every catalog on the instance, and without it no catalog opens again. Keep a copy in a password manager, apart from the data and from its backups ([running.md](running.md#backup-and-restore)).
+
+Then start it:
+
+```bash
+docker compose up -d
+```
+
+and open <http://localhost:8000>. The first start creates the database, embeds the library and starts the server; Docker marks the container healthy a few seconds later, which `docker compose ps` shows, and `docker compose logs` shows what the start did. The log's `Uvicorn running on http://0.0.0.0:8000` names every interface inside the container: the address to open is still `http://localhost:8000`.
+
+What `compose.yaml` does:
+
+- **It runs one container,** `loot-explorer`, on port 8000, restarted unless you stop it, with its settings from `.env` and its data in `data/` beside the file: the database, `loot-explorer.db`, and the photos. Everything of a catalog in it is sealed by the instance key. The start gives `data/` to the user with the ID 1000, the first user of most Linux systems; where you are another user, copy or delete it with `sudo`.
+- **It names the published image,** `ghcr.io/mstrasinskis/loot-explorer`, with the tag of its version's line, such as `0.2`, and pulls it when the machine has no image of that tag.
+- **It builds the image from the source beside it** when the registry has none. Until the first release publishes the image, GitHub's registry answers the pull with `denied`, and Compose builds it from the clone instead, which takes some minutes the first time. With the two files alone, there is nothing to build from, so they work only once a release has published the image. No release has yet: the first, `v0.2.0`, is the author's to publish.
+- **It starts the image it has.** `docker compose pull` takes the newer image of the line, and `docker compose up -d` then starts it ([running.md](running.md#upgrading)). `docker compose up -d --build` builds the clone's source in its place.
+
+The line is pinned rather than `latest`, which moves with every release, those that need a step by hand included ([ADR-0035](adr/0035-releases-and-versions.md)).
+
+## The first catalog
+
+Open the address and choose *Create a new catalog*, under *No catalog on this server yet?*. Give it a *Name*, 3 to 40 characters, and a *Password*, 12 to 128, twice, then press *Create catalog*. The catalog opens. Each person has a catalog of their own, opened by its name and password, and there is no administrator: whoever runs the instance runs its commands ([running.md](running.md#a-forgotten-password)).
+
+- **Until the first catalog exists, whoever reaches the address creates it.** Create yours right after the first start, or set `SIGNUP_PASSWORD` before it on an address that other people can reach.
+- **After the first catalog, sign-up closes.** Another try says "This Loot Explorer server already holds its catalog and creates no more. Sign in to it instead."
+- **For more people, set `SIGNUP_PASSWORD`** in `.env`, 16 to 128 characters, and run `docker compose up -d`, which starts a new container with the new settings (`docker compose restart` keeps the old ones). *Create a new catalog* then asks for it, the first catalog's too: the field *Sign-up password* appears once *Create catalog* is pressed, because the form learns from the server's answer that it is needed. Give it only to people you trust with the key's credit: anyone with it creates a catalog that spends it.
+- **A household shares one catalog by sharing one account,** each person with a passkey of their own, since nothing shares a catalog between accounts ([backlog](backlog.md#a-catalog-shared-by-a-household)).
+
+## Other devices and HTTPS
+
+On the machine itself, `http://localhost:8000` has everything: browsers treat `localhost` as secure, so passkeys, the location for What to wear and the microphone for dictation all work there.
+
+From another device, the plain address of the machine, such as `http://192.168.1.20:8000`, opens the app, signs in with the password and does the rest, with three exceptions: a browser offers passkeys, the location and the microphone only on `localhost` or over HTTPS. **Plain HTTP also sends everything unencrypted:** the password, the sign-in, the photos and every answer cross the network as they are, readable by anyone who can listen on it, such as another device on a public Wi-Fi. Use it only on a network you trust, and put HTTPS in front for anything else.
+
+HTTPS comes from in front of the image, which speaks plain HTTP. Two ways follow. With either, set `BASE_URL` in `.env` to the HTTPS address, such as `https://loot.example.com`, and run `docker compose up -d`. `BASE_URL` is where passkeys belong: a passkey works only on the host it names, so a passkey made under one address does not work under another, and the password signs in meanwhile.
+
+`compose.yaml` publishes port 8000 on every network of the machine. With HTTPS in front on the same machine, you can keep the plain port to the machine itself by changing its line under `ports:` to `"127.0.0.1:8000:8000"`. In a clone, git keeps that as a change of yours.
+
+### Tailscale Serve
+
+[Tailscale](https://tailscale.com/) joins your devices in a private network, a tailnet, and [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) gives a machine in it an HTTPS name that only the tailnet reaches. Nothing opens to the internet, and you need no domain.
+
+1. Install Tailscale on the machine that runs the app and on each device that opens it, all signed in to the same tailnet.
+2. On the machine, serve the app's port in the background:
+
+   ```bash
+   tailscale serve --bg 8000
+   ```
+
+   Tailscale asks you to turn on HTTPS for the tailnet if it is off, and prints the address, such as `https://home-server.tailnet-name.ts.net`. `tailscale serve status` shows it again. It keeps serving after a restart of the machine, and `tailscale serve reset` stops it.
+3. Set `BASE_URL` to that address in `.env`, and run `docker compose up -d`.
+
+### Caddy with a domain
+
+[Caddy](https://caddyserver.com/) serves the app under your own domain, with a certificate that it gets and renews itself. It needs a domain name whose DNS record points at the machine, and the ports 80 and 443 reachable from the internet; at home, that means forwarding them on the router, and the app is then on the internet for anyone who finds the address.
+
+Caddy can run beside the app under the same Compose. Put this in a file `compose.override.yaml` beside `compose.yaml`, which Compose reads with it, so that `compose.yaml` stays as a release has it:
+
+```yaml
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./caddy:/etc/caddy
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
+```
+
+and this in `caddy/Caddyfile`, with your domain in place of `loot.example.com`:
+
+```
+loot.example.com {
+	reverse_proxy loot-explorer:8000
+}
+```
+
+Set `BASE_URL=https://loot.example.com` in `.env`, and run `docker compose up -d`. The volume `caddy_data` keeps the certificates. With Caddy installed on the machine instead of in a container, the same site block goes into its Caddyfile with `localhost:8000` as the address to proxy to ([Caddy's quick start](https://caddyserver.com/docs/quick-starts/reverse-proxy)).
+
+The app needs a host name of its own, as above: it cannot be served under a path of another site, such as `https://example.com/loot` ([backlog](backlog.md#the-conventions-of-home-servers)).
+
+## A host in the cloud
+
+Any host that runs an image with a persistent disk runs the app, once a release has published the image. Whatever the host, the app needs:
+
+- **The image** `ghcr.io/mstrasinskis/loot-explorer`, at the tag of a line, such as `0.2`.
+- **A volume mounted at `/data`,** which keeps the data across deploys. A disk attaches to one instance, so the app runs as exactly one, and each deploy stops the old one before the new one starts: the app is away for that moment.
+- **One port,** which the host sets in `PORT` and the image listens on, 8000 unless the host sets another.
+- **HTTPS in front,** which each host below gives under a name of its own.
+- **The settings as the host's environment variables:** `OPENROUTER_API_KEY`, `ENCRYPTION_KEY`, `BASE_URL` set to the host's HTTPS address, and `SIGNUP_PASSWORD`, set before the first start, because the address is public from the first minute. The host then holds the instance key beside the data, so whoever controls the host's account can read every catalog; keep a copy of the key in your password manager too.
+
+The steps below follow each host's documentation; nobody has run the app on any of them yet ([testing.md](testing.md#what-nothing-checks)).
+
+### Render
+
+On [Render](https://render.com/docs), create a web service from an existing image:
+
+1. *New*, then *Web Service*, then *Existing Image*, with `ghcr.io/mstrasinskis/loot-explorer:0.2` as the image.
+2. Choose a paid instance type: only those can have a disk.
+3. Add a [disk](https://render.com/docs/disks) with the mount path `/data`.
+4. Add the settings as environment variables. Render sets `PORT` itself, and the image listens on it.
+5. After the first deploy, set `BASE_URL` to the service's address, which ends in `.onrender.com`, or to a domain of your own.
+
+Render takes a snapshot of the disk every day and keeps it seven days. It does not deploy a newer image of the same tag by itself: *Manual Deploy*, then *Deploy latest reference*, takes it.
+
+### Railway
+
+On [Railway](https://docs.railway.com/), create a service from a *Docker Image*, `ghcr.io/mstrasinskis/loot-explorer:0.2`, then:
+
+1. Attach a [volume](https://docs.railway.com/volumes) to it with the mount path `/data`.
+2. Add the settings as the service's variables. Railway sets `PORT`, and the image listens on it.
+3. Under *Settings*, *Networking*, *Public Networking*, choose *Generate Domain*. The address ends in `.up.railway.app` and has HTTPS; set `BASE_URL` to it.
+
+Railway can back up a volume by hand and on a schedule, and its [image auto updates](https://docs.railway.com/deployments/image-auto-updates) can take a newer image of the tag.
+
+### Fly.io
+
+On [Fly.io](https://docs.fly.io/), with its command line, `fly`, signed in, write a `fly.toml` in an empty directory, with an app name of your own and one of Fly's regions:
+
+```toml
+app = "my-loot-explorer"
+primary_region = "ams"
+
+[build]
+  image = "ghcr.io/mstrasinskis/loot-explorer:0.2"
+
+[env]
+  BASE_URL = "https://my-loot-explorer.fly.dev"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+[mounts]
+  source = "loot_data"
+  destination = "/data"
+```
+
+Then create the app and its volume, in the same region, set the secrets, and deploy:
+
+```bash
+fly apps create my-loot-explorer
+fly volumes create loot_data --region ams -s 1
+fly secrets set OPENROUTER_API_KEY=... ENCRYPTION_KEY=... SIGNUP_PASSWORD=...
+fly deploy
+```
+
+The secrets on that command line stay in your shell's history, so clear them from it afterwards. A volume lives on one server in one region and attaches to one machine; Fly takes a snapshot of it every day and keeps it five days unless you set another number.
+
+### A rented machine
+
+A small Linux machine from any provider runs the app as your own computer does, with Caddy in front:
+
+1. Install Docker Engine with its Compose plugin, then follow [Start it](#start-it) with `SIGNUP_PASSWORD` set before the first start.
+2. Point a domain's DNS record at the machine, open the ports 80 and 443 in the provider's firewall, and add Caddy as in [Caddy with a domain](#caddy-with-a-domain).
+3. Keep port 8000 to the machine itself with `"127.0.0.1:8000:8000"` in `compose.yaml`. Docker opens a published port past a firewall on the machine, such as `ufw`, so a firewall rule alone does not close it.
+4. Copy the backups off the machine ([running.md](running.md#backup-and-restore)).
+
+### Hosts that cannot run it
+
+A host whose disk does not persist, or does not lock files, cannot: Cloudflare's containers, whose disk is new at each start, and Google Cloud Run, whose network volumes keep no file locks ([ADR-0033](adr/0033-one-image-with-sqlite.md)). The data directory belongs on a local disk for the same reason: SQLite's locks do not hold on a network share, such as a NAS's folder mounted over the network.
+
+## What leaves an instance
+
+The server calls three services, and only for what the app is doing at that moment. Each one is in the code, `backend/app/`, and the [architecture](architecture.md#components) names each service with what it receives.
+
+- **OpenRouter,** at `OPENROUTER_BASE_URL`, with the instance's key, which passes each request to the provider of its model, such as Google, OpenAI or Voyage AI:
+  - every photo that is to be recognized, and every new photo of the photo editor, to the privacy check first; a photo that it turns away goes nowhere else
+  - the photos that pass it, to the recognition
+  - the recordings of dictation, which nothing on the instance keeps
+  - the messages of the three chats, with the conversation, the notes about you and the text of the catalog that the agents' tools read, such as the names, the notes and the prices of things
+  - the text of things, for the refresh of their functions in Settings and for the assessment that starts a decluttering session
+  - the text of each thing, as it is saved, and of each search, to be embedded for search, and the library of advice and help at the first start and after an upgrade that changes it
+- **Open-Meteo,** only when the assistant answers about the weather: the place named in the question, or the browser's location rounded to two decimals, with no key. It sees the instance's address on the internet, not the person's. Nothing stores or logs the location.
+- **LangSmith,** only when `LANGSMITH_API_KEY` is set: the whole runs of the three chats, with their messages, the tools' results and the answers ([settings.md](settings.md#tracing)).
+
+Nothing else leaves it: no telemetry, no check for a newer version, no mail, no analytics. The page loads nothing from another site, since its Content Security Policy lets it run only the site's own scripts and connect to its own origin, and its fonts are in the image. A link that a person clicks, such as *Source code* in Settings or Open-Meteo's credit under a forecast, opens another site only then. What the browser does on its own, such as finding its location or syncing a passkey through a password manager, is the browser's.
+
+Installing it reaches out too: pulling the image asks GitHub's registry for it, and building it fetches the base images and the packages that it is built from.

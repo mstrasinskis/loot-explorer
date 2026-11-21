@@ -2,7 +2,7 @@
 
 **Status:** Accepted · 2026-11-20 · Updated 2026-11-21
 
-[Stage 9](../roadmap.md#stage-9-the-self-hosted-release) builds this ADR step by step. The database, the data directory, the knowledge base's search, the image with its `compose.yaml`, the frontend served by the backend, the start that migrates and ingests, the settings of an instance with `BASE_URL`, the one name and the export and import of a catalog are built. The image's publishing is not, and until its step lands the code follows there the ADRs that this one replaces. It supersedes [ADR-0007](0007-postgres-pgvector.md) and [ADR-0013](0013-render-and-supabase.md), and revises where the built frontend comes from in [ADR-0001](0001-monorepo-layout.md), the knowledge base's store in [ADR-0005](0005-langchain-for-search-and-the-assistant.md), and who sets the sign-up password and what an instance without one lets in, in [ADR-0014](0014-signup-password.md). [ADR-0034](0034-password-accounts-and-an-instance-key.md) decides the accounts of an instance and the key that seals its data, and [ADR-0035](0035-releases-and-versions.md) its releases.
+[Stage 9](../roadmap.md#stage-9-the-self-hosted-release) builds this ADR step by step. The database, the data directory, the knowledge base's search, the image with its `compose.yaml`, the frontend served by the backend, the start that migrates and ingests, the settings of an instance with `BASE_URL`, the one name, the export and import of a catalog, the image's publishing by the Release workflow ([ADR-0035](0035-releases-and-versions.md)) and the guides of an instance, [install.md](../install.md), [settings.md](../settings.md) and [running.md](../running.md), are built. No tag has published the image yet. It supersedes [ADR-0007](0007-postgres-pgvector.md) and [ADR-0013](0013-render-and-supabase.md), and revises where the built frontend comes from in [ADR-0001](0001-monorepo-layout.md), the knowledge base's store in [ADR-0005](0005-langchain-for-search-and-the-assistant.md), and who sets the sign-up password and what an instance without one lets in, in [ADR-0014](0014-signup-password.md). [ADR-0034](0034-password-accounts-and-an-instance-key.md) decides the accounts of an instance and the key that seals its data, and [ADR-0035](0035-releases-and-versions.md) its releases.
 
 ## Context
 
@@ -30,7 +30,7 @@
 ## Decision
 
 - **One image runs the whole app:** the API, the built frontend, the database and the photos. It is one process, the server with one worker, on one port, over one volume.
-- **`compose.yaml` at the root is how the install guide runs it:** one service, the data directory beside the file, and the settings in `.env`. `docker run` with the same port, volume and `--env-file` does the same.
+- **`compose.yaml` at the root is how the [install guide](../install.md) runs it:** one service, the data directory beside the file, and the settings in `.env`. `docker run` with the same port, volume and `--env-file` does the same.
 
   ```yaml
   services:
@@ -69,7 +69,7 @@
   - **An import adds every item as a new one,** under a new ID and the catalog's next number, so a file imported twice adds its items twice. The notes about the person that the catalog lacks join its own, after them. The whole archive is checked before anything is written, within a limit of its own, `MAX_IMPORT_BYTES`, 512 MiB by default, and a refused or failed import adds nothing. The embeddings come after the commit; a failed one keeps the items, as a save's does.
 - **One name, Loot Explorer, wherever a name shows:** the page's title, the wordmark, the help and the documents, and the names in the code: the two packages, the pictures' cache, the image, the Compose service and the image's user, `loot-explorer.db`, the label of the key derivation, the prefix of a sign-in's secret, `loot_`, and the client header's value.
 - **The image is published** by a GitHub Actions workflow, on a version tag, to GitHub's container registry, as [ADR-0035](0035-releases-and-versions.md) has it. These are two external services of the build, which get the public source and no data. `docker build .` in a clone gives the same image.
-- **Render and Supabase leave:** `render.yaml`, `SupabasePhotoStore` and the runbook, `docs/deployment.md`, in whose place the install guide comes. An instance in a cloud is the same image on a host with a persistent disk.
+- **Render and Supabase leave:** `render.yaml`, `SupabasePhotoStore` and the runbook, `docs/deployment.md`, in whose place the [install guide](../install.md) comes. An instance in a cloud is the same image on a host with a persistent disk.
 - **Development and the tests need no Docker.** The backend runs on the host over a file in `backend/data/`, and the tests over temporary files.
 - **The commands run in the container,** over the same data directory: the seed, the backfill and the ingestion.
 - **A release opens the data directory of the one before,** by the migrations that run at the start. [ADR-0035](0035-releases-and-versions.md) says which releases may ask for more. Until the first published release, a database that exists is recreated, as it has been.

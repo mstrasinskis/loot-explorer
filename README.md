@@ -1,29 +1,101 @@
 # Loot Explorer
 
-Loot Explorer is a personal inventory. You photograph your belongings, AI recognizes them, and you review and save them. An assistant then answers questions about your things and gives care advice, the app tracks what each thing costs you per use, decluttering finds the things that other things could replace and lets you try living without one, and Before you buy talks a purchase over before you make it.
+[![Checks](https://github.com/mstrasinskis/loot/actions/workflows/checks.yml/badge.svg)](https://github.com/mstrasinskis/loot/actions/workflows/checks.yml)
 
-It is a React SPA over a FastAPI backend, with SQLite, with accounts that sign in with a name and a password or a passkey, each account's data sealed at rest under a key of its own that the instance's key wraps, three LangChain agents on one chat model through OpenRouter, and a RAG knowledge base searched by vector and by full text, all its data in one directory on the machine that runs it. This page is the overview; each section links to the document with the details.
+A personal inventory that you run yourself: photograph your belongings, let AI list them, and see what each one costs you per use, with an assistant that knows your things, decluttering that finds what you could live without, and a second thought before you buy.
+
+<img src="docs/screenshots/assistant-desktop.png" width="800" alt="The assistant on a desktop: asked what to wear tomorrow, a short answer with six cited things as photo cards, the sources, the credit to Open-Meteo, and the line of tool calls and cost">
+
+The pictures on this page are the real frontend over hand-written sample API responses, not model output, taken by `npm run screenshots` in `frontend/`.
+
+## Start it
+
+You need Docker with Compose and an [OpenRouter](https://openrouter.ai/) key with a little credit. In a clone:
+
+```bash
+git clone https://github.com/mstrasinskis/loot.git
+cd loot
+cp .env.example .env
+```
+
+In `.env`, set `OPENROUTER_API_KEY` to the key and `ENCRYPTION_KEY` to what `openssl rand -hex 32` prints, and keep a copy of that key apart from the data: it seals every catalog, and none opens without it. Then:
+
+```bash
+docker compose up -d
+```
+
+and open <http://localhost:8000>, where *Create a new catalog* makes yours. Compose pulls the image that a release publishes, or builds it from the clone while none has. [docs/install.md](docs/install.md) is the whole guide, with HTTPS for other devices and hosts in the cloud; [docs/settings.md](docs/settings.md) lists every setting, and [docs/running.md](docs/running.md) covers upgrades, backups and the first errors.
 
 ## What it does
 
-| Feature | In one line | Details |
-|---------|-------------|---------|
-| Recognition from a photo | One model call lists every item in the photo with its box, name, category, colors, price, notes and functions; the browser crops each item, and you review the list before the save | [Capture and save](docs/architecture.md#capture-and-save) |
-| Duplicate warnings | The pending items are embedded and compared with the catalog before the save; the check warns, and never merges or blocks | [Catalog search](docs/architecture.md#catalog-search) |
-| A privacy check of every photo | Before any other model sees a photo, one call looks for faces, documents, names, addresses and the like, and a photo with any of them is stored nowhere | [Photo privacy check](docs/architecture.md#photo-privacy-check) |
-| The assistant | The home page: a chat agent with seven tools over the catalog, the knowledge base, the help and the weather, which streams its tool calls and cites its items and sources | [Assistant](docs/architecture.md#assistant) |
-| A knowledge base (RAG) | 16 documents of advice on belongings and 8 of help with the app, searched by vector and by full text, fused with Reciprocal Rank Fusion | [Knowledge base](docs/architecture.md#knowledge-base-rag) |
-| What to wear | The assistant reads the forecast from Open-Meteo and picks from your clothes for it | [ADR-0018](docs/adr/0018-open-meteo-weather.md) |
-| Your things | Every item as a photo, with a search over the names, the functions and the notes, the categories and four orders, and the item's card beside the grid | [The user's journey](docs/architecture.md#the-users-journey) |
-| Cost of ownership | Each item's age and cost per use, from its price, purchase date, upkeep and how often it is used | [The user's journey](docs/architecture.md#the-users-journey) |
-| Decluttering | Finds an item that other items could replace, by the vectors of what each can do, and a second agent talks it over with you and can start a trial of living without it | [Decluttering](docs/architecture.md#decluttering) |
-| Before you buy | A photo of a thing you may buy, set beside what you own like it, and a third agent that kindly tries to talk you out of it, until you give a good reason | [Before you buy](docs/architecture.md#before-you-buy) |
-| Dictation | A microphone in the three chats; the transcription joins the draft for you to edit, and nothing stores the recording or the text | [Dictation](docs/architecture.md#dictation) |
-| Usage accounting | Every billed model call writes a record; each answer shows its price, and Settings the totals | [Models](docs/architecture.md#models) |
-| Accounts with a name and a password | A catalog has a name and a password, with no email, hashed with Argon2id, and a passkey is an optional quicker way in, added in Settings; the current password confirms a new password, a passkey's change and the deletion, guesses are limited by the name, and deleting the catalog deletes everything it owns | [ADR-0034](docs/adr/0034-password-accounts-and-an-instance-key.md) |
-| Export and import | Settings saves the catalog as a ZIP of its things, notes, functions and photos, unencrypted, and adds such a file's things to a catalog on this instance or another, embedded again | [Export and import](docs/architecture.md#export-and-import) |
+### Photograph your things
 
-## Architecture at a glance
+One photo of a shelf or a drawer, and one model call lists every thing in it with its box, name, category, colors, price, notes and functions, what it can do. The browser crops each thing, and you review the list, with the price and the use on sliders, before anything is saved. Before any model sees a photo, a privacy check looks for faces, documents, names, addresses and the like, and a photo with any of them is stored nowhere. The things about to be saved are compared with the catalog, and a likely duplicate gets a warning, never a merge or a block ([Capture and save](docs/architecture.md#capture-and-save), [Photo privacy check](docs/architecture.md#photo-privacy-check), [Catalog search](docs/architecture.md#catalog-search)).
+
+<p>
+  <img src="docs/screenshots/capture-desktop.jpg" width="600" alt="The capture review on a desktop: 23 things found in a photo of outdoor gear, with a marker on each, a card asking for a look at a possible duplicate, and the rows to review">
+  <img src="docs/screenshots/capture-phone.jpg" width="190" alt="The capture review on a phone">
+</p>
+
+### Ask the assistant
+
+The home page is a chat with an agent of seven tools. It searches and sums up the catalog, answers care questions from a library of 16 documents of advice, and questions about the app from 8 of help, both searched by vector and by full text and fused with Reciprocal Rank Fusion, picks from your clothes for the forecast from Open-Meteo, and changes a thing's fields when you ask. An answer streams its tool calls, cites the things and the sources it used, opens a thing's card when you ask to see it, and can offer a decluttering run or a talk about a purchase ([Assistant](docs/architecture.md#assistant), [Knowledge base](docs/architecture.md#knowledge-base-rag), [ADR-0018](docs/adr/0018-open-meteo-weather.md)).
+
+<img src="docs/screenshots/assistant-phone.png" width="260" alt="The assistant on a phone: the answer about what to wear tomorrow, with the things it cites">
+
+### Your things
+
+Every thing as a photo, with a search over the names, the functions and the notes, the categories and four orders, and the thing's card beside the grid: its age and its cost per use, from its price, purchase date, upkeep and how often it is used ([The user's journey](docs/architecture.md#the-users-journey)).
+
+<p>
+  <img src="docs/screenshots/things-desktop.jpg" width="600" alt="Your things on a desktop: 33 things as a grid of photos with the search and the categories, and one thing's card beside it with its cost per use, price, age, usage and functions">
+  <img src="docs/screenshots/things-phone.jpg" width="190" alt="Your things on a phone: the grid of photos">
+</p>
+
+### Declutter
+
+A run finds a thing that other things could replace, by the vectors of what each can do, has the chat model assess a shortlist of them in one call, and opens a session on the one it recommends. A second agent talks it over with you, saves what you tell it as notes, and can start a trial of living without the thing for 14, 30 or 90 days. From the chat, a run looks only at the things that an answer named ([Decluttering](docs/architecture.md#decluttering)).
+
+<p>
+  <img src="docs/screenshots/decluttering-desktop.png" width="600" alt="A decluttering session on a desktop about a carbon-steel wok: the assessment with the functions covered and not, two replacements with their similarities, two turns of the talk, a saved note and the trial control">
+  <img src="docs/screenshots/decluttering-phone.png" width="190" alt="A decluttering session on a phone">
+</p>
+
+### Before you buy
+
+A photo of a thing you may buy, or a purchase you mention in the chat, opens a talk with a third agent. It sets the thing beside the ten things you own nearest to it, and kindly tries to talk you out of it, until you give a good reason ([Before you buy](docs/architecture.md#before-you-buy)).
+
+<p>
+  <img src="docs/screenshots/before-you-buy-desktop.png" width="600" alt="Before you buy on a desktop: a drip coffee maker beside three things already owned for coffee, and two turns of the talk about buying it">
+  <img src="docs/screenshots/before-you-buy-phone.png" width="190" alt="Before you buy on a phone">
+</p>
+
+### And
+
+- **Dictation** in the three chats: the transcription joins your draft for you to edit, and nothing stores the recording or the text ([Dictation](docs/architecture.md#dictation)).
+- **Accounts with a name and a password,** with no email, the password hashed with Argon2id, and a passkey as an optional quicker way in, added in Settings. The current password confirms a new password, a passkey's change and the deletion, guesses are limited by the name, and deleting the catalog deletes everything it owns ([ADR-0034](docs/adr/0034-password-accounts-and-an-instance-key.md)).
+- **Export and import:** Settings saves the catalog as a ZIP of its things, notes, functions and photos, unencrypted, and adds such a file's things to a catalog on this instance or another, embedded again ([Export and import](docs/architecture.md#export-and-import)).
+- **What the AI costs:** every billed model call writes a record, each answer shows its price, and Settings the totals ([Models](docs/architecture.md#models)).
+
+## What it doesn't do
+
+- **No AI of its own.** Every model runs on OpenRouter, with the key of whoever runs the instance and at their cost; there are no local models and no mode without AI ([backlog](docs/backlog.md#another-provider-or-local-models)).
+- **No work offline.** The catalog lives on the server, and the browser keeps only the pictures it has shown.
+- **No catalog shared between people.** A household shares one account, each person with a passkey of their own ([backlog](docs/backlog.md#a-catalog-shared-by-a-household)).
+- **No mail, no administrator, no second factor.** A password alone opens a catalog, and whoever runs the instance sets a new one with a command when it is forgotten ([running.md](docs/running.md#a-forgotten-password)).
+- **No public service.** It is for yourself and a few people you trust: one process on one machine, which limits the pace of the AI requests, not what they cost.
+- **English only,** in its screens, in the functions of things and in the full-text search, though the assistant answers in the language you write in. Prices are in US dollars ([backlog](docs/backlog.md#prices-in-another-currency)).
+- **No import from other apps.** *Import* reads the app's own export alone.
+
+## What leaves an instance
+
+The server calls three services, only for what someone is doing at that moment: OpenRouter, with the instance's key, which passes each request to the provider of its model, gets every photo for the privacy check and those it lets through for recognition, the recordings of dictation, and the text of the chats, of the catalog that the agents read and of each thing to embed for search; Open-Meteo gets a place name or a location rounded to two decimals, only for a question about the weather; and LangSmith gets the chats' runs, only when its key is set. Nothing else: no telemetry, no check for updates, no analytics, and the page loads nothing from another site ([install.md](docs/install.md#what-leaves-an-instance)).
+
+## For readers of the code
+
+It is a React SPA over a FastAPI backend, with SQLite, with accounts that sign in with a name and a password or a passkey, each account's data sealed at rest under a key of its own that the instance's key wraps, three LangChain agents on one chat model through OpenRouter, and a RAG knowledge base searched by vector and by full text, all its data in one directory on the machine that runs it. Each section below links to the document with the details.
+
+### Architecture at a glance
 
 ```mermaid
 flowchart LR
@@ -41,9 +113,9 @@ Three rules hold the design together:
 - **The browser calls only our API** and keeps only the device's sign-in, the settings and the pictures it has shown, until they change or the catalog closes there ([ADR-0029](docs/adr/0029-pictures-on-the-device.md)). The catalog, the sessions and the assistant's conversation live in SQLite, sealed, so the backend keeps nothing in a process between requests.
 - **Every query is scoped to the request's account,** and the agents' tools are bound to it, so no model can name another account.
 
-The app runs on the machine of whoever runs it, with its data in one directory, the SQLite database and the photos ([The data directory](docs/architecture.md#the-data-directory)). Nothing deploys it: one image runs the whole app, which each release publishes to GitHub's container registry and `docker compose up -d` pulls, or builds from a clone while no release has published it, and the guide to installing it is a step of [Stage 9](docs/roadmap.md#stage-9-the-self-hosted-release). [docs/architecture.md](docs/architecture.md) is the full account: the components and their modules, the data, the API, the request flows, the search and RAG, the three agents, the data directory, the error scenarios and the known limits.
+The app runs on the machine of whoever runs it, with its data in one directory, the SQLite database and the photos ([The data directory](docs/architecture.md#the-data-directory)). Nothing deploys it: one image runs the whole app, which each release publishes to GitHub's container registry and `docker compose up -d` pulls, or builds from a clone while no release has published it ([The image](docs/architecture.md#the-image), [Releases](docs/architecture.md#releases)). [docs/architecture.md](docs/architecture.md) is the full account: the components and their modules, the data, the API, the request flows, the search and RAG, the three agents, the data directory, the error scenarios and the known limits.
 
-## Three agents
+### Three agents
 
 ```mermaid
 flowchart LR
@@ -76,7 +148,9 @@ flowchart LR
     search --> top["The top 5 chunks with their IDs,<br/>which the answer cites"]
 ```
 
-## External services
+The code of each agent is in `backend/app/`: `assistant/`, `decluttering/` and `before_you_buy/`, with the knowledge base in `knowledge/`, the catalog's searches in `search/`, and the library itself in [backend/knowledge/](backend/knowledge/).
+
+### External services
 
 The backend is the only part that calls a service outside the app, and adding one takes an ADR.
 
@@ -90,7 +164,7 @@ The build has two services of its own, GitHub Actions, which runs the checks and
 
 In the browser, the app asks for the microphone for dictation and for the location for What to wear, each only when it is needed, and a photo comes from the camera or a file through the browser's own picker.
 
-## Security and privacy
+### Security and privacy
 
 ```mermaid
 flowchart LR
@@ -116,7 +190,7 @@ flowchart LR
 
 [docs/security-review.md](docs/security-review.md) is the review of the whole app: the trust boundaries, the findings fixed and the ones open, the properties verified with their tests, the assumptions not verified, and a demo of the protections.
 
-## Tests and evals
+### Tests and evals
 
 | Layer | What runs | Cost |
 |-------|-----------|------|
@@ -130,7 +204,7 @@ flowchart LR
 
 [docs/testing.md](docs/testing.md) maps each area to its tests, says what nothing checks yet, and lists the commands, the free ones and the ones that spend credits.
 
-## Run it locally
+### Run it from source
 
 You need macOS or Linux, [Node.js](https://nodejs.org/) 20.19 or newer, [uv](https://docs.astral.sh/uv/) and an [OpenRouter](https://openrouter.ai/) key with a little credit. In `backend/`:
 
@@ -149,10 +223,11 @@ uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --relo
 
 In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>. [docs/demo.md](docs/demo.md) loads the seed catalog and walks through the app step by step. [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md) hold the settings, the scripts and the commands in full.
 
-## Where to read more
+### Where to read more
 
 | Document | What it holds |
 |----------|---------------|
+| [docs/install.md](docs/install.md), [docs/settings.md](docs/settings.md) and [docs/running.md](docs/running.md) | For whoever runs an instance: the install, every setting, and upgrades, backups and the first errors |
 | [docs/demo.md](docs/demo.md) | The demonstration from a fresh clone, step by step, with what each step costs |
 | [docs/architecture.md](docs/architecture.md) | How the system works, with the diagrams |
 | [docs/testing.md](docs/testing.md) | The tests, the smoke checks and the evals, with the committed runs |
@@ -165,31 +240,17 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 | [CHANGELOG.md](CHANGELOG.md) | What each release changes |
 | [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) | How to offer a change or report a bug, and how to report a vulnerability |
 
-| To check | Open |
-|----------|------|
-| The assistant and its tools | [backend/app/assistant/](backend/app/assistant/) |
-| RAG | [backend/app/knowledge/](backend/app/knowledge/), and the library in [backend/knowledge/](backend/knowledge/) |
-| The catalog search and the duplicate check | [backend/app/search/](backend/app/search/) |
-| Decluttering | [backend/app/decluttering/](backend/app/decluttering/) |
-| Before you buy | [backend/app/before_you_buy/](backend/app/before_you_buy/) |
-| Recognition and the privacy check | [backend/app/recognition/](backend/app/recognition/), [backend/app/privacy/](backend/app/privacy/) |
-| Accounts, passwords, passkeys and the guards of every request | [backend/app/auth/](backend/app/auth/) |
-| The model clients | [backend/app/llm/](backend/app/llm/) |
-| The data model and the API contract | [backend/app/models.py](backend/app/models.py), [backend/migrations/](backend/migrations/), [backend/openapi.json](backend/openapi.json) |
-| The UI | [frontend/src/features/](frontend/src/features/) |
-| The tests and the evals | [backend/tests/](backend/tests/), [frontend/tests/](frontend/tests/), [backend/evals/](backend/evals/) |
-
 [AGENTS.md](AGENTS.md), [backend/AGENTS.md](backend/AGENTS.md) and [frontend/AGENTS.md](frontend/AGENTS.md) are the rules and the file-by-file code maps, written for coding agents and useful to a reader.
 
-## Known limits
+### Known limits
 
 - **The chat keeps its last ten exchanges** on the server, and no more.
 - **The catalog page reads the whole catalog in one response,** with no pages, and searches it by words in the browser; a search by meaning is the assistant's.
-- **A password alone opens a catalog,** with no second factor, and a forgotten one has no reset by mail: whoever runs the instance sets a new one with a command. A lost instance key loses every catalog on the instance, and no real device has checked the passkeys yet ([backlog](docs/backlog.md#passkeys-on-real-devices)).
+- **A lost instance key loses every catalog on the instance,** and no real device has checked the passkeys yet ([backlog](docs/backlog.md#passkeys-on-real-devices)).
 - **Nothing measures the agents' judgment.** The smoke checks show that each feature works, not that an answer, a decluttering target or a purchase talk is good, and the chat and embedding models are provisional ([D6](docs/backlog.md#provisional-chat-model-d6), [D4](docs/backlog.md#provisional-embedding-model-d4)).
 - **The privacy check rests on synthetic photos.** Failing closed, it can turn away a clean photo, it can miss small text in a crowded scene, and every photo reaches Google through OpenRouter.
 - **Spending is bounded by pace, not by amount:** 20 model requests a minute per account, and only the key's credit limit caps the total ([backlog](docs/backlog.md#abuse-and-spending-limits)).
-- **One process on one machine,** with one writer at a time, no vector index, and no backup but a copy of the data directory and each person's export of their catalog ([Scalability](docs/architecture.md#scalability-one-process-and-what-sqlite-allows)).
+- **One process on one machine,** with one writer at a time, no vector index, and no backup but a copy of the data directory, taken with the app stopped, and each person's export of their catalog ([Scalability](docs/architecture.md#scalability-one-process-and-what-sqlite-allows), [running.md](docs/running.md#backup-and-restore)).
 
 [docs/architecture.md](docs/architecture.md#known-limits-and-possible-improvements) holds the full list with the reasons, and [docs/backlog.md](docs/backlog.md) the open work.
 

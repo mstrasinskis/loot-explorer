@@ -64,7 +64,7 @@ The code implements this ADR, from step 3 of [Stage 9](../roadmap.md#stage-9-the
 - **A copy of the data directory without the key opens no content:** a backup, a host's snapshot, a disk that changes hands. It reads what [ADR-0028](0028-encryption-at-rest.md) leaves open, and with it the accounts' names, the password hashes, the passkeys with their labels and public keys, and the times of the sign-ins.
 - **What it does not protect against:**
   - **Whoever has the key and the data:** the person who runs the instance, who can read every catalog on it, and a host that keeps both, however far apart.
-  - **A backup that holds the key,** such as one folder with `.env` beside `data/`. The install guide says to copy the data directory alone, and to keep the key in a password manager.
+  - **A backup that holds the key,** such as one folder with `.env` beside `data/`. The guide of backups says to copy the data directory alone, and to keep the key in a password manager ([running.md](../running.md#backup-and-restore)).
   - **A compromised server and the providers,** as before.
   - **A guessed password.** The hashes in a copy can be guessed at, at Argon2id's pace. A guessed password opens nothing in the copy. It signs in to the instance, if its holder reaches it, and anywhere else the person used it.
 - **Nothing keeps the operator out any more.** `AGENTS.md`, the README, [architecture.md](../architecture.md) and the [security review](../security-review.md) rest on a key that only an account's credentials open. Each says who opens it now once the accounts change, and the review's properties need a new pass.
