@@ -1,6 +1,6 @@
 ---
 title: Settings, your account, your passkeys, the version and the theme
-tags: [help, settings, answers, quick, thorough, account, name, password, change password, forgot password, passkey, sign in, create a catalog, sign out, sign out everywhere, delete catalog, costs, export, import, backup, zip, move catalog, version, source code, report a problem, theme]
+tags: [help, settings, answers, quick, thorough, restore, replace catalog, account, name, password, change password, forgot password, passkey, sign in, create a catalog, sign out, sign out everywhere, delete catalog, costs, export, import, backup, zip, move catalog, version, source code, report a problem, theme]
 ---
 
 *Settings* in the menu holds your account, your passkeys, the notes about you, how the chat answers, the statistics of the AI requests, the refresh of the functions, the export and import of your catalog, and the version of the app. The theme is in the menu itself.
@@ -57,6 +57,8 @@ The server lets each catalog make a limited number of AI requests a minute, 20 u
 *Export catalog*, under *Export and import* in Settings, saves your catalog on this device as a ZIP file: every thing with its fields, notes, functions and photo, and the notes about you. The marks *Loved* and *Rethink* go with the things. Your Before you buy sessions, the chat and the statistics of AI use stay out. The file is not encrypted: anyone who has it can read your catalog, so keep it as safe as you would the catalog itself, and delete the copies you no longer need.
 
 *Import* asks for such a file and, after a confirmation that names it, adds its things to this catalog. Each comes in as a new thing, even one the catalog has already, so importing the same file twice adds every thing twice. The notes about you that the catalog lacks are added after yours. The app then makes the new things searchable, which spends AI credits, and the line under the button says how many things and notes it added, with the cost when the costs are shown. If that last step fails, the things stay, and the searches find each once you save it again in its editor. The photos come in as they are, without the check for personal data that a new photo gets.
+
+*Replace catalog*, beside *Import*, restores a catalog from such a file without duplicates: after a confirmation that names the file and how many things you have, your things and the notes about you are deleted, with their photos, and the file's take their place. It cannot be undone, so export the catalog first if you may want it back. Your chat, your Before you buy sessions and the statistics of AI use stay, but a thing that the chat named before opens as *Item not found*. Like *Import*, it makes the things searchable, which spends AI credits, and the line under the buttons says what replaced your catalog. A file that is refused changes nothing.
 
 To move your catalog to another server, export it here and import it there, into a new catalog.
 

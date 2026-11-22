@@ -342,11 +342,13 @@ export interface paths {
          * Import Archive
          * @description Add the items of an archive that *Export catalog* wrote to the catalog, each as a new one,
          *     so that an archive imported twice adds its items twice, with their notes, functions and
-         *     photos, and the notes about the person that the catalog lacks, after its own.
+         *     photos, and the notes about the person that the catalog lacks, after its own. With `replace`,
+         *     they take the place of the catalog's items and notes about the person instead, so that an
+         *     archive restores the catalog that it was exported from, under new IDs.
          *
          *     The archive is checked whole before anything is written, as a save checks an item, and a
          *     photo as `PUT /api/items/{id}/photo` checks one, with no privacy check: a refused archive
-         *     adds nothing. Then the items and their functions are embedded again, which spends credits;
+         *     changes nothing. Then the items and their functions are embedded again, which spends credits;
          *     a failed embedding keeps the items, with `embedded` false. The body is the archive itself,
          *     read after the sign-in's check into a temporary file that has no name on the disk and goes
          *     with the request.
@@ -1314,7 +1316,7 @@ export interface components {
             items: number;
             /**
              * Personnotes
-             * @description The notes about the person added, after those the catalog had, but the ones it had already
+             * @description The notes about the person added, after those the catalog had, but the ones it had already, or with `replace` all of the archive's, which took the place of the catalog's
              */
             personNotes: number;
             /** @description What the embedding requests billed in all, or null when nothing was billed */
@@ -3103,7 +3105,10 @@ export interface operations {
     };
     import_archive: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Whether the archive takes the place of the catalog: its items are deleted, with their photos, their notes and the verdicts on them, and the archive's notes about the person replace the catalog's, in the transaction that adds the archive's. The conversation, the Before you buy sessions and the usage stay. */
+                replace?: boolean;
+            };
             header?: {
                 /** @description Must be `loot-explorer`. Requests without it get 403. */
                 "x-requested-with"?: string | null;

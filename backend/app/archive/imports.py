@@ -1,9 +1,10 @@
 """Import: an archive read into the open catalog, through the checks of a save, each of its items
-a new one (ADR-0033).
+a new one (ADR-0033), added to the catalog's or, with `replace`, in place of them.
 
 Every check of the archive comes before a write. The photos go to the store before the database's
 write lock, and the rows in one transaction, so that a refused or failed import adds nothing, and
-deletes the photos it wrote. The embeddings come after the commit, with no transaction open during
+deletes the photos it wrote; a replacing one deletes the catalog's items in that transaction too,
+so the catalog is either the one before or the archive's. The embeddings come after the commit, with no transaction open during
 a request, and a failed request leaves the items without some of their vectors, as a save's failed
 embedding does.
 """
@@ -19,7 +20,7 @@ from typing import BinaryIO
 
 from anyio import CancelScope, to_thread
 from pydantic import ValidationError
-from sqlalchemy import insert, update
+from sqlalchemy import delete, insert, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.archive.document import (
@@ -34,6 +35,7 @@ from app.archive.reading import Archive, open_archive, read_document, read_entry
 from app.catalog.content import OpenNote, seal_content, seal_thumbnail
 from app.catalog.fields import MAX_NOTES_PER_PERSON
 from app.catalog.notes import new_note, read_notes, replace_notes
+from app.catalog.photo_deletions import queue_photo_deletion
 from app.catalog.photos import PhotoStore, make_thumbnail
 from app.catalog.schemas import NoteInput
 from app.catalog.service import item_content
@@ -270,6 +272,21 @@ def _item_row(
     }
 
 
+async def delete_items(session: AsyncSession, account_id: uuid.UUID) -> int:
+    """Delete every item of the account, which takes their notes, the notes linked to them and
+    the verdicts on them, queue their photos (app/catalog/photo_deletions.py), and return how many
+    items went. The caller commits."""
+    photo_files = (
+        await session.scalars(
+            delete(Item).where(Item.account_id == account_id).returning(Item.photo_file)
+        )
+    ).all()
+    for photo_file in photo_files:
+        if photo_file is not None:
+            queue_photo_deletion(session, account_id, photo_file)
+    return len(photo_files)
+
+
 async def write_catalog(
     session: AsyncSession,
     key: Key,
@@ -277,11 +294,15 @@ async def write_catalog(
     document: CatalogDocument,
     new_ids: dict[uuid.UUID, uuid.UUID],
     photos: dict[int, StoredPhoto],
-) -> int:
+    *,
+    replace: bool = False,
+) -> tuple[int, int]:
     """Add the archive's items under `new_ids`, numbered after the catalog's, with their notes
     and `photos`, and the notes about the person that the catalog lacks, in one transaction, and
-    return how many of those. The rows are sealed before the write lock, which every other write
-    waits on."""
+    return how many of those, with how many items went. With `replace`, the transaction deletes
+    the catalog's items first, and the archive's notes about the person take the place of the
+    catalog's, all of them counted. The numbers go on after the deleted items', as after a
+    deletion. The rows are sealed before the write lock, which every other write waits on."""
     now = datetime.now(UTC)
     now_ms = unix_ms(now)
     rows = []
@@ -296,8 +317,13 @@ async def write_catalog(
     person_notes = [_relinked(note, new_ids) for note in document.profile.notes]
 
     await lock_database(session)
-    stored = await read_notes(session, key, account_id, None)
-    merged, added = _with_person_notes(stored, person_notes)
+    if replace:
+        removed = await delete_items(session, account_id)
+        merged, added = person_notes, len(person_notes)
+    else:
+        removed = 0
+        stored = await read_notes(session, key, account_id, None)
+        merged, added = _with_person_notes(stored, person_notes)
     if rows:
         # The account's next numbers, in the archive's order, as a save takes one
         last = await session.scalar(
@@ -312,10 +338,10 @@ async def write_catalog(
         await session.execute(insert(Item), rows)
     session.add_all(notes)
     await session.flush()
-    if added:
+    if added or replace:
         await replace_notes(session, key, account_id, None, merged, now)
     await session.commit()
-    return added
+    return added, removed
 
 
 async def embed_imported(
@@ -385,31 +411,39 @@ async def import_catalog(
     settings: Settings,
     record: RecordEmbedding,
     log: dict[str, object],
+    *,
+    replace: bool = False,
 ) -> Imported:
-    """Import the archive in `file` into the account's catalog: every check first, then the
-    photos to the store, the rows in one transaction, and the embeddings. A refusal or a failure
-    before the commit adds nothing; a failed embedding leaves the items without some of their
-    vectors, and the answer says so. The counts, never the content, go into `log`."""
+    """Import the archive in `file` into the account's catalog, or with `replace` in place of its
+    items and its notes about the person: every check first, then the photos to the store, the
+    rows in one transaction, and the embeddings. A refusal or a failure before the commit changes
+    nothing; a failed embedding leaves the items without some of their vectors, and the answer
+    says so. The counts, never the content, go into `log`."""
     archive, document = await to_thread.run_sync(read_import, file, settings.max_import_bytes)
     with archive.zip:
         problems = link_problems(document, archive, settings.max_upload_bytes)
         if problems:
             raise invalid_catalog(problems)
         new_ids = {item.id: uuid.uuid4() for item in document.items}
-        # Refused before a photo is written: the write checks again under the lock
-        _with_person_notes(
-            await read_notes(session, key, account_id, None),
-            [_relinked(note, new_ids) for note in document.profile.notes],
-        )
-        await session.commit()
+        if not replace:
+            # Refused before a photo is written: the write checks again under the lock
+            _with_person_notes(
+                await read_notes(session, key, account_id, None),
+                [_relinked(note, new_ids) for note in document.profile.notes],
+            )
+            await session.commit()
         stored = await store_photos(archive, document, photos, key, account_id)
     log["import_photos"] = len(stored)
     try:
-        person_notes = await write_catalog(session, key, account_id, document, new_ids, stored)
+        person_notes, removed = await write_catalog(
+            session, key, account_id, document, new_ids, stored, replace=replace
+        )
     except BaseException:
         await delete_photos(photos, account_id, stored.values())
         raise
     log["import_items"] = len(new_ids)
+    if replace:
+        log["import_removed_items"] = removed
     embedded = True
     try:
         await embed_imported(session, embeddings, key, account_id, list(new_ids.values()), record)

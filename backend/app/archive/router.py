@@ -4,17 +4,19 @@ one into the catalog (ADR-0033)."""
 import tempfile
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from typing import Annotated
 
 from anyio import to_thread
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 
 from app.archive.export import archive_chunks, read_catalog
 from app.archive.imports import import_catalog
 from app.archive.schemas import CatalogImport
 from app.auth.dependencies import AccountKey, CurrentAccount, current_account, require_client_header
+from app.catalog.photo_deletions import delete_queued_photos
 from app.catalog.photos import PhotoStoreDep
-from app.db import SessionDep
+from app.db import SessionDep, SessionmakerDep
 from app.dependencies import SettingsDep, UsageRecorder
 from app.errors import ErrorCode, error_responses
 from app.llm.embeddings import EmbeddingsDep
@@ -123,14 +125,27 @@ async def import_archive(
     embeddings: EmbeddingsDep,
     settings: SettingsDep,
     record_usage: UsageRecorder,
+    background_tasks: BackgroundTasks,
+    open_session: SessionmakerDep,
+    replace: Annotated[
+        bool,
+        Query(
+            description="Whether the archive takes the place of the catalog: its items are "
+            "deleted, with their photos, their notes and the verdicts on them, and the archive's "
+            "notes about the person replace the catalog's, in the transaction that adds the "
+            "archive's. The conversation, the Before you buy sessions and the usage stay."
+        ),
+    ] = False,
 ) -> CatalogImport:
     """Add the items of an archive that *Export catalog* wrote to the catalog, each as a new one,
     so that an archive imported twice adds its items twice, with their notes, functions and
-    photos, and the notes about the person that the catalog lacks, after its own.
+    photos, and the notes about the person that the catalog lacks, after its own. With `replace`,
+    they take the place of the catalog's items and notes about the person instead, so that an
+    archive restores the catalog that it was exported from, under new IDs.
 
     The archive is checked whole before anything is written, as a save checks an item, and a
     photo as `PUT /api/items/{id}/photo` checks one, with no privacy check: a refused archive
-    adds nothing. Then the items and their functions are embedded again, which spends credits;
+    changes nothing. Then the items and their functions are embedded again, which spends credits;
     a failed embedding keeps the items, with `embedded` false. The body is the archive itself,
     read after the sign-in's check into a temporary file that has no name on the disk and goes
     with the request."""
@@ -145,8 +160,19 @@ async def import_archive(
         async for chunk in request.stream():
             await to_thread.run_sync(file.write, chunk)
         imported = await import_catalog(
-            file, session, key, account.id, photos, embeddings, settings, record, log
+            file,
+            session,
+            key,
+            account.id,
+            photos,
+            embeddings,
+            settings,
+            record,
+            log,
+            replace=replace,
         )
+    if replace:
+        background_tasks.add_task(delete_queued_photos, open_session, photos, account.id)
     return CatalogImport(
         items=imported.items,
         person_notes=imported.person_notes,
