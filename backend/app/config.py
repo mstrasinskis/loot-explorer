@@ -20,6 +20,9 @@ REPOSITORY_URL = "https://github.com/mstrasinskis/loot-explorer"
 # The chat model of an instance that sets none, and the model whose tunings a chat model
 # without its own runs on (app/llm/tuning.py)
 DEFAULT_CHAT_MODEL = "openai/gpt-5.6-luna"
+# The model of the chats' thorough mode on an instance that sets none
+# (docs/adr/0038-quick-and-thorough-chats.md)
+DEFAULT_THOROUGH_CHAT_MODEL = "openai/gpt-6.1-terra"
 
 
 @lru_cache
@@ -101,6 +104,10 @@ class Settings(BaseSettings):
     # effort, is kept by the model's ID beside the call that uses it (app/llm/tuning.py).
     recognition_model: str = "google/gemini-3.5-flash-lite"
     chat_model: str = DEFAULT_CHAT_MODEL
+    # The model of the assistant and the Before you buy sessions of an account that chose the
+    # thorough mode in Settings, CHAT_MODEL being the quick one's. The same ID as CHAT_MODEL
+    # offers no choice (docs/adr/0038-quick-and-thorough-chats.md).
+    thorough_chat_model: str = DEFAULT_THOROUGH_CHAT_MODEL
     embedding_model: str = "voyageai/voyage-4-lite"
     transcription_model: str = "openai/gpt-4o-mini-transcribe"
     # The privacy check of the photos, before a recognition and before the photo editor stores

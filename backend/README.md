@@ -29,7 +29,8 @@ Settings come from environment variables and from `backend/.env`. Environment va
 |----------|---------|-------|
 | `OPENROUTER_API_KEY` | none | Needed for recognition. The app starts without it. |
 | `RECOGNITION_MODEL` | `google/gemini-3.5-flash-lite` | OpenRouter model ID for recognition. Nothing lists the accepted models: a wrong ID fails on the first request. |
-| `CHAT_MODEL` | `openai/gpt-5.6-luna` | OpenRouter model ID of the chat model, which the assistant runs on at the reasoning effort `none` of `app/llm/chat.py`. |
+| `CHAT_MODEL` | `openai/gpt-5.6-luna` | OpenRouter model ID of the chat model: the assistant's and the Before you buy sessions' in the quick mode, and the judge's and the functions' always, each at the reasoning effort of its tuning ([ADR-0037](../docs/adr/0037-tunings-by-model.md)). |
+| `THOROUGH_CHAT_MODEL` | `openai/gpt-6.1-terra` | OpenRouter model ID of the assistant and the Before you buy sessions of an account that chose *Thorough* in Settings ([ADR-0038](../docs/adr/0038-quick-and-thorough-chats.md)). The same ID as `CHAT_MODEL` offers no choice. |
 | `EMBEDDING_MODEL` | `voyageai/voyage-4-lite` | OpenRouter model ID for the embeddings of search. Its vectors must have 1,024 dimensions, the size of the stored vectors. |
 | `TRANSCRIPTION_MODEL` | `openai/gpt-4o-mini-transcribe` | OpenRouter model ID for the transcription of the chats' dictation, which OpenRouter's `audio/transcriptions` serves. It must read WebM, Ogg and MP4 audio, the formats that browsers record. |
 | `PRIVACY_MODEL` | `google/gemini-3.5-flash-lite` | OpenRouter model ID for the privacy check of photos ([ADR-0026](../docs/adr/0026-photo-privacy-check.md)). It must take an image and a strict JSON schema. |

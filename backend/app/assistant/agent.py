@@ -21,7 +21,6 @@ from langchain.agents.middleware import (
 )
 from langchain.agents.structured_output import ToolStrategy
 from langchain_core.callbacks import BaseCallbackHandler
-from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.runnables import RunnableConfig
 from openrouter.errors import OpenRouterError
@@ -43,7 +42,7 @@ from app.catalog.handles import parse_handle
 from app.config import Settings
 from app.decluttering.search import SEARCH_TIMEOUT_SECONDS, Progress
 from app.errors import ApiError
-from app.llm.chat import MODEL_CALL_TIMEOUT_SECONDS, build_chat_model, message_usage
+from app.llm.chat import MODEL_CALL_TIMEOUT_SECONDS, ChatModel, build_chat_model, message_usage
 from app.llm.openrouter import upstream_error_message
 from app.llm.tuning import tuned_for
 from app.usage.service import UsageKind
@@ -152,7 +151,7 @@ class UsageMiddleware(AgentMiddleware):
 
 
 async def run_assistant(
-    model: BaseChatModel,
+    model: ChatModel,
     settings: Settings,
     context: ToolContext,
     messages: list[BaseMessage],
@@ -164,7 +163,7 @@ async def run_assistant(
 ) -> Answer:
     """Run the agent on the conversation, whose last message is the user's, and return its
     grounded answer. The tools write `context.trace` as they run, and the middleware notes what
-    each model call billed.
+    each model call billed under the model's ID, whose tuning gives the system prompt.
 
     `tracer` gets the run's callbacks: its root run, named `assistant`, with `run_id` as its ID,
     and every model call and tool call under it (docs/adr/0015-langsmith-tracing.md). `today`,
@@ -193,7 +192,7 @@ async def run_assistant(
 
 
 async def stream_assistant(
-    model: BaseChatModel,
+    model: ChatModel,
     settings: Settings,
     context: ToolContext,
     messages: list[BaseMessage],
@@ -210,14 +209,14 @@ async def stream_assistant(
     The search has a time limit of its own, SEARCH_TIMEOUT_SECONDS, beside the run's: the time
     it takes does not count against RUN_TIMEOUT_SECONDS."""
     agent = create_agent(
-        model,
+        model.llm,
         tools=build_tools(context),
-        system_prompt=system_prompt(settings.chat_model, today, person),
+        system_prompt=system_prompt(model.id, today, person),
         middleware=[
             # Both end the run instead of raising, so that the run's trace stays readable.
             ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="end"),
             ToolCallLimitMiddleware(run_limit=TOOL_CALL_LIMIT, exit_behavior="end"),
-            UsageMiddleware(context.trace, settings.chat_model),
+            UsageMiddleware(context.trace, model.id),
         ],
         # Explicit, so that the scripted model of the tests answers the way the real one does.
         # LangChain would otherwise ask this model's provider for JSON output on the last turn.
@@ -325,18 +324,21 @@ async def _next_chunk(
 def build_assistant_model(
     http_client: httpx.AsyncClient,
     settings: Settings,
+    model: str,
     *,
     timeout_seconds: float = MODEL_CALL_TIMEOUT_SECONDS,
-) -> BaseChatModel:
-    """CHAT_MODEL at the reasoning effort of the assistant's tuning for it. Raises ApiError
+) -> ChatModel:
+    """`model` at the reasoning effort of the assistant's tuning for it. Raises ApiError
     without a key."""
-    tuning = tuned_for(ASSISTANT_TUNINGS, settings.chat_model)
-    return build_chat_model(
+    tuning = tuned_for(ASSISTANT_TUNINGS, model)
+    llm = build_chat_model(
         http_client,
         settings,
+        model,
         reasoning_effort=tuning.reasoning_effort,
         timeout_seconds=timeout_seconds,
     )
+    return ChatModel(model, llm)
 
 
 def _no_reply_error(messages: list[BaseMessage], model_calls: int) -> ApiError:

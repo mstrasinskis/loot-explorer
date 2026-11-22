@@ -237,6 +237,12 @@ async def set_password(
     await session.commit()
 
 
+async def set_chat_mode(session: AsyncSession, account_id: uuid.UUID, mode: str) -> None:
+    """Store the mode of the account's chats, which picks their model (ADR-0038)."""
+    await session.execute(update(Account).where(Account.id == account_id).values(chat_mode=mode))
+    await session.commit()
+
+
 async def delete_account(session: AsyncSession, account_id: uuid.UUID) -> None:
     """Delete the account, with every row of it through the cascades, and queue its photos, in one
     commit. Its sign-ins stop working at once, and the photos go with the queue

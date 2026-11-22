@@ -3,6 +3,22 @@
     "schemas": {
       "AccountResponse": {
         "properties": {
+          "chatMode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "quick",
+                  "thorough"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The mode of the assistant and the Before you buy sessions that the account chose, `quick` by default, or null when the instance offers no choice",
+            "title": "Chatmode"
+          },
           "createdAt": {
             "description": "Unix milliseconds",
             "title": "Createdat",
@@ -30,7 +46,8 @@
           "name",
           "createdAt",
           "itemCount",
-          "signedInBy"
+          "signedInBy",
+          "chatMode"
         ],
         "title": "AccountResponse",
         "type": "object"
@@ -1053,6 +1070,24 @@
           "newPassword"
         ],
         "title": "ChangePasswordRequest",
+        "type": "object"
+      },
+      "ChatModeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "chatMode": {
+            "enum": [
+              "quick",
+              "thorough"
+            ],
+            "title": "Chatmode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chatMode"
+        ],
+        "title": "ChatModeRequest",
         "type": "object"
       },
       "CitedItem": {
@@ -3005,7 +3040,7 @@
         "summary": "Delete Account"
       },
       "get": {
-        "description": "The account that the sign-in belongs to, and what opened the sign-in.",
+        "description": "The account that the sign-in belongs to, what opened the sign-in, and the mode of the\naccount's chats while the instance offers a choice of it.",
         "operationId": "read_account",
         "parameters": [
           {
@@ -3065,6 +3100,83 @@
           }
         ],
         "summary": "Read Account"
+      }
+    },
+    "/api/accounts/me/chat-mode": {
+      "put": {
+        "description": "Choose the mode of the account's assistant and Before you buy sessions, on every device,\nfrom their next message: `quick`, on `CHAT_MODEL`, or `thorough`, on `THOROUGH_CHAT_MODEL`,\nwhich takes longer and costs more. The judge of the search for replaceable things and the\nextraction of the functions stay on `CHAT_MODEL`. A mode chosen while the instance offers no\nchoice is kept, and applies once it does.",
+        "operationId": "set_chat_mode",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatModeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Set Chat Mode"
       }
     },
     "/api/accounts/me/password": {

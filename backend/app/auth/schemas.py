@@ -70,6 +70,11 @@ class SignInResponse(ApiModel):
     expires_at: int = Field(description="Unix milliseconds")
 
 
+# The modes of an account's chats, the assistant and the Before you buy sessions, each on a
+# model of its own (docs/adr/0038-quick-and-thorough-chats.md)
+ChatMode = Literal["quick", "thorough"]
+
+
 class AccountResponse(ApiModel):
     name: str
     created_at: int = Field(description="Unix milliseconds")
@@ -77,6 +82,14 @@ class AccountResponse(ApiModel):
     signed_in_by: Literal["password", "passkey"] = Field(
         description="What opened the request's sign-in: the password or a passkey"
     )
+    chat_mode: ChatMode | None = Field(
+        description="The mode of the assistant and the Before you buy sessions that the account "
+        "chose, `quick` by default, or null when the instance offers no choice"
+    )
+
+
+class ChatModeRequest(StrictApiModel):
+    chat_mode: ChatMode
 
 
 class ConfirmedRequest(StrictApiModel):

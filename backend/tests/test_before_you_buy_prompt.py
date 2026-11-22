@@ -23,6 +23,7 @@ from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.handles import handle
 from app.config import Settings
 from app.decluttering.rendering import CatalogNote
+from app.llm.chat import ChatModel
 from app.llm.tuning import Tuning
 from app.schemas import unix_ms
 from tests.helpers import CHAT_MODEL
@@ -117,15 +118,13 @@ async def test_a_model_with_a_tuning_of_its_own_gets_its_rules_and_its_effort(
         Tuning(prompt="Other rules.\n", reasoning_effort="high"),
     )
 
-    def effort(model: object) -> object:
-        assert isinstance(model, ChatOpenRouter)
-        return model.reasoning
+    def effort(model: ChatModel) -> object:
+        assert isinstance(model.llm, ChatOpenRouter)
+        return model.llm.reasoning
 
     async with httpx.AsyncClient() as client:
-        own = build_before_you_buy_model(client, make_settings(chat_model="another/model"))
-        of_the_default = build_before_you_buy_model(
-            client, make_settings(chat_model="a-third/model")
-        )
+        own = build_before_you_buy_model(client, make_settings(), "another/model")
+        of_the_default = build_before_you_buy_model(client, make_settings(), "a-third/model")
 
     assert build_session_prompt("another/model", THING, [], [], NOW).startswith(
         "Other rules.\n\n# The thing\n"

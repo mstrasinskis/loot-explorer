@@ -16,6 +16,7 @@ from typing import Any
 import httpx
 import pytest
 import respx
+from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langchain_core.outputs import ChatResult
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
@@ -37,6 +38,7 @@ from app.config import Settings
 from app.errors import ApiError
 from app.knowledge.chunking import chunk_library
 from app.knowledge.ingest import chunk_id
+from app.llm.chat import ChatModel
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import Tracing
 from app.llm.tuning import Tuning
@@ -45,6 +47,7 @@ from tests.assistant import (
     EMBEDDING_USAGE_RECORD,
     SEED_HANDLES,
     ScriptedChatModel,
+    as_chat_model,
     completion_with_tool_call,
     ingest_fixture_library,
     load_seed_account,
@@ -97,14 +100,14 @@ async def context(
 
 
 async def ask(
-    model: ScriptedChatModel, settings: Settings, context: ToolContext, *texts: str
+    model: BaseChatModel | ChatModel, settings: Settings, context: ToolContext, *texts: str
 ) -> Answer:
     """Run the agent on a conversation of `texts`, the user's and the assistant's in turn."""
     messages: list[BaseMessage] = [
         HumanMessage(text) if index % 2 == 0 else AIMessage(text)
         for index, text in enumerate(texts)
     ]
-    return await run_assistant(model, settings, context, messages)
+    return await run_assistant(as_chat_model(model), settings, context, messages)
 
 
 def last_tool_message(call: list[BaseMessage]) -> ToolMessage:
@@ -501,7 +504,9 @@ async def test_the_real_client_answers_through_the_reply_tool(
 ) -> None:
     settings = make_settings()
     async with httpx.AsyncClient(timeout=60) as http_client:
-        model = build_assistant_model(http_client, settings, timeout_seconds=10)
+        model = build_assistant_model(
+            http_client, settings, settings.chat_model, timeout_seconds=10
+        )
         with respx.mock:
             route = respx.post(OPENROUTER_URL).mock(
                 side_effect=[
@@ -547,7 +552,9 @@ async def test_the_real_client_answers_through_the_reply_tool(
 async def first_request(settings: Settings, context: ToolContext) -> dict[str, Any]:
     """What the assistant's model, as the app builds it, sends for a question."""
     async with httpx.AsyncClient(timeout=60) as http_client:
-        model = build_assistant_model(http_client, settings, timeout_seconds=10)
+        model = build_assistant_model(
+            http_client, settings, settings.chat_model, timeout_seconds=10
+        )
         with respx.mock:
             route = respx.post(OPENROUTER_URL).respond(
                 json=completion_with_tool_call("AssistantReply", {"reply": "Nothing yet."})
@@ -586,7 +593,9 @@ async def test_a_failed_response_of_the_real_client_is_a_provider_error(
 ) -> None:
     settings = make_settings()
     async with httpx.AsyncClient(timeout=60) as http_client:
-        model = build_assistant_model(http_client, settings, timeout_seconds=10)
+        model = build_assistant_model(
+            http_client, settings, settings.chat_model, timeout_seconds=10
+        )
         with respx.mock:
             respx.post(OPENROUTER_URL).respond(
                 502, json={"error": {"code": 502, "message": "Bad gateway"}}
@@ -612,7 +621,7 @@ async def test_a_tracer_gets_the_run_as_a_tree_under_the_given_id(
     run_id = uuid.uuid4()
 
     await run_assistant(
-        model,
+        as_chat_model(model),
         make_settings(),
         context,
         [HumanMessage("Show me all my shoes")],
@@ -647,7 +656,9 @@ async def test_a_trace_of_the_real_client_holds_no_key_and_no_account(
     settings = make_settings()
     client = RecordingClient()
     async with httpx.AsyncClient(timeout=60) as http_client:
-        model = build_assistant_model(http_client, settings, timeout_seconds=10)
+        model = build_assistant_model(
+            http_client, settings, settings.chat_model, timeout_seconds=10
+        )
         with respx.mock:
             respx.post(OPENROUTER_URL).mock(
                 side_effect=[
@@ -666,7 +677,7 @@ async def test_a_trace_of_the_real_client_holds_no_key_and_no_account(
                 ]
             )
             await run_assistant(
-                model,
+                as_chat_model(model),
                 settings,
                 context,
                 [HumanMessage("Show me all my shoes")],
@@ -686,7 +697,11 @@ async def test_the_date_of_today_goes_to_the_end_of_the_prompt(
     model = scripted(reply("Nothing yet."))
 
     await run_assistant(
-        model, make_settings(), context, [HumanMessage("What do I own?")], today=date(2026, 10, 11)
+        as_chat_model(model),
+        make_settings(),
+        context,
+        [HumanMessage("What do I own?")],
+        today=date(2026, 10, 11),
     )
 
     [(kind, text), _] = texts_of(model.calls[0])
@@ -706,7 +721,7 @@ async def test_the_notes_about_the_user_go_before_the_date_of_today(
     ]
 
     await run_assistant(
-        model,
+        as_chat_model(model),
         make_settings(),
         context,
         [HumanMessage("What do I own?")],
@@ -733,7 +748,7 @@ async def test_a_prompt_without_notes_about_the_user_has_no_section_for_them(
     model = scripted(reply("Nothing yet."))
 
     await run_assistant(
-        model, make_settings(), context, [HumanMessage("What do I own?")], person=[]
+        as_chat_model(model), make_settings(), context, [HumanMessage("What do I own?")], person=[]
     )
 
     [(kind, text), _] = texts_of(model.calls[0])

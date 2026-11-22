@@ -181,6 +181,7 @@ async def send_message(
         return
     log["history_count"] = len(history)
     log["person_note_count"] = len(person)
+    log["model"] = model.id
     trace = run.trace
     context = ToolContext(
         sessionmaker,
@@ -231,7 +232,7 @@ async def send_message(
         failure = AssistantErrorEvent(
             type="error",
             error=ErrorDetail(code=error.code, message=error.message, details=error.details),
-            usage=sum_usage(trace, settings.chat_model),
+            usage=sum_usage(trace, model.id),
         )
         yield ascii_event(failure)
         return
@@ -258,7 +259,7 @@ async def send_message(
             for chunk_id in answer.chunk_ids
         ],
         tool_calls=[ToolCall.model_validate(call, from_attributes=True) for call in trace.calls],
-        usage=sum_usage(trace, settings.chat_model),
+        usage=sum_usage(trace, model.id),
         needs_location=trace.needs_location,
         replaceable=None if trace.replaceable is None else _replaceable(trace.replaceable),
         purchase=answer.purchase,

@@ -39,7 +39,8 @@ export interface paths {
         };
         /**
          * Read Account
-         * @description The account that the sign-in belongs to, and what opened the sign-in.
+         * @description The account that the sign-in belongs to, what opened the sign-in, and the mode of the
+         *     account's chats while the instance offers a choice of it.
          */
         get: operations["read_account"];
         put?: never;
@@ -52,6 +53,30 @@ export interface paths {
          *     The password, the passkeys and the sign-ins stop working at once. There is no way back.
          */
         delete: operations["delete_account"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/me/chat-mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Chat Mode
+         * @description Choose the mode of the account's assistant and Before you buy sessions, on every device,
+         *     from their next message: `quick`, on `CHAT_MODEL`, or `thorough`, on `THOROUGH_CHAT_MODEL`,
+         *     which takes longer and costs more. The judge of the search for replaceable things and the
+         *     extraction of the functions stay on `CHAT_MODEL`. A mode chosen while the instance offers no
+         *     choice is kept, and applies once it does.
+         */
+        put: operations["set_chat_mode"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -811,6 +836,11 @@ export interface components {
         /** AccountResponse */
         AccountResponse: {
             /**
+             * Chatmode
+             * @description The mode of the assistant and the Before you buy sessions that the account chose, `quick` by default, or null when the instance offers no choice
+             */
+            chatMode: ("quick" | "thorough") | null;
+            /**
              * Createdat
              * @description Unix milliseconds
              */
@@ -1299,6 +1329,14 @@ export interface components {
              * @description The account's current password, whichever way the sign-in opened. Without it, or with a wrong one, the request gets 403 `invalid_password`.
              */
             password?: string | null;
+        };
+        /** ChatModeRequest */
+        ChatModeRequest: {
+            /**
+             * Chatmode
+             * @enum {string}
+             */
+            chatMode: "quick" | "thorough";
         };
         /** CitedItem */
         CitedItem: {
@@ -2304,6 +2342,58 @@ export interface operations {
             };
             /** @description rate_limited */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_chat_mode: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatModeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

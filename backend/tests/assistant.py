@@ -12,6 +12,7 @@ from typing import Any
 import anyio
 import httpx
 import respx
+from langchain_core.language_models import BaseChatModel
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatResult
@@ -31,6 +32,7 @@ from app.crypto import KEY_BYTES, Key
 from app.knowledge import ingest
 from app.knowledge.chunking import chunk_library
 from app.knowledge.store import KnowledgeStore
+from app.llm.chat import ChatModel
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.schemas import Usage
 from tests.conftest import db_session, new_name
@@ -118,6 +120,12 @@ async def ingest_fixture_library(
     chunks = chunk_library(LIBRARY, SETTING)
     await ingest.ingest(db_engine, embeddings, chunks, ingest.IngestCounts())
     return KnowledgeStore(db_engine)
+
+
+def as_chat_model(model: BaseChatModel | ChatModel, model_id: str = CHAT_MODEL) -> ChatModel:
+    """A test's model as a use of the app gets it, under the ID of the tests' chat model, or the
+    model that the app built, as it is."""
+    return model if isinstance(model, ChatModel) else ChatModel(model_id, model)
 
 
 class ScriptedChatModel(GenericFakeChatModel):

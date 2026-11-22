@@ -7,7 +7,6 @@ from functools import partial
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Request
-from langchain_core.language_models import BaseChatModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import models
@@ -41,6 +40,7 @@ from app.db import SessionDep, SessionmakerDep
 from app.dependencies import HttpClientDep, RecordUsage, SettingsDep, UsageRecorder
 from app.errors import ApiError, FieldError, error_responses, invalid_request
 from app.knowledge.store import KnowledgeStoreDep
+from app.llm.chat import ChatModel
 from app.llm.embeddings import EmbeddingsDep
 from app.llm.tracing import Tracing, TracingDep
 from app.privacy.service import check_photo
@@ -159,7 +159,7 @@ async def _turn(
     *,
     session: AsyncSession,
     settings: SettingsDep,
-    model: BaseChatModel,
+    model: ChatModel,
     tracing: Tracing | None,
     record_usage: RecordUsage,
 ) -> tuple[BeforeYouBuyTurn, Usage | None]:
@@ -167,7 +167,7 @@ async def _turn(
     with what the request billed, adding a new session with it. Raises ApiError as the run
     does, with what the failed request billed on the error."""
     log: dict[str, object] = request.state.log_fields
-    log["model"] = settings.chat_model
+    log["model"] = model.id
     # The turns before this one
     log["turn_count"] = len(open_messages(context.key, stored))
     trace = context.trace
@@ -188,7 +188,7 @@ async def _turn(
     except ApiError as error:
         await record_billed(record_usage, trace, error.code)
         _log_turn(log, trace)
-        error.usage = sum_usage(trace, settings.chat_model)
+        error.usage = sum_usage(trace, model.id)
         raise
     await record_billed(record_usage, trace, None)
     _log_turn(log, trace)
@@ -200,7 +200,7 @@ async def _turn(
     log["dropped_item_ids"] = result.dropped_item_ids
     log["dropped_chunk_ids"] = result.dropped_chunk_ids
     log["dropped_question"] = result.dropped_question
-    usage = sum_usage(trace, settings.chat_model)
+    usage = sum_usage(trace, model.id)
     append_turn(context.key, stored, text, turn, usage, now)
     session.add(stored)
     await session.commit()
@@ -265,7 +265,7 @@ async def start_before_you_buy_session(
         similar_ids = await find_similar(session, key, account.id, thing, embeddings, trace)
     except ApiError as error:
         await record_billed(record_usage, trace, error.code)
-        error.usage = sum_usage(trace, settings.chat_model)
+        error.usage = sum_usage(trace, model.id)
         raise
     log["similar_count"] = len(similar_ids)
     stored = new_session(key, account.id, thing, thumbnail, similar_ids, datetime.now(UTC))

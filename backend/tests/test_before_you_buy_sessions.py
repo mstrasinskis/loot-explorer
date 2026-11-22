@@ -45,7 +45,13 @@ from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import Tracing
 from app.main import create_app
 from app.models import BeforeYouBuySession, UsageRecord
-from tests.assistant import ScriptedChatModel, ingest_fixture_library, scripted, tool_calls
+from tests.assistant import (
+    ScriptedChatModel,
+    as_chat_model,
+    ingest_fixture_library,
+    scripted,
+    tool_calls,
+)
 from tests.conftest import bearer, create_account, db_session, without_accounts
 from tests.helpers import (
     CHAT_MODEL,
@@ -91,7 +97,7 @@ def use_model(app: FastAPI) -> Callable[[BaseChatModel], None]:
     app.dependency_overrides[get_knowledge_store] = lambda: None
 
     def use(model: BaseChatModel) -> None:
-        app.dependency_overrides[get_before_you_buy_model] = lambda: model
+        app.dependency_overrides[get_before_you_buy_model] = lambda: as_chat_model(model)
 
     return use
 
