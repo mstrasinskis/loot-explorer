@@ -969,7 +969,7 @@ export interface components {
         AssistantResponse: {
             /**
              * Items
-             * @description The items that the reply names: only ones a tool returned in this request
+             * @description The items that the reply names: only ones that a tool returned in this request or that the conversation named before it
              */
             items: components["schemas"]["CitedItem"][];
             /**

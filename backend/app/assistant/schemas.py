@@ -123,7 +123,8 @@ class AssistantResponse(ApiModel):
         description="A clarifying question, when the request was ambiguous. Null otherwise."
     )
     items: list[CitedItem] = Field(
-        description="The items that the reply names: only ones a tool returned in this request"
+        description="The items that the reply names: only ones that a tool returned in this "
+        "request or that the conversation named before it"
     )
     sources: list[Source] = Field(description="The chunks that the advice comes from")
     tool_calls: list[ToolCall] = Field(description="In call order")
