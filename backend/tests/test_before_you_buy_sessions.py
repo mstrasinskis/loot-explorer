@@ -701,6 +701,7 @@ async def test_the_log_line_has_counts_but_no_text(
         "source_count": 0,
         "dropped_item_ids": [],
         "dropped_chunk_ids": [],
+        "dropped_question": False,
     }
     fields = log_fields(caplog, f"{PATH}/{session_id}/messages")
     assert {
@@ -719,6 +720,7 @@ async def test_the_log_line_has_counts_but_no_text(
         "source_count": 0,
         "dropped_item_ids": ["x" * 36],
         "dropped_chunk_ids": ["nope"],
+        "dropped_question": False,
     }
     for text in ("Black rain jacket", "worn out", "Fair enough", "Navy shell jacket"):
         assert text not in caplog.text
@@ -777,3 +779,46 @@ def test_grounding_keeps_the_items_and_the_chunks_the_agent_was_shown() -> None:
     }
     assert grounded.dropped_item_ids == [handle(3), miscopied, str(shell)]
     assert grounded.dropped_chunk_ids == [model_turn.chunk_ids[1], "nope"]
+    assert not grounded.dropped_question
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "You own a shell already. What would this one do that it doesn't?",
+        "You own a shell already; what would this one do that it doesn't? \n",
+        "You own a shell. Would you call it “worn out”?",
+        "You own a shell. (Is it worn out?)",
+        "Куртка уже есть. Чем эта лучше?",
+        "すでに一着あります。これは何が違いますか\uff1f",
+        "لديك سترة. ما الذي تضيفه هذه؟",
+    ],
+)
+def test_grounding_drops_the_question_of_a_reply_that_ends_in_one(reply: str) -> None:
+    grounded = ground(Turn(reply=reply, question="What would this one do?"), Trace())
+
+    assert grounded.turn.reply == reply
+    assert grounded.turn.question is None
+    assert grounded.dropped_question
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "You own a shell already.",
+        "Is the shell worn out? Then replacing it is a good reason.",
+        "You asked “why not?” and the shell is the answer.",
+    ],
+)
+def test_grounding_keeps_the_question_of_a_reply_that_ends_in_a_statement(reply: str) -> None:
+    grounded = ground(Turn(reply=reply, question="What would this one do?"), Trace())
+
+    assert grounded.turn.question == "What would this one do?"
+    assert not grounded.dropped_question
+
+
+def test_grounding_drops_no_question_of_a_turn_without_one() -> None:
+    grounded = ground(Turn(reply="What would this one do?"), Trace())
+
+    assert grounded.turn.question is None
+    assert not grounded.dropped_question

@@ -199,6 +199,7 @@ async def _turn(
     log["source_count"] = len(turn.sources)
     log["dropped_item_ids"] = result.dropped_item_ids
     log["dropped_chunk_ids"] = result.dropped_chunk_ids
+    log["dropped_question"] = result.dropped_question
     usage = sum_usage(trace, settings.chat_model)
     append_turn(context.key, stored, text, turn, usage, now)
     session.add(stored)
