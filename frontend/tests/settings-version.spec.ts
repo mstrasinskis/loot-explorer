@@ -16,6 +16,7 @@ const mockSettings = async (page: Page): Promise<void> => {
     itemCount: 3,
     name: 'Sam',
     signedInBy: 'password',
+    chatMode: 'quick',
   };
   const usage: UsageResponse = {
     requestCount: 0,

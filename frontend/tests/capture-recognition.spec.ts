@@ -197,6 +197,7 @@ test('shows the usage that the server recorded, with dictation and privacy check
     itemCount: 0,
     name: 'Sam',
     signedInBy: 'password',
+    chatMode: 'quick',
   };
   const usage: UsageResponse = {
     requestCount: 4,
