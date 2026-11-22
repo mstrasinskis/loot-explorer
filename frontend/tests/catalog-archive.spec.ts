@@ -28,6 +28,8 @@ const apiError = (code: ErrorCode): ErrorResponse => ({
 const mug = makeApiItem('Travel mug', { creationTime: CREATED_AT });
 const lamp = makeApiItem('Desk lamp', { creationTime: CREATED_AT + 1 });
 const tote = makeApiItem('Canvas tote bag', { creationTime: CREATED_AT + 2 });
+// The lamp again, as an import of the same file twice leaves it
+const lampAgain = makeApiItem('Desk lamp', { creationTime: CREATED_AT + 3 });
 
 type Server = { items: ApiItem[]; notes: Profile['notes'] };
 
@@ -83,7 +85,8 @@ const mockImport = async (
   release?: Promise<void>,
 ): Promise<SentImport[]> => {
   const sent: SentImport[] = [];
-  await page.route('**/api/catalog/import', async (route) => {
+  // A glob would miss the query string of *Replace catalog*.
+  await page.route(/\/api\/catalog\/import(\?|$)/, async (route) => {
     const request = route.request();
     sent.push({
       body: request.postDataBuffer(),
@@ -96,11 +99,14 @@ const mockImport = async (
   return sent;
 };
 
-/** Choose `ARCHIVE` in the file chooser that *Import* opens. */
-const chooseArchive = async (page: Page): Promise<void> => {
+/** Choose `ARCHIVE` in the file chooser that *Import*, or *Replace catalog*, opens. */
+const chooseArchive = async (
+  page: Page,
+  button: 'settings-import-button' | 'settings-replace-button' = 'settings-import-button',
+): Promise<void> => {
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
-    page.getByTestId('settings-import-button').click(),
+    page.getByTestId(button).click(),
   ]);
   await chooser.setFiles({ name: FILE_NAME, mimeType: 'application/zip', buffer: ARCHIVE });
 };
@@ -267,6 +273,127 @@ test('says which things the search misses when their embedding failed', async ({
   await expect(page.getByTestId('settings-catalog-status')).toHaveText(
     "Added 2 things. Some of them couldn't be made searchable: the search finds each once you save it again.",
   );
+});
+
+test('replaces the catalog after a confirmation of the deletion, and every screen shows the file', async ({
+  page,
+}) => {
+  const server: Server = { items: [mug, lamp, lampAgain], notes: [note('I cycle to work.')] };
+  await mockServer(page, server);
+  const { promise: released, resolve: release } = Promise.withResolvers<void>();
+  const imports = await mockImport(
+    page,
+    (route) => {
+      server.items = [lamp, tote];
+      server.notes = [note('I work from home on Fridays.')];
+      const replaced: CatalogImport = { items: 2, personNotes: 1, embedded: true, usage: null };
+      return route.fulfill({ json: replaced });
+    },
+    released,
+  );
+
+  await page.goto('/things');
+  await expect(page.getByTestId('catalog-count')).toHaveText('3 things');
+  await openFromMenu(page, 'settings-link');
+  await expect(page.getByTestId('settings-account-item-count')).toHaveText('3 things');
+  await chooseArchive(page, 'settings-replace-button');
+
+  await expect(page.getByTestId('app-dialog-title')).toHaveText('Replace your catalog?');
+  const message = page.getByTestId('app-dialog-message');
+  await expect(message).toContainText('Your 3 things and the notes about you are deleted');
+  await expect(message).toContainText(FILE_NAME);
+  await expect(message).toContainText("This can't be undone.");
+  await expect(message).toContainText('spends AI credits');
+  const confirm = page.getByTestId('app-dialog-confirm-button');
+  await expect(confirm).toHaveText('Replace');
+  await confirm.click();
+
+  const replaceButton = page.getByTestId('settings-replace-button');
+  const importButton = page.getByTestId('settings-import-button');
+  await expect(replaceButton).toHaveText('Replacing…');
+  await expect(replaceButton).toBeDisabled();
+  await expect(importButton).toHaveText('Import');
+  await expect(importButton).toBeDisabled();
+  release();
+
+  await expect(page.getByTestId('settings-catalog-status')).toHaveText(
+    'Replaced your catalog with 2 things and 1 note about you',
+  );
+  await expect(replaceButton).toHaveText('Replace catalog');
+  await expect(replaceButton).toBeEnabled();
+  expect(imports).toEqual([
+    { body: ARCHIVE, authorization: `Bearer ${SECRET}`, search: '?replace=true' },
+  ]);
+  // The notes about the person are the file's alone now.
+  await expect(page.getByTestId('settings-account-item-count')).toHaveText('2 things');
+  await expect(page.getByTestId('settings-profile-note-input-1')).toHaveValue(
+    'I work from home on Fridays.',
+  );
+  await expect(page.getByTestId('settings-profile-note-input-2')).toBeHidden();
+  await openFromMenu(page, 'catalog-link');
+  await expect(page.getByTestId('catalog-count')).toHaveText('2 things');
+  await expect(page.getByTestId('catalog-tile-name')).toHaveText(['Canvas tote bag', 'Desk lamp']);
+});
+
+test('sends nothing when the replacement is cancelled, and Import then adds', async ({ page }) => {
+  await mockServer(page, { items: [mug], notes: [] });
+  const imports = await mockImport(page, (route) => {
+    const added: CatalogImport = { items: 1, personNotes: 0, embedded: true, usage: null };
+    return route.fulfill({ json: added });
+  });
+
+  await page.goto('/settings');
+  await chooseArchive(page, 'settings-replace-button');
+  await page.getByTestId('app-dialog-cancel-button').click();
+
+  await expect(page.getByTestId('app-dialog')).toBeHidden();
+  expect(imports).toEqual([]);
+
+  // The chooser of *Import* adds, whichever button opened the one before.
+  await chooseArchive(page);
+  await expect(page.getByTestId('app-dialog-title')).toHaveText('Import this catalog?');
+  await page.getByTestId('app-dialog-confirm-button').click();
+
+  await expect(page.getByTestId('settings-catalog-status')).toHaveText('Added 1 thing');
+  expect(imports.map(({ search }) => search)).toEqual(['']);
+});
+
+test('says the catalog is empty after a file without things or notes replaced it', async ({
+  page,
+}) => {
+  const server: Server = { items: [mug], notes: [] };
+  await mockServer(page, server);
+  await mockImport(page, (route) => {
+    server.items = [];
+    const replaced: CatalogImport = { items: 0, personNotes: 0, embedded: true, usage: null };
+    return route.fulfill({ json: replaced });
+  });
+
+  await page.goto('/settings');
+  await chooseArchive(page, 'settings-replace-button');
+  await page.getByTestId('app-dialog-confirm-button').click();
+
+  await expect(page.getByTestId('settings-catalog-status')).toHaveText(
+    'Replaced your catalog with an empty one.',
+  );
+  await expect(page.getByTestId('settings-account-item-count')).toHaveText('0 things');
+});
+
+test('keeps the catalog shown when the server refuses the file to replace it', async ({ page }) => {
+  await mockServer(page, { items: [mug], notes: [] });
+  await mockImport(page, (route) =>
+    route.fulfill({ status: 400, json: apiError('invalid_catalog') }),
+  );
+
+  await page.goto('/settings');
+  await chooseArchive(page, 'settings-replace-button');
+  await page.getByTestId('app-dialog-confirm-button').click();
+
+  await expect(page.getByTestId('app-dialog-title')).toHaveText('Import failed');
+  await expect(page.getByTestId('app-dialog-message')).toContainText('Nothing was imported.');
+  await expect(page.getByTestId('settings-catalog-status')).toBeHidden();
+  await expect(page.getByTestId('settings-replace-button')).toHaveText('Replace catalog');
+  await expect(page.getByTestId('settings-account-item-count')).toHaveText('1 thing');
 });
 
 const REFUSALS: [ErrorCode, number, string][] = [
