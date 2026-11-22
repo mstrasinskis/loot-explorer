@@ -36,7 +36,7 @@ const ReplaceableGroups: React.FC<ReplaceableGroupsProps> = ({ replaceable, item
           <section
             key={itemIds.join(' ')}
             data-test-id="replaceable-group"
-            className="flex flex-col gap-4 rounded-2xl border border-border p-4"
+            className="flex flex-col gap-4 rounded-2xl bg-card p-4"
           >
             <h2 className="font-medium">{group.job}</h2>
             <ul className="flex flex-col gap-4">
@@ -61,14 +61,14 @@ const ReplaceableGroups: React.FC<ReplaceableGroupsProps> = ({ replaceable, item
                       {...link}
                       tabIndex={-1}
                       aria-hidden="true"
-                      className={cn('rounded-xl sm:row-span-2', gone && 'pointer-events-none')}
+                      className={cn('rounded-2xl sm:row-span-2', gone && 'pointer-events-none')}
                     >
                       <StoredItemThumbnail
                         itemId={id}
                         name={name}
                         photoVersion={item?.photoVersion ?? null}
                         alt=""
-                        className="size-16 rounded-xl transition duration-150 hover:brightness-95"
+                        className="size-16 rounded-2xl transition duration-150 hover:brightness-95"
                       />
                     </Link>
                     {/* On the phone the text stands beside the photo, and the buttons under both. */}
@@ -116,6 +116,7 @@ const ReplaceableGroups: React.FC<ReplaceableGroupsProps> = ({ replaceable, item
                       <ItemMarkButtons
                         item={item}
                         testId="replaceable"
+                        onMuted
                         className="col-span-2 sm:col-span-1 sm:col-start-2"
                       />
                     )}

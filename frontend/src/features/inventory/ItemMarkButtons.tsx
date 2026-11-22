@@ -10,6 +10,8 @@ type ItemMarkButtonsProps = {
   item: Item;
   /** The prefix of the buttons' test IDs, which a list of things makes its own for each. */
   testId: string;
+  /** On a card or a panel, where a button that is not pressed is a fill and has no border */
+  onMuted?: boolean;
   className?: string;
 };
 
@@ -17,7 +19,13 @@ type ItemMarkButtonsProps = {
  * The two marks of a thing as buttons, the thing's own pressed: pressing a mark sets it, and
  * pressing the pressed one clears it. A save that fails says so under the buttons.
  */
-const ItemMarkButtons: React.FC<ItemMarkButtonsProps> = ({ item, testId, className }) => {
+const ItemMarkButtons: React.FC<ItemMarkButtonsProps> = ({
+  item,
+  testId,
+  onMuted = false,
+  className,
+}) => {
+  const idle = onMuted ? 'on-muted' : 'outline';
   const { mutateAsync: setMark } = useSetItemMark();
   const [failed, setFailed] = useState(false);
 
@@ -42,7 +50,7 @@ const ItemMarkButtons: React.FC<ItemMarkButtonsProps> = ({ item, testId, classNa
               key={mark}
               type="button"
               size="sm"
-              variant={pressed ? 'heather' : 'outline'}
+              variant={pressed ? 'default' : idle}
               aria-pressed={pressed}
               onClick={() => void press(mark)}
               data-test-id={`${testId}-${mark === 'loved' ? 'loved' : 'rethink'}`}
