@@ -12,7 +12,8 @@ class CatalogImport(ApiModel):
     items: int = Field(description="The items added, each a new one")
     person_notes: int = Field(
         description="The notes about the person added, after those the catalog had, but the ones "
-        "it had already"
+        "it had already, or with `replace` all of the archive's, which took the place of the "
+        "catalog's"
     )
     embedded: bool = Field(
         description="Whether every item added and its functions got their embeddings. False when "

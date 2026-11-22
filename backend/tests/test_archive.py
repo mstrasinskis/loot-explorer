@@ -60,9 +60,14 @@ async def export(api: httpx.AsyncClient, token: str) -> httpx.Response:
     return await api.get(EXPORT, headers=bearer(token))
 
 
-async def import_archive(api: httpx.AsyncClient, token: str, data: bytes) -> httpx.Response:
+async def import_archive(
+    api: httpx.AsyncClient, token: str, data: bytes, *, replace: bool = False
+) -> httpx.Response:
     return await api.post(
-        IMPORT, content=data, headers={"Content-Type": "application/zip", **bearer(token)}
+        IMPORT,
+        params={"replace": "true"} if replace else None,
+        content=data,
+        headers={"Content-Type": "application/zip", **bearer(token)},
     )
 
 
@@ -371,6 +376,79 @@ async def test_an_archive_imported_twice_adds_its_items_twice_and_its_person_not
     assert [entry["text"] for entry in await read_profile(api, token)] == ["I cycle to work"]
 
 
+async def test_a_replacing_import_restores_the_catalog_in_place_of_its_items(
+    api: httpx.AsyncClient, db_connection: AsyncConnection, tmp_path: Path
+) -> None:
+    token = await create_account(api)
+    old_ids = await build_catalog(api, token)
+    exported = await comparable_catalog(api, token)
+    archive = (await export(api, token)).content
+    # What the catalog gained since the export, which the restore takes away
+    umbrella = new_id()
+    assert (await put_item(api, token, umbrella, {**ITEM, "name": "Umbrella"})).status_code == 201
+    assert (await put_photo(api, token, umbrella, jpeg(20, 20))).status_code == 200
+    await put_profile(api, token, [note("I moved house", "user")])
+    other = await create_account(api)
+    await build_catalog(api, other)
+    others = await comparable_catalog(api, other)
+    files = set(photo_files(tmp_path))
+
+    response = await import_archive(api, token, archive, replace=True)
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"items": 3, "personNotes": 2, "embedded": True, "usage": None}
+    assert await comparable_catalog(api, token) == exported
+    ids = await ids_by_name(api, token)
+    assert set(ids.values()).isdisjoint([*old_ids.values(), umbrella])
+    # Numbered after the deleted items, as after a deletion
+    assert sorted((await numbers(db_connection, token)).values()) == [5, 6, 7]
+    assert (await get_photo(api, token, ids["Desk lamp"])).content == LAMP_PHOTO
+    # The old photos left the store after the response, and the other catalog's stayed: the
+    # files are the other's lamp and the new lamp.
+    after = set(photo_files(tmp_path))
+    assert (len(files), len(after), len(after & files)) == (3, 2, 1)
+    assert await comparable_catalog(api, other) == others
+
+
+async def test_an_archive_restored_twice_leaves_one_copy_and_an_empty_one_empties_the_catalog(
+    api: httpx.AsyncClient,
+) -> None:
+    token = await create_account(api)
+    tote = archive_item(functions=[function("carries groceries")])
+    archive = archive_of(catalog(tote, person_notes=[note("I cycle to work", "user")]))
+
+    first = await import_archive(api, token, archive, replace=True)
+    second = await import_archive(api, token, archive, replace=True)
+
+    assert (first.json()["items"], first.json()["personNotes"]) == (1, 1)
+    assert (second.json()["items"], second.json()["personNotes"]) == (1, 1)
+    assert [item["name"] for item in await list_items(api, token)] == [ITEM["name"]]
+    assert [entry["text"] for entry in await read_profile(api, token)] == ["I cycle to work"]
+
+    empty = await import_archive(api, token, archive_of(catalog()), replace=True)
+
+    assert (empty.status_code, empty.json()["items"], empty.json()["personNotes"]) == (200, 0, 0)
+    assert await list_items(api, token) == []
+    assert await read_profile(api, token) == []
+
+
+async def test_a_refused_replacing_import_changes_nothing(
+    api: httpx.AsyncClient, tmp_path: Path
+) -> None:
+    token = await create_account(api)
+    await build_catalog(api, token)
+    before = await comparable_catalog(api, token)
+    items = [archive_item(photo="photos/a.jpg"), archive_item(photo="photos/b.jpg")]
+    photos = {"photos/a.jpg": jpeg(30, 20), "photos/b.jpg": b"%PDF-1.7 not an image"}
+    files = photo_files(tmp_path)
+
+    response = await import_archive(api, token, archive_of(catalog(*items), photos), replace=True)
+
+    assert problems_of(response) == [("items.1.photo", "unsupported_image")]
+    assert await comparable_catalog(api, token) == before
+    assert photo_files(tmp_path) == files
+
+
 async def test_the_imported_items_follow_the_catalogs_own(
     api: httpx.AsyncClient, db_connection: AsyncConnection
 ) -> None:
@@ -526,6 +604,13 @@ async def test_the_log_holds_counts_and_no_content(
 
     assert '"export_items": 3, "export_photos": 1' in caplog.text
     assert '"import_photos": 1, "import_items": 3' in caplog.text
+    assert "import_removed_items" not in caplog.text
+    caplog.clear()
+
+    with caplog.at_level(logging.INFO, logger="app.main"):
+        await import_archive(api, target, archive, replace=True)
+
+    assert '"import_items": 3, "import_removed_items": 3' in caplog.text
     for content in ("Canvas tote", "Natural canvas", "carries groceries", "I work from home"):
         assert content not in caplog.text
     assert file.name not in caplog.text

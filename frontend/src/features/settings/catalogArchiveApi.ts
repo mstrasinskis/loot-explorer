@@ -53,10 +53,20 @@ export const exportCatalog = async (): Promise<void> => {
   }
 };
 
-/** Add the things of an exported catalog to this one, each as a new thing. */
-const importCatalog = async (file: File): Promise<CatalogImport> => {
+export type CatalogImportRequest = {
+  file: File;
+  /** Whether the file's things and notes about the person take the place of the catalog's */
+  replace: boolean;
+};
+
+/**
+ * Add the things of an exported catalog to this one, each as a new thing, or with `replace` put
+ * them in place of this one's things and notes about the person.
+ */
+const importCatalog = async ({ file, replace }: CatalogImportRequest): Promise<CatalogImport> => {
+  const path = replace ? '/api/catalog/import?replace=true' : '/api/catalog/import';
   try {
-    return await apiRequest<CatalogImport>('/api/catalog/import', { method: 'POST', body: file });
+    return await apiRequest<CatalogImport>(path, { method: 'POST', body: file });
   } catch (error) {
     throw new Error(userMessage(error, IMPORT_FAILED_MESSAGE, IMPORT_MESSAGES));
   }
