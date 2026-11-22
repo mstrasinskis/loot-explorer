@@ -192,7 +192,7 @@ flowchart LR
 
 | Layer | What runs | Cost |
 |-------|-----------|------|
-| Backend tests | 1,417 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
+| Backend tests | 1,435 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
 | Frontend checks | the type check, the lint, the build, and 92 Playwright tests in 10 specs, with the API mocked | free |
 | Checks workflow | the two rows above, the secret scan and the release script's 25 tests, on GitHub Actions on every push and pull request and before every release | free |
 | Smoke checks | 15 checks through the app's API on the real models, to tell a working app from a broken one | about $0.04 in the committed run, which has no search for replaceable things in it |
@@ -243,7 +243,7 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 
 ### Known limits
 
-- **The chat keeps its last ten exchanges** on the server, and no more.
+- **A long chat keeps its gist, not its words:** past 30 exchanges, the older ones live on only in a summary that the chat model writes, which the assistant reads with the latest exchanges.
 - **The catalog page reads the whole catalog in one response,** with no pages, and searches it by words in the browser; a search by meaning is the assistant's.
 - **A lost instance key loses every catalog on the instance,** and no real device has checked the passkeys yet ([backlog](docs/backlog.md#passkeys-on-real-devices)).
 - **Nothing measures the agents' judgment.** The smoke checks show that each feature works, not that an answer, the groups of a search or a purchase talk is good, the judge of a search matched three of the four pairs that the replaceable eval's answer key lets go, not the same three in its two runs on its current prompt, and the chat and embedding models are provisional ([D6](docs/backlog.md#provisional-chat-model-d6), [D4](docs/backlog.md#provisional-embedding-model-d4)).

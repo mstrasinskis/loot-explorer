@@ -6,6 +6,7 @@ from collections.abc import Mapping
 import pytest
 
 from app.assistant.prompt import ASSISTANT_TUNINGS
+from app.assistant.summary import SUMMARY_TUNINGS
 from app.before_you_buy.prompt import BEFORE_YOU_BUY_TUNINGS
 from app.config import DEFAULT_CHAT_MODEL, Settings
 from app.decluttering.judgment import JUDGE_TUNINGS
@@ -32,8 +33,8 @@ def test_a_model_without_a_tuning_runs_on_the_default_models(model: str) -> None
 
 @pytest.mark.parametrize(
     "tunings",
-    [ASSISTANT_TUNINGS, BEFORE_YOU_BUY_TUNINGS, JUDGE_TUNINGS, EXTRACTION_TUNINGS],
-    ids=["assistant", "before-you-buy", "judge", "extraction"],
+    [ASSISTANT_TUNINGS, BEFORE_YOU_BUY_TUNINGS, JUDGE_TUNINGS, EXTRACTION_TUNINGS, SUMMARY_TUNINGS],
+    ids=["assistant", "before-you-buy", "judge", "extraction", "summary"],
 )
 def test_every_use_of_the_chat_model_has_a_tuning_for_the_default_model(
     tunings: Mapping[str, Tuning],

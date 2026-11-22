@@ -20,10 +20,11 @@ type AssistantEvent =
   | components['schemas']['AssistantAnswerEvent']
   | components['schemas']['AssistantErrorEvent'];
 
-// The backend's caps: a message's length, and the exchanges the server keeps, the last ten,
-// which the cached conversation mirrors.
+// The backend's caps: a message's length, and the most exchanges the server keeps, which the
+// cached conversation keeps too. The server folds the older ones into the summary of the
+// conversation after an answer, so a reload may show fewer than the cache did.
 export const MAX_MESSAGE_LENGTH = 4_000;
-const MAX_STORED_EXCHANGES = 10;
+const MAX_STORED_EXCHANGES = 40;
 
 const PATH = '/api/assistant/messages';
 const CONVERSATION_QUERY_KEY = ['assistant', 'conversation'] as const;
@@ -56,7 +57,7 @@ export const localDate = (now: Date = new Date()): string => {
 const getConversation = async (): Promise<Exchange[]> =>
   (await apiRequest<AssistantConversation>(PATH)).messages;
 
-/** The conversation as the server keeps it: its last ten exchanges, oldest first. */
+/** The conversation as the server keeps it: its latest exchanges, oldest first. */
 export const useConversation = () =>
   useQuery({ queryKey: CONVERSATION_QUERY_KEY, queryFn: getConversation });
 

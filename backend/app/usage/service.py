@@ -18,6 +18,7 @@ UsageKind = Literal[
     "recognition",
     "embedding",
     "chat",
+    "summary",
     "decluttering",
     "before_you_buy",
     "functions",

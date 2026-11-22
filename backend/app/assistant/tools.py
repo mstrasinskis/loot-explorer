@@ -126,12 +126,29 @@ class Trace:
     searched: bool = False
     replaceable: Found | None = None
 
+    # The ID of each item that the conversation named before the request, by its number: the
+    # items of the replayed answers and those of the summary, which the reply may cite again,
+    # and no tool may act on
+    replayed: dict[int, uuid.UUID] = field(default_factory=dict)
+
     def add_item(self, item_id: uuid.UUID, number: int, name: str) -> str:
         """Record an item that a tool returned, and give its handle, which the result names it
         by."""
         self.items[item_id] = name
         self.numbers[number] = item_id
         return handle(number)
+
+    def add_replayed(self, item_id: uuid.UUID, number: int, name: str) -> str:
+        """Record an item that the conversation named before the request, and give its handle,
+        which the history names it by."""
+        self.items.setdefault(item_id, name)
+        self.replayed[number] = item_id
+        return handle(number)
+
+    def citable(self) -> dict[int, uuid.UUID]:
+        """The items that the reply may cite, by their numbers: those of the tools and those of
+        the conversation."""
+        return {**self.replayed, **self.numbers}
 
 
 async def run_tool(

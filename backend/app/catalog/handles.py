@@ -36,6 +36,19 @@ def parse_handle(text: str) -> int | None:
     return int(digits)
 
 
+def numbers_in(text: str) -> set[int]:
+    """The numbers of the handles that a text holds as words of their own, each with its capital
+    letter fitting its digits, such as the 23K of `Rain jacket (23K)`."""
+    return {
+        number
+        for match in _HANDLE_WORD.finditer(text)
+        if (number := parse_handle(match.group())) is not None
+    }
+
+
+_HANDLE_WORD = re.compile(r"\b[1-9][0-9]{0,8}[A-Z]\b")
+
+
 def _check_letter(digits: str) -> str:
     # Each digit weighs its position from the right, from 1, so that a swap of two adjacent
     # digits changes the sum by their difference, which is never a multiple of 19.

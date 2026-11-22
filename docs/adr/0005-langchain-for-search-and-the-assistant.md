@@ -1,6 +1,6 @@
 # ADR-0005: LangChain for search and the assistant
 
-**Status:** Accepted · 2026-09-23 · Updated 2026-11-20
+**Status:** Accepted · 2026-09-23 · Updated 2026-11-22
 
 ## Context
 
@@ -15,14 +15,14 @@ Recognition is a port of the TypeScript client. Golden fixtures pin its prompt, 
 - **LangChain:** search and the assistant use `langchain`, `langchain-core` and integration packages. The chat model is `ChatOpenRouter` from `langchain-openrouter`, so OpenRouter stays the only AI provider ([ADR-0002](0002-recognition-on-backend.md)).
 - **The assistant** is a tool-calling agent built with `create_agent`.
   - A clarifying question is an ordinary conversation turn.
-  - The server keeps the conversation, its last ten exchanges, and puts them before each message as the agent's history ([ADR-0024](0024-assistant-conversation-on-the-server.md)).
+  - The server keeps the conversation, its latest exchanges, and puts them before each message as the agent's history, with a summary of the older ones in its prompt ([ADR-0024](0024-assistant-conversation-on-the-server.md)).
 - **The knowledge base's store is ours:** `KnowledgeStore`, over `knowledge_chunks` and its FTS5 index in the app's SQLite database, with each chunk's vector as bytes. A search compares the question's vector with every chunk's in numpy, ranks the full text with FTS5 under Porter stemming, and fuses the two rankings by Reciprocal Rank Fusion ([ADR-0033](0033-one-image-with-sqlite.md)). LangChain keeps the chunking, with its text splitters, and the `Embeddings` interface.
 - **LangGraph is allowed.** It is part of LangChain, and application code may import `langgraph` where a feature needs a graph, an interrupt, a checkpointer or a store. Today nothing does.
 - **Recognition** keeps its direct `httpx` client.
 
 ## Consequences
 
-- **The conversation state is a table of ours,** not a LangGraph thread: the server replays the last ten exchanges, text only, and a request is one message of at most 4,000 characters ([ADR-0024](0024-assistant-conversation-on-the-server.md)).
+- **The conversation state is a table of ours,** not a LangGraph thread: the server replays the latest exchanges, text only, with a summary of the older ones, and a request is one message of at most 4,000 characters ([ADR-0024](0024-assistant-conversation-on-the-server.md)).
 - **Durable workflows,** such as resumable runs or human approval steps, are possible with a checkpointer and a store. None is planned, and a feature that needs them designs them anew.
 - **No vector store of LangChain's, and no vector database:** the knowledge base's ranking is code of ours, with tests of its own, and the constants of the fusion are ours to change.
 - **Locked dependency:** `uv.lock` pins `langgraph` like any other package. Upgrading `langchain` can change the agent's behavior, and the tests with a scripted fake chat model catch such changes.
