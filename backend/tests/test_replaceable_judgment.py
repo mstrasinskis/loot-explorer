@@ -277,6 +277,13 @@ async def test_an_answer_that_is_not_the_schemas_fails_with_what_it_billed(
     assert failure.value.usage.total_tokens == USAGE["total_tokens"]
 
 
+def test_every_tuning_s_prompt_names_the_fields_of_the_answer() -> None:
+    """The models share one schema, and each model's prompt is a text of its own."""
+    fields = JUDGMENT_OUTPUT_SCHEMA["properties"]["verdicts"]["items"]["required"]
+    for model, tuning in JUDGE_TUNINGS.items():
+        assert [field for field in fields if field not in tuning.prompt] == [], model
+
+
 def test_the_prompt_names_no_item_of_the_seed() -> None:
     """The eval judges the seed: an example from it in the prompt would teach the answer."""
     from app import seed
