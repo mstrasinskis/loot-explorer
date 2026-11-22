@@ -18,6 +18,7 @@ from app.auth.passwords import hash_password
 from app.auth.schemas import (
     AccountResponse,
     ChangePasswordRequest,
+    ChatModeRequest,
     ConfirmedRequest,
     CreateAccountRequest,
     PasskeyList,
@@ -36,6 +37,7 @@ from app.catalog.service import count_items
 from app.db import SessionDep, SessionmakerDep
 from app.dependencies import SettingsDep
 from app.errors import error_responses
+from app.llm.chat import offers_chat_modes
 from app.models import Passkey, SignIn
 from app.schemas import unix_ms
 
@@ -82,14 +84,37 @@ async def create_account(
     responses=error_responses("unauthorized", "forbidden"),
     dependencies=[Depends(require_client_header)],
 )
-async def read_account(credential: CurrentCredential, session: SessionDep) -> AccountResponse:
-    """The account that the sign-in belongs to, and what opened the sign-in."""
+async def read_account(
+    credential: CurrentCredential, settings: SettingsDep, session: SessionDep
+) -> AccountResponse:
+    """The account that the sign-in belongs to, what opened the sign-in, and the mode of the
+    account's chats while the instance offers a choice of it."""
+    account = credential.account
     return AccountResponse(
-        name=credential.account.name,
-        created_at=unix_ms(credential.account.created_at),
-        item_count=await count_items(session, credential.account.id),
+        name=account.name,
+        created_at=unix_ms(account.created_at),
+        item_count=await count_items(session, account.id),
         signed_in_by="passkey" if credential.sign_in.signed_in_by == "passkey" else "password",
+        chat_mode=account.chat_mode if offers_chat_modes(settings) else None,
     )
+
+
+@router.put(
+    "/api/accounts/me/chat-mode",
+    status_code=204,
+    responses=error_responses("invalid_request", "unauthorized", "forbidden"),
+    dependencies=[Depends(require_client_header)],
+)
+async def set_chat_mode(
+    body: ChatModeRequest, account: CurrentAccount, session: SessionDep
+) -> None:
+    """Choose the mode of the account's assistant and Before you buy sessions, on every device,
+    from their next message: `quick`, on `CHAT_MODEL`, or `thorough`, on `THOROUGH_CHAT_MODEL`,
+    which takes longer and costs more. The judge of the search for replaceable things and the
+    extraction of the functions stay on `CHAT_MODEL`. A mode chosen while the instance offers no
+    choice is kept, and applies once it does.
+    """
+    await accounts.set_chat_mode(session, account.id, body.chat_mode)
 
 
 @router.put(

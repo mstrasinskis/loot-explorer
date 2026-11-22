@@ -153,6 +153,7 @@ def test_a_start_names_the_settings_in_effect_without_a_secret(
     assert logged["port"] == 8123
     assert logged["source_url"] == "https://example.com/loot-explorer-fork"
     assert logged["chat_model"] == settings.chat_model
+    assert logged["thorough_chat_model"] == settings.thorough_chat_model
     assert (logged["signup_password"], logged["tracing"]) == (True, True)
     for secret in secrets_of_the_tests():
         assert secret not in caplog.text

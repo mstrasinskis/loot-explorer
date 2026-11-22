@@ -1,9 +1,12 @@
 import type React from 'react';
+import { userMessage } from '../../api/errors';
 import LoadError from '../../components/app/LoadError';
 import { CheckboxField } from '../../components/fields/CheckboxField';
+import { SegmentedControl, type SegmentedOption } from '../../components/fields/SegmentedControl';
 import { useUserStore } from '../../store';
 import { formatAiCost } from '../../utils/aiUtils';
 import { formatTokenCount } from '../../utils/formatUtils';
+import { type ChatMode, useAccount, useSetChatMode } from '../auth/accountApi';
 import { type UsageResponse, type UsageTotals, useUsage } from './usageApi';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -129,9 +132,53 @@ const UsageStats: React.FC<UsageStatsProps> = ({ usage }) => {
   );
 };
 
+const CHAT_MODES: SegmentedOption<ChatMode>[] = [
+  { value: 'quick', label: 'Quick' },
+  { value: 'thorough', label: 'Thorough' },
+];
+
+const CHAT_MODE_TEXTS: Record<ChatMode, string> = {
+  quick: 'Answers come sooner and cost less.',
+  thorough: 'Answers are fuller, but take longer and cost more.',
+};
+
 /**
- * The AI use: the account's statistics, and whether the app shows what each billed request cost
- * under its result, a setting of the device.
+ * The mode of the chat and the Before you buy sessions, which the account keeps for every device,
+ * shown only when the server offers a choice: its account then has a mode.
+ */
+const ChatModeSetting: React.FC = () => {
+  const { data: account } = useAccount();
+  const setChatMode = useSetChatMode();
+  const chatMode = account?.chatMode;
+  if (!chatMode) return null;
+
+  // A fieldset lays its legend out apart, so the gaps are margins.
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 text-sm font-medium">Answers</legend>
+      <SegmentedControl
+        value={chatMode}
+        onChange={(mode) => {
+          if (mode !== chatMode) setChatMode.mutate(mode);
+        }}
+        options={CHAT_MODES}
+        testIdPrefix="settings-chat"
+      />
+      <p data-test-id="settings-chat-description" className="text-sm text-muted-foreground">
+        {CHAT_MODE_TEXTS[chatMode]} For the chat and Before you buy, on all your devices.
+      </p>
+      {setChatMode.isError && (
+        <p role="alert" data-test-id="settings-chat-error" className="text-sm text-destructive">
+          {userMessage(setChatMode.error, "Couldn't change how answers are made. Try again.")}
+        </p>
+      )}
+    </fieldset>
+  );
+};
+
+/**
+ * The AI use: the mode of the chats, which the account keeps, the account's statistics, and
+ * whether the app shows what each billed request cost under its result, a setting of the device.
  */
 const SettingsAiStatsSection: React.FC = () => {
   const { data: usage, error, isError, isFetching, refetch } = useUsage();
@@ -140,6 +187,7 @@ const SettingsAiStatsSection: React.FC = () => {
 
   return (
     <div data-test-id="settings-ai-section" className="flex flex-col gap-6">
+      <ChatModeSetting />
       <div className="flex flex-col gap-3">
         {usage ? (
           <UsageStats usage={usage} />

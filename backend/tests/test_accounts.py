@@ -402,8 +402,9 @@ async def test_me_returns_the_name_and_what_opened_the_sign_in(api: httpx.AsyncC
 
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"name", "createdAt", "itemCount", "signedInBy"}
+    assert set(body) == {"name", "createdAt", "itemCount", "signedInBy", "chatMode"}
     assert (body["name"], body["itemCount"], body["signedInBy"]) == (name, 0, "password")
+    assert body["chatMode"] == "quick"
     assert before <= body["createdAt"] <= now_ms()
 
 

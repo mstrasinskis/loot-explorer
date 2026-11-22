@@ -41,7 +41,11 @@ The model that lists the things in a photo, for the capture and for Before you b
 
 **`CHAT_MODEL`** · default `openai/gpt-5.6-luna` · example: `CHAT_MODEL=openai/gpt-5.6-luna`
 
-The model of the two chats, the assistant and Before you buy, of the comparison of pairs of things in the search for things that could replace each other, and of the refresh of the functions. It must call tools and answer to a strict JSON schema. The prompts and the reasoning efforts that the app sends are kept by model. This release holds them for the default, and for `openai/gpt-6.1-terra` those of the comparison of pairs. Everything else runs on the default's: the smoke checks passed that way with `openai/gpt-6.1-terra` and with `openai/gpt-6-luna`, and nothing has tried another model.
+The model of the two chats, the assistant and Before you buy, in their quick mode, the default, and in every mode of the comparison of pairs of things in the search for things that could replace each other and of the refresh of the functions. It must call tools and answer to a strict JSON schema. The prompts and the reasoning efforts that the app sends are kept by model. This release holds them for the default, and for `openai/gpt-6.1-terra` those of the comparison of pairs. Everything else runs on the default's: the smoke checks passed that way with `openai/gpt-6.1-terra` and with `openai/gpt-6-luna`, and nothing has tried another model.
+
+**`THOROUGH_CHAT_MODEL`** · default `openai/gpt-6.1-terra` · example: `THOROUGH_CHAT_MODEL=openai/gpt-6.1-terra`
+
+The model of the two chats for a person who chooses *Thorough* under *Answers* in Settings, each catalog for itself ([ADR-0038](adr/0038-quick-and-thorough-chats.md)). In the trials of this release it called the same tools as the default, wrote fuller answers, and cost about five times as much. Where it has no prompt and reasoning effort of its own, it runs on the default's, as `CHAT_MODEL` does. Set it to the same ID as `CHAT_MODEL` to offer no choice: Settings then shows none, and a mode chosen before applies again once the two differ.
 
 **`EMBEDDING_MODEL`** · default `voyageai/voyage-4-lite` · example: `EMBEDDING_MODEL=voyageai/voyage-4-lite`
 

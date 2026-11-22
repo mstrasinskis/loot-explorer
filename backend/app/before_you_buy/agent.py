@@ -16,7 +16,6 @@ from langchain.agents import create_agent
 from langchain.agents.middleware import ModelCallLimitMiddleware, ToolCallLimitMiddleware
 from langchain.agents.structured_output import ToolStrategy
 from langchain_core.callbacks import BaseCallbackHandler
-from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import BaseTool
@@ -26,11 +25,13 @@ from pydantic import BaseModel, Field
 from app.assistant.agent import UsageMiddleware, known_chunks, known_items
 from app.assistant.schemas import Source
 from app.assistant.tools import ToolContext, Trace, build_tools
+from app.auth.dependencies import CurrentAccount
 from app.before_you_buy.prompt import BEFORE_YOU_BUY_TUNINGS
 from app.before_you_buy.schemas import BeforeYouBuyTurn
 from app.config import Settings
+from app.dependencies import SettingsDep
 from app.errors import ApiError
-from app.llm.chat import build_chat_model
+from app.llm.chat import ChatModel, account_model, build_chat_model
 from app.llm.openrouter import upstream_error_message
 from app.llm.tuning import tuned_for
 
@@ -117,7 +118,7 @@ def turn_message(turn: BeforeYouBuyTurn, handles: Mapping[uuid.UUID, str]) -> AI
 
 
 async def run_turn(
-    model: BaseChatModel,
+    model: ChatModel,
     settings: Settings,
     prompt: str,
     history: list[BaseMessage],
@@ -129,7 +130,7 @@ async def run_turn(
     """One turn of the agent with the system prompt `prompt`, on the conversation `history`,
     whose last message is the person's. The tools read through `context`, whose trace holds the
     items that the agent was shown before the run, and the middleware notes what each model call
-    billed in it, under the kind `before_you_buy`.
+    billed in it, under the kind `before_you_buy` and the model's ID.
 
     `tracer` gets the turn's callbacks: its root run, named `before_you_buy`, with `run_id` as its ID,
     and every model call and tool call under it (docs/adr/0015-langsmith-tracing.md).
@@ -146,7 +147,7 @@ async def run_turn(
 
 
 async def _run_agent(
-    model: BaseChatModel,
+    model: ChatModel,
     settings: Settings,
     prompt: str,
     history: list[BaseMessage],
@@ -159,14 +160,14 @@ async def _run_agent(
     """The agent's run, with the limits and the usage middleware, which ends in a turn or an
     ApiError."""
     agent = create_agent(
-        model,
+        model.llm,
         tools=tools,
         system_prompt=prompt,
         middleware=[
             # Both end the run instead of raising, so that the run's trace stays readable.
             ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="end"),
             ToolCallLimitMiddleware(run_limit=TOOL_CALL_LIMIT, exit_behavior="end"),
-            UsageMiddleware(trace, settings.chat_model, "before_you_buy"),
+            UsageMiddleware(trace, model.id, "before_you_buy"),
         ],
         # Explicit, so that the scripted model of the tests answers the way the real one does.
         response_format=ToolStrategy(Turn),
@@ -209,25 +210,29 @@ def _no_turn_error(messages: list[BaseMessage], model_calls: int) -> ApiError:
     return ApiError("invalid_model_output", "The model answered without the turn tool.")
 
 
-def build_before_you_buy_model(http_client: httpx.AsyncClient, settings: Settings) -> BaseChatModel:
-    """CHAT_MODEL at the reasoning effort of the sessions' tuning for it, with the timeout of a
+def build_before_you_buy_model(
+    http_client: httpx.AsyncClient, settings: Settings, model: str
+) -> ChatModel:
+    """`model` at the reasoning effort of the sessions' tuning for it, with the timeout of a
     session's model call. Raises ApiError without a key."""
-    tuning = tuned_for(BEFORE_YOU_BUY_TUNINGS, settings.chat_model)
-    return build_chat_model(
+    tuning = tuned_for(BEFORE_YOU_BUY_TUNINGS, model)
+    llm = build_chat_model(
         http_client,
         settings,
+        model,
         reasoning_effort=tuning.reasoning_effort,
         timeout_seconds=MODEL_CALL_TIMEOUT_SECONDS,
     )
+    return ChatModel(model, llm)
 
 
-def get_before_you_buy_model(request: Request) -> BaseChatModel:
-    """The model that the lifespan in `app/main.py` built for the sessions, which the tests
-    override. Without a key there is none, and the request fails with `not_configured`."""
-    model: BaseChatModel | None = request.app.state.before_you_buy_model
-    if model is None:
-        raise ApiError("not_configured", "OPENROUTER_API_KEY is not set.")
-    return model
+def get_before_you_buy_model(
+    request: Request, account: CurrentAccount, settings: SettingsDep
+) -> ChatModel:
+    """The sessions' model of the account's mode, among those that the lifespan in
+    `app/main.py` built, which the tests override. Without a key there are none, and the request
+    fails with `not_configured`."""
+    return account_model(request.app.state.before_you_buy_models, settings, account.chat_mode)
 
 
-BeforeYouBuyModelDep = Annotated[BaseChatModel, Depends(get_before_you_buy_model)]
+BeforeYouBuyModelDep = Annotated[ChatModel, Depends(get_before_you_buy_model)]

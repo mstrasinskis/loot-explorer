@@ -1,9 +1,9 @@
 ---
 title: Settings, your account, your passkeys, the version and the theme
-tags: [help, settings, account, name, password, change password, forgot password, passkey, sign in, create a catalog, sign out, sign out everywhere, delete catalog, costs, export, import, backup, zip, move catalog, version, source code, report a problem, theme]
+tags: [help, settings, answers, quick, thorough, account, name, password, change password, forgot password, passkey, sign in, create a catalog, sign out, sign out everywhere, delete catalog, costs, export, import, backup, zip, move catalog, version, source code, report a problem, theme]
 ---
 
-*Settings* in the menu holds your account, your passkeys, the notes about you, the statistics of the AI requests, the refresh of the functions, the export and import of your catalog, and the version of the app. The theme is in the menu itself.
+*Settings* in the menu holds your account, your passkeys, the notes about you, how the chat answers, the statistics of the AI requests, the refresh of the functions, the export and import of your catalog, and the version of the app. The theme is in the menu itself.
 
 ## Your name and password
 
@@ -41,6 +41,8 @@ To add one, open *Passkeys* in Settings, type a *Name*, such as the device's, an
 The list shows each passkey's name, when it was added and when it was last used, or *Not used yet*. **Remove**, beside a passkey, takes it off the list after your password: it no longer signs in, and the devices already signed in with it stay signed in until they sign out. Your password manager still holds it, and you can delete it there. A passkey that the catalog no longer knows says, on the start screen, "The server doesn't know this passkey. Sign in with your password, and check the passkeys in Settings."
 
 ## AI use
+
+*Answers*, at the top of *AI use*, chooses how the chat and Before you buy answer: *Quick*, the default, answers sooner and costs less, and *Thorough* gives fuller answers, which take longer and cost more. The line under it says what the chosen one gives. The choice is your catalog's: it applies on every device from your next message, in a chat or a session already under way too. Some servers offer no choice, and Settings then shows no *Answers*. The search for things that could replace each other and the refresh of the functions work the same way in both.
 
 The statistics of every AI request of this catalog: the days, the number of requests, what they cost in all, the tokens, and the averages per request. Under them, *Dictation* gives the part that the transcriptions of the microphone took, its requests, cost and tokens, or says *No dictation yet.*, and *Privacy checks* the part that the checks of photos for personal data took, or says *No privacy checks of photos yet.* *Show what each AI request cost* shows or hides the cost under the chat's answers, the sessions' turns, the photo recognitions, the privacy checks of photos, the refresh of the functions and the import of a catalog. It is on by default, and it is a setting of this browser.
 

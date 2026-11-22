@@ -32,7 +32,14 @@ from app.knowledge.store import get_knowledge_store
 from app.llm.chat import get_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.models import UsageRecord
-from tests.assistant import PacedChatModel, make_context, reply, scripted, tool_calls
+from tests.assistant import (
+    PacedChatModel,
+    as_chat_model,
+    make_context,
+    reply,
+    scripted,
+    tool_calls,
+)
 from tests.conftest import bearer, create_account
 from tests.helpers import CHAT_MODEL, OPENROUTER_URL, USAGE, chat_completion
 from tests.items import new_id
@@ -66,7 +73,7 @@ def use_model(app: FastAPI) -> Callable[[BaseChatModel], None]:
     app.dependency_overrides[get_knowledge_store] = lambda: None
 
     def use(model: BaseChatModel) -> None:
-        app.dependency_overrides[get_chat_model] = lambda: model
+        app.dependency_overrides[get_chat_model] = lambda: as_chat_model(model)
 
     return use
 
@@ -255,7 +262,7 @@ async def test_the_run_streams_the_progress_and_the_search_does_not_count_agains
     events = [
         event
         async for event in stream_assistant(
-            model, settings, context, [HumanMessage("What could I let go of?")]
+            as_chat_model(model), settings, context, [HumanMessage("What could I let go of?")]
         )
     ]
 
@@ -295,7 +302,9 @@ async def test_the_runs_own_time_still_ends_it_after_a_search(
     started = time.monotonic()
 
     with pytest.raises(ApiError) as failure:
-        async for _ in stream_assistant(model, settings, context, [HumanMessage("Declutter")]):
+        async for _ in stream_assistant(
+            as_chat_model(model), settings, context, [HumanMessage("Declutter")]
+        ):
             pass
 
     # The search's time is given back as its call ends: the run has its own 0.3 seconds, not
@@ -324,7 +333,9 @@ async def test_a_search_that_outlasts_its_own_limit_returns_what_it_judged(
 
     events = [
         event
-        async for event in stream_assistant(model, settings, context, [HumanMessage("Declutter")])
+        async for event in stream_assistant(
+            as_chat_model(model), settings, context, [HumanMessage("Declutter")]
+        )
     ]
 
     assert isinstance(events[-1], Answer)

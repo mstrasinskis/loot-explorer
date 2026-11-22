@@ -10,7 +10,6 @@ from datetime import datetime
 from typing import Any
 
 from langchain_core.callbacks import BaseCallbackHandler
-from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage, HumanMessage
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,6 +32,7 @@ from app.config import Settings
 from app.crypto import Key, place, seal, seal_json, unseal, unseal_json
 from app.decluttering.rendering import CatalogNote
 from app.errors import ErrorCode
+from app.llm.chat import ChatModel
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.schemas import Usage, unix_ms
 from app.search.catalog import search_catalog as nearest_items
@@ -201,7 +201,7 @@ async def run_session_turn(
     stored: models.BeforeYouBuySession,
     text: str,
     *,
-    model: BaseChatModel,
+    model: ChatModel,
     settings: Settings,
     context: ToolContext,
     tracer: BaseCallbackHandler | None,
@@ -231,7 +231,7 @@ async def run_session_turn(
         item.id: context.trace.add_item(item.id, item.number, item.name) for item in items.values()
     }
     similar = [owned_item(items[item_id]) for item_id in similar_ids if item_id in items]
-    prompt = build_session_prompt(settings.chat_model, thing, similar, profile_notes, now)
+    prompt = build_session_prompt(model.id, thing, similar, profile_notes, now)
     return await run_turn(
         model,
         settings,

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { closeCatalog } from './authState';
 import { apiRequest } from '../../api/client';
 import type { components } from '../../api/schema.gen';
@@ -7,6 +7,7 @@ export type AccountResponse = components['schemas']['AccountResponse'];
 type CreateAccountRequest = components['schemas']['CreateAccountRequest'];
 type PasswordSignInRequest = components['schemas']['PasswordSignInRequest'];
 type SignInResponse = components['schemas']['SignInResponse'];
+export type ChatMode = components['schemas']['ChatModeRequest']['chatMode'];
 
 /**
  * Create a catalog with a name and a password, and this device's sign-in to it. A server with a
@@ -36,6 +37,35 @@ export const useAccount = () =>
     queryKey: ACCOUNT_QUERY_KEY,
     queryFn: () => apiRequest<AccountResponse>('/api/accounts/me'),
   });
+
+/**
+ * Set the mode of the chat and the Before you buy sessions, quick or thorough, which the account
+ * keeps for every device. The account's query shows the new mode at once, and the old one again
+ * when the save fails, before the refetch shows what the server holds.
+ */
+export const useSetChatMode = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (chatMode: ChatMode) =>
+      apiRequest<void>('/api/accounts/me/chat-mode', { method: 'PUT', json: { chatMode } }),
+    onMutate: async (chatMode) => {
+      await queryClient.cancelQueries({ queryKey: ACCOUNT_QUERY_KEY });
+      const previous = queryClient.getQueryData<AccountResponse>(ACCOUNT_QUERY_KEY);
+      queryClient.setQueryData<AccountResponse>(
+        ACCOUNT_QUERY_KEY,
+        (account) => account && { ...account, chatMode },
+      );
+      return { previous };
+    },
+    onError: (_error, _chatMode, context) =>
+      queryClient.setQueryData(ACCOUNT_QUERY_KEY, context?.previous),
+    // Not awaited: the mutation would stay pending, its failure unsaid, through the refetch's
+    // retries.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ACCOUNT_QUERY_KEY });
+    },
+  });
+};
 
 /**
  * Set a new password, confirmed by the current one, or `invalid_password`. Every other sign-in of

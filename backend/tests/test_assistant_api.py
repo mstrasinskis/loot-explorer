@@ -45,6 +45,7 @@ from app.models import Account, SignIn, UsageRecord
 from tests.assistant import (
     PacedChatModel,
     ScriptedChatModel,
+    as_chat_model,
     completion_with_tool_call,
     ingest_fixture_library,
     reply,
@@ -80,7 +81,7 @@ def use_model(app: FastAPI) -> Callable[[BaseChatModel], None]:
     app.dependency_overrides[get_knowledge_store] = lambda: None
 
     def use(model: BaseChatModel) -> None:
-        app.dependency_overrides[get_chat_model] = lambda: model
+        app.dependency_overrides[get_chat_model] = lambda: as_chat_model(model)
 
     return use
 
@@ -573,6 +574,7 @@ async def test_the_log_line_has_counts_but_no_message_text(
         "status": 200,
         "history_count": 0,
         "person_note_count": 0,
+        "model": CHAT_MODEL,
         "model_call_count": 2,
         "tool_call_count": 1,
         "reply_length": len("Your boots are in the catalog."),

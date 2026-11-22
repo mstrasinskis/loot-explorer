@@ -39,6 +39,9 @@ class Account(Base):
     # The number of the item created last, from which `save_item()` counts on. A number is never
     # reused, so a deleted item's number stays free.
     last_item_number: Mapped[int] = mapped_column(default=0, server_default="0")
+    # The mode of the account's assistant and Before you buy sessions, `quick` or `thorough`,
+    # which picks their chat model (app/llm/chat.py, ADR-0038). A preference, so open.
+    chat_mode: Mapped[str] = mapped_column(default="quick", server_default="quick")
 
 
 class Passkey(Base):

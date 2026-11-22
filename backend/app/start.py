@@ -118,6 +118,7 @@ def settings_in_effect(settings: Settings) -> dict[str, object]:
         "source_url": settings.source_url,
         "recognition_model": settings.recognition_model,
         "chat_model": settings.chat_model,
+        "thorough_chat_model": settings.thorough_chat_model,
         "embedding_model": settings.embedding_model,
         "transcription_model": settings.transcription_model,
         "privacy_model": settings.privacy_model,

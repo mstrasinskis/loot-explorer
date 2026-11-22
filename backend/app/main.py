@@ -38,6 +38,7 @@ from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResp
 from app.frontend import serve_frontend
 from app.functions.router import router as functions_router
 from app.knowledge.store import KnowledgeStore
+from app.llm.chat import chat_model_ids
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import build_tracing
 from app.periodic import PeriodicJob, running
@@ -304,13 +305,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 app.state.photos = DirectoryPhotoStore(settings.photo_dir)
                 app.state.embeddings = OpenRouterEmbeddings(client, settings)
                 try:
-                    app.state.chat_model = build_assistant_model(client, settings)
-                    app.state.before_you_buy_model = build_before_you_buy_model(client, settings)
+                    # The models of each use for the two modes, which a request picks by its
+                    # account's mode (ADR-0038)
+                    model_ids = chat_model_ids(settings)
+                    app.state.assistant_models = {
+                        model: build_assistant_model(client, settings, model) for model in model_ids
+                    }
+                    app.state.before_you_buy_models = {
+                        model: build_before_you_buy_model(client, settings, model)
+                        for model in model_ids
+                    }
                 except ApiError:
                     # No key. The assistant and the Before you buy sessions then answer
                     # not_configured, as recognition does.
-                    app.state.chat_model = None
-                    app.state.before_you_buy_model = None
+                    app.state.assistant_models = None
+                    app.state.before_you_buy_models = None
                 jobs = [
                     PeriodicJob(
                         "photo deletions",
