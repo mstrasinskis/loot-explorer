@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.config import Settings
 from app.errors import ApiError
-from app.llm.chat import REASONING_EFFORT, build_chat_model, message_usage
+from app.llm.chat import build_chat_model, message_usage
 from app.schemas import Usage
 from tests.conftest import TEST_API_KEY
 from tests.helpers import CHAT_MODEL, OPENROUTER_URL, chat_completion
@@ -38,7 +38,7 @@ async def ask(
     http_client: httpx.AsyncClient,
     settings: Settings,
     response: httpx.Response,
-    reasoning_effort: str = REASONING_EFFORT,
+    reasoning_effort: str = "none",
 ) -> tuple[dict[str, Any], httpx.Request]:
     model = build_chat_model(
         http_client, settings, timeout_seconds=10, reasoning_effort=reasoning_effort
@@ -52,7 +52,7 @@ async def ask(
     return result, route.calls.last.request
 
 
-async def test_request_asks_for_strict_output_at_the_lowest_effort(
+async def test_request_asks_for_strict_output_at_the_callers_effort(
     http_client: httpx.AsyncClient, make_settings: Callable[..., Settings]
 ) -> None:
     response = httpx.Response(200, json=chat_completion('{"word": "kindle"}'))
@@ -102,7 +102,7 @@ async def test_request_goes_to_the_configured_base_url(
     http_client: httpx.AsyncClient, make_settings: Callable[..., Settings]
 ) -> None:
     settings = make_settings(openrouter_base_url="https://proxy.example/v1/")
-    model = build_chat_model(http_client, settings, timeout_seconds=10)
+    model = build_chat_model(http_client, settings, reasoning_effort="none", timeout_seconds=10)
 
     with respx.mock:
         route = respx.post("https://proxy.example/v1/chat/completions").respond(
@@ -131,7 +131,9 @@ async def test_failures_are_not_retried(
     failure: httpx.Response | Exception,
     error_type: type[Exception],
 ) -> None:
-    model = build_chat_model(http_client, make_settings(), timeout_seconds=10)
+    model = build_chat_model(
+        http_client, make_settings(), reasoning_effort="none", timeout_seconds=10
+    )
 
     with respx.mock:
         route = respx.post(OPENROUTER_URL).mock(side_effect=[failure])
@@ -184,6 +186,11 @@ async def test_a_missing_key_is_not_configured(
     http_client: httpx.AsyncClient, make_settings: Callable[..., Settings]
 ) -> None:
     with pytest.raises(ApiError) as error:
-        build_chat_model(http_client, make_settings(openrouter_api_key=None), timeout_seconds=10)
+        build_chat_model(
+            http_client,
+            make_settings(openrouter_api_key=None),
+            reasoning_effort="none",
+            timeout_seconds=10,
+        )
 
     assert error.value.code == "not_configured"

@@ -20,6 +20,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.archive.router import IMPORT_PATH
 from app.archive.router import router as archive_router
+from app.assistant.agent import build_assistant_model
 from app.assistant.router import router as assistant_router
 from app.auth.keys import check_instance_key
 from app.auth.passwords import PasswordGuesses, SignInChecks, unknown_name_hash
@@ -37,7 +38,6 @@ from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResp
 from app.frontend import serve_frontend
 from app.functions.router import router as functions_router
 from app.knowledge.store import KnowledgeStore
-from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import build_tracing
 from app.periodic import PeriodicJob, running
@@ -304,7 +304,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 app.state.photos = DirectoryPhotoStore(settings.photo_dir)
                 app.state.embeddings = OpenRouterEmbeddings(client, settings)
                 try:
-                    app.state.chat_model = build_chat_model(client, settings)
+                    app.state.chat_model = build_assistant_model(client, settings)
                     app.state.before_you_buy_model = build_before_you_buy_model(client, settings)
                 except ApiError:
                     # No key. The assistant and the Before you buy sessions then answer

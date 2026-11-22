@@ -27,7 +27,7 @@ from langchain_core.runnables import RunnableConfig
 from openrouter.errors import OpenRouterError
 from pydantic import BaseModel, Field
 
-from app.assistant.prompt import PersonNote, system_prompt
+from app.assistant.prompt import ASSISTANT_TUNINGS, PersonNote, system_prompt
 from app.assistant.tools import Billed, ToolCall, ToolContext, Trace, build_tools
 from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.fields import (
@@ -43,8 +43,9 @@ from app.catalog.handles import parse_handle
 from app.config import Settings
 from app.decluttering.search import SEARCH_TIMEOUT_SECONDS, Progress
 from app.errors import ApiError
-from app.llm.chat import message_usage
+from app.llm.chat import MODEL_CALL_TIMEOUT_SECONDS, build_chat_model, message_usage
 from app.llm.openrouter import upstream_error_message
+from app.llm.tuning import tuned_for
 from app.usage.service import UsageKind
 
 MODEL_CALL_LIMIT = 6
@@ -211,7 +212,7 @@ async def stream_assistant(
     agent = create_agent(
         model,
         tools=build_tools(context),
-        system_prompt=system_prompt(today, person),
+        system_prompt=system_prompt(settings.chat_model, today, person),
         middleware=[
             # Both end the run instead of raising, so that the run's trace stays readable.
             ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="end"),
@@ -319,6 +320,23 @@ async def _next_chunk(
         raise ApiError(
             "provider_error", f"OpenRouter request failed: {type(error).__name__}"
         ) from error
+
+
+def build_assistant_model(
+    http_client: httpx.AsyncClient,
+    settings: Settings,
+    *,
+    timeout_seconds: float = MODEL_CALL_TIMEOUT_SECONDS,
+) -> BaseChatModel:
+    """CHAT_MODEL at the reasoning effort of the assistant's tuning for it. Raises ApiError
+    without a key."""
+    tuning = tuned_for(ASSISTANT_TUNINGS, settings.chat_model)
+    return build_chat_model(
+        http_client,
+        settings,
+        reasoning_effort=tuning.reasoning_effort,
+        timeout_seconds=timeout_seconds,
+    )
 
 
 def _no_reply_error(messages: list[BaseMessage], model_calls: int) -> ApiError:

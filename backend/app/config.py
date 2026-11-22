@@ -17,6 +17,9 @@ PYPROJECT_FILE = BACKEND_DIR / "pyproject.toml"
 # The repository of the app's source, whose tag of each version SOURCE_URL leads to by default
 # (docs/adr/0035-releases-and-versions.md). The one place in the backend that names it.
 REPOSITORY_URL = "https://github.com/mstrasinskis/loot-explorer"
+# The chat model of an instance that sets none, and the model whose tunings a chat model
+# without its own runs on (app/llm/tuning.py)
+DEFAULT_CHAT_MODEL = "openai/gpt-5.6-luna"
 
 
 @lru_cache
@@ -94,10 +97,10 @@ class Settings(BaseSettings):
 
     openrouter_api_key: SecretStr | None = None
     # OpenRouter model IDs. Nothing lists the models the app accepts, so a wrong ID fails on the
-    # first request to it. What the code assumes about a model, such as the chat model's
-    # reasoning effort, is a constant beside the call that uses it.
+    # first request to it. What the code tunes for the chat model, a prompt and a reasoning
+    # effort, is kept by the model's ID beside the call that uses it (app/llm/tuning.py).
     recognition_model: str = "google/gemini-3.5-flash-lite"
-    chat_model: str = "openai/gpt-5.6-luna"
+    chat_model: str = DEFAULT_CHAT_MODEL
     embedding_model: str = "voyageai/voyage-4-lite"
     transcription_model: str = "openai/gpt-4o-mini-transcribe"
     # The privacy check of the photos, before a recognition and before the photo editor stores

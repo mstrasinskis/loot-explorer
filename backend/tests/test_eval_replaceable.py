@@ -272,6 +272,11 @@ def test_the_judged_stage_takes_another_model_and_counts_a_failed_call(
     [report_path] = (eval_dir / "results").glob("*.md")
     assert report_path.name.endswith("-test-model-judged-by-other-model.md")
     report = report_path.read_text()
+    # A model without a tuning of its own judges under the default chat model's.
+    assert (
+        "- **Judge:** other/model, version 2 of the prompt of openai/gpt-5.6-luna, reasoning "
+        "effort medium"
+    ) in report
     # The failed call was billed, and its pairs wait.
     assert "The judge read 0 of the 5 candidates at 0.75, in 1 call" in report
     assert "1 of them failed" in report

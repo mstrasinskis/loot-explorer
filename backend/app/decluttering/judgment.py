@@ -4,9 +4,12 @@ whether either item could go because the other does its job in the person's life
 the functions proposed the pairs (app/search/replacements.py), and the judge decides.
 
 A verdict is kept with a hash of what the judge read of its two items
-(app/decluttering/verdicts.py). A change to the prompt, to the schema or to what the input renders
-of an item raises JUDGE_VERSION, which retires every stored verdict. A change to either is its
-own commit, with a run of the replaceable eval's judged stage (evals/replaceable/)."""
+(app/decluttering/verdicts.py). The prompt and the reasoning effort are a tuning per model,
+JUDGE_TUNINGS (docs/adr/0037-tunings-by-model.md), each with a version: a change to a model's
+prompt raises that tuning's version, and a change to the schema or to what the input renders of
+an item raises every tuning's, which retires the stored verdicts made under it. A change to
+either is its own commit, with a run of the replaceable eval's judged stage on that model
+(evals/replaceable/)."""
 
 import hashlib
 import json
@@ -31,18 +34,12 @@ from app.decluttering.rendering import (
 )
 from app.errors import ApiError
 from app.llm.openrouter import completion_text, json_text, post, read_usage
+from app.llm.tuning import Tuning, tuned_for
 from app.schemas import Usage
 from app.search.replacements import Pair
 
-# Raised with the prompt, the schema or the rendering of an item: the stored verdicts carry it in
-# their hash, and one made under another version is judged again.
-JUDGE_VERSION = 2
 # The pairs of one call. More of them in a call, and the model gives each less thought.
 PAIRS_PER_CALL = 20
-# Above the assistant's `none`: a verdict weighs two things in a person's life, and the eval's
-# near misses, things that only read alike, need the thought. A switch of CHAT_MODEL changes
-# this too.
-JUDGMENT_REASONING_EFFORT = "medium"
 # One call: twenty verdicts and the reasoning before them
 JUDGMENT_TIMEOUT_SECONDS = 120
 JUDGMENT_MAX_TOKENS = 16384
@@ -100,6 +97,23 @@ One JSON object that matches the schema, with a verdict for every pair, by its n
 
 Write the texts in English, in plain words, with no ID in them: the app shows the things by name.
 """
+
+
+@dataclass(frozen=True)
+class JudgeTuning(Tuning):
+    """The judge as tuned for one model, with the version of the tuning, which the stored
+    verdicts carry in their hash: one made under another version is judged again."""
+
+    version: int
+
+
+JUDGE_TUNINGS: dict[str, JudgeTuning] = {
+    # `medium`, above the assistant's effort: a verdict weighs two things in a person's life, and
+    # the eval's near misses, things that only read alike, need the thought.
+    "openai/gpt-5.6-luna": JudgeTuning(
+        version=2, prompt=JUDGMENT_PROMPT, reasoning_effort="medium"
+    ),
+}
 
 JUDGMENT_OUTPUT_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -223,13 +237,15 @@ def render_item(item: CatalogItem, catalog: Catalog) -> list[str]:
 
 
 def input_hash(pair: Pair, catalog: Catalog, model: str) -> str:
-    """The hash of what the judge reads of the pair's two items, with the judge's version, the
-    model and its reasoning effort: a stored verdict stands while it stays the same. The notes
-    about the person are not in it, so that a new one retires no verdict."""
+    """The hash of what the judge reads of the pair's two items, with the model and, of the
+    tuning that it runs on, the version and the reasoning effort: a stored verdict stands while
+    it stays the same. The notes about the person are not in it, so that a new one retires no
+    verdict."""
+    tuning = tuned_for(JUDGE_TUNINGS, model)
     read = [
-        JUDGE_VERSION,
+        tuning.version,
         model,
-        JUDGMENT_REASONING_EFFORT,
+        tuning.reasoning_effort,
         render_item(catalog.items[pair.first], catalog),
         render_item(catalog.items[pair.second], catalog),
     ]
@@ -298,14 +314,15 @@ def parse_verdicts(
 
 
 def build_request_body(model: str, content: str) -> dict[str, object]:
+    tuning = tuned_for(JUDGE_TUNINGS, model)
     return {
         "model": model,
         "stream": False,
         "messages": [
-            {"role": "system", "content": JUDGMENT_PROMPT},
+            {"role": "system", "content": tuning.prompt},
             {"role": "user", "content": content},
         ],
-        "reasoning": {"effort": JUDGMENT_REASONING_EFFORT},
+        "reasoning": {"effort": tuning.reasoning_effort},
         "max_tokens": JUDGMENT_MAX_TOKENS,
         # OpenRouter then skips any provider that would ignore the structured output.
         "provider": {"require_parameters": True},
@@ -329,8 +346,9 @@ async def judge(
     model: str | None = None,
 ) -> Judged:
     """Send the pairs, PAIRS_PER_CALL of them at most, to the chat model, `model` or CHAT_MODEL,
-    with the output schema enforced as the recognition enforces its own, and return the verdicts
-    it placed. Raises ApiError, with the usage when the provider billed the call."""
+    under the tuning that the model runs on, with the output schema enforced as the recognition
+    enforces its own, and return the verdicts it placed. Raises ApiError, with the usage when the
+    provider billed the call."""
     model = model or settings.chat_model
     body = build_request_body(model, build_judgment_input(pairs, catalog))
     payload = await post(
