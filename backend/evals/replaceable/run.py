@@ -292,6 +292,17 @@ class Judging:
             return None
         return verdict.first_can_go if item_id == first else verdict.second_can_go
 
+    def words(self, item_id: uuid.UUID, other: uuid.UUID) -> tuple[str, str, str] | None:
+        """What the verdict of the two says in words: the job that they share, what only
+        `item_id` does and what only `other` does, or None without one."""
+        first, second = sorted((item_id, other))
+        verdict = self.verdicts.get((first, second))
+        if verdict is None:
+            return None
+        if item_id == first:
+            return verdict.job, verdict.first_only, verdict.second_only
+        return verdict.job, verdict.second_only, verdict.first_only
+
 
 async def run_judge(
     settings: Settings,
@@ -400,6 +411,11 @@ def _verdict_words(
     return f"{names[first] if goes[0] else names[second]} could go"
 
 
+def _cell(text: str) -> str:
+    """A text of the judge's as a table's cell."""
+    return text.replace("|", "\\|") or "nothing"
+
+
 def _verdicts_section(key: Key, cases: Cases, judging: Judging, threshold: float) -> list[str]:
     names = {item_id: item.name for item_id, item in cases.items}
     calls = judging.calls
@@ -465,6 +481,23 @@ def _verdicts_section(key: Key, cases: Cases, judging: Judging, threshold: float
         if not partners:
             lines.append(f"| alone | {names[item_id]} | never the one to go | yes |")
     lines += ["", _right(key, compare(key, judging))]
+    written = [
+        (pair, words)
+        for pair in (*key.replaceable, *key.apart)
+        if (words := judging.words(*pair)) is not None
+    ]
+    if written:
+        lines += [
+            "",
+            "What the judge wrote of the key's pairs, which says why a verdict came out as it "
+            "did: the job that the two share, and what only each of them does.",
+            "",
+            "| Pair | Job | Only the first | Only the second |",
+            "|---|---|---|---|",
+        ]
+        for (first, second), words in written:
+            cells = " | ".join(_cell(text) for text in words)
+            lines.append(f"| {names[first]}, {names[second]} | {cells} |")
     return lines
 
 

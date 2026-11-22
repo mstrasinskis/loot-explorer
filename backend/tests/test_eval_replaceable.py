@@ -228,6 +228,12 @@ def test_the_judged_stage_compares_the_verdicts_and_the_groups_with_the_key(
     )
     assert right in report
     assert right in capsys.readouterr().out
+    # The judge's words of a pair, in the key's order, whichever of the two the pair holds first
+    assert table_row(verdicts, "| Olive field jacket, Beige trench coat | Heating water")[2:] == [
+        "Only the olive field jacket",
+        "Only the beige trench coat",
+    ]
+    assert not [line for line in verdicts.splitlines() if line.startswith("| USB-C laptop")]
     # Every pair with an item that could go is a group of its own, the towels are none, and the
     # one pair outside the key is listed for the author.
     assert "The 6 groups that the code forms" in report
