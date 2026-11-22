@@ -112,7 +112,7 @@ Every model call goes through the backend, with the key in `backend/.env`, and e
 | The duplicate check of the recognized items | 1 embedding request | under $0.001 |
 | Saving the recognized items | 1 embedding request per item | under $0.001 |
 | A question to the assistant | 2 to 3 model calls and an embedding per search | under $0.002 |
-| The search for things that could replace each other | the assistant's calls, then 1 model call per 20 new pairs, up to 12 a search | not measured |
+| The search for things that could replace each other | the assistant's calls, then 1 model call per 20 new pairs, up to 12 a search | $0.05 for the seed's 234 pairs, in the replaceable eval's judged run |
 | A recognition on the prompt of Before you buy | 1 model call | $0.0041 for seven things |
 | The start of a Before you buy session, and a turn | 1 embedding request and the opening turn, then 1 to 3 model calls and an embedding per search per turn | $0.0019 for the start and a turn of two model calls and one search |
 

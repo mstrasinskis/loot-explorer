@@ -199,7 +199,7 @@ flowchart LR
 | Recognition eval | a candidate model beside the configured one on two synthetic photos, with an HTML report | about $0.08, plus the candidate's |
 | Privacy eval | the privacy check on eight synthetic photos with a known answer, 24 of 24 matched in three rounds | $0.013 |
 | Vectors eval | the searches over nine formats of the stored vectors, on the seed, against the full vectors: 1,024 dimensions as 8-bit integers, which the app keeps, found the same items at a quarter of the size | $0.0003 |
-| Replaceable eval | the search for replaceable things on the seed, against its answer key: the key's pairs among the pairs that the vectors propose, without a request, and with `--judge` the judge's verdicts and the groups, with the calls' cost and time | the first stage free; the judged one spends credits, and no run of it is committed |
+| Replaceable eval | the search for replaceable things on the seed, against its answer key: the key's pairs among the pairs that the vectors propose, without a request, and with `--judge` the judge's verdicts and the groups, with the calls' cost and time | the first stage free; the judged one spends credits, $0.05 in its one committed run |
 
 [docs/testing.md](docs/testing.md) maps each area to its tests, says what nothing checks yet, and lists the commands, the free ones and the ones that spend credits.
 
@@ -246,7 +246,7 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 - **The chat keeps its last ten exchanges** on the server, and no more.
 - **The catalog page reads the whole catalog in one response,** with no pages, and searches it by words in the browser; a search by meaning is the assistant's.
 - **A lost instance key loses every catalog on the instance,** and no real device has checked the passkeys yet ([backlog](docs/backlog.md#passkeys-on-real-devices)).
-- **Nothing measures the agents' judgment.** The smoke checks show that each feature works, not that an answer, the groups of a search or a purchase talk is good, no run of the replaceable eval's judged stage is committed, and the chat and embedding models are provisional ([D6](docs/backlog.md#provisional-chat-model-d6), [D4](docs/backlog.md#provisional-embedding-model-d4)).
+- **Nothing measures the agents' judgment.** The smoke checks show that each feature works, not that an answer, the groups of a search or a purchase talk is good, the one run of the replaceable eval's judged stage matched one of the four pairs that its answer key lets go, and the chat and embedding models are provisional ([D6](docs/backlog.md#provisional-chat-model-d6), [D4](docs/backlog.md#provisional-embedding-model-d4)).
 - **The privacy check rests on synthetic photos.** Failing closed, it can turn away a clean photo, it can miss small text in a crowded scene, and every photo reaches Google through OpenRouter.
 - **Spending is bounded by pace, not by amount:** 20 model requests a minute per account, and only the key's credit limit caps the total ([backlog](docs/backlog.md#abuse-and-spending-limits)).
 - **One process on one machine,** with one writer at a time, no vector index, and no backup but a copy of the data directory, taken with the app stopped, and each person's export of their catalog ([Scalability](docs/architecture.md#scalability-one-process-and-what-sqlite-allows), [running.md](docs/running.md#backup-and-restore)).
