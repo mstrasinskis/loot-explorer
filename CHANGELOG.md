@@ -35,6 +35,7 @@ What each release changes for the people who run the app and use it. The format 
 - Decluttering in the chat. Ask the assistant to declutter, everything or a part of it, such as your bags: it compares your things pair by pair and shows, under its reply, the groups of things that could replace each other, each thing with what only it does. While it compares, the chat says how far it is and about how long it still takes. The comparisons are kept, so a later search compares only what is new, and a search of a large catalog compares a part and goes on when you ask again. The comparing spends AI credits, which the answer's cost includes.
 - The marks *Loved* and *Rethink*, on a thing's card and in the groups of a search. A loved thing is never offered to go, and a thing to rethink is left out of the later searches and waits under *To rethink* in *Your things*, which shows a chip for each mark that some thing has. Only you set a mark: the assistant can list the things you marked, and sets none. An export carries the marks, and an import keeps them.
 - Three guides for whoever runs an instance: [docs/install.md](docs/install.md), the start with Compose, HTTPS in front through Tailscale Serve or Caddy, and hosts in the cloud; [docs/settings.md](docs/settings.md), every setting with its default, an example and its effect; and [docs/running.md](docs/running.md), upgrades, backup and restore, a forgotten password, a new instance key, the logs and the first errors. The README starts with the app's screens and the start in a few lines.
+- With `CHAT_MODEL=openai/gpt-6.1-terra`, the search for things that could replace each other compares the pairs under a prompt and a reasoning effort of that model's own, which let fewer things go wrongly in its test runs and answer in about half the time. Every other use of the chat model, and every other model, runs on those of the default, `openai/gpt-5.6-luna`.
 
 ### Changed
 
@@ -49,6 +50,7 @@ What each release changes for the people who run the app and use it. The format 
 - The app calls the API on its own origin, and the backend allows no other: there is no CORS any more.
 - `FUNCTION_MATCH_THRESHOLD` is the similarity of two functions from which the search for replaceable things compares their two things, `0.75` by default, where it was the similarity of a replacement's function, `0.8`.
 - The repository on GitHub has the app's name, `mstrasinskis/loot-explorer`, as the image has, and a clone's directory is `loot-explorer`.
+- An answer of the assistant about the app names a button, a menu item or a screen in plain words, where some answers showed asterisks around the name.
 
 ### Removed
 
