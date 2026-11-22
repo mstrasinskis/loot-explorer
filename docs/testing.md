@@ -102,7 +102,7 @@ python3 scripts/release.py --check
 
 | Command | What it does | Cost |
 |---------|-------------|------|
-| `uv run python -m evals.smoke.run --max-cost-usd 0.30` | The smoke checks: fifteen checks through the app's API on the seed, a request or two per feature that calls a model, each judged by loose rules | $0.0290 on 2026-11-22, and with another chat model $0.0198, `openai/gpt-6-luna`, and $0.0794, `openai/gpt-6.1-terra` |
+| `uv run python -m evals.smoke.run --max-cost-usd 0.30` | The smoke checks: fifteen checks through the app's API on the seed, a request or two per feature that calls a model, each judged by loose rules | $0.0284 on 2026-11-22, and with another chat model $0.0201, `openai/gpt-6-luna`, and $0.0637, `openai/gpt-6.1-terra` |
 | `uv run python -m evals.privacy.run --max-cost-usd 0.25` | The privacy check on five drawings with made-up personal data, a product's box and the two recognition photos: the decisions that matched, the false and missed rejections, and the cost per check; `--model` tries another model | $0.0128 for three rounds of its eight checks on 2026-10-21, $0.00053 a check |
 | `uv run python -m evals.vectors.run --max-cost-usd 0.05` | Embeds the seed, the catalog queries and the recognitions, and measures the catalog search, the duplicate check and the replaceable pairs over nine formats of the stored vectors; `--from <file>.npz` measures saved vectors again without a request | $0.00027 on 2026-10-25 |
 | `uv run python -m evals.replaceable.run --from <file>.npz --judge --max-cost-usd 1` | Sends the pairs that the search for replaceable things proposes on the seed to its judge, and compares the verdicts and the groups with the seed's answer key; `--model` tries another judge, and without `--judge` it only counts the pairs and makes no request | $0.0506 to $0.0536 a run on the chat model, three runs on 2026-11-22; with `openai/gpt-6.1-terra` $0.0587 and $0.0598 on its own tuning, and $0.0844 and $0.1359 on the chat model's; and $0.0218 and $0.0269 with `openai/gpt-6-luna` |
@@ -139,13 +139,15 @@ The smoke checks in `backend/evals/smoke/` tell a working app from a broken one 
 - **Tracing:** with `LANGSMITH_API_KEY` set, the assistant's runs and the Before you buy turns are traced into the project `<LANGSMITH_PROJECT>-evals`, apart from the app's runs ([ADR-0015](adr/0015-langsmith-tracing.md)).
 - **Tests:** `tests/test_eval_smoke.py` runs every check against a fake app that answers well, wrongly or with an error, and tests the cost cap and the summary offline.
 
-Three runs of 2026-11-22 on commit 02f62a82 passed 15 of 15 each, on three chat models, with the other models as the settings have them and the setup's $0.0008 in each cost:
+Three runs of 2026-11-22 on commit 0cf0e7e8 passed 15 of 15 each, on three chat models, with the other models as the settings have them and the setup's $0.0008 in each cost:
 
-- `results/2026-11-22-02f62a82.md`, on `openai/gpt-5.6-luna`, the chat model, for $0.0290. The assistant's turns took 2.7 s to 4.5 s, and `assistant-replaceable`, a search that compared the 46 pairs of the bags in three calls, 19.1 s.
-- `results/2026-11-22-02f62a82-2.md`, with `CHAT_MODEL=openai/gpt-6-luna` in the run's environment, for $0.0198. The assistant's turns took 2.2 s to 4.4 s, and `assistant-replaceable` 40.7 s.
-- `results/2026-11-22-02f62a82-3.md`, with `CHAT_MODEL=openai/gpt-6.1-terra`, for $0.0794. The assistant's turns took 3.1 s to 6.5 s, and `assistant-replaceable` 21.8 s.
+- `results/2026-11-22-0cf0e7e8.md`, on `openai/gpt-5.6-luna`, the chat model, for $0.0284. The assistant's turns took 2.6 s to 3.9 s, and `assistant-replaceable`, a search that compared the 46 pairs of the bags in three calls, 26.5 s.
+- `results/2026-11-22-0cf0e7e8-2.md`, with `CHAT_MODEL=openai/gpt-6-luna` in the run's environment, for $0.0201. The assistant's turns took 2.5 s to 4.6 s, and `assistant-replaceable` 45.2 s.
+- `results/2026-11-22-0cf0e7e8-3.md`, with `CHAT_MODEL=openai/gpt-6.1-terra`, for $0.0637. The assistant's turns took 3.1 s to 7.5 s, and `assistant-replaceable` 17.1 s.
 
-Neither of the two other models had a tuning of its own in that commit, so each ran the assistant, the Before you buy session, the judge and the refresh of the functions on the chat model's prompts and reasoning efforts ([ADR-0037](adr/0037-tunings-by-model.md)), the assistant's `none` among them. One run a model says that each feature works on it, and nothing of how well.
+Terra compared the pairs under the judge's tuning of its own, and everything else of the two other models, the assistant, the Before you buy session, the refresh of the functions and GPT-6 Luna's judge, ran on the chat model's prompts and reasoning efforts ([ADR-0037](adr/0037-tunings-by-model.md)), the assistant's `none` among them. One run a model says that each feature works on it, and nothing of how well.
+
+Three runs of the same day on commit 02f62a82, before Terra's tuning of the judge and the prompt's rule of plain words for the names of controls, passed 15 of 15 each as well: `results/2026-11-22-02f62a82.md` on the chat model for $0.0290, `-2.md` on `openai/gpt-6-luna` for $0.0198, whose answer about the app wrote a button's name between asterisks, and `-3.md` on `openai/gpt-6.1-terra` for $0.0794, with `assistant-replaceable` at 21.8 s on the chat model's tuning of the judge.
 
 The first run, of 2026-10-20 on commit 7819088, passed 16 of 16 for $0.0365, the setup's $0.0008 included, in `results/2026-10-20-7819088.md`. It ran that commit's sixteen checks, two of which, the offer of decluttering and a decluttering session, are not among today's fifteen; the session's check took 20 s, and every other under 10 s.
 

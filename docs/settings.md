@@ -41,7 +41,7 @@ The model that lists the things in a photo, for the capture and for Before you b
 
 **`CHAT_MODEL`** · default `openai/gpt-5.6-luna` · example: `CHAT_MODEL=openai/gpt-5.6-luna`
 
-The model of the two chats, the assistant and Before you buy, of the comparison of pairs of things in the search for things that could replace each other, and of the refresh of the functions. It must call tools and answer to a strict JSON schema. The prompts and the reasoning efforts that the app sends are kept by model. This release holds them for the default, and for `openai/gpt-6.1-terra` those of the comparison of pairs. Everything else runs on the default's: the smoke checks passed that way once with `openai/gpt-6.1-terra` and once with `openai/gpt-6-luna`, and nothing has tried another model.
+The model of the two chats, the assistant and Before you buy, of the comparison of pairs of things in the search for things that could replace each other, and of the refresh of the functions. It must call tools and answer to a strict JSON schema. The prompts and the reasoning efforts that the app sends are kept by model. This release holds them for the default, and for `openai/gpt-6.1-terra` those of the comparison of pairs. Everything else runs on the default's: the smoke checks passed that way with `openai/gpt-6.1-terra` and with `openai/gpt-6-luna`, and nothing has tried another model.
 
 **`EMBEDDING_MODEL`** · default `voyageai/voyage-4-lite` · example: `EMBEDDING_MODEL=voyageai/voyage-4-lite`
 

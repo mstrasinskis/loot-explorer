@@ -210,7 +210,7 @@ uv run python -m evals.smoke.run --max-cost-usd 0.30
 - Before each check, the run reads the spend of its accounts from `GET /api/usage`, and starts no further check once the spend, the setup's embeddings included, reaches `--max-cost-usd`, $0.30 by default.
 - The summary goes to `evals/smoke/results/<date>-<commit>.md`, never over an earlier one: the verdicts, the failures and what the app answered. The command exits with status 1 when a check failed.
 - With `LANGSMITH_API_KEY` in `.env`, the assistant's runs and the sessions' turns are traced into the project `<LANGSMITH_PROJECT>-evals` ([Tracing](#tracing)).
-- The runs are committed in `evals/smoke/results/`: three of 2026-11-22, 15 of 15 each, on the chat model for $0.0290 and, with `CHAT_MODEL` set in the run's environment, on `openai/gpt-6-luna` for $0.0198 and on `openai/gpt-6.1-terra` for $0.0794; and the first, of 2026-10-20, 16 of 16 for $0.0365, by the checks of that day, which had none of the search for replaceable things.
+- The runs are committed in `evals/smoke/results/`: three of 2026-11-22 on the commit 0cf0e7e8, 15 of 15 each, on the chat model for $0.0284 and, with `CHAT_MODEL` set in the run's environment, on `openai/gpt-6-luna` for $0.0201 and on `openai/gpt-6.1-terra` for $0.0637; three of the same day on 02f62a82, 15 of 15 each on the same three models; and the first, of 2026-10-20, 16 of 16 for $0.0365, by the checks of that day, which had none of the search for replaceable things.
 
 ## Recognition eval
 
