@@ -51,6 +51,7 @@ What each release changes for the people who run the app and use it. The format 
 - `FUNCTION_MATCH_THRESHOLD` is the similarity of two functions from which the search for replaceable things compares their two things, `0.75` by default, where it was the similarity of a replacement's function, `0.8`.
 - The repository on GitHub has the app's name, `mstrasinskis/loot-explorer`, as the image has, and a clone's directory is `loot-explorer`.
 - An answer of the assistant about the app names a button, a menu item or a screen in plain words, where some answers showed asterisks around the name.
+- A turn of a Before you buy session asks its question once, under the reply, where the session's first turn asked it at the end of the reply too.
 
 ### Removed
 
