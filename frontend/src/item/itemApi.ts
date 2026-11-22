@@ -29,6 +29,7 @@ const toItemInput = (item: ItemFields): ApiItemInput => ({
   storedIn: item.storedIn,
   isContainer: item.isContainer,
   category: item.category,
+  mark: item.mark,
 });
 
 const itemPath = (itemId: string): string => `/api/items/${encodeURIComponent(itemId)}`;

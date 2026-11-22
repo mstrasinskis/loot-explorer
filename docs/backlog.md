@@ -25,9 +25,9 @@ Each entry says what it blocks. Going live is an instance that people other than
 - **Blocks:** a sign-up open to people the operator does not know. With `SIGNUP_PASSWORD` set, an instance creates an account only for a request with the sign-up password, which the operator gives only to people they trust with the credits ([ADR-0014](adr/0014-signup-password.md)).
 - **Why:**
   - Everyone with an account can send photos to recognition, and the server's OpenRouter key pays for each one. They can also store items and photos.
-  - A decluttering start is one assessment call over at most five items and an opening turn, and nothing limits the starts; a session's turn is up to four model calls, each with the catalog ([ADR-0017](adr/0017-decluttering-with-write-tools.md), [ADR-0023](adr/0023-decluttering-by-item.md)).
+  - A request to declutter is one request to the assistant, whose search for replaceable things judges up to 240 new pairs in up to twelve model calls, each with the notes about the person, and nothing limits the searches beyond the pace ([ADR-0036](adr/0036-decluttering-in-the-chat.md)).
   - Before you buy adds a recognition call per photo, an embedding per session and up to five model calls per turn ([ADR-0021](adr/0021-before-you-buy.md)).
-  - The app bounds the pace, not the spending: an account may send 20 requests that call a model a minute, `MODEL_REQUESTS_PER_MINUTE`, so a script that keeps to it sends 28,800 a day. Each model call caps the tokens of its answer, so a call's output has a price ceiling, but not its input, which grows with the catalog in a session's prompt. The saves' embeddings count against nothing. The checks on the model output run only after a call is billed.
+  - The app bounds the pace, not the spending: an account may send 20 requests that call a model a minute, `MODEL_REQUESTS_PER_MINUTE`, so a script that keeps to it sends 28,800 a day. Each model call caps the tokens of its answer, so a call's output has a price ceiling, but not its input, which grows with the notes about the person and the tools' results. The saves' embeddings count against nothing. The checks on the model output run only after a call is billed.
   - The sign-up password is shared. It cannot be revoked per person, and nothing limits the guesses at it.
 - **To resolve:** nothing plans the limits beyond the pace. The daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in [A daily limit per account](#a-daily-limit-per-account) below, and the key's small prepaid balance is the hard cap on spending. A sign-up for anyone needs at least:
   - sign-up per IP address, and an invite code per person instead of the shared password
@@ -168,11 +168,11 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
   - a check only of the crops that come out much finer than the checked scene, the small items'
 - **Not chosen:** cutting the crops from the checked photo closes the gap, and leaves a small item's photo only the pixels it had in the 1,024 px scene. The author keeps the detail.
 
-### The function-match threshold not calibrated
+### The search for replaceable things not calibrated
 
-- **Blocks:** nothing. The matches are leads, which the assessment judges and the session's page shows with their similarity.
-- **Why it is open:** `FUNCTION_MATCH_THRESHOLD`, the cosine similarity from which a function of another item counts as a match of one of an item's ([ADR-0023](adr/0023-decluttering-by-item.md)), is 0.8 by a guess for the embedding model: too low, and the shortlist fills with alike wording of different capabilities; too high, and two wordings of one capability are not found. The replaceable eval measured it on the seed ([testing.md](testing.md#replaceable-eval)) and found no threshold that keeps the answer key's pairs and loses the rest: at 0.8 the search finds three of the four pairs that replace each other among 112 pairs, at 0.75 all four among 191, and the pairs that the key keeps apart lie above them all.
-- **To resolve:** the author picks the threshold from the eval's table, by the pairs that a judgment after the search can take, since none separates the pairs, and sets the default in `backend/app/config.py`, recorded in [architecture.md](architecture.md#the-target-replacements-shortlist-assessment). Then this entry goes.
+- **Blocks:** nothing. The groups that the search shows are leads, which the person decides on with a mark.
+- **Why it is open:** every number of the search is a guess ([ADR-0036](adr/0036-decluttering-in-the-chat.md)). `FUNCTION_MATCH_THRESHOLD`, the cosine similarity from which two functions make their items a pair for the judge, is 0.75, where the replaceable eval still found all four planted pairs of the seed, among 234 ([testing.md](testing.md#replaceable-eval)). The judge reads twenty pairs a call at a medium reasoning effort, six calls run at once, and a search judges 240 new pairs at most within three minutes. The chat's estimate counts 45 seconds for a round of calls. No run has measured the judge: how many of the answer key's pairs it gets right, what a search costs, and how long a round takes.
+- **To resolve:** the author runs the judged stage of the replaceable eval on the seed, reads the verdicts against the answer key with the cost and the time of a round, and sets the numbers, in `backend/app/config.py`, `backend/app/decluttering/judgment.py` and `backend/app/decluttering/search.py`. A change to the judge's prompt or to what it reads raises `JUDGE_VERSION`. Then this entry goes.
 
 ### Duplicate threshold not calibrated for template version 3
 
@@ -198,13 +198,12 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
   - Settings' *Account*, with the name, *Change password*, *Sign out* and *Sign out everywhere*, and *Passkeys*, with the list, *Add a passkey* and *Remove*, each change with the dialog that asks for the password
   - the item's editor and the photo's editor
   - the capture before its photo, while it analyses, after a failure and when it found nothing
-  - the decluttering page before the first session, while a start is pending, when nothing stands out and after a failure, the list of sessions, and the session on one item with its replacements and the assessment, open, in a trial and closed; the canvas drew the groups of the earlier decluttering ([style-guide.md](style-guide.md#decluttering))
-  - the chat before the first question, with its greeting, *What can you do?* and the example questions, the steps while an answer is prepared, a clarifying question, the sources, the offer to share the location with its notice, and the offer *Declutter these N things*
-  - an active trial with its actions, *Needed it* and *Finish*, and the end of a trial on the desktop and with its *Extend…*
+  - the groups of a search for replaceable things under an answer of the chat, each thing with *Could go*, *Only this one:* or *No longer in your catalog*, and the buttons *Loved* and *Rethink*, the line under the groups, the chat's line while a search runs, and the two buttons on a thing's card; the decluttering renders show a page, a session and a trial that the app does not have ([style-guide.md](style-guide.md#decluttering))
+  - the chat before the first question, with its greeting, *What can you do?* and the example questions, the steps while an answer is prepared, a clarifying question, the sources, and the offer to share the location with its notice
   - Settings while it loads, after a failure, with no notes and with no AI requests
   - Before you buy: the menu's item, the page without a photo, the recognition, the pick of a thing, the start, nothing found and a failure, the session with its decisions and once closed, and the chat's offer *Think it over*
   - the confirmations of a deletion
-  - the catalog page, *Your things*, with its menu item: the grid with the search, the category chips and the order's menu, a name over a photo on hover, a thing without a photo, a thing open beside the grid, the loading, a failure, a view that matches nothing and the empty catalog
+  - the catalog page, *Your things*, with its menu item: the grid with the search, the chips of the marks, *Loved* and *To rethink*, and of the categories, the order's menu, a thing's mark in its photo's corner, a name over a photo on hover, a thing without a photo, a thing open beside the grid, the loading, a failure, a view that matches nothing and the empty catalog
 - **Where to start:** the canvas, with the guide's components only; then the renders of the new boards into `docs/style-guide/` and the guide's [Screens](style-guide.md#screens).
 - **Done when:** the canvas has a board for each of these screens and states.
 
@@ -235,17 +234,17 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### More assistant tools
 
-- **Why:** the assistant has seven tools: five that read the catalog and the knowledge base, `search_catalog`, `list_catalog`, `summarize_catalog`, `search_knowledge_base` and `search_help`, then `get_weather` ([ADR-0018](adr/0018-open-meteo-weather.md)) and `update_item`, the one that writes. Further tools are decided once those work.
+- **Why:** the assistant has eight tools: five that read the catalog and the knowledge base, `search_catalog`, `list_catalog`, `summarize_catalog`, `search_knowledge_base` and `search_help`, then `get_weather` ([ADR-0018](adr/0018-open-meteo-weather.md)), `find_replaceable`, which stores the verdicts of its search ([ADR-0036](adr/0036-decluttering-in-the-chat.md)), and `update_item`, the one that changes an item. Further tools are decided once those work.
 - **Candidates:**
   - an ownership-cost calculation, per use and per year. It must handle an unknown purchase date (`-1`) and never-used items (`daysBetweenUses === 0`).
   - an item's age in what `search_catalog` and `list_catalog` return, now that the prompt holds the date of today when the app sends it, or a tool for one item's details. Their results already hold the price, the upkeep and the usage frequency.
-- **Where to start:** after Stage 5. A new tool's account comes from the request, and one that writes follows `update_item`: only an item that a tool returned in the request, only what the user asked for, and the old value in the answer.
+- **Where to start:** after Stage 5. A new tool's account comes from the request, and one that changes the catalog follows `update_item`: only an item that a tool returned in the request, only what the user asked for, and the old value in the answer.
 
 ### A summary of a long conversation
 
 - **Why:** the server keeps the conversation's last ten exchanges, text only, and older ones drop out ([ADR-0024](adr/0024-assistant-conversation-on-the-server.md)). A summary of the older exchanges could stand before them instead, so that a long talk keeps its start.
 - **Not now:** the history is small, 20 messages at most, without the tool results of earlier turns, and a summary costs a model call per exchange that drops out. A run repeats the system prompt and its tool results in each of up to six model calls, and a summary of the history does not touch them.
-- **Where to start:** a summary beside the exchanges, written by the run that drops one, and replayed before them; or LangChain's `SummarizationMiddleware` in `create_agent`, with a token threshold in place of the ten exchanges, over the same history. First, the LangSmith traces show what the history costs in a run's input against the prompt and the tools. The decluttering and Before you buy sessions replay their last ten exchanges and stay short by design, so they need no summary.
+- **Where to start:** a summary beside the exchanges, written by the run that drops one, and replayed before them; or LangChain's `SummarizationMiddleware` in `create_agent`, with a token threshold in place of the ten exchanges, over the same history. First, the LangSmith traces show what the history costs in a run's input against the prompt and the tools. A Before you buy session replays its last ten exchanges and stays short by design, so it needs no summary.
 
 ### A wrong alert for a file that is not an image
 
@@ -255,9 +254,9 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 ### A daily limit per account
 
 - **Why:** Stage 3b proposed a bound on the requests that call a model, per account and day. On 2026-09-28 the author decided to run without a limit for now, and the limit left the stage. The key's small prepaid balance stays the hard cap on spending ([Abuse and spending limits](#abuse-and-spending-limits)).
-- **Decluttering added two kinds of runs** that the design below must cover: the start, `POST /api/decluttering/sessions`, one assessment call over at most five items and the opening turn, and the session turns, `…/{id}/messages`, each up to four model calls. The proposal put no limit on them until the validation says what the journey is worth ([excess-review-proposal.md](excess-review-proposal.md#cost)).
-- **Before you buy added two more** ([ADR-0021](adr/0021-before-you-buy.md)): its recognition, `POST /api/before-you-buy/recognize`, and its session turns, `POST /api/before-you-buy/sessions`, which embeds the thing before the opening turn, and `…/{id}/messages`, each up to five model calls.
-- **The design, as decided while detailing 3b:** count the account's `usage_records` of the UTC day, which are the billed calls that Settings already shows, so an assistant question counts each of its model calls, a decluttering turn each of its own, and every saved item its embedding. The number is a setting. A dependency after `require_client_header` counts and commits, and refuses `POST /api/recognize`, `POST /api/photos/check`, `POST /api/transcribe`, `POST /api/items/duplicates`, `POST /api/functions/refresh`, `POST /api/assistant/messages`, `POST /api/decluttering/sessions`, `POST /api/decluttering/sessions/{id}/messages`, `POST /api/before-you-buy/recognize`, `POST /api/before-you-buy/sessions` and `POST /api/before-you-buy/sessions/{id}/messages` with 429 and a code of its own before any model call; the per-minute limit's dependency, `within_request_limit()` in `backend/app/request_limit.py`, already sits on those eleven routes, and on the import of a catalog, which this design has not weighed. A save at the limit keeps the item and skips its embedding in `embed_item`, with a log line, for the backfill. The seed and the backfill stay unlimited. The frontend adds the code to `ERROR_CODES` in `src/api/errors.ts`, and its text to `userMessage()` there, which every feature shares, as it shares that of `rate_limited`.
+- **Decluttering adds a kind of run** that the design below must cover: the search for replaceable things inside a request to the assistant, `POST /api/assistant/messages`, up to twelve calls of its judge beside the assistant's own ([ADR-0036](adr/0036-decluttering-in-the-chat.md)).
+- **Before you buy adds two more** ([ADR-0021](adr/0021-before-you-buy.md)): its recognition, `POST /api/before-you-buy/recognize`, and its session turns, `POST /api/before-you-buy/sessions`, which embeds the thing before the opening turn, and `…/{id}/messages`, each up to five model calls.
+- **The design, as decided while detailing 3b:** count the account's `usage_records` of the UTC day, which are the billed calls that Settings already shows, so an assistant question counts each of its model calls, the judge's calls of a search included, and every saved item its embedding. The number is a setting. A dependency after `require_client_header` counts and commits, and refuses `POST /api/recognize`, `POST /api/photos/check`, `POST /api/transcribe`, `POST /api/items/duplicates`, `POST /api/functions/refresh`, `POST /api/assistant/messages`, `POST /api/before-you-buy/recognize`, `POST /api/before-you-buy/sessions` and `POST /api/before-you-buy/sessions/{id}/messages` with 429 and a code of its own before any model call; the per-minute limit's dependency, `within_request_limit()` in `backend/app/request_limit.py`, already sits on those nine routes, and on the import of a catalog, which this design has not weighed. A save at the limit keeps the item and skips its embedding in `embed_item`, with a log line, for the backfill. The seed and the backfill stay unlimited. The frontend adds the code to `ERROR_CODES` in `src/api/errors.ts`, and its text to `userMessage()` there, which every feature shares, as it shares that of `rate_limited`.
 - **Where to start:** `backend/app/dependencies.py` for the dependency, `backend/app/usage/service.py` for the count, `backend/app/search/index.py` for the save. The DB-less tests override the dependency in `without_accounts()` of `backend/tests/conftest.py`.
 
 ### Names for the form fields
@@ -268,32 +267,32 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 ### Per-note vectors
 
 - **Why:** a note is found through its item's embedding ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)): the item's text renders the name, the category, the colors and one line per note, and the notes about the person are not embedded at all, because the prompts hold them whole. Two triggers would change that: notes about the person that no longer fit in a prompt, and items with so many notes that one note's signal drowns in the item's vector. Neither has fired: the seed's owner has a few dozen notes, and an item has 30 at most.
-- **Where to start:** the notes' vectors sealed in the item's row beside its own and its functions', as `function_embeddings` holds those, written by the same background task, and a search of the notes for the session prompt and the assistant. Nothing is planned until a trigger fires. The functions of an item have vectors of their own ([ADR-0022](adr/0022-item-functions.md)), on the pattern this entry describes.
+- **Where to start:** the notes' vectors sealed in the item's row beside its own and its functions', as `function_embeddings` holds those, written by the same background task, and a search of the notes for the prompts that hold them whole. Nothing is planned until a trigger fires. The functions of an item have vectors of their own ([ADR-0022](adr/0022-item-functions.md)), on the pattern this entry describes.
 
-### Notifications when a trial ends
+### A reminder of the things to rethink
 
-- **Why:** a trial ends only when the person ends it. Past its last day the card stays on the home page, and nothing tells the person outside the app. The brief left notifications undecided ([product-direction.md](product-direction.md#decisions-still-needed-before-implementation)).
-- **Where to start:** the app has no push channel, no email and no scheduler. A mark on the card of a trial past its last day costs nothing. Anything beyond needs a channel, which is an external service and an ADR.
+- **Why:** a thing marked *Rethink* waits under the chip *To rethink* of *Your things* until the person looks there, and nothing brings it back to them, in the app or outside it; the mark holds no date ([ADR-0036](adr/0036-decluttering-in-the-chat.md)). The brief left notifications undecided ([product-direction.md](product-direction.md#decisions-still-needed-before-implementation)).
+- **Where to start:** the app has no push channel, no email and no scheduler. The day of the mark beside it, and a line in the chat about the things marked long ago, cost nothing. Anything beyond needs a channel, which is an external service and an ADR.
 
 ### Following an item through donation or sale
 
-- **Why:** a trial ends with `keep` or `part`, and `part` records the decision only: the item stays in the catalog with its photo until the person deletes it ([ADR-0017](adr/0017-decluttering-with-write-tools.md)). Where it went, and for how much, is not recorded, and the brief left the disposal choices open.
-- **Where to start:** a note on the item at the end of the trial, or a state of the item, such as parted with, which a start, the search and the statistics would have to respect.
+- **Why:** a thing that the person lets go, marked *Rethink* or not, leaves the catalog by the bin of its card, with its photo, and leaves no trace. Where it went, and for how much, is not recorded, and the brief left the disposal choices open.
+- **Where to start:** a note on the item before its deletion, or a state of the item, such as parted with, which the search for replaceable things, the assistant's tools and the statistics would have to respect.
 
 ### Records of individual uses
 
-- **Why:** the catalog holds how often an item is used as one figure per item, which the recognition guesses and the person edits, and nothing records a use. Decluttering reads the figure, and a trial would be stronger with evidence of use. Usage from photos, a use recorded when the recognition sees an item again, was named in the proposal's scope as out ([excess-review-proposal.md](excess-review-proposal.md#scope)).
+- **Why:** the catalog holds how often an item is used as one figure per item, which the recognition guesses and the person edits, and nothing records a use. The judge of the search for replaceable things reads the figure, and would judge better with evidence of use. Usage from photos, a use recorded when the recognition sees an item again, was named in the proposal's scope as out ([excess-review-proposal.md](excess-review-proposal.md#scope)).
 - **Where to start:** a `uses` table, or a note per use, and a way to record one: a button on the item, or the recognition noting an item it recognized again. The cost per use and `summarize_catalog` would then read the records.
 
 ### An LLM judge over the decluttering journey
 
-- **Why:** the decluttering tests run on scripted model turns, and the smoke checks see only that a start over the whole seed finds a target and that its session answers; a start over a part of the catalog, or on one item, as the chat starts one, has only the API tests. Nothing measures the sessions' quality: whether the target and its replacements are plausible, whether a question changed the decision, whether a trap survived. The brief's stopping rule over the seed's planted targets and traps ([product-direction.md](product-direction.md#stopping-rule)) has no check, and the decluttering checks that read it, with their answer key, are in git ([testing.md](testing.md#evals-in-git)). The brief says that a review on a real collection decides whether the reduction decision is trustworthy, and the privacy gate governs it ([D3](#privacy-and-legal-terms-d3)).
-- **Where to start:** the shape of the assistant checks in git, `git show d324829:backend/evals/assistant/`, over recorded sessions: cases with the seed's planted targets and traps, a judge model over the turns, and the same results folders. The real-collection review waits for D3.
+- **Why:** the tests of the search for replaceable things run on a scripted judge, and the smoke check `assistant-replaceable` sees only that a request to declutter the bags gets a search that compared a pair. The replaceable eval compares the judge's verdicts and the groups with the seed's answer key, and no run of it is committed ([The search for replaceable things not calibrated](#the-search-for-replaceable-things-not-calibrated)). Nothing measures the assistant's side: whether it searches the part of the catalog that a request names, and whether its reply presents the groups as the prompt asks. The brief says that a review on a real collection decides whether the reduction decision is trustworthy, and the privacy gate governs it ([D3](#privacy-and-legal-terms-d3)).
+- **Where to start:** the shape of the assistant checks in git, `git show d324829:backend/evals/assistant/`, over recorded conversations that ask to declutter the seed or a part of it: a judge model over the replies and the groups, and the same results folders. The real-collection review waits for D3.
 
 ### What you let go this year
 
-- **Why:** the home renders of Heath open with a figure: the things let go this year, *14 things*, with the month's change, *+2 in October*, and a chart of the catalog's size over the year, *132 → 118* ([style-guide.md](style-guide.md#home)). It is the decluttering journey's result in one number, and the app has none of it: `GET /api/decluttering/trials` lists the active trials only, a trial that ends with `part` leaves its item in the catalog ([ADR-0017](adr/0017-decluttering-with-write-tools.md)), and a deleted item leaves no trace. The render's *0.4 m³ of space back* needs the items' volume, which left with the dimensions ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)), so it stays out unless they come back.
-- **Where to start:** a read of the ended trials with their outcome and their day, for the count by month. The catalog's size over time needs a record of the deletions or a count kept per day. [Following an item through donation or sale](#following-an-item-through-donation-or-sale) decides what *let go* counts.
+- **Why:** the home renders of Heath open with a figure: the things let go this year, *14 things*, with the month's change, *+2 in October*, and a chart of the catalog's size over the year, *132 → 118* ([style-guide.md](style-guide.md#home)). It is the decluttering journey's result in one number, and the app has none of it: a thing let go leaves the catalog by the bin, and a deleted item leaves no trace. The render's *0.4 m³ of space back* needs the items' volume, which left with the dimensions ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)), so it stays out unless they come back.
+- **Where to start:** a record of the deletions, or of the things let go, with their day, for the count by month, and a count kept per day for the catalog's size over time. [Following an item through donation or sale](#following-an-item-through-donation-or-sale) decides what *let go* counts.
 
 ### Cost per use over the years
 
@@ -318,7 +317,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 ### A capture row pointing at its marker
 
 - **Why:** the desktop render of the capture marks a thing's marker on the photo while its row is hovered, *Point at a row to find it on the photo*, as a marker already scrolls to its row ([style-guide.md](style-guide.md#capture)).
-- **The photo in view:** the review scrolls as a whole page, so the photo leaves the screen after the first rows, and the mark would go unseen. The render keeps the photo in place and scrolls the rows in a column of their own, as decluttering does on the desktop, so this feature brings that layout to the review.
+- **The photo in view:** the review scrolls as a whole page, so the photo leaves the screen after the first rows, and the mark would go unseen. The render keeps the photo in place and scrolls the rows in a column of their own, so this feature brings that layout to the review.
 - **Where to start:** a marker's look for the pointed thing in `frontend/src/features/capture/preview/CapturePhotoOverlay.tsx`, beside the larger one of *Needs a look*, and the current row of the style guide.
 
 ### A missed thing from a point on the photo
@@ -328,23 +327,13 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### The decluttering matrix
 
-- **Why:** the decluttering renders show a group as a matrix: its items against its purposes, a dot where an item serves a purpose, a total per purpose, *Bags per job*, and a guessed purpose with a question mark, which a click corrects ([style-guide.md](style-guide.md#decluttering)). The session on one item shows what the replacements cover and what they do not as chips, and each replacement's pairs of functions as lines, not as a matrix of the item's functions against its replacements.
-- **Where to start:** the assessment's covered functions, each with the replacements that cover it, in `Target`, drawn as a matrix on the session's page, and a corrected dot written as a note on the item, as a session writes what the person said ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)).
-
-### Quick answers to a session's question
-
-- **Why:** the decluttering renders offer the likely answers to the session's question as buttons, *Yes, often*, *Rarely* and *Never* ([style-guide.md](style-guide.md#decluttering)). `DeclutteringTurn.question` is one string.
-- **Where to start:** a list of answers beside the question in the turn's schema, from the session agent. A button sends its text as the person's message, so nothing else changes.
-
-### Check-ins during a trial
-
-- **Why:** the render of a trial's end says *You said you didn't need it at both check-ins.* ([style-guide.md](style-guide.md#the-end-of-a-trial)): the app would ask during a trial whether the item was needed, and the end would say whether it was missed. Today the person records a need with *Needed it*, which writes a note on the item, and a trial carries no count of the needs.
-- **Where to start:** a count of the needs on `Trial`, which the end of a trial can use at once. The check-ins themselves need a prompt during the trial, in the app or through a channel, the question of [Notifications when a trial ends](#notifications-when-a-trial-ends).
+- **Why:** the decluttering renders show a group as a matrix: its items against its purposes, a dot where an item serves a purpose, a total per purpose, *Bags per job*, and a guessed purpose with a question mark, which a click corrects ([style-guide.md](style-guide.md#decluttering)). The groups in the chat show the job that a group shares and what only each thing does as lines, not as a matrix of the things against their purposes.
+- **Where to start:** the purposes of each thing of a pair in the judge's schema, which raises `JUDGE_VERSION`, drawn as a matrix under the answer, and a corrected dot written as a note on the item ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)), which changes what the judge reads and so asks for a new verdict.
 
 ### What Before you buy left for later
 
 - **Why:** Before you buy was built without three parts that its design named ([ADR-0021](adr/0021-before-you-buy.md)): a list of the past sessions, which only their URLs reach now; the thing saved as an item once bought; and figures of what the person did not buy, such as the sessions closed with `skip` and the money they kept, beside [What you let go this year](#what-you-let-go-this-year).
-- **Where to start:** `before_you_buy_sessions` holds the thing, its thumbnail, the outcome and the times, so the list, a `GET /api/before-you-buy/sessions` as the decluttering sessions have, and the figures need no change to the table. Saving the thing would open the item editor on the session's thing; its photo would be the thumbnail, because the session keeps no crop.
+- **Where to start:** `before_you_buy_sessions` holds the thing, its thumbnail, the outcome and the times, so the list, a `GET /api/before-you-buy/sessions`, and the figures need no change to the table. Saving the thing would open the item editor on the session's thing; its photo would be the thumbnail, because the session keeps no crop.
 
 ### Prices in another currency
 
@@ -353,8 +342,8 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### Three steps of strictness
 
-- **Why:** the replacements are found from `FUNCTION_MATCH_THRESHOLD` ([ADR-0023](adr/0023-decluttering-by-item.md)), one number for every account, which the author calibrates on the seed. A person whose catalog turns up too much, or too little, has no way to say so, and a number in Settings would be no way to say it either.
-- **Where to start:** three steps, strict, usual and loose, kept in the browser beside the theme and sent in the body of `POST /api/decluttering/sessions`, as the chat sends the location, each a threshold around the calibrated one; the server stores nothing, and the checks run at the default. The calibration says what the steps should be, so this waits for it ([The function-match threshold not calibrated](#the-function-match-threshold-not-calibrated)).
+- **Why:** the pairs that the judge reads are found from `FUNCTION_MATCH_THRESHOLD` ([ADR-0036](adr/0036-decluttering-in-the-chat.md)), one number for every account, which the author calibrates on the seed. A person whose catalog turns up too much, or too little, has no way to say so, and a number in Settings would be no way to say it either.
+- **Where to start:** three steps, strict, usual and loose, kept in the browser beside the theme and sent in the body of `POST /api/assistant/messages` for `find_replaceable`, as the chat sends the location, each a threshold around the calibrated one; the server stores nothing, and the checks run at the default. The calibration says what the steps should be, so this waits for it ([The search for replaceable things not calibrated](#the-search-for-replaceable-things-not-calibrated)).
 
 ### The functions in the embedding template
 
@@ -378,13 +367,13 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### The searches' vectors, cached in the process
 
-- **Why:** the vectors are sealed, so no index in the database can serve them, and every search reads all of the account's vectors from the database and opens them: about 1 KB per item, so 1 MB at 1,000 items for a search by the item, and 3 MB for decluttering at three functions an item ([architecture.md](architecture.md#scalability-one-process-and-what-sqlite-allows)). Opening and comparing them takes milliseconds; the volume is the cost, in the reads of every search. A personal catalog of a few hundred items is far from it.
+- **Why:** the vectors are sealed, so no index in the database can serve them, and every search reads all of the account's vectors from the database and opens them: about 1 KB per item, so 1 MB at 1,000 items for a search by the item, and 3 MB for the search for replaceable things at three functions an item ([architecture.md](architecture.md#scalability-one-process-and-what-sqlite-allows)). Opening and comparing them takes milliseconds; the volume is the cost, in the reads of every search. A personal catalog of a few hundred items is far from it.
 - **Trigger:** catalogs of thousands of items.
 - **Where to start:** a cache in the process of the account's vectors by item, still sealed, so that a dump of the process's memory holds no more than the database does, checked by a version of the account's vectors that every write of a vector bumps in the same transaction, so that a search reads the version and only the vectors that changed. A second process keeps a cache of its own, and the version keeps them right.
 
 ### Data that no longer fits the model
 
-- **Why:** there are no data migrations for now. A schema migration carries what a new column needs, and rows that a change leaves outside the model, such as items holding a value that left a list, are deleted, or the database recreated, in the author's environments, which hold seed and demo data. An account with such a row fails `GET /api/items`.
+- **Why:** there are no data migrations for now. A schema migration carries what a new column needs, and rows that a change leaves outside the model, such as items holding a value that left a list, are deleted, or the database recreated, in the author's environments, which hold seed and demo data. An account with such a row fails `GET /api/items`. The migration that drops `decluttering_sessions` and `trials` drops their rows with it, and the notes with the source `decluttering` stay ([ADR-0036](adr/0036-decluttering-in-the-chat.md)).
 - **Where to start:** once a catalog is worth keeping, a value leaving a list gets a data migration that rewrites the rows holding it, in the same commit. Embedding those items again is optional: only the writers compare the text hash, and `app/search/backfill.py` renews a stale embedding, one account at a time with its token.
 
 ### Health checks in the request log

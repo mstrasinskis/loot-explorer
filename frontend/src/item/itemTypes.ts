@@ -1,6 +1,7 @@
 import type { ItemCategory } from './itemCategory';
 import type { ItemColor } from './itemColor';
 import type { ItemFunction } from './itemFunction';
+import type { ItemMark } from './itemMark';
 import type { Note } from './note';
 
 /** The fields of an item: what the app sends, and what recognition and the editor fill. */
@@ -23,6 +24,8 @@ export interface ItemFields {
   // Marks this item as a selectable storage location for other items.
   isContainer: boolean;
   category: ItemCategory;
+  // What the person says of the item, or null. Only the mark's buttons set it.
+  mark: ItemMark | null;
 }
 
 /** What the app saves: the fields and the ID, which the client makes. */

@@ -54,14 +54,21 @@ Color = Literal[
 
 CATEGORIES: tuple[Category, ...] = get_args(Category)
 COLORS: tuple[Color, ...] = get_args(Color)
-# Who wrote a note: the recognition at capture, the person in a form, or the decluttering agent from
-# what the person said.
+# Who wrote a note: the recognition at capture, the person in a form, or the agent of the
+# decluttering sessions, which earlier versions had, from what the person said. Nothing writes
+# `decluttering` any more, and the notes that have it keep it.
 NoteSource = Literal["recognition", "user", "decluttering"]
 NOTE_SOURCES: tuple[NoteSource, ...] = get_args(NoteSource)
 # Who wrote a function: the recognition at capture, the person in a form, or the refresh of the
 # functions, which reads the item's text.
 FunctionSource = Literal["recognition", "user", "refresh"]
 FUNCTION_SOURCES: tuple[FunctionSource, ...] = get_args(FunctionSource)
+# What the person says of an item, with a button and without a model
+# (docs/adr/0036-decluttering-in-the-chat.md): `loved`, never to be let go, which the search for
+# replaceable things never offers as the one that could go, or `in_question`, a thing to rethink,
+# which that search leaves out. An item without a mark has None.
+Mark = Literal["loved", "in_question"]
+MARKS: tuple[Mark, ...] = get_args(Mark)
 
 # What stands in for a value outside its list where one is repaired rather than refused: the
 # recognition output, and the rows of a data migration.

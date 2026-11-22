@@ -1,6 +1,6 @@
 # ADR-0023: Decluttering looks at one item at a time, with its replacements found by the vectors of its functions
 
-**Status:** Accepted · 2026-10-19
+**Status:** Superseded by [ADR-0036](0036-decluttering-in-the-chat.md) · 2026-11-21
 
 ## Context
 
@@ -24,7 +24,7 @@
 ## Consequences
 
 - **A start is cheap and bounded:** a few queries over the vectors, one assessment call over at most five items and the opening turn. The cost no longer grows with the catalog as one call does, and a catalog in which nothing has a replacement costs nothing, as the nothing line says.
-- **The wording of the functions decides what is found:** two items that do the same thing in words farther apart than the threshold are not found, and alike wording of different capabilities is, for the assessment to reject. The threshold rests on no measured run until the author's ([backlog.md](../backlog.md#the-function-match-threshold-not-calibrated)).
+- **The wording of the functions decides what is found:** two items that do the same thing in words farther apart than the threshold are not found, and alike wording of different capabilities is, for the assessment to reject. The threshold rests on no measured run until the author's ([backlog.md](../backlog.md#the-search-for-replaceable-things-not-calibrated)).
 - **The target is a snapshot:** the replacements and the assessment are as the start found them. An item deleted meanwhile is named as no longer in the catalog, and a function edited meanwhile shows in the next start, not in the open session.
 - **The prompts and the threshold rest on no measured run:** the smoke checks say that a start finds a target and that its session answers, not whether the target is the right one ([backlog.md](../backlog.md#an-llm-judge-over-the-decluttering-journey)).
 - **The renders of the style guide show the groups,** and the boards of the session on one item are not drawn ([backlog.md](../backlog.md#the-boards-that-the-canvas-lacks)).

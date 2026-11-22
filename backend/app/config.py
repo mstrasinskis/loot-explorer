@@ -105,10 +105,11 @@ class Settings(BaseSettings):
     privacy_model: str = "google/gemini-3.5-flash-lite"
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_timeout_seconds: float = Field(default=60, gt=0)
-    # The cosine similarity from which a function of another item counts as a match of one of an
-    # item's, in the replacements that decluttering proposes (app/search/replacements.py). The
-    # default is provisional until a run over the seed calibrates it (docs/backlog.md).
-    function_match_threshold: float = Field(default=0.8, ge=0, le=1)
+    # The cosine similarity of two functions from which their two items are a pair that the
+    # search for replaceable things judges (app/search/replacements.py). A wide net, which
+    # decides nothing: the default is where the replaceable eval still found every planted pair
+    # on the seed, and no run has measured the judge behind it (docs/backlog.md).
+    function_match_threshold: float = Field(default=0.75, ge=0, le=1)
     max_upload_bytes: int = Field(default=8 * 1024 * 1024, gt=0)
     # The largest archive that Import takes (app/archive/), each of its photos within
     # max_upload_bytes: a catalog of a few hundred photos fits well under it.

@@ -104,7 +104,7 @@ def test_an_unchanged_file_is_not_sent_again(site: TestClient) -> None:
         "/things",
         "/things/",
         "/settings",
-        "/decluttering",
+        "/before-you-buy",
         "/item/7d3f0a52-9c1e-4b8a-a1f2-3c4d5e6f7a8b",
         # FastAPI's docs, which the backend does not serve beside the frontend
         "/docs",

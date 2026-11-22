@@ -79,6 +79,44 @@ class ToolCall(ApiModel):
     summary: str = Field(description="Such as `3 items`, or `failed`")
 
 
+class ReplaceableItem(ApiModel):
+    """An item of a group of things that could replace each other."""
+
+    id: uuid.UUID
+    name: str
+    only: str = Field(
+        description="What only this item does for the person and the others of the group do "
+        "not, in a few words, or empty"
+    )
+    can_go: bool = Field(
+        description="True when another item of the group does this item's job, so that it could "
+        "go. Never true of an item that the person marked as loved."
+    )
+
+
+class ReplaceableGroup(ApiModel):
+    """Items that do one job in the person's life, of which at least one could go."""
+
+    job: str = Field(description="The job that the items share, in a few words")
+    items: list[ReplaceableItem] = Field(description="Two or more, the nearest pair first")
+
+
+class Replaceable(ApiModel):
+    """What the search for the things that could replace each other found
+    (docs/adr/0036-decluttering-in-the-chat.md). The items' marks are not in it: the app reads
+    them from the catalog, so that an earlier answer shows the marks of today."""
+
+    groups: list[ReplaceableGroup] = Field(description="Twelve at most, the nearest first")
+    more_groups: int = Field(description="The groups beyond those in `groups`")
+    pairs_compared: int = Field(
+        description="The pairs of items whose verdicts the groups rest on, those that this "
+        "search compared and those compared before"
+    )
+    pairs_waiting: int = Field(
+        description="The pairs that this search did not get to, which the next one compares"
+    )
+
+
 class AssistantResponse(ApiModel):
     reply: str = Field(description="The answer, in plain text")
     question: str | None = Field(
@@ -98,10 +136,11 @@ class AssistantResponse(ApiModel):
         "named no place, and the request held none. The reply says so, and the app offers to "
         "share the location."
     )
-    offers_decluttering: bool = Field(
-        description="True when the person asked to declutter a part of their catalog, or one "
-        "item, and `items` holds it: the app then offers to look at the items for what could go, "
-        "a start of a decluttering session, `POST /api/decluttering/sessions` with their IDs."
+    replaceable: Replaceable | None = Field(
+        default=None,
+        description="What the search for the things that could replace each other found, when "
+        "the run made one: the app shows the groups under the reply, each item with the buttons "
+        "that mark it. Null otherwise.",
     )
     purchase: BeforeYouBuyThing | None = Field(
         description="The thing, when the person is thinking of buying something, as the "
@@ -137,6 +176,16 @@ class AssistantStepEvent(ApiModel):
     tool_call: ToolCall
 
 
+class AssistantProgressEvent(ApiModel):
+    """The search for the things that could replace each other, while it compares pairs of items
+    with a model: sent as the comparing starts and after each of its calls."""
+
+    type: Literal["progress"]
+    pairs_total: int = Field(description="The pairs that this search compares")
+    pairs_compared: int = Field(description="Those compared so far")
+    seconds_left: int = Field(description="About how long the comparing still takes: an estimate")
+
+
 class AssistantAnswerEvent(ApiModel):
     """The last event of a run that answered."""
 
@@ -153,5 +202,6 @@ class AssistantErrorEvent(ApiModel):
 
 
 AssistantEvent = Annotated[
-    AssistantStepEvent | AssistantAnswerEvent | AssistantErrorEvent, Field(discriminator="type")
+    AssistantStepEvent | AssistantProgressEvent | AssistantAnswerEvent | AssistantErrorEvent,
+    Field(discriminator="type"),
 ]

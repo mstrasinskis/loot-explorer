@@ -32,8 +32,6 @@ from app.catalog.photos import DirectoryPhotoStore
 from app.catalog.router import router as catalog_router
 from app.config import Settings, app_version, get_settings
 from app.db import create_engine
-from app.decluttering.agent import build_decluttering_model
-from app.decluttering.router import router as decluttering_router
 from app.dependencies import SettingsDep
 from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResponse, FieldError
 from app.frontend import serve_frontend
@@ -307,13 +305,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 app.state.embeddings = OpenRouterEmbeddings(client, settings)
                 try:
                     app.state.chat_model = build_chat_model(client, settings)
-                    app.state.decluttering_model = build_decluttering_model(client, settings)
                     app.state.before_you_buy_model = build_before_you_buy_model(client, settings)
                 except ApiError:
-                    # No key. The assistant and the sessions of decluttering and Before you buy
-                    # then answer not_configured, as recognition does.
+                    # No key. The assistant and the Before you buy sessions then answer
+                    # not_configured, as recognition does.
                     app.state.chat_model = None
-                    app.state.decluttering_model = None
                     app.state.before_you_buy_model = None
                 jobs = [
                     PeriodicJob(
@@ -379,7 +375,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(privacy_router)
     app.include_router(recognition_router)
     app.include_router(transcription_router)
-    app.include_router(decluttering_router)
     app.include_router(functions_router)
     app.include_router(search_router)
     app.include_router(usage_router)

@@ -10,14 +10,14 @@ documents, the catalog queries of cases.json as queries, and its recognitions of
 of the recognition eval as documents, as the duplicate check embeds a capture. Each format then
 stores the items' and the functions' vectors as it would keep them, and the app's own searches
 run over them: the catalog search of each query, the duplicate check of each recognition, and
-the replacements of each seed item. A format keeps a vector's first dimensions, which the
+the pairs of seed items that the search for replaceable things proposes. A format keeps a vector's first dimensions, which the
 model's Matryoshka training allows, as 32-bit floats, 16-bit floats, or 8-bit integers scaled to
 the vector's largest value. A query and a recognition are never stored, so they are only cut to
 the format's dimensions.
 
 The report compares each format with the full vectors, 1024 32-bit floats, and with the labels of
 cases.json: the items that each query expects, the seed item that each recognition shows, and
-the replacements planted for decluttering in seed/README.md. It goes to results/<date>-<model>.md,
+the replaceable pairs planted in seed/README.md. It goes to results/<date>-<model>.md,
 and the vectors to a .npz file beside it, which git ignores, so that `--from` measures them again
 without a request.
 
@@ -47,7 +47,7 @@ from app.llm.embeddings import MAX_TEXTS_PER_REQUEST, InputType, OpenRouterEmbed
 from app.models import EMBEDDING_DIMENSION
 from app.search.catalog import MAX_RESULTS, rank_catalog
 from app.search.duplicates import DUPLICATE_THRESHOLD, find_candidates
-from app.search.replacements import find_replacements
+from app.search.replacements import find_pairs
 from app.search.template import render
 from app.search.vectors import AccountVectors, ItemVectors, quantize
 from app.seed import read_seed_items
@@ -125,7 +125,7 @@ class Cases:
     items: list[tuple[uuid.UUID, ItemInput]]
     queries: list[Query]
     recognitions: list[Recognition]
-    # Each target and trap of the answer key, with the replacement that the search must find
+    # Each target and trap of the answer key, with the item that the search must pair it with
     planted: list[tuple[uuid.UUID, uuid.UUID]]
 
     def texts(self) -> dict[str, list[str]]:
@@ -238,9 +238,10 @@ class Searches:
     catalog: list[list[uuid.UUID]]
     # The duplicate check of each recognition, best first
     duplicates: list[list[uuid.UUID]]
-    # The replacements of each seed item, as the decluttering run finds them
+    # Each seed item's partners in the pairs that the search for replaceable things proposes
     replacements: dict[uuid.UUID, list[uuid.UUID]]
-    # Every match that found a replacement: the item, its function, the other item, its function
+    # Every match that found a pair: its first item, that item's function, the second item, its
+    # function
     matches: set[tuple[uuid.UUID, str, uuid.UUID, str]]
     # The cosine similarities of each query to each item, of each recognition to each item, and of
     # each pair of two items' functions
@@ -274,19 +275,14 @@ def search(
     account = stored_account(cases, vectors, fmt)
     queries = [fmt.cut(vector) for vector in vectors["queries"]]
     recognitions = [fmt.cut(vector) for vector in vectors["recognitions"]]
-    replacements, matches = {}, set()
-    for item_id, item in cases.items:
-        found = find_replacements(
-            account,
-            item_id,
-            [function.text for function in item.functions],
-            threshold=function_threshold,
-        )
-        replacements[item_id] = [replacement.item_id for replacement in found.items]
+    replacements: dict[uuid.UUID, list[uuid.UUID]] = {item_id: [] for item_id, _ in cases.items}
+    matches = set()
+    for pair in find_pairs(account, threshold=function_threshold):
+        replacements[pair.first].append(pair.second)
+        replacements[pair.second].append(pair.first)
         matches |= {
-            (item_id, match.function, replacement.item_id, match.replacement_function)
-            for replacement in found.items
-            for match in replacement.matches
+            (pair.first, match.first_function, pair.second, match.second_function)
+            for match in pair.matches
         }
     owners = np.array([str(item_id) for item_id in account.function_item_ids])
     pairs = np.triu(owners[:, None] != owners[None, :], k=1)
@@ -351,8 +347,8 @@ class Scores:
     duplicate_precision: float
     same_candidates: int
     duplicate_threshold: tuple[float, int]
-    # The replacements
-    same_replacements: int
+    # The replaceable pairs
+    same_partners: int
     matches_gained: int
     matches_lost: int
     planted_found: int
@@ -413,7 +409,7 @@ def score(
             found.recognition_similarities.ravel(),
             DUPLICATE_THRESHOLD,
         ),
-        same_replacements=sum(
+        same_partners=sum(
             set(full.replacements[item_id]) == set(found.replacements[item_id])
             for item_id in full.replacements
         ),
@@ -440,7 +436,7 @@ def score(
 def differences(cases: Cases, full: Searches, found: Searches) -> list[str]:
     """Where a format's searches differ from the full vectors', named for a reader: the
     queries whose first result changed, the recognitions whose candidates changed, and the
-    planted replacements that one of them finds and the other does not."""
+    planted pairs that one of them finds and the other does not."""
     names = {item_id: item.name for item_id, item in cases.items}
 
     def named(item_ids: Sequence[uuid.UUID]) -> str:
@@ -462,7 +458,7 @@ def differences(cases: Cases, full: Searches, found: Searches) -> list[str]:
         now = replacement in found.replacements[item_id]
         if now != (replacement in full.replacements[item_id]):
             change = "finds" if now else "misses"
-            lines.append(f"replacements: {change} {names[replacement]} for {names[item_id]}")
+            lines.append(f"pairs: {change} {names[replacement]} with {names[item_id]}")
     return lines
 
 
@@ -506,8 +502,8 @@ def render_report(
         "",
         f"The size of 1000 items with {functions:.1f} functions each, as the seed has, without "
         "the header and the seal. The catalog search, the duplicate check and Before you buy read "
-        "the items' embeddings; the decluttering run reads the functions too. The drift is how "
-        "far the cosine similarities moved from the full vectors', mean and largest.",
+        "the items' embeddings; the search for replaceable things reads the functions too. The "
+        "drift is how far the cosine similarities moved from the full vectors', mean and largest.",
         "",
         "| Format | Vector | Embeddings | With functions | Item drift | Function drift |",
         "|---|---|---|---|---|---|",
@@ -558,19 +554,20 @@ def render_report(
     ]
     lines += [
         "",
-        "## Replacements",
+        "## Replaceable pairs",
         "",
-        f"The replacements of each of the {len(cases.items)} seed items at {function_threshold}, "
-        "as the decluttering run finds them, against the full vectors', the matches of "
-        f"functions that found them, and the {len(cases.planted)} replacements planted in the "
-        "answer key. The equivalent threshold is over every pair of two items' functions.",
+        f"The partners of each of the {len(cases.items)} seed items in the pairs that the search "
+        f"for replaceable things proposes at {function_threshold}, against the full vectors', "
+        f"the matches of functions that found the pairs, and the {len(cases.planted)} pairs "
+        "planted in the answer key. The equivalent threshold is over every pair of two items' "
+        "functions.",
         "",
-        "| Format | Same replacements | Matches gained / lost | Planted found "
+        "| Format | Same partners | Matches gained / lost | Planted found "
         "| Equivalent threshold | Pairs off |",
         "|---|---|---|---|---|---|",
     ]
     lines += [
-        f"| {row.fmt.name} | {row.same_replacements} of {len(cases.items)} "
+        f"| {row.fmt.name} | {row.same_partners} of {len(cases.items)} "
         f"| {row.matches_gained} / {row.matches_lost} "
         f"| {row.planted_found} of {len(cases.planted)} "
         f"| {row.function_threshold[0]:.3f} | {row.function_threshold[1]} |"

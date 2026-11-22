@@ -146,7 +146,7 @@ This is the block in `frontend/src/index.css`, beside shadcn's mappings:
 - **Mist is the app's own grey,** a cool grey with a trace of violet, measured for contrast. Tailwind 4.2 has a palette named `mist` too, a bluer grey, and the app does not use it.
 - **No opacity on text.** `text-foreground/70` and the like break the measured contrasts; secondary text is `text-muted-foreground`. Opacity is for the disabled state, `opacity-50`, and for the overlay, which holds its own.
 - **The items' colours are data, not style.** The swatches of `src/item/itemColor.ts` keep their values in both themes, with their own border, so that a white or a black item stays visible on either background.
-- **Heather is not a status.** A trial, a duplicate or a failure never turns heather. `bg-heather-soft` marks what the app points out, and a chip in it carries words.
+- **Heather is not a status.** A duplicate or a failure never turns heather. `bg-heather-soft` marks what the app points out, and a chip in it carries words.
 - **A fill on a muted surface is `background`.** A text field, a secondary or an icon button, a neutral chip or a segmented control's track that sits on a card, a panel or a menu takes `bg-background` in place of `bg-muted` or `bg-secondary`, so that it stays a shape; the current row of a list there is `bg-accent`. Hover is `bg-accent` everywhere, on the page and on a muted surface alike.
 
 ## Contrast
@@ -196,7 +196,7 @@ Two families: Onest, self-hosted, for the headings and the figures, and the syst
 |------|-------|-------------|-------------------|-----|
 | Display | `text-6xl` | 60 / 60 | Onest 400 | The one big number of a screen, such as *14* things let go |
 | Figure | `text-4xl` | 36 / 40 | Onest 500 | A key amount, such as *$2.27* per use |
-| Title | `text-2xl` | 24 / 32 | Onest 500 | Page and view titles, the item's name, the trial's end |
+| Title | `text-2xl` | 24 / 32 | Onest 500 | Page and view titles, the item's name |
 | Heading | `text-xl` | 20 / 28 | Onest 500 | Dialog titles, the figures of a statistics grid, the app's name |
 | Card heading | `text-base` | 16 / 24 | Onest 500 | The heading inside a card or a panel |
 | Body | `text-base` | 16 / 24 | System 400, 500 for a label that acts | Everything read or pressed: the chat, the buttons, the rows, the fields |
@@ -204,7 +204,7 @@ Two families: Onest, self-hosted, for the headings and the figures, and the syst
 | Caption | `text-xs` | 12 / 16 | System 400 | The labels at the ends of a chart; the smallest size, and where Small fits, Small |
 
 - **Only these seven classes.** `text-lg` (18) and `text-3xl` (30) have no role, nor do `text-5xl` and above. No arbitrary sizes, such as `text-[13px]`.
-- **A section's label,** such as *Account* in Settings or *Sessions* in Decluttering, is Small in `text-muted-foreground`, `font-normal`, with `mt-8` above it, and stays a heading element, `<h2>`. A page's title and a group's name are Titles.
+- **A section's label,** such as *Account* in Settings, is Small in `text-muted-foreground`, `font-normal`, with `mt-8` above it, and stays a heading element, `<h2>`. A page's title and a group's name are Titles.
 - **Two weights,** `font-normal` and `font-medium`. No light, semibold, bold or black.
 - **Sentence case everywhere,** in titles and buttons too. No `uppercase`, no small caps, no letter spacing.
 - **Figures** that line up, in a table or a grid, are `tabular-nums`. A figure's unit follows it in Small or Body in `text-muted-foreground`: *14* things, *$2.27* per use.
@@ -231,7 +231,7 @@ Four radii, Tailwind's own. shadcn's `--radius` and the steps computed from it g
 - **No arbitrary values,** such as `h-[42px]`, `w-[264px]` or `tracking-[0.2em]`. Arbitrary variants, which shadcn's primitives use to reach their children, are fine.
 - **Mobile first.** The base classes are the phone's layout, and `lg:` (1024 px) switches to the desktop's.
 - **The phone:** the page's gutter is `px-6`, the header `h-16`, and the composer sits at the foot of the screen, clear of the home indicator.
-- **The desktop:** the header has `px-8`; the chat is a column of `max-w-3xl` in the middle; the item and a decluttering session open as panels beside it, not over it.
+- **The desktop:** the header has `px-8`; the chat is a column of `max-w-3xl` in the middle; the item opens as a panel beside it, not over it.
 - **Touch targets are at least 44 px,** `h-11` or `size-11`, also where the visible control is smaller: a switch or a slider gets its height from its row or its padding.
 
 ## Elevation
@@ -250,13 +250,14 @@ Four radii, Tailwind's own. shadcn's `--radius` and the steps computed from it g
   | Where | Icon |
   |-------|------|
   | The header's menu | `EllipsisVertical` |
-  | Declutter, Settings in the menu | `BrushCleaning`, `SlidersVertical` |
+  | *Your things*, *Before you buy*, *Clear chat* and *Settings* in the menu | `LayoutGrid`, `ShoppingCart`, `Eraser`, `SlidersVertical` |
   | The current page in the menu | `Check` |
   | The composer: a photo, dictate, stop recording, send | `Camera`, `Mic`, `Square` filled, `ArrowUp` |
   | Back, the item's paging, a row that opens something | `ChevronLeft`, `ChevronLeft` and `ChevronRight`, `ChevronRight` |
   | Close | `X` |
   | Edit, delete | `Pencil`, `Trash2` |
   | Add a note | `Plus` |
+  | The marks, *Loved* and *Rethink* | `Heart`, filled while *Loved* is pressed, and `CircleHelp` |
   | The weather line | the icon of the weather code, such as `CloudRain` |
 
 ## Focus and motion
@@ -273,7 +274,7 @@ Buttons are pills: `rounded-full text-base font-medium`, with a `size-5` icon be
 
 - **Sizes:** `h-11 px-5` by default; `h-12 px-6` for the main action at the foot of a phone screen; `h-9 px-4` for a compact button on the desktop; `size-11` for an icon button.
 - **By role:**
-  - **Heather:** `bg-heather text-heather-foreground`, the one main action of a screen: *Keep 23 things*, *Let it go*, *Live without it*.
+  - **Heather:** `bg-heather text-heather-foreground`, the one main action of a screen: *Keep 23 things*, *Sign in*, *I don't need it*.
   - **Primary:** `bg-primary text-primary-foreground`, a chosen state, such as the pressed answer of *Same one, skip it* or *Keep both*, and the main action where heather is taken on the screen, such as the composer's send button.
   - **Outline:** `border border-input bg-background`, a secondary action on the page: *Sign out*.
   - **On a muted surface:** `bg-background` with no border, the secondary action inside a card, a panel or a menu, and the composer's camera and microphone buttons.
@@ -319,7 +320,7 @@ On the phone, a screen with a main action and a way out, such as the capture rev
 ### Lists and tables
 
 - **A list's rows** are separated by hairlines, `divide-y divide-border`, and are at least `h-11`. A row that opens something ends with a `ChevronRight` in `text-muted-foreground`.
-- **The current row,** where a list drives a panel beside it, such as the groups of Decluttering or the things of the capture review: `bg-muted`, a bar of `w-1 rounded-full bg-primary` at its left edge, and `aria-current="true"`; on a muted surface, `bg-accent`. A row that opens something takes `hover:bg-accent`.
+- **The current row,** where a list drives a panel beside it, such as the things of the capture review: `bg-muted`, a bar of `w-1 rounded-full bg-primary` at its left edge, and `aria-current="true"`; on a muted surface, `bg-accent`. A row that opens something takes `hover:bg-accent`.
 - **A table's header** is Small in `text-muted-foreground`, `font-normal`; its figures are `tabular-nums`, aligned right.
 
 ### The menu
@@ -334,7 +335,7 @@ The ⋮ button in the header, `size-11`, `bg-accent` while the menu is open. The
 
 ### Photos
 
-`object-cover`, never stretched. Large photos, the item's and the capture's, are `rounded-3xl`; the photos in the chat are `rounded-2xl`, with the name under them in Small; thumbnails are `size-12 rounded-lg` in a row of one line and `size-16 rounded-2xl` in a row of two, such as the capture's rows with their sliders. The catalog page's tiles are square and `rounded-2xl`, three to a row on the phone and up to eight as the page widens, with the name under them in Small on the phone, on up to two lines, and on the desktop over the photo's foot, `rounded-lg bg-background`, while the pointer or the focus is on the tile; a tile without a photo is `bg-muted` with its category's icon and its name in `text-muted-foreground`.
+`object-cover`, never stretched. Large photos, the item's and the capture's, are `rounded-3xl`; the photos in the chat are `rounded-2xl`, with the name under them in Small; thumbnails are `size-12 rounded-lg` in a row of one line and `size-16 rounded-2xl` in a row of two, such as the capture's rows with their sliders. The catalog page's tiles are square and `rounded-2xl`, three to a row on the phone and up to eight as the page widens, with the name under them in Small on the phone, on up to two lines, and on the desktop over the photo's foot, `rounded-lg bg-background`, while the pointer or the focus is on the tile; a tile without a photo is `bg-muted` with its category's icon and its name in `text-muted-foreground`. A marked thing carries its mark's icon at `size-4` in a `size-7 rounded-full bg-background` disc at the photo's top right.
 
 ### The chat
 
@@ -342,8 +343,9 @@ The ⋮ button in the header, `size-11`, `bg-accent` while the menu is open. The
 - **The assistant's answer:** plain Body text on the page, with no bubble; the cited items as a row of photos with their names; a footer line in Small, `text-muted-foreground`: the credit to Open-Meteo, the tool calls and the answer's price.
 - **The saved things:** after the capture review, the chat opens with a line in Body, *Added 3 things to your catalog.*, and the saved things as a row of photos with their names, as an answer's items.
 - **What a request cost:** the answer's price, and as it, under a session's turn and under a recognized photo, a line at the right in Small, `text-muted-foreground`, and at the end of the analysis's line after a dot. A checkbox in Settings hides them all; it is on by default.
+- **The groups of a search:** under the answer, a card per group, `rounded-2xl bg-card p-4`, headed by the job that its things share in `font-medium`, and a row per thing: its photo at `size-16 rounded-2xl`, its name as a link, *Could go* and *Only this one:* in Small, `text-muted-foreground`, and the two mark buttons, small, a fill of `bg-background` on the card, the pressed one primary, with `aria-pressed`. A line in Small, `text-muted-foreground`, under the groups counts the pairs compared. The item's card holds the same two buttons under its name, outlined there until pressed.
 - **The open item:** while its panel is open beside the chat, its photo in the chat has an outline, `outline-2 outline-offset-2 outline-primary`, and its link `aria-current="true"`.
-- **Thinking:** a line in `text-muted-foreground` with a pulse, in the answer's place. Above it, the steps: a line for each tool call as it ends, like those in the answer's list of tool calls, until the answer takes their place.
+- **Thinking:** a line in `text-muted-foreground` with a pulse, in the answer's place. Above it, the steps: a line for each tool call as it ends, like those in the answer's list of tool calls, until the answer takes their place. While a search for replaceable things runs, its progress, the pairs compared and the time left, takes the thinking line's place.
 
 ### The logo
 
@@ -411,7 +413,7 @@ The renders, light on the left and dark on the right. The phone boards are 390 p
 | <a href="style-guide/home-phone-light.png"><img src="style-guide/home-phone-light.png" width="240" alt="Home on the phone, light"></a> | <a href="style-guide/home-phone-dark.png"><img src="style-guide/home-phone-dark.png" width="240" alt="Home on the phone, dark"></a> |
 | <a href="style-guide/home-desktop-light.png"><img src="style-guide/home-desktop-light.png" width="400" alt="Home on the desktop, light"></a> | <a href="style-guide/home-desktop-dark.png"><img src="style-guide/home-desktop-dark.png" width="400" alt="Home on the desktop, dark"></a> |
 
-The chat with an answer and its items, the composer with the camera, and above the chat a trial whose last day has come. Not in the app yet: the figure and the chart of what was let go this year ([backlog](backlog.md#what-you-let-go-this-year)), the weather line above the answer ([backlog](backlog.md#the-weather-line-of-an-answer)) and photos dropped on the composer ([backlog](backlog.md#photos-dropped-on-the-composer)).
+The chat with an answer and its items, the composer with the camera, and above the chat a trial whose last day has come, which the app does not show, since it has no trials ([ADR-0036](adr/0036-decluttering-in-the-chat.md)). Not in the app yet: the figure and the chart of what was let go this year ([backlog](backlog.md#what-you-let-go-this-year)), the weather line above the answer ([backlog](backlog.md#the-weather-line-of-an-answer)) and photos dropped on the composer ([backlog](backlog.md#photos-dropped-on-the-composer)).
 
 ### The menu
 
@@ -420,7 +422,7 @@ The chat with an answer and its items, the composer with the camera, and above t
 | <a href="style-guide/menu-phone-light.png"><img src="style-guide/menu-phone-light.png" width="240" alt="The menu on the phone, light"></a> | <a href="style-guide/menu-phone-dark.png"><img src="style-guide/menu-phone-dark.png" width="240" alt="The menu on the phone, dark"></a> |
 | <a href="style-guide/menu-desktop-light.png"><img src="style-guide/menu-desktop-light.png" width="400" alt="The menu on the desktop, light"></a> | <a href="style-guide/menu-desktop-dark.png"><img src="style-guide/menu-desktop-dark.png" width="400" alt="The menu on the desktop, dark"></a> |
 
-Declutter, Theme and Settings. The dark renders show the segmented control's track blending into the menu; the guide gives it `bg-background` there, in both themes.
+Declutter, Theme and Settings; the app's menu holds *Your things*, *Before you buy*, *Clear chat*, Theme and *Settings*. The dark renders show the segmented control's track blending into the menu; the guide gives it `bg-background` there, in both themes.
 
 ### Capture
 
@@ -437,7 +439,7 @@ The review of a photo: the markers on the photo, *Needs a look* for a possible d
 |-------|------|
 | <a href="style-guide/trial-done-phone-light.png"><img src="style-guide/trial-done-phone-light.png" width="240" alt="The end of a trial on the phone, light"></a> | <a href="style-guide/trial-done-phone-dark.png"><img src="style-guide/trial-done-phone-dark.png" width="240" alt="The end of a trial on the phone, dark"></a> |
 
-Full screen on the phone and a dialog on the desktop. *Let it go* ends the trial with `part`, *Bring it back* with `keep`. The actions stack at the foot with no bar, because the close button is the way out: *Let it go* across the width, then *Bring it back* and the app's *Extend…* as ghost buttons side by side. Not in the app yet: the check-ins that the line under the title quotes ([backlog](backlog.md#check-ins-during-a-trial)); until then the app shows the item's name as the title and what stands in for it below.
+The render shows the end of a trial, full screen on the phone, a screen that the app does not have: a thing that the person doubts is marked *Rethink*, and leaves the catalog by the bin of its card ([ADR-0036](adr/0036-decluttering-in-the-chat.md)). The boards of the marks are not drawn yet ([backlog](backlog.md#the-boards-that-the-canvas-lacks)).
 
 ### The item
 
@@ -455,7 +457,7 @@ A sheet on the phone, a panel beside the chat on the desktop: the photo, the nam
 | <a href="style-guide/decluttering-phone-light.png"><img src="style-guide/decluttering-phone-light.png" width="240" alt="Decluttering on the phone, light"></a> | <a href="style-guide/decluttering-phone-dark.png"><img src="style-guide/decluttering-phone-dark.png" width="240" alt="Decluttering on the phone, dark"></a> |
 | <a href="style-guide/decluttering-desktop-light.png"><img src="style-guide/decluttering-desktop-light.png" width="400" alt="Decluttering on the desktop, light"></a> | <a href="style-guide/decluttering-desktop-dark.png"><img src="style-guide/decluttering-desktop-dark.png" width="400" alt="Decluttering on the desktop, dark"></a> |
 
-The renders show the decluttering of groups, which the app had before the session on one item ([ADR-0023](adr/0023-decluttering-by-item.md)), and their layout stands: on the desktop the column with the start, the trials and the sessions on the left, the item in the middle and the session on the right; on the phone the item and the session in one column; and the desktop shows the page's introduction until a session is opened. The app shows the item's row with its use and cost per use, its verdict, the functions the replacements cover as chips and the uncovered ones as highlighted chips, and the replacements as rows with the pairs of functions that lie near; a session's row says its item and its state, open, kept, skipped or closed, and the column lists the sessions under the trials. Not drawn yet: the session on one item with its replacements and the assessment ([backlog](backlog.md#the-boards-that-the-canvas-lacks)). Not in the app yet: the matrix, of the item's functions against its replacements ([backlog](backlog.md#the-decluttering-matrix)), and the quick answers to the session's question ([backlog](backlog.md#quick-answers-to-a-sessions-question)).
+The renders show a decluttering page, with the start, the trials and the sessions in a column beside the item and a session, which the app does not have: decluttering is a search in the chat ([ADR-0036](adr/0036-decluttering-in-the-chat.md)). The app shows the groups of a search under the chat's answer, each headed by the job that its things share, every thing with its photo and its name, *Could go* when another thing of the group does its job, *Only this one:* with what only it does, and the buttons *Loved* and *Rethink*, which the item's card has too; *Your things* filters by the marks with the chips *Loved* and *To rethink*, and shows a thing's mark in its photo's corner. Not drawn yet: the groups in the chat, the mark buttons and the chips of the marks ([backlog](backlog.md#the-boards-that-the-canvas-lacks)). Not in the app yet: the matrix, of a group's things against their purposes ([backlog](backlog.md#the-decluttering-matrix)).
 
 ### Settings
 

@@ -12,7 +12,10 @@ import {
 } from '../../item/noteDraft';
 import { useProfile, useSaveProfile } from './profileApi';
 
-/** Where a note came from, while its text is the one that the decluttering agent saved. */
+/**
+ * Where a note came from, while its text is the one that a decluttering session of an earlier
+ * version saved.
+ */
 const noteOrigin = ({ text, original }: NoteDraft): string | null =>
   original?.source === 'decluttering' && text.trim() === original.text ? 'From decluttering' : null;
 
@@ -90,8 +93,8 @@ const SettingsProfileSection: React.FC = () => {
   return (
     <div data-test-id="settings-profile-section" className="flex flex-col gap-4">
       <p className="max-w-prose">
-        What you do, your habits, your reasons to keep things. The assistant and decluttering read
-        these notes, and decluttering saves what you tell it.
+        What you do, your habits, your reasons to keep things. The assistant and Before you buy read
+        these notes.
       </p>
 
       {profile ? (

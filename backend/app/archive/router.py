@@ -50,8 +50,9 @@ async def export_catalog(
     photos: PhotoStoreDep,
 ) -> StreamingResponse:
     """The account's catalog as an archive to download: the items with their fields, notes,
-    functions and photos, and the notes about the person, unsealed and without a key. The
-    sessions, the trials, the conversation and the usage stay out.
+    functions and photos, and the notes about the person, unsealed and without a key. The Before
+    you buy sessions, the verdicts of the search for replaceable things, the conversation and the
+    usage stay out.
 
     The archive is built as it streams, never on the server's disk, and no cache keeps it. A
     photo deleted with its item while the archive streams is left out with its item's link to

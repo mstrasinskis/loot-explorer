@@ -3,7 +3,6 @@ import { expect, type Page, type Route, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
 import { mockEmptyConversation } from './utils/assistant-utils';
 import { makeSignInSecret, storeSignIn } from './utils/account-utils';
-import { mockNoTrials } from './utils/trial-utils';
 import { mockVersion } from './utils/version-utils';
 
 type AccountResponse = components['schemas']['AccountResponse'];
@@ -137,7 +136,6 @@ test.beforeEach(async ({ page }) => {
   // The chat on the home page reads the catalog for the thumbnails of the cited items.
   const catalog: ItemListResponse = { items: [] };
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
-  await mockNoTrials(page);
   await mockEmptyConversation(page);
 });
 

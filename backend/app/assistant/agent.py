@@ -10,6 +10,7 @@ from datetime import date
 from typing import Any
 
 import httpx
+from anyio import CancelScope
 from langchain.agents import create_agent
 from langchain.agents.middleware import (
     AgentMiddleware,
@@ -40,6 +41,7 @@ from app.catalog.fields import (
 )
 from app.catalog.handles import parse_handle
 from app.config import Settings
+from app.decluttering.search import SEARCH_TIMEOUT_SECONDS, Progress
 from app.errors import ApiError
 from app.llm.chat import message_usage
 from app.llm.openrouter import upstream_error_message
@@ -50,6 +52,8 @@ TOOL_CALL_LIMIT = 10
 RUN_TIMEOUT_SECONDS = 90
 # The name of a run's root in a trace
 RUN_NAME = "assistant"
+# The tool whose call has a time limit of its own (app/decluttering/search.py)
+SEARCH_TOOL = "find_replaceable"
 
 
 class Purchase(BaseModel):
@@ -90,12 +94,6 @@ class AssistantReply(BaseModel):
     question: str | None = Field(
         default=None, description="One clarifying question, when the request is ambiguous"
     )
-    offers_decluttering: bool = Field(
-        default=False,
-        description="True when the user asked to declutter a part of their catalog, or one item, "
-        "and the reply names the items, every one of them in item_ids: the app then offers to "
-        "look at them for what could go",
-    )
     purchase: Purchase | None = Field(
         default=None,
         description="The thing, when the user is thinking of buying something: the app then "
@@ -117,8 +115,6 @@ class Answer:
     question: str | None
     item_ids: list[uuid.UUID]
     chunk_ids: list[uuid.UUID]
-    # True when the reply offers decluttering on `item_ids`, which then hold at least one
-    offers_decluttering: bool
     # The thing that the reply offers to think over, when the user is thinking of buying it
     purchase: BeforeYouBuyThing | None
     # The item to open on the screen, one of `item_ids`, when the user asked to see, change or
@@ -205,10 +201,13 @@ async def stream_assistant(
     run_id: uuid.UUID | None = None,
     today: date | None = None,
     person: Sequence[PersonNote] = (),
-) -> AsyncIterator[ToolCall | Answer]:
+) -> AsyncIterator[ToolCall | Progress | Answer]:
     """Run the agent as `run_assistant()` does, and yield each tool call once it has ended, in
-    the order of `context.trace.calls`, then the grounded answer, last. Raises what
-    `run_assistant()` raises."""
+    the order of `context.trace.calls`, the progress of the search for replaceable things while
+    it compares, then the grounded answer, last. Raises what `run_assistant()` raises.
+
+    The search has a time limit of its own, SEARCH_TIMEOUT_SECONDS, beside the run's: the time
+    it takes does not count against RUN_TIMEOUT_SECONDS."""
     agent = create_agent(
         model,
         tools=build_tools(context),
@@ -226,46 +225,90 @@ async def stream_assistant(
     config: RunnableConfig = {"run_name": RUN_NAME, "callbacks": [tracer] if tracer else []}
     if run_id is not None:
         config["run_id"] = run_id
-    # "updates" streams each task of the graph as it ends, a tool call among them, and "values"
-    # the state after each step, of which the last is the run's result.
-    chunks = agent.astream({"messages": messages}, config, stream_mode=["updates", "values"])
+    # "updates" streams each task of the graph as it ends, a tool call among them, "values" the
+    # state after each step, of which the last is the run's result, and "custom" what a tool
+    # writes while it runs, the progress of the search for replaceable things.
+    chunks = agent.astream(
+        {"messages": messages}, config, stream_mode=["updates", "values", "custom"]
+    )
+    # A task of its own reads the chunks. With "custom", LangGraph runs each model call and each
+    # tool in a task that only the stream's cleanup cancels, and that cleanup does not survive a
+    # second cancellation. A response whose client left is cancelled through an anyio scope,
+    # again at every wait, and the call that was running would go on, unbilled. The task is
+    # outside that scope, so the `finally` below cancels it once and waits for the cleanup.
+    queue: asyncio.Queue[tuple[str, Any] | Exception | None] = asyncio.Queue()
+    reader = asyncio.create_task(_read_chunks(chunks, queue))
     # One deadline for the whole run, applied to each wait for the next chunk. A timeout around
     # the loop would span the yields, and its cancellation could land in the caller's code.
-    deadline = asyncio.get_running_loop().time() + RUN_TIMEOUT_SECONDS
+    allowed: float = RUN_TIMEOUT_SECONDS
+    started = asyncio.get_running_loop().time()
+    searching = False
     state: dict[str, Any] = {}
     yielded = 0
     try:
-        while (chunk := await _next_chunk(chunks, deadline, settings)) is not None:
+        while (chunk := await _next_chunk(queue, started, allowed, settings)) is not None:
             mode, data = chunk
             if mode == "values":
                 state = data
+            elif mode == "custom" and isinstance(data, Progress):
+                if not searching:
+                    # The search's own limit, until its call ends and says what it took
+                    searching = True
+                    allowed += SEARCH_TIMEOUT_SECONDS
+                yield data
             # Each tool records its call as it ends, before its task's update arrives.
             for call in context.trace.calls[yielded:]:
                 yielded += 1
+                if searching and call.name == SEARCH_TOOL:
+                    searching = False
+                    allowed -= max(0.0, SEARCH_TIMEOUT_SECONDS - call.duration_ms / 1000)
                 yield call
     finally:
-        await chunks.aclose()
+        reader.cancel()
+        with CancelScope(shield=True):
+            await asyncio.wait([reader])
     reply = state.get("structured_response")
     if reply is None:
         raise _no_reply_error(state["messages"], context.trace.model_calls)
     yield ground(reply, context.trace)
 
 
+async def _read_chunks(
+    chunks: AsyncIterator[tuple[str, Any]],
+    queue: asyncio.Queue[tuple[str, Any] | Exception | None],
+) -> None:
+    """Put the run's chunks into `queue` as they come, then None, or the exception that ended
+    the run."""
+    try:
+        async for chunk in chunks:
+            queue.put_nowait(chunk)
+    except Exception as error:
+        queue.put_nowait(error)
+    else:
+        queue.put_nowait(None)
+
+
 async def _next_chunk(
-    chunks: AsyncIterator[tuple[str, Any]], deadline: float, settings: Settings
+    queue: asyncio.Queue[tuple[str, Any] | Exception | None],
+    started: float,
+    allowed: float,
+    settings: Settings,
 ) -> tuple[str, Any] | None:
     """The run's next chunk, or None once the run has ended. Raises a model call's failure, or
-    the run's deadline, as an ApiError."""
+    the run's deadline, `allowed` seconds from `started`, as an ApiError."""
     try:
-        async with asyncio.timeout_at(deadline):
-            return await anext(chunks)
-    except StopAsyncIteration:
-        return None
+        async with asyncio.timeout_at(started + allowed):
+            chunk = await queue.get()
     except TimeoutError:
+        # The run's own limit: `allowed` holds the time of a search besides.
         raise ApiError(
             "provider_timeout",
-            f"The assistant did not answer within {RUN_TIMEOUT_SECONDS} seconds.",
+            f"The assistant did not answer within {RUN_TIMEOUT_SECONDS:g} seconds.",
         ) from None
+    if not isinstance(chunk, Exception):
+        return chunk
+    try:
+        raise chunk
     except httpx.TimeoutException:
         raise ApiError("provider_timeout", "OpenRouter did not answer in time.") from None
     except OpenRouterError as error:
@@ -295,9 +338,8 @@ def _no_reply_error(messages: list[BaseMessage], model_calls: int) -> ApiError:
 def ground(reply: AssistantReply, trace: Trace) -> Answer:
     """Keep only the items whose handles a tool returned in this request, and the chunk IDs
     that the knowledge-base search returned. A handle whose letter does not fit its digits,
-    and an ID that does not parse, are dropped too. An offer of decluttering stands only with a
-    kept item, the thing of a purchase only with a name, and the item to open only when a tool
-    returned it, cited with the others."""
+    and an ID that does not parse, are dropped too. The thing of a purchase stands only with a
+    name, and the item to open only when a tool returned it, cited with the others."""
     item_ids, dropped_items = known_items(reply.item_ids, trace.numbers)
     opened, dropped_open = known_items([reply.open_item] if reply.open_item else [], trace.numbers)
     open_item = opened[0] if opened else None
@@ -309,7 +351,6 @@ def ground(reply: AssistantReply, trace: Trace) -> Answer:
         question=reply.question,
         item_ids=item_ids,
         chunk_ids=chunk_ids,
-        offers_decluttering=reply.offers_decluttering and bool(item_ids),
         purchase=None if reply.purchase is None else purchase_thing(reply.purchase),
         open_item=open_item,
         dropped_item_ids=dropped_items + dropped_open,

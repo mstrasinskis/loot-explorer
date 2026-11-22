@@ -1,7 +1,7 @@
 """The ORM models, one per table. migrations/env.py imports this module, so Alembic sees them all."""
 
 import uuid
-from datetime import date, datetime
+from datetime import datetime
 
 from sqlalchemy import (
     JSON,
@@ -9,7 +9,6 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     UniqueConstraint,
-    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -202,80 +201,37 @@ class KnowledgeChunk(Base):
     chunker_version: Mapped[str]
 
 
-class DeclutteringSession(Base):
-    """A decluttering session: the item it is on, with the snapshot of its target, the
-    replacements the search found and the assessment, its turns, the person's text, the agent's
-    turn and what the turn billed, as the API returns them, and the outcome the person closed it
-    with. One row per session. The notes and the trials that the agent writes go to their own
-    tables. The foreign key to `items` includes the account, so a session never points into
-    another account, and an item's deletion takes its sessions."""
+class PairVerdict(Base):
+    """What the judge of the search for replaceable things said of a pair of an account's items
+    (ADR-0036): whether either could go because the other does its job, kept so that a later
+    search judges only the pairs that are new. One row per pair, the first item the one whose
+    ID sorts first.
 
-    __tablename__ = "decluttering_sessions"
-    __table_args__ = (
-        ForeignKeyConstraint(
-            ["account_id", "item_id"], ["items.account_id", "items.id"], ondelete="CASCADE"
-        ),
-    )
-
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
-    account_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("accounts.id", ondelete="CASCADE"), index=True
-    )
-    item_id: Mapped[uuid.UUID]
-    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
-    # When the last turn was stored, or the session closed
-    updated_at: Mapped[datetime] = mapped_column(UtcDateTime)
-    # `open` or `closed`
-    status: Mapped[str]
-    # The target as app/decluttering/schemas.py's Target renders it to JSON, sealed by the account
-    # key
-    target: Mapped[bytes]
-    # The turns as DeclutteringMessage renders them to JSON, in their order, sealed by the account
-    # key
-    messages: Mapped[bytes]
-    # What the person decided when closing the session: `keep` or `skip`, or NULL for a session
-    # closed without a decision, or still open
-    outcome: Mapped[str | None]
-
-
-class Trial(Base):
-    """A trial of living without an item: the person sets the item aside until a day, with the
-    substitutes they named, and ends the trial with an outcome. The item stays either way.
-
-    The foreign key to `items` includes the account, so a trial never points into another
-    account, and an item's deletion takes its trials. An item has at most one active trial, one
-    without `ended_at`, which the partial unique index enforces. A trial that a decluttering session
-    started names the session, until the session is deleted.
+    The foreign keys to `items` include the account, so a verdict never points into another
+    account, and the deletion of either item takes it.
     """
 
-    __tablename__ = "trials"
+    __tablename__ = "pair_verdicts"
     __table_args__ = (
         ForeignKeyConstraint(
-            ["account_id", "item_id"], ["items.account_id", "items.id"], ondelete="CASCADE"
+            ["account_id", "first_item_id"], ["items.account_id", "items.id"], ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(
+            ["account_id", "second_item_id"], ["items.account_id", "items.id"], ondelete="CASCADE"
         ),
         Index(
-            "ix_trials_active_item",
-            "account_id",
-            "item_id",
-            unique=True,
-            sqlite_where=text("ended_at IS NULL"),
+            "ix_pair_verdicts_pair", "account_id", "first_item_id", "second_item_id", unique=True
         ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
-    item_id: Mapped[uuid.UUID]
-    session_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("decluttering_sessions.id", ondelete="SET NULL")
-    )
-    started_at: Mapped[datetime] = mapped_column(UtcDateTime)
-    # The last day of the trial
-    ends_on: Mapped[date]
-    # What stands in for the item, in the person's words, or empty, sealed by the account key
-    substitutes: Mapped[bytes]
-    # `keep` or `part` once the trial has ended, and when
-    outcome: Mapped[str | None]
-    ended_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    first_item_id: Mapped[uuid.UUID]
+    second_item_id: Mapped[uuid.UUID]
+    # The verdict with the hash of what the judge read of the two items, as JSON, sealed by the
+    # account key (app/decluttering/verdicts.py)
+    verdict: Mapped[bytes]
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 
 class BeforeYouBuySession(Base):

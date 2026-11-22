@@ -1,13 +1,10 @@
 export const routes = {
   home: '/',
   item: (id: string) => `/item/${id}`,
-  trial: (id: string) => `/trial/${id}`,
   catalog: '/things',
   catalogItem: (id: string) => `/things/${id}`,
   capture: '/capture',
   settings: '/settings',
-  decluttering: '/decluttering',
-  declutteringSession: (id: string) => `/decluttering/sessions/${id}`,
   beforeYouBuy: '/before-you-buy',
   beforeYouBuySession: (id: string) => `/before-you-buy/sessions/${id}`,
 } as const;

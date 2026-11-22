@@ -2,7 +2,6 @@ import type React from 'react';
 import { useId } from 'react';
 import { Link, useMatch } from 'react-router-dom';
 import {
-  BrushCleaning,
   Check,
   EllipsisVertical,
   Eraser,
@@ -43,11 +42,6 @@ type AppHeaderProps = {
    * own, the capture review: on the phone, its title takes the menu's place.
    */
   back?: { to: string; testId: string };
-  /**
-   * On the phone, a title of two lines in place of `title` beside the back button: what is open,
-   * such as the item of a decluttering session, over where it belongs.
-   */
-  phoneTitle?: { title: string; detail: string };
 };
 
 type MenuLinkProps = {
@@ -57,7 +51,7 @@ type MenuLinkProps = {
   children: string;
 };
 
-/** A page in the menu. The current one, a decluttering session's page included, is checked. */
+/** A page in the menu. The current one, a page under it included, is checked. */
 const MenuLink: React.FC<MenuLinkProps> = ({ to, icon: Icon, testId, children }) => {
   const current = useMatch({ path: to, end: false }) !== null;
   return (
@@ -147,7 +141,7 @@ const ThemeRow: React.FC = () => {
  * to the top of the window, slides away while the person scrolls the page down, and comes back as
  * soon as they scroll up, or when the keyboard's focus reaches it. With reduced motion it fades.
  */
-const AppHeader: React.FC<AppHeaderProps> = ({ title, back, phoneTitle }) => {
+const AppHeader: React.FC<AppHeaderProps> = ({ title, back }) => {
   const isFlow = title !== undefined && back === undefined;
   // Outside the menu, whose items go when it closes, so that its alert outlives the menu.
   const beforeYouBuyCamera = useBeforeYouBuyCamera();
@@ -186,14 +180,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, back, phoneTitle }) => {
         {back && (
           <>
             <BackLinkButton to={back.to} testId={back.testId} className="-ml-3" />
-            {phoneTitle ? (
-              <div className="min-w-0 lg:hidden">
-                <p className="truncate font-heading text-xl font-medium">{phoneTitle.title}</p>
-                <p className="truncate text-sm text-muted-foreground">{phoneTitle.detail}</p>
-              </div>
-            ) : (
-              <p className="truncate font-heading text-2xl font-medium lg:hidden">{title}</p>
-            )}
+            <p className="truncate font-heading text-2xl font-medium lg:hidden">{title}</p>
           </>
         )}
         <Link
@@ -226,9 +213,6 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, back, phoneTitle }) => {
         <DropdownMenuContent align="end">
           <MenuLink to={routes.catalog} icon={LayoutGrid} testId="catalog-link">
             Your things
-          </MenuLink>
-          <MenuLink to={routes.decluttering} icon={BrushCleaning} testId="decluttering-link">
-            Declutter
           </MenuLink>
           {/* The camera opens in the click itself, so that the mobile browser allows it. */}
           <BeforeYouBuyItem onSelect={() => void beforeYouBuyCamera.takePhoto()} />

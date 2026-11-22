@@ -90,9 +90,11 @@ def make_context(
     *,
     weather: WeatherClient | None = None,
     location: Location | None = None,
+    settings: Settings | None = None,
 ) -> ToolContext:
     """A context whose tools open sessions on the test's database. Without `weather`, the
-    weather tool gets a client of its own, which respx mocks like any other."""
+    weather tool gets a client of its own, which respx mocks like any other, and so does the
+    search for replaceable things, which needs `settings` besides."""
     return ToolContext(
         partial(db_session, db_connection),
         account.id,
@@ -101,6 +103,8 @@ def make_context(
         Trace(),
         store,  # type: ignore[arg-type]  # only the knowledge-base search needs it
         weather or WeatherClient(httpx.AsyncClient()),
+        httpx.AsyncClient(),
+        settings,  # type: ignore[arg-type]  # only the search for replaceable things needs them
         location=location,
     )
 
@@ -193,7 +197,6 @@ def reply(
     item_ids: list[str] | None = None,
     chunk_ids: list[str] | None = None,
     question: str | None = None,
-    offers_decluttering: bool = False,
     purchase: dict[str, Any] | None = None,
     open_item: str | None = None,
 ) -> AIMessage:
@@ -203,7 +206,6 @@ def reply(
         "item_ids": item_ids or [],
         "chunk_ids": chunk_ids or [],
         "question": question,
-        "offers_decluttering": offers_decluttering,
         "purchase": purchase,
         "open_item": open_item,
     }
@@ -249,7 +251,6 @@ def plain_answer(reply: str, question: str | None = None) -> AssistantResponse:
         tool_calls=[],
         usage=None,
         needs_location=False,
-        offers_decluttering=False,
         purchase=None,
         open_item_id=None,
     )

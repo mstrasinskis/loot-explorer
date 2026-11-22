@@ -1,7 +1,8 @@
 """The assistant's agent with a scripted model on the test database: the tool calls and their
-results, the grounding check, the help with the app, the offer of decluttering, the thing of a
-purchase, the clarifying question, the limits, an answer without the reply tool, the model's errors, what a run bills,
-and the trace that a tracer gets. Two tests run the real client against a mocked OpenRouter."""
+results, the grounding check, the help with the app, the thing of a purchase, the clarifying
+question, the limits, an answer without the reply tool, the model's errors, what a run bills, and
+the trace that a tracer gets. Two tests run the real client against a mocked OpenRouter.
+tests/test_assistant_replaceable.py has the search for replaceable things."""
 
 import itertools
 import json
@@ -30,7 +31,6 @@ from app.assistant.prompt import PERSON_SECTION, SYSTEM_PROMPT, PersonNote
 from app.assistant.tools import Billed, ToolContext
 from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.fields import MAX_NOTE_LENGTH
-from app.catalog.handles import handle
 from app.catalog.service import find_item
 from app.config import Settings
 from app.errors import ApiError
@@ -73,6 +73,7 @@ TOOL_NAMES = [
     "search_help",
     "summarize_catalog",
     "get_weather",
+    "find_replaceable",
     "update_item",
 ]
 
@@ -132,7 +133,6 @@ async def test_the_agent_answers_from_the_tools(
         question=None,
         item_ids=[uuid.UUID(item_id) for item_id in SHOES],
         chunk_ids=[],
-        offers_decluttering=False,
         purchase=None,
         open_item=None,
         dropped_item_ids=[],
@@ -199,27 +199,6 @@ async def test_invented_and_miscopied_ids_are_dropped(
     assert answer.chunk_ids == []
     assert answer.dropped_item_ids == [invented, "not-an-id", miscopied, WARDROBE_HANDLE]
     assert answer.dropped_chunk_ids == [invented]
-
-
-async def test_an_offer_of_decluttering_needs_a_cited_item(
-    make_settings: Callable[..., Settings], context: ToolContext
-) -> None:
-    question = "Help me declutter my shoes"
-    list_footwear = ("list_catalog", {"categories": ["footwear"]})
-    with_none = scripted(
-        tool_calls(list_footwear),
-        reply("No pair.", item_ids=[handle(999)], offers_decluttering=True),
-    )
-    with_one = scripted(
-        tool_calls(list_footwear),
-        reply("One pair.", item_ids=[SHOE_HANDLES[0], handle(999)], offers_decluttering=True),
-    )
-
-    none = await ask(with_none, make_settings(), context, question)
-    one = await ask(with_one, make_settings(), context, question)
-
-    assert (none.offers_decluttering, none.item_ids) == (False, [])
-    assert (one.offers_decluttering, one.item_ids) == (True, [uuid.UUID(SHOES[0])])
 
 
 async def test_the_item_to_open_stands_only_when_a_tool_returned_it_and_is_cited(

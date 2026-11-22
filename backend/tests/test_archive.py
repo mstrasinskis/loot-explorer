@@ -126,6 +126,7 @@ async def build_catalog(api: httpx.AsyncClient, token: str) -> dict[str, str]:
             "purchasePrice": 40,
             "annualUpkeep": 3,
             "daysBetweenUses": 1,
+            "mark": "loved",
         },
         "Canvas tote": {
             **ITEM,

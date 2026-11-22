@@ -70,6 +70,7 @@ def catalog_document(catalog: Catalog, photos: dict[uuid.UUID, str]) -> CatalogD
             stored_in=item.stored_in if item.stored_in and uuid.UUID(item.stored_in) in ids else "",
             is_container=item.is_container,
             category=item.category,
+            mark=item.mark,
             creation_time=item.creation_time,
             photo=photos.get(item.id),
         )

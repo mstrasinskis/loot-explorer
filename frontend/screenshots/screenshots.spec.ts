@@ -1,12 +1,12 @@
 import path from 'node:path';
-import { expect, type Locator, type Page, type TestInfo, test } from '@playwright/test';
+import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import { makeSignInSecret, storeSignIn } from '../tests/utils/account-utils';
 import { uploadPhoto } from '../tests/utils/photo-utils';
 import { mockSampleApi } from './sample-api';
 import {
   BEFORE_YOU_BUY_SESSION,
   CAPTURE_SCENE,
-  DECLUTTERING_SESSION,
+  DECLUTTERING_CONVERSATION,
   NOW,
   OPEN_ITEM_ID,
 } from './sample-data';
@@ -40,10 +40,6 @@ const settle = async (page: Page): Promise<void> => {
   expect(failedFonts, 'fonts that failed to load').toEqual([]);
   await expect(page.locator('.animate-pulse, [aria-busy="true"]')).toHaveCount(0);
 };
-
-/** The element's top on the page, from the top of the document. */
-const topOf = (locator: Locator): Promise<number> =>
-  locator.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
 
 const scrollTo = async (page: Page, top: number): Promise<void> => {
   await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), top);
@@ -84,14 +80,16 @@ test('things', async ({ page }, testInfo) => {
 });
 
 test('decluttering', async ({ page }, testInfo) => {
-  await page.goto(`/decluttering/sessions/${DECLUTTERING_SESSION.id}`);
-  await expect(page.getByTestId('decluttering-session-question')).toHaveCount(2);
-  if (testInfo.project.name === 'phone') {
-    // The session opens at its last turn. The picture shows the replacements and the first turn,
-    // below the header, 64 px, and a gap.
-    await settle(page);
-    await scrollTo(page, (await topOf(page.getByTestId('decluttering-replacements'))) - 96);
-  }
+  // The chat after a search for the things that could replace each other, in place of the
+  // sample's conversation
+  await page.route('**/api/assistant/messages', (route) =>
+    route.fulfill({ json: DECLUTTERING_CONVERSATION }),
+  );
+  await page.goto('/');
+  await expect(page.getByTestId('replaceable-group')).toHaveCount(2);
+  // The chat opens at its end. The picture shows the request and the first group.
+  await settle(page);
+  await scrollTo(page, 0);
   await shoot(page, testInfo, 'decluttering');
 });
 

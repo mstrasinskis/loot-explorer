@@ -1,6 +1,6 @@
 # ADR-0024: The server keeps the assistant's conversation, its last ten exchanges
 
-**Status:** Accepted · 2026-10-19
+**Status:** Accepted · 2026-10-19 · Updated 2026-11-22
 
 ## Context
 
@@ -17,7 +17,7 @@
 - **A message sent again under its ID gets its stored answer** and starts no run. The chat retries a failed request under the same ID, so an answer that was lost on its way, after the server stored it, comes back without another run and another bill. The same ID in another account is a message of its own.
 - **`GET /api/assistant/messages`** returns the conversation, the last ten exchanges, oldest first, which the chat shows after a reload and on every device, and **`DELETE`** clears it: *Clear chat* in the header's menu, after a confirmation.
 - **The location is not stored,** as [ADR-0018](0018-open-meteo-weather.md) decided: the chat keeps it until the page loads again. The items that the capture review saved stay a turn of the chat's own, which the server never sees.
-- **No profile tools, no summary, no checkpointer.** The facts about the person stay the notes about them, which the person edits in Settings and decluttering saves ([ADR-0017](0017-decluttering-with-write-tools.md)); a summary of the older turns and a LangGraph thread are not adopted.
+- **No profile tools, no summary, no checkpointer.** The facts about the person stay the notes about them, which the person edits in Settings; a summary of the older turns and a LangGraph thread are not adopted.
 
 ## Consequences
 

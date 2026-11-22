@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDownUp, Search } from 'lucide-react';
+import { ArrowDownUp, type LucideIcon, Search } from 'lucide-react';
 import { Link, Outlet, useMatch, useSearchParams } from 'react-router-dom';
 import AppHeader from '../../components/app/AppHeader';
 import LoadError from '../../components/app/LoadError';
@@ -14,6 +14,7 @@ import {
 } from '../../components/ui/dropdown-menu';
 import { Input } from '../../components/ui/input';
 import { ITEM_CATEGORY_LABELS, type ItemCategory } from '../../item/itemCategory';
+import { ITEM_MARK_WORDS, type ItemMark } from '../../item/itemMark';
 import { useInView } from '../../hooks/useInView';
 import { useAllItems, useItemThumbnail } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
@@ -27,6 +28,7 @@ import {
   type CatalogView,
   catalogViewParams,
   categoryCounts,
+  markCounts,
   readCatalogView,
   viewItems,
 } from './catalogView';
@@ -48,9 +50,9 @@ type CatalogTileProps = {
 };
 
 /**
- * A thing's photo, a link to its card. Its name stands under the photo on the phone, and on the
- * desktop over the photo's foot while the pointer or the keyboard's focus is on it. A thing
- * without a photo shows its category's icon, and on the desktop its name, which nothing else tells,
+ * A thing's photo, a link to its card, with its mark in the photo's corner. Its name stands under
+ * the photo on the phone, and on the desktop over the photo's foot while the pointer or the
+ * keyboard's focus is on it. A thing without a photo shows its category's icon, and on the desktop its name, which nothing else tells,
  * and so does one whose photo fails to load. The photo loads once the tile comes near the window.
  */
 const CatalogTile: React.FC<CatalogTileProps> = ({ item, itemIds, isOpen, replace }) => {
@@ -58,6 +60,7 @@ const CatalogTile: React.FC<CatalogTileProps> = ({ item, itemIds, isOpen, replac
   const [ref, inView] = useInView<HTMLLIElement>();
   const thumbnail = useItemThumbnail(item.id, item.photoVersion, inView && !!item.photoVersion);
   const showsIcon = item.photoVersion === null || thumbnail.isError;
+  const mark = item.mark === null ? null : ITEM_MARK_WORDS[item.mark];
   return (
     <li ref={ref}>
       <Link
@@ -86,6 +89,15 @@ const CatalogTile: React.FC<CatalogTileProps> = ({ item, itemIds, isOpen, replac
             </span>
           </span>
         )}
+        {mark && (
+          <span
+            data-test-id="catalog-tile-mark"
+            className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-full bg-background"
+          >
+            <mark.icon aria-hidden="true" className="size-4" />
+            <span className="sr-only">{mark.label}</span>
+          </span>
+        )}
         <span
           data-test-id="catalog-tile-name"
           className={cn(
@@ -100,16 +112,24 @@ const CatalogTile: React.FC<CatalogTileProps> = ({ item, itemIds, isOpen, replac
   );
 };
 
-type CategoryChipProps = {
+type FilterChipProps = {
   label: string;
+  icon?: LucideIcon;
   count: number;
   pressed: boolean;
   onPress: () => void;
   testId: string;
 };
 
-/** A category with how many things it holds, pressed while the page shows it alone. */
-const CategoryChip: React.FC<CategoryChipProps> = ({ label, count, pressed, onPress, testId }) => (
+/** A mark or a category with how many things it holds, pressed while the page shows it alone. */
+const FilterChip: React.FC<FilterChipProps> = ({
+  label,
+  icon: Icon,
+  count,
+  pressed,
+  onPress,
+  testId,
+}) => (
   <Button
     type="button"
     size="sm"
@@ -118,6 +138,7 @@ const CategoryChip: React.FC<CategoryChipProps> = ({ label, count, pressed, onPr
     onClick={onPress}
     data-test-id={testId}
   >
+    {Icon && <Icon aria-hidden="true" className="size-4" />}
     {label}
     <span className={cn('tabular-nums', !pressed && 'text-muted-foreground')}>{count}</span>
   </Button>
@@ -165,7 +186,7 @@ const SortMenu: React.FC<{ sort: CatalogSort; onChange: (sort: CatalogSort) => v
   );
 };
 
-/** How many things the page shows: "140 things", or with a search or a category "12 of 140 things". */
+/** How many things the page shows: "140 things", or with a search or a filter "12 of 140 things". */
 const CountLine: React.FC<{ shown: number; total: number; isFiltered: boolean }> = ({
   shown,
   total,
@@ -184,7 +205,8 @@ const CountLine: React.FC<{ shown: number; total: number; isFiltered: boolean }>
 
 /**
  * The catalog page, the layout of `/things` and of a thing's card under it: every thing as a photo,
- * with a search over the names, the functions and the notes, the categories as chips and the order,
+ * with a search over the names, the functions and the notes, the marks and the categories as chips,
+ * the order,
  * and beside the grid on the desktop the open thing, a sheet over it on the phone. The catalog is
  * the one that `GET /api/items` returns whole, so the page filters and sorts it itself.
  */
@@ -212,7 +234,13 @@ const Catalog: React.FC = () => {
     view.category !== null && !counts.some(([category]) => category === view.category)
       ? [...counts, [view.category, 0]]
       : counts;
-  const isFiltered = view.query.trim() !== '' || view.category !== null;
+  // And so does the chosen mark.
+  const marks = useMemo(() => markCounts(items ?? []), [items]);
+  const markChips: [ItemMark, number][] =
+    view.mark !== null && !marks.some(([mark]) => mark === view.mark)
+      ? [...marks, [view.mark, 0]]
+      : marks;
+  const isFiltered = view.query.trim() !== '' || view.category !== null || view.mark !== null;
   const changeView = (change: Partial<CatalogView>) =>
     setView((current) => ({ ...current, ...change }));
 
@@ -261,20 +289,32 @@ const Catalog: React.FC = () => {
           </div>
           <SortMenu sort={view.sort} onChange={(sort) => changeView({ sort })} />
         </div>
-        {(chips.length > 1 || view.category !== null) && (
+        {(chips.length > 1 || view.category !== null || markChips.length > 0) && (
           // A row that scrolls on the phone, from edge to edge, and lines that wrap on the desktop.
           // A fieldset is as wide as its content, unless `min-w-0` lets the row scroll.
           <fieldset className="-mx-6 flex min-w-0 gap-2 overflow-x-auto px-6 lg:mx-0 lg:flex-wrap lg:px-0">
-            <legend className="sr-only">Category</legend>
-            <CategoryChip
+            <legend className="sr-only">Mark and category</legend>
+            <FilterChip
               label="All"
               count={items.length}
-              pressed={view.category === null}
-              onPress={() => changeView({ category: null })}
+              pressed={view.category === null && view.mark === null}
+              onPress={() => changeView({ category: null, mark: null })}
               testId="catalog-category-all"
             />
+            {markChips.map(([mark, count]) => (
+              <FilterChip
+                key={mark}
+                label={ITEM_MARK_WORDS[mark].filterLabel}
+                icon={ITEM_MARK_WORDS[mark].icon}
+                count={count}
+                pressed={view.mark === mark}
+                // The pressed chip lets its mark go.
+                onPress={() => changeView({ mark: view.mark === mark ? null : mark })}
+                testId={`catalog-mark-${mark === 'loved' ? 'loved' : 'rethink'}`}
+              />
+            ))}
             {chips.map(([category, count]) => (
-              <CategoryChip
+              <FilterChip
                 key={category}
                 label={ITEM_CATEGORY_LABELS[category]}
                 count={count}
@@ -295,7 +335,7 @@ const Catalog: React.FC = () => {
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => changeView({ query: '', category: null })}
+              onClick={() => changeView({ query: '', category: null, mark: null })}
               data-test-id="catalog-show-all-button"
             >
               Show all things

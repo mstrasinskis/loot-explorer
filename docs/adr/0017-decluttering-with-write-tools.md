@@ -1,6 +1,6 @@
 # ADR-0017: Decluttering runs as a second agent with two write tools
 
-**Status:** Accepted · 2026-10-11 · Updated 2026-10-19
+**Status:** Superseded by [ADR-0036](0036-decluttering-in-the-chat.md) · 2026-11-21
 
 ## Context
 

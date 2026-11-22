@@ -1,6 +1,6 @@
 # ADR-0029: The items' pictures load as they show, and stay on the device until they change
 
-**Status:** Accepted · 2026-10-25 · Updated 2026-11-21
+**Status:** Accepted · 2026-10-25 · Updated 2026-11-22
 
 ## Context
 
@@ -15,10 +15,10 @@
 
 ## Decision
 
-- **The list carries no picture.** An item carries `photoVersion`, the random part of its photo's name in the store, new with each upload, or null without a photo, and a trial carries its item's as `itemPhotoVersion`.
+- **The list carries no picture.** An item carries `photoVersion`, the random part of its photo's name in the store, new with each upload, or null without a photo.
 - **The thumbnail has a route of its own,** `GET /api/items/{id}/thumbnail`, which answers the JPEG as `GET /api/items/{id}/photo` answers the photo, both `private, no-store`. The thumbnail's column is deferred, so only that route reads it.
 - **The app keeps each picture in the browser's Cache Storage,** `loot-explorer-pictures`, under the item's ID, the picture's kind, thumbnail or photo, and its version:
-  - **A thumbnail loads once it comes near the window,** in the catalog page's grid, the chat's cards, the trials, decluttering and Before you buy: from the device, or else from the API, and then it is kept.
+  - **A thumbnail loads once it comes near the window,** in the catalog page's grid, the chat's cards, the groups of a search for replaceable things and Before you buy: from the device, or else from the API, and then it is kept.
   - **The full photo loads with the card** the same way.
   - **A photo that the app uploads is kept at once,** under the version that the upload returns, so it never downloads back.
   - **The pictures are data URLs in the page,** which the Content Security Policy already allows.

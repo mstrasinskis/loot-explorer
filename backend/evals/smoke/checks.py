@@ -274,43 +274,27 @@ async def assistant_update(smoke: Smoke) -> Outcome:
     return Outcome(failures, shown_answer(answer))
 
 
-async def assistant_decluttering_offer(smoke: Smoke) -> Outcome:
+async def assistant_replaceable(smoke: Smoke) -> Outcome:
+    """The search for the things that could replace each other, over a part of the catalog."""
     answer = await ask(smoke, "Help me declutter my bags")
-    failures = [] if answer["offersDecluttering"] else ["no offer of decluttering"]
-    return Outcome(failures, shown_answer(answer))
+    found = answer["replaceable"]
+    if found is None:
+        return Outcome(["no search for replaceable things"], shown_answer(answer))
+    failures = [] if found["pairsCompared"] else ["the search compared no pair"]
+    lines = [shown_answer(answer), f"Compared {found['pairsCompared']} pairs."]
+    for group in found["groups"]:
+        names = ", ".join(
+            f"{item['name']} (could go)" if item["canGo"] else item["name"]
+            for item in group["items"]
+        )
+        lines.append(f"Group, {group['job']}: {names}")
+    return Outcome(failures, "\n".join(lines))
 
 
 async def assistant_purchase_offer(smoke: Smoke) -> Outcome:
     answer = await ask(smoke, "I'm thinking of buying a black rain jacket")
     failures = [] if answer["purchase"] is not None else ["no offer to think the purchase over"]
     return Outcome(failures, shown_answer(answer))
-
-
-async def decluttering(smoke: Smoke) -> Outcome:
-    """A run over the whole catalog, then one turn of its session."""
-    response = await call(smoke.api, "POST", "/api/decluttering/sessions")
-    session = last_event(response, "session")["session"]
-    target = session["target"]
-    item = (await call(smoke.api, "GET", f"/api/items/{target['itemId']}")).json()
-    opening = session["messages"][0]["turn"]["reply"]
-    turn = (
-        await call(
-            smoke.api,
-            "POST",
-            f"/api/decluttering/sessions/{session['id']}/messages",
-            json={"text": "I hardly ever use it. What would you suggest?"},
-        )
-    ).json()
-    failures = []
-    if not opening.strip():
-        failures.append("the opening has no reply")
-    if not turn["reply"].strip():
-        failures.append("the turn has no reply")
-    shown = (
-        f"Target: {item['name']}, {target['assessment']['verdict']}.\n"
-        f"Opening: {opening}\nTurn: {turn['reply']}"
-    )
-    return Outcome(failures, shown)
 
 
 async def before_you_buy_recognition(smoke: Smoke) -> Outcome:
@@ -404,9 +388,8 @@ CHECKS: dict[str, Check] = {
     "assistant-help": assistant_help,
     "assistant-weather": assistant_weather,
     "assistant-update": assistant_update,
-    "assistant-decluttering-offer": assistant_decluttering_offer,
+    "assistant-replaceable": assistant_replaceable,
     "assistant-purchase-offer": assistant_purchase_offer,
-    "decluttering": decluttering,
     "before-you-buy-recognition": before_you_buy_recognition,
     "before-you-buy-session": before_you_buy_session,
     "functions-refresh": functions_refresh,

@@ -9,21 +9,15 @@ import { Button } from '../../components/ui/button';
 import { invalidateItems, useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
 import { itemLocationState, readAddedItems, routes } from '../../routes';
-import { useUserStore } from '../../store';
-import { formatAiCost } from '../../utils/aiUtils';
 import { useStartSession as useBeforeYouBuySession } from '../beforeYouBuy/beforeYouBuyApi';
 import CaptureButton from '../capture/CaptureButton';
-import {
-  NOTHING_LINES,
-  useStartSession as useDeclutteringSession,
-} from '../decluttering/sessionsApi';
-import StartProgress from '../decluttering/StartProgress';
 import {
   appendExchange,
   type Exchange,
   type Location,
   MAX_MESSAGE_LENGTH,
   type OutgoingMessage,
+  type SearchProgress,
   sendMessage,
   useConversation,
 } from './assistantApi';
@@ -34,6 +28,17 @@ import { LOCATION_FAILED_MESSAGE, readLocation } from './geolocation';
 const USE_MY_LOCATION = 'Use my location';
 
 const CONVERSATION_LOAD_MESSAGE = 'The conversation could not be loaded.';
+
+/** About how long a search still takes, in words: the server's figure is an estimate. */
+const timeLeft = (seconds: number): string => {
+  if (seconds <= 0) return 'Almost done.';
+  if (seconds < 60) return 'Less than a minute left.';
+  const minutes = Math.ceil(seconds / 60);
+  return minutes === 1 ? 'About a minute left.' : `About ${minutes} minutes left.`;
+};
+
+// The tool that searches for the things that could replace each other
+const SEARCH_TOOL = 'find_replaceable';
 
 // The question that the intro's button sends: an ordinary message, which the assistant answers
 // from the help with the app.
@@ -78,6 +83,8 @@ const AssistantChat: React.FC = () => {
   // The tool calls of the run in progress, each shown once it has ended
   const [steps, setSteps] = useState<ToolCallRow[]>([]);
   const nextStepId = useRef(0);
+  // Where the run's search for replaceable things stands, while it compares pairs of things
+  const [searchProgress, setSearchProgress] = useState<SearchProgress | null>(null);
   // The IDs of the messages sent since the chat opened, whose exchanges stand after the saved items
   const sentIds = useRef(new Set<string>());
   const endRef = useRef<HTMLDivElement>(null);
@@ -94,10 +101,18 @@ const AssistantChat: React.FC = () => {
 
   const send = useMutation({
     mutationFn: (message: OutgoingMessage) =>
-      sendMessage(message, (call) =>
-        setSteps((previous) => [...previous, { ...call, id: nextStepId.current++ }]),
-      ),
-    onMutate: () => setSteps([]),
+      sendMessage(message, {
+        onStep: (call) => {
+          setSteps((previous) => [...previous, { ...call, id: nextStepId.current++ }]);
+          // The search has ended, and the run thinks about its result.
+          if (call.name === SEARCH_TOOL) setSearchProgress(null);
+        },
+        onProgress: setSearchProgress,
+      }),
+    onMutate: () => {
+      setSteps([]);
+      setSearchProgress(null);
+    },
     // A failed request shows its retry button at once, and the user decides.
     retry: false,
     onSuccess: (answer, { id, text }) => {
@@ -116,16 +131,11 @@ const AssistantChat: React.FC = () => {
       }
     },
   });
-  // The decluttering session on the items of the last answer, when it offered one. The chat
-  // waits for its start, because it opens the session's page once the session is ready.
-  const { start: declutter, step: declutterStep } = useDeclutteringSession();
   // The Before you buy session on the thing of the last answer, when it offered one. The chat
   // waits for its start, because it opens the session once its opening turn is ready.
   const thinkItOver = useBeforeYouBuySession();
-  const showAiCosts = useUserStore((state) => state.showAiCosts);
   // Nothing is sent before the conversation has loaded: the message would follow what it holds.
-  const busy =
-    exchanges === undefined || send.isPending || declutter.isPending || thinkItOver.isPending;
+  const busy = exchanges === undefined || send.isPending || thinkItOver.isPending;
 
   // The saved items are shown once: a reload of the page starts from the stored conversation.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once, on the state the chat opened with
@@ -154,16 +164,15 @@ const AssistantChat: React.FC = () => {
     ];
   }, [exchanges, addedItems, send.variables, send.isPending, send.isError]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when a turn or a step arrives, a request or a start begins or ends with nothing, or a notice shows
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when a turn or a step arrives, a request or a start begins or ends, or a notice shows
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
   }, [
     exchanges,
     steps,
+    searchProgress === null,
     send.isPending,
     send.isError,
-    declutter.isPending,
-    declutter.data,
     thinkItOver.isPending,
     locationNotice,
   ]);
@@ -172,7 +181,6 @@ const AssistantChat: React.FC = () => {
     const id = uuidv4();
     sentIds.current.add(id);
     setLocationNotice(null);
-    declutter.reset();
     thinkItOver.reset();
     send.mutate({ id, text, location: shared });
   };
@@ -210,13 +218,6 @@ const AssistantChat: React.FC = () => {
     lastTurn.answer.needsLocation &&
     location === null &&
     !send.isPending;
-  // The items of the last answer, when it offered decluttering on them
-  const declutterItems =
-    lastTurn?.role === 'assistant' && lastTurn.answer.offersDecluttering && !send.isPending
-      ? lastTurn.answer.items.map((item) => item.id)
-      : null;
-  // What the last start of decluttering answered, when nothing stood out
-  const nothingToDeclutter = declutter.data?.type === 'nothing' ? declutter.data : null;
   // The thing of the last answer, when it offered to think its purchase over
   const purchase =
     lastTurn?.role === 'assistant' && !send.isPending ? lastTurn.answer.purchase : null;
@@ -291,64 +292,6 @@ const AssistantChat: React.FC = () => {
             </Button>
           </div>
         )}
-        {declutterItems !== null && (
-          <div className="flex flex-col items-start gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              data-test-id="assistant-declutter"
-              onClick={() =>
-                declutter.mutate(declutterItems, {
-                  onSuccess: (result) => {
-                    if (result.type === 'session') {
-                      navigate(routes.declutteringSession(result.session.id));
-                    }
-                  },
-                })
-              }
-              disabled={busy}
-            >
-              {declutter.isPending
-                ? 'Looking…'
-                : declutterItems.length === 1
-                  ? 'Declutter this thing'
-                  : `Declutter these ${declutterItems.length} things`}
-            </Button>
-            {declutter.isPending && (
-              <StartProgress
-                step={declutterStep}
-                testId="assistant-declutter-pending"
-                className="text-sm"
-              />
-            )}
-            {nothingToDeclutter !== null && !declutter.isPending && (
-              <p
-                data-test-id="assistant-declutter-nothing"
-                role="status"
-                className="text-sm text-muted-foreground"
-              >
-                {NOTHING_LINES[nothingToDeclutter.reason]}
-                {showAiCosts && nothingToDeclutter.usage !== null && (
-                  <>
-                    {' · '}
-                    <span data-test-id="assistant-declutter-cost" className="whitespace-nowrap">
-                      {formatAiCost(nothingToDeclutter.usage.costCents)}
-                    </span>
-                  </>
-                )}
-              </p>
-            )}
-            {declutter.error !== null && !declutter.isPending && (
-              <p
-                role="alert"
-                data-test-id="assistant-declutter-error"
-                className="text-sm text-destructive"
-              >
-                {declutter.error.message}
-              </p>
-            )}
-          </div>
-        )}
         {purchase !== null && (
           <div className="flex flex-col items-start gap-2">
             <Button
@@ -397,13 +340,24 @@ const AssistantChat: React.FC = () => {
                 ))}
               </ul>
             )}
-            <p
-              data-test-id="assistant-progress"
-              role="status"
-              className="animate-pulse text-muted-foreground"
-            >
-              Thinking… this can take up to a minute and a half.
-            </p>
+            {searchProgress === null ? (
+              <p
+                data-test-id="assistant-progress"
+                role="status"
+                className="animate-pulse text-muted-foreground"
+              >
+                Thinking… this can take up to a minute and a half.
+              </p>
+            ) : (
+              <p
+                data-test-id="assistant-search-progress"
+                role="status"
+                className="animate-pulse text-muted-foreground"
+              >
+                Comparing your things: {searchProgress.pairsCompared} of {searchProgress.pairsTotal}{' '}
+                pairs. {timeLeft(searchProgress.secondsLeft)} I'll answer when this is done.
+              </p>
+            )}
           </div>
         )}
         {send.error !== null && !send.isPending && (

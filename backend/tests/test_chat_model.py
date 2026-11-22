@@ -77,7 +77,7 @@ async def test_request_asks_for_strict_output_at_the_lowest_effort(
 async def test_the_caller_can_set_the_reasoning_effort(
     http_client: httpx.AsyncClient, make_settings: Callable[..., Settings]
 ) -> None:
-    # The agents of the decluttering and Before you buy sessions run it at low effort.
+    # The agent of a Before you buy session runs it at low effort.
     response = httpx.Response(200, json=chat_completion('{"word": "kindle"}'))
 
     _, request = await ask(http_client, make_settings(), response, reasoning_effort="low")

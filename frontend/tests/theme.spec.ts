@@ -2,7 +2,6 @@ import { expect, type Page, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
 import { mockEmptyConversation } from './utils/assistant-utils';
 import { makeSignInSecret, storeSignIn } from './utils/account-utils';
-import { mockNoTrials } from './utils/trial-utils';
 
 type ItemListResponse = components['schemas']['ItemListResponse'];
 
@@ -19,7 +18,6 @@ test.beforeEach(async ({ page }) => {
   // The chat on the home page reads the catalog for the thumbnails of the cited items.
   const catalog: ItemListResponse = { items: [] };
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
-  await mockNoTrials(page);
   await mockEmptyConversation(page);
   await storeSignIn(page, makeSignInSecret());
 });
@@ -67,12 +65,11 @@ test('chooses a theme from the keyboard', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('app-menu-button').focus();
   await page.keyboard.press('Enter');
-  // The menu opens on Your things, and the arrows go past Declutter, Before you buy and Clear chat
-  // through the segments. Radix moves the focus after a timeout, so each press waits for the one
+  // The menu opens on Your things, and the arrows go past Before you buy and Clear chat through
+  // the segments. Radix moves the focus after a timeout, so each press waits for the one
   // before it.
   await expect(page.getByTestId('catalog-link')).toBeFocused();
   for (const testId of [
-    'decluttering-link',
     'before-you-buy-menu-item',
     'clear-chat-menu-item',
     'theme-mode-auto',

@@ -1,20 +1,24 @@
-"""The assistant's tools: seven closures over the request's account. Six only read: the catalog,
-the knowledge base, its advice and its help with the app, and the weather. `update_item` changes
-the fields of an item that the user asked to change, bound to the items that a tool returned in
-the request. Each records its call in the request's trace, and returns an explicit error result
-when it fails, so that the model can never mistake a failure for data."""
+"""The assistant's tools: eight closures over the request's account. Six only read: the catalog,
+the knowledge base, its advice and its help with the app, and the weather. `find_replaceable`
+runs the search for the things that could replace each other, which calls a model and keeps its
+verdicts (docs/adr/0036-decluttering-in-the-chat.md). `update_item` changes the fields of an
+item that the user asked to change, bound to the items that a tool returned in the request.
+Each records its call in the request's trace, and returns an explicit error result when it
+fails, so that the model can never mistake a failure for data."""
 
 import json
 import re
 import time
 import uuid
 from collections import Counter
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Literal
 
+import httpx
 from langchain_core.tools import BaseTool, tool
+from langgraph.config import get_stream_writer
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,13 +33,17 @@ from app.assistant.weather import (
     summarize,
 )
 from app.catalog.content import OpenItem, open_item
-from app.catalog.fields import CATEGORIES, COLORS, USAGE_FREQUENCIES
+from app.catalog.fields import CATEGORIES, COLORS, MARKS, USAGE_FREQUENCIES
 from app.catalog.handles import handle, parse_handle
 from app.catalog.schemas import ItemInput
 from app.catalog.service import find_item_by_number, save_item
 from app.catalog.service import list_items as read_items
+from app.config import Settings
 from app.crypto import Key
 from app.db import SessionFactory, lock_database
+from app.decluttering.groups import GroupItem
+from app.decluttering.search import Found, Progress
+from app.decluttering.search import find_replaceable as search_replaceable
 from app.dependencies import RecordUsage
 from app.errors import ApiError, ErrorCode
 from app.knowledge.chunking import Kind
@@ -113,6 +121,10 @@ class Trace:
     # True once the weather tool failed for want of a location: the question named no place,
     # and the request held none. The response tells the app, which offers to share it.
     needs_location: bool = False
+    # True once the search for replaceable things started, which runs once a request, and what
+    # it found, which the response carries beside the reply
+    searched: bool = False
+    replaceable: Found | None = None
 
     def add_item(self, item_id: uuid.UUID, number: int, name: str) -> str:
         """Record an item that a tool returned, and give its handle, which the result names it
@@ -188,11 +200,15 @@ class CatalogContext:
 @dataclass
 class ToolContext(CatalogContext):
     """What the assistant's tools are bound to, besides: the knowledge-base store, the weather
-    client and the request's location. The location is the person's own, from the request, which
-    the weather tool reads when the question names no place; nothing stores or logs it."""
+    client, the HTTP client and the settings of the search for replaceable things, which calls
+    the chat model itself, and the request's location. The location is the person's own, from
+    the request, which the weather tool reads when the question names no place; nothing stores
+    or logs it."""
 
     store: KnowledgeStore
     weather: WeatherClient
+    client: httpx.AsyncClient
+    settings: Settings
     location: Location | None = None
 
     async def run(
@@ -213,7 +229,7 @@ def describe_error(error: Exception) -> str:
 
 
 def build_tools(context: ToolContext) -> list[BaseTool]:
-    """The seven tools, bound to `context`. Their docstrings are what the model reads."""
+    """The eight tools, bound to `context`. Their docstrings are what the model reads."""
 
     @tool
     async def search_catalog(query: str) -> str:
@@ -231,24 +247,34 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         categories: list[str] | None = None,
         colors: list[str] | None = None,
         container: str | None = None,
+        marks: list[str] | None = None,
     ) -> str:
         """List the user's items that match every given filter exactly, without ranking. Use it
-        for "show all", "which", "list" and "how many" questions about a category, a color or the
-        contents of a container. `categories` holds exact values from: accessories, bags, cable,
-        care, cleaning, clothing, electronics, footwear, furniture, hobbies, home, kitchen,
-        mobility, paper, pets, sports, storage, textiles, tools, other. `colors` holds exact
+        for "show all", "which", "list" and "how many" questions about a category, a color, the
+        contents of a container or the things the user marked. `categories` holds exact values
+        from: accessories, bags, cable, care, cleaning, clothing, electronics, footwear,
+        furniture, hobbies, home, kitchen, mobility, paper, pets, sports, storage, textiles,
+        tools, other. `colors` holds exact
         values from: red, orange, yellow, green, blue, purple, pink, brown, navy, olive, maroon,
         black, white, gray, beige, silver, gold, rose gold, transparent, multicolor; an item of
         several colors matches each of them. `container` is the ID of the item whose contents to
-        list, as search_catalog returns it; find it there first. The values of one filter combine with OR, and
+        list, as search_catalog returns it; find it there first. `marks` holds exact values
+        from: loved, the things the user marked as loved, never to be let go, and in_question,
+        the things they marked to rethink. The values of one filter combine with OR, and
         the filters with AND. Without filters, it lists the whole catalog. The result has the
         matching items, ordered by name, at most 50, each with its ID, name, category, colors
-        with the dominant first, purchase price and annual upkeep in dollars, and how often it is
-        used, with `totalCount` and `hasMore`, which says that the list is cut."""
-        arguments = {"categories": categories, "colors": colors, "container": container}
+        with the dominant first, purchase price and annual upkeep in dollars, how often it is
+        used, and its mark if the user set one, with `totalCount` and `hasMore`, which says that
+        the list is cut."""
+        arguments = {
+            "categories": categories,
+            "colors": colors,
+            "container": container,
+            "marks": marks,
+        }
         given = {name: value for name, value in arguments.items() if value is not None}
         return await context.run(
-            "list_catalog", given, list_items(context, categories, colors, container)
+            "list_catalog", given, list_items(context, categories, colors, container, marks)
         )
 
     @tool
@@ -268,7 +294,8 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
     async def search_help(question: str) -> str:
         """Search the help with this app, Loot Explorer: what it can do, how to add things from a
         photo, open, edit or delete a thing, its functions and notes, what the app remembers,
-        decluttering and trials, Before you buy, the settings, the password, the passkeys and the theme. Use it
+        decluttering and the marks, Before you buy, the settings, the password, the passkeys and
+        the theme. Use it
         for "how do I", "what can you do", "where is" and "why doesn't it work" questions about
         the app. It returns the 5 chunks that match best, each with its ID, document title,
         section and text, which name the buttons and menu items as the app shows them. Put the
@@ -346,6 +373,27 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
             "update_item", {"item": item} | given, _update(context, item, given)
         )
 
+    @tool
+    async def find_replaceable(items: list[str] | None = None) -> str:
+        """Search the user's catalog for the things that could replace each other: groups of
+        items that do the same job in the user's life, of which one could go because another
+        does what it is used for. Use it when the user asks to declutter, what could go, what
+        they have too much of, or whether one thing could go. Without `items`, it searches the
+        whole catalog. `items` holds the IDs of the items to look at, such as 23K, as
+        search_catalog or list_catalog returned them in this turn, for a request about a part of
+        the catalog or about one thing: it then looks at every pair with one of them in it. The
+        search compares pairs of items with a model, a minute or two for pairs not compared
+        before, and keeps what it compared, so the next search is quick. Call it once in a turn.
+        The result has `groups`, each with `job`, what its items share, and its `items`, each
+        with its ID, name, `only`, what only it does, `couldGo`, whether another item of the
+        group does its job, and its mark if the user set one; `moreGroups`, the groups beyond
+        those listed; `pairsCompared`; and `pairsWaiting`, the pairs it had no time for, which
+        the next search compares. A thing the user marked as loved is never one that could go,
+        and a thing marked in_question is left out: with `items`, `inQuestion` names those of
+        them. The app shows the groups to the user under the reply."""
+        given = {} if items is None else {"items": items}
+        return await context.run("find_replaceable", given, _find_replaceable(context, items))
+
     return [
         search_catalog,
         list_catalog,
@@ -353,6 +401,7 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         search_help,
         summarize_catalog,
         get_weather,
+        find_replaceable,
         update_item,
     ]
 
@@ -363,8 +412,9 @@ def _count(number: int, noun: str) -> str:
 
 
 def item_fields(item: OpenItem | ItemInput) -> dict[str, Any]:
-    """The fields of an item as a result lists them, besides its ID."""
-    return {
+    """The fields of an item as a result lists them, besides its ID, with its mark when the
+    person set one."""
+    fields = {
         "name": item.name,
         "category": item.category,
         "colors": item.colors,
@@ -372,6 +422,7 @@ def item_fields(item: OpenItem | ItemInput) -> dict[str, Any]:
         "annualUpkeep": item.annual_upkeep,
         "usageFrequency": USAGE_FREQUENCIES.get(item.days_between_uses),
     }
+    return fields | {"mark": item.mark} if item.mark else fields
 
 
 def _brief(trace: Trace, item: OpenItem) -> dict[str, Any]:
@@ -451,12 +502,14 @@ async def list_items(
     categories: list[str] | None,
     colors: list[str] | None,
     container: str | None,
+    marks: list[str] | None = None,
     offset: int = 0,
 ) -> tuple[dict[str, Any], str]:
     """The items that match every filter, in the order of their names, MAX_LISTED from `offset`
     on, with their count over all, whether more follow, and the summary of the call."""
     _check_values(categories, CATEGORIES, "categories")
     _check_values(colors, COLORS, "colors")
+    _check_values(marks, MARKS, "marks")
     async with context.sessionmaker() as session:
         holder = None
         if container:
@@ -469,6 +522,7 @@ async def list_items(
         if (not categories or item.category in categories)
         and (not colors or set(item.colors) & set(colors))
         and (holder is None or item.stored_in == str(holder.id))
+        and (not marks or item.mark in marks)
     ]
     page = _by_name(matching)[offset : offset + MAX_LISTED]
     result = {
@@ -624,6 +678,76 @@ async def _update(
     if not changed:
         return result, "nothing changed"
     return result, f"{after.name}: {', '.join(_FIELD_WORDS[key] for key in changed)}"
+
+
+def _progress_writer() -> Callable[[Progress], None]:
+    """Where the search writes its progress: the run's stream, which the agent's caller reads
+    while the tool still runs, or nowhere when the tool runs outside a run."""
+    try:
+        return get_stream_writer()
+    except (RuntimeError, KeyError):
+        # Outside a runnable, and in a runnable that is no graph's
+        return lambda progress: None
+
+
+async def _find_replaceable(
+    context: ToolContext, items: list[str] | None
+) -> tuple[dict[str, Any], str]:
+    trace = context.trace
+    if trace.searched:
+        raise ToolError("The search already ran in this turn. Answer from its result.")
+    scope = None if items is None else {_known_item(trace, text) for text in items}
+    if scope is not None and not scope:
+        raise ToolError("items must hold an ID, or be left out for the whole catalog.")
+    trace.searched = True
+
+    def note(usage: Usage, error_code: ErrorCode | None) -> None:
+        trace.billed.append(Billed("decluttering", usage, error_code))
+
+    try:
+        found = await search_replaceable(
+            context.sessionmaker,
+            context.key,
+            context.account_id,
+            context.client,
+            context.settings,
+            context.embeddings.model,
+            scope=scope,
+            on_progress=_progress_writer(),
+            on_billed=note,
+        )
+    except ApiError as error:
+        raise ToolError(
+            f"The comparison failed: {error.code}. Nothing was compared: the user can ask again."
+        ) from None
+    trace.replaceable = found
+
+    def listed(entry: GroupItem) -> dict[str, Any]:
+        item = found.items[entry.item_id]
+        fields = {
+            "id": trace.add_item(item.id, item.number, item.name),
+            "name": item.name,
+            "only": entry.only,
+            "couldGo": entry.can_go,
+        }
+        return fields | {"mark": item.mark} if item.mark else fields
+
+    result: dict[str, Any] = {
+        "groups": [
+            {"job": group.job, "items": [listed(entry) for entry in group.items]}
+            for group in found.groups
+        ],
+        "moreGroups": found.more_groups,
+        "pairsCompared": found.pairs_judged + found.pairs_known,
+        "pairsWaiting": found.pairs_waiting,
+    }
+    if scope is not None:
+        result["inQuestion"] = [
+            {"id": trace.add_item(item.id, item.number, item.name), "name": item.name}
+            for item in found.items.values()
+            if item.id in scope and item.mark == "in_question"
+        ]
+    return result, _count(len(found.groups) + found.more_groups, "group")
 
 
 def _parse_days(days: list[str]) -> list[date]:

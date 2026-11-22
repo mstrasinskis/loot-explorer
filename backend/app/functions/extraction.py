@@ -18,7 +18,7 @@ from app.llm.openrouter import completion_text, json_text, post, read_usage
 from app.schemas import Usage
 
 OUTPUT_SCHEMA_NAME = "item_functions"
-# Low, as the decluttering's: the record is short, and the answer a few phrases.
+# Low: the record is short, and the answer a few phrases.
 EXTRACTION_REASONING_EFFORT = "low"
 # A few phrases, and the reasoning before them
 EXTRACTION_MAX_TOKENS = 4096

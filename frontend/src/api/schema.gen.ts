@@ -107,8 +107,9 @@ export interface paths {
          *     was lost on its way, gets that answer as its one event and starts no run.
          *
          *     Each event's data is a JSON object with its `type`: a `step` for each tool call once it has
-         *     ended, then one last event, the `answer`, or an `error` with the API's error body and the
-         *     code `call_limit_exceeded`, `invalid_model_output`, `provider_error` or `provider_timeout`.
+         *     ended, a `progress` while the search for replaceable things compares, then one last event,
+         *     the `answer`, or an `error` with the API's error body and the code `call_limit_exceeded`,
+         *     `invalid_model_output`, `provider_error` or `provider_timeout`.
          *     The response is 200 once the run starts: only a request that fails before it gets an error
          *     status. A comment line keeps the connection alive every 15 seconds.
          *
@@ -123,9 +124,14 @@ export interface paths {
          *     stores or logs the location. Without one, when the question names no place, the reply asks
          *     for it and `needsLocation` is true.
          *
-         *     A request to declutter a part of the catalog, such as a category, gets that part in `items`
-         *     and `offersDecluttering` true: the app then offers a run of `POST /api/decluttering/analysis`
-         *     on their IDs.
+         *     A request to declutter, the whole catalog, a part of it or one item, runs the search for
+         *     the things that could replace each other, the tool `find_replaceable`, and gets its groups in
+         *     `replaceable`, beside the reply: each a job with the items that share it, of which one could
+         *     go. The search compares pairs of items with a model, for up to three minutes beside the
+         *     run's own time, and keeps its verdicts, so that the next search compares only the pairs that
+         *     are new. While it compares, `progress` events carry the pairs to compare, those compared and
+         *     an estimate of the seconds left. The app shows the groups with the buttons that mark an
+         *     item, `PUT /api/items/{id}` with its `mark`.
          *
          *     A request to see, change or delete an item gets the item in `openItemId`, and the app opens
          *     its card. A change to the item's name, category, colors, price, upkeep or usage frequency is
@@ -281,8 +287,9 @@ export interface paths {
         /**
          * Export Catalog
          * @description The account's catalog as an archive to download: the items with their fields, notes,
-         *     functions and photos, and the notes about the person, unsealed and without a key. The
-         *     sessions, the trials, the conversation and the usage stay out.
+         *     functions and photos, and the notes about the person, unsealed and without a key. The Before
+         *     you buy sessions, the verdicts of the search for replaceable things, the conversation and the
+         *     usage stay out.
          *
          *     The archive is built as it streams, never on the server's disk, and no cache keeps it. A
          *     photo deleted with its item while the archive streams is left out with its item's link to
@@ -320,215 +327,6 @@ export interface paths {
          *     with the request.
          */
         post: operations["import_archive"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/decluttering/sessions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Decluttering Sessions
-         * @description The account's sessions without their turns, the open ones first, the last updated at
-         *     the top of each part.
-         */
-        get: operations["list_decluttering_sessions"];
-        put?: never;
-        /**
-         * Start Decluttering Session
-         * @description Find an item to let go and start a session on it, following the start as server-sent
-         *     events.
-         *
-         *     Each event's data is a JSON object with its `type`: a `step` as each step begins, then one
-         *     last event: the `session`, a `nothing` when nothing stands out, or an `error` with the API's
-         *     error body and the code `invalid_request`, `invalid_model_output`, `sensitive_content`,
-         *     `call_limit_exceeded`, `provider_error` or `provider_timeout`. The response is 200 once the
-         *     run starts: only a request that fails before it gets an error status. A comment line keeps
-         *     the connection alive every 15 seconds.
-         *
-         *     The steps: `replacements`, which reads the catalog and, for every item that is in no trial
-         *     and that no session or trial settled, the other items with a function near one of its own,
-         *     and shortlists the items that those could replace by the rules of
-         *     `app/decluttering/shortlist.py`; `assessment`, one call to the chat model, which judges for
-         *     each shortlisted item whether the replacements cover what it does for the person; and
-         *     `opening`, the session on the first item the assessment is confident about, else the first
-         *     it is tentative about, whose opening turn is the agent's view of the item. With a body, the
-         *     run looks among the items it names, which must be the account's, otherwise `invalid_request`
-         *     with the code `unknown_item`; with one item, that item is the target, whatever the
-         *     assessment says, and an open session on it is returned instead of a new one. Without a
-         *     shortlisted item there is no model call, and the `nothing` event says `no_replacements`;
-         *     without a confident or tentative assessment, `no_recommendation`.
-         *
-         *     The agent reads the whole catalog with its notes and the active trials, and writes through
-         *     its tools: a note on an item or about the person, with the source `decluttering`, and a
-         *     trial, once the person agrees. Each model call that the provider billed counts in
-         *     `GET /api/usage`, under `decluttering`, in a failed request too. A failed opening turn
-         *     leaves no session. Without an OpenRouter key, 503 `not_configured` before any work.
-         */
-        post: operations["start_decluttering_session"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/decluttering/sessions/{session_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Decluttering Session
-         * @description The session with its turns, the opening turn first. A session that is not the
-         *     account's gets 404.
-         */
-        get: operations["read_decluttering_session"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/decluttering/sessions/{session_id}/close": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Close Decluttering Session
-         * @description Close the session with the person's decision: `keep` the item, which no run targets
-         *     again until the item is edited, `skip` it, which no run targets again for thirty days, or
-         *     none, without a body. It takes no more messages, and stays readable with its outcome.
-         *     Closing it again changes nothing. A session that is not the account's gets 404.
-         */
-        post: operations["close_decluttering_session"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/decluttering/sessions/{session_id}/messages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Send Decluttering Message
-         * @description Say something in the session and get the agent's turn on it: its reply, its question,
-         *     and what its tools wrote. The agent reads the session's last ten turns and the catalog as
-         *     it is now.
-         *
-         *     A failed turn leaves the session as it was, and what the tools wrote before the failure
-         *     stays in the catalog. A closed session gets 400 `invalid_request`, and a session that is
-         *     not the account's 404.
-         */
-        post: operations["send_decluttering_message"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/decluttering/trials": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Trials
-         * @description The active trials, the one that ends first at the top, each with its item's name and
-         *     thumbnail. A trial starts in a decluttering session.
-         */
-        get: operations["list_trials"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/decluttering/trials/{trial_id}/end": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Finish Trial
-         * @description End the trial with the person's decision, `keep` or `part`. The item stays in the
-         *     catalog either way, and deleting it is the person's step; it can start a new trial later.
-         *     A trial that is not the account's or has ended gets 404.
-         */
-        post: operations["finish_trial"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/decluttering/trials/{trial_id}/extend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Move Trial End
-         * @description Move the trial's last day, to a day after today and at most a year ahead, otherwise 400
-         *     `invalid_request`. A trial that is not the account's or has ended gets 404.
-         */
-        post: operations["move_trial_end"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/decluttering/trials/{trial_id}/needed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Record Trial Need
-         * @description The item was needed: write what for as a note on the item, "Needed during the trial on
-         *     {date}: {what}", with the source `user`, and keep the trial running. The item is embedded
-         *     again after the response, as after a save. A trial that is not the account's or has ended
-         *     gets 404, and an item with its limit of notes 400 `invalid_request`.
-         */
-        post: operations["record_trial_need"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1029,39 +827,6 @@ export interface components {
             signedInBy: "password" | "passkey";
         };
         /**
-         * Assessment
-         * @description The assessment of the target: whether its replacements cover what it does for the
-         *     person, as the model judged it from the functions and the notes.
-         */
-        Assessment: {
-            /**
-             * Covered
-             * @description The target's functions that the replacements cover, each with those that cover it
-             */
-            covered: components["schemas"]["CoveredFunction"][];
-            /**
-             * Doubt
-             * @description The question to ask the person before being sure, or null
-             */
-            doubt: string | null;
-            /**
-             * Uncovered
-             * @description The functions that matter to the person and no replacement covers
-             */
-            uncovered: string[];
-            /**
-             * Verdict
-             * @description `confident` when the replacements cover everything that matters, `tentative` when they cover most of it or a doubt remains, `none` when a function that matters stays uncovered
-             * @enum {string}
-             */
-            verdict: "confident" | "tentative" | "none";
-            /**
-             * Why
-             * @description What the replacements cover and what would be lost, for the person
-             */
-            why: string;
-        };
-        /**
          * AssistantAnswerEvent
          * @description The last event of a run that answered.
          */
@@ -1114,6 +879,33 @@ export interface components {
              */
             text: string;
         };
+        /**
+         * AssistantProgressEvent
+         * @description The search for the things that could replace each other, while it compares pairs of items
+         *     with a model: sent as the comparing starts and after each of its calls.
+         */
+        AssistantProgressEvent: {
+            /**
+             * Pairscompared
+             * @description Those compared so far
+             */
+            pairsCompared: number;
+            /**
+             * Pairstotal
+             * @description The pairs that this search compares
+             */
+            pairsTotal: number;
+            /**
+             * Secondsleft
+             * @description About how long the comparing still takes: an estimate
+             */
+            secondsLeft: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "progress";
+        };
         /** AssistantRequest */
         AssistantRequest: {
             /**
@@ -1148,11 +940,6 @@ export interface components {
              */
             needsLocation: boolean;
             /**
-             * Offersdecluttering
-             * @description True when the person asked to declutter a part of their catalog, or one item, and `items` holds it: the app then offers to look at the items for what could go, a start of a decluttering session, `POST /api/decluttering/sessions` with their IDs.
-             */
-            offersDecluttering: boolean;
-            /**
              * Openitemid
              * @description The ID of the item to open on the screen, one of `items`, when the person asked to see, open, change or delete it: the app opens the item's card, where the edit and the delete are. Null otherwise.
              */
@@ -1164,6 +951,8 @@ export interface components {
              * @description A clarifying question, when the request was ambiguous. Null otherwise.
              */
             question: string | null;
+            /** @description What the search for the things that could replace each other found, when the run made one: the app shows the groups under the reply, each item with the buttons that mark it. Null otherwise. */
+            replaceable?: components["schemas"]["Replaceable"] | null;
             /**
              * Reply
              * @description The answer, in plain text
@@ -1485,7 +1274,7 @@ export interface components {
         CatalogImport: {
             /**
              * Embedded
-             * @description Whether every item added and its functions got their embeddings. False when an embedding request failed: the items stay, and the search and decluttering miss those without one until their next save.
+             * @description Whether every item added and its functions got their embeddings. False when an embedding request failed: the items stay, and the searches miss those without one until their next save.
              */
             embedded: boolean;
             /**
@@ -1532,22 +1321,6 @@ export interface components {
              */
             password?: string | null;
         };
-        /**
-         * CoveredFunction
-         * @description A function of the target that replacements cover, as the assessment judged.
-         */
-        CoveredFunction: {
-            /**
-             * Function
-             * @description The function, as the target lists it
-             */
-            function: string;
-            /**
-             * Replacementids
-             * @description The replacements that cover it
-             */
-            replacementIds: string[];
-        };
         /** CreateAccountRequest */
         CreateAccountRequest: {
             /**
@@ -1562,277 +1335,6 @@ export interface components {
              * @description The instance's sign-up password, if it has one. An instance without one ignores it.
              */
             signupPassword?: string | null;
-        };
-        /**
-         * DeclutteringErrorEvent
-         * @description The last event of a start that failed, with the API's error body.
-         */
-        DeclutteringErrorEvent: {
-            error: components["schemas"]["ErrorDetail"];
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "error";
-            /** @description Null unless the provider billed the start */
-            usage: components["schemas"]["Usage"] | null;
-        };
-        /**
-         * DeclutteringMessage
-         * @description One exchange of a session: what the person said, the agent's turn on it, and what the
-         *     turn billed.
-         */
-        DeclutteringMessage: {
-            /**
-             * Text
-             * @description The person's message. The first one opens the session.
-             */
-            text: string;
-            turn: components["schemas"]["DeclutteringTurn"];
-            /** @description The sum over the turn's model calls, under the chat model's name. Null when the provider billed nothing, or the exchange was stored without it. */
-            usage: components["schemas"]["Usage"] | null;
-        };
-        /** DeclutteringMessageInput */
-        DeclutteringMessageInput: {
-            /**
-             * Text
-             * @description What the person says, at most 4000 characters
-             */
-            text: string;
-        };
-        /**
-         * DeclutteringNothingEvent
-         * @description The last event of a start that opened no session: nothing stands out.
-         */
-        DeclutteringNothingEvent: {
-            /**
-             * Reason
-             * @description `no_replacements` when no item that a session could be on has a replacement among the others, so the model was not called; `no_recommendation` when the assessment found no item whose replacements cover it
-             * @enum {string}
-             */
-            reason: "no_replacements" | "no_recommendation";
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "nothing";
-            /** @description What the assessment billed, or null */
-            usage: components["schemas"]["Usage"] | null;
-        };
-        /**
-         * DeclutteringSession
-         * @description A session with its turns, the opening turn first.
-         */
-        DeclutteringSession: {
-            /**
-             * Createdat
-             * @description Unix milliseconds
-             */
-            createdAt: number;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Messages */
-            messages: components["schemas"]["DeclutteringMessage"][];
-            /**
-             * Outcome
-             * @description What the person decided when closing the session: `keep` or `skip`. Null for a session closed without a decision, or still open.
-             */
-            outcome: ("keep" | "skip") | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "open" | "closed";
-            /** @description The item the session is on, with the replacements and the assessment as they were when the session started */
-            target: components["schemas"]["Target"];
-            /**
-             * Updatedat
-             * @description Unix milliseconds, of the last turn or the close
-             */
-            updatedAt: number;
-        };
-        /** DeclutteringSessionClose */
-        DeclutteringSessionClose: {
-            /**
-             * Outcome
-             * @description What the person decided: `keep` the item, or `skip` it for now. Null, or no body, closes the session without a decision.
-             */
-            outcome?: ("keep" | "skip") | null;
-        };
-        /**
-         * DeclutteringSessionEvent
-         * @description The last event of a start that opened a session, or found one open on the item.
-         */
-        DeclutteringSessionEvent: {
-            session: components["schemas"]["DeclutteringSessionResult"];
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "session";
-        };
-        /** DeclutteringSessionList */
-        DeclutteringSessionList: {
-            /**
-             * Sessions
-             * @description The open sessions first, the last updated at the top of each part
-             */
-            sessions: components["schemas"]["DeclutteringSessionSummary"][];
-        };
-        /**
-         * DeclutteringSessionResult
-         * @description The session that a start returns, with what the start billed.
-         */
-        DeclutteringSessionResult: {
-            /**
-             * Createdat
-             * @description Unix milliseconds
-             */
-            createdAt: number;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Messages */
-            messages: components["schemas"]["DeclutteringMessage"][];
-            /**
-             * Outcome
-             * @description What the person decided when closing the session: `keep` or `skip`. Null for a session closed without a decision, or still open.
-             */
-            outcome: ("keep" | "skip") | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "open" | "closed";
-            /** @description The item the session is on, with the replacements and the assessment as they were when the session started */
-            target: components["schemas"]["Target"];
-            /**
-             * Updatedat
-             * @description Unix milliseconds, of the last turn or the close
-             */
-            updatedAt: number;
-            /** @description The sum over the start's model calls, the assessment's and the opening turn's, under the chat model's name. Null when the provider billed nothing, or the start found an open session on the item. */
-            usage: components["schemas"]["Usage"] | null;
-        };
-        /**
-         * DeclutteringSessionStart
-         * @description The items a session may be on, when the run is not over the whole catalog.
-         */
-        DeclutteringSessionStart: {
-            /**
-             * Itemids
-             * @description The items to look at, the account's own, each once. One item is the session's target, whatever the assessment says of it; among several, as among the whole catalog without a body, the run picks the target. Null for the whole catalog.
-             */
-            itemIds?: string[] | null;
-        };
-        /**
-         * DeclutteringSessionSummary
-         * @description A session as the list shows it.
-         */
-        DeclutteringSessionSummary: {
-            /**
-             * Createdat
-             * @description Unix milliseconds
-             */
-            createdAt: number;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Outcome
-             * @description What the person decided when closing the session: `keep` or `skip`. Null for a session closed without a decision, or still open.
-             */
-            outcome: ("keep" | "skip") | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "open" | "closed";
-            /** @description The item the session is on, with the replacements and the assessment as they were when the session started */
-            target: components["schemas"]["Target"];
-            /**
-             * Updatedat
-             * @description Unix milliseconds, of the last turn or the close
-             */
-            updatedAt: number;
-        };
-        /**
-         * DeclutteringStepEvent
-         * @description A step of a start that has begun, sent while the run goes on.
-         */
-        DeclutteringStepEvent: {
-            /**
-             * Step
-             * @description `replacements`, the search for the items that other items could replace, `assessment`, the model call that judges them, and `opening`, the session's first turn
-             * @enum {string}
-             */
-            step: "replacements" | "assessment" | "opening";
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "step";
-        };
-        /**
-         * DeclutteringTurn
-         * @description One turn of the agent: its reply, its question, and what its tools wrote.
-         */
-        DeclutteringTurn: {
-            /**
-             * Question
-             * @description One question, when its answer can change the decision. Null otherwise.
-             */
-            question: string | null;
-            /**
-             * Reply
-             * @description The answer, in plain text
-             */
-            reply: string;
-            /**
-             * Savednotes
-             * @description The notes the agent saved, in call order
-             */
-            savedNotes: components["schemas"]["SavedNote"][];
-            /**
-             * Trials
-             * @description The trials the agent started, in call order
-             */
-            trials: components["schemas"]["StartedTrial"][];
-        };
-        /**
-         * DeclutteringTurnResult
-         * @description The turn that a message gets, with what the request billed.
-         */
-        DeclutteringTurnResult: {
-            /**
-             * Question
-             * @description One question, when its answer can change the decision. Null otherwise.
-             */
-            question: string | null;
-            /**
-             * Reply
-             * @description The answer, in plain text
-             */
-            reply: string;
-            /**
-             * Savednotes
-             * @description The notes the agent saved, in call order
-             */
-            savedNotes: components["schemas"]["SavedNote"][];
-            /**
-             * Trials
-             * @description The trials the agent started, in call order
-             */
-            trials: components["schemas"]["StartedTrial"][];
-            /** @description The sum over the turn's model calls, under the chat model's name. Null when the provider billed nothing. */
-            usage: components["schemas"]["Usage"] | null;
         };
         /** DetectedItem */
         DetectedItem: {
@@ -2130,6 +1632,11 @@ export interface components {
              * @description Unix milliseconds, set by the server
              */
             lastEditedTime: number;
+            /**
+             * Mark
+             * @description `loved`, `in_question`, or null for no mark
+             */
+            mark: ("loved" | "in_question") | null;
             /** Name */
             name: string;
             /** Notes */
@@ -2188,6 +1695,11 @@ export interface components {
             functions?: components["schemas"]["FunctionInput"][];
             /** Iscontainer */
             isContainer: boolean;
+            /**
+             * Mark
+             * @description What the person says of the item: `loved`, never to be let go, or `in_question`, a thing to rethink, or null. Only the person sets it.
+             */
+            mark?: ("loved" | "in_question") | null;
             /** Name */
             name: string;
             /**
@@ -2233,28 +1745,6 @@ export interface components {
             longitude: number;
         };
         /**
-         * MatchedFunction
-         * @description A function of the target and a function of a replacement that lies near it, by their
-         *     vectors (docs/adr/0022-item-functions.md).
-         */
-        MatchedFunction: {
-            /**
-             * Function
-             * @description A function of the target
-             */
-            function: string;
-            /**
-             * Replacementfunction
-             * @description The replacement's function that lies near it
-             */
-            replacementFunction: string;
-            /**
-             * Similarity
-             * @description Their cosine similarity, 0 to 1
-             */
-            similarity: number;
-        };
-        /**
          * Note
          * @description A saved note.
          */
@@ -2271,7 +1761,7 @@ export interface components {
             relatedItemId: string | null;
             /**
              * Source
-             * @description Who wrote the note: the recognition, the user or the decluttering agent. A note that a save keeps also keeps its source.
+             * @description Who wrote the note: the recognition, the user, or a decluttering session of an earlier version. A note that a save keeps also keeps its source.
              * @enum {string}
              */
             source: "recognition" | "user" | "decluttering";
@@ -2295,7 +1785,7 @@ export interface components {
             relatedItemId: string | null;
             /**
              * Source
-             * @description Who wrote the note: the recognition, the user or the decluttering agent. A note that a save keeps also keeps its source.
+             * @description Who wrote the note: the recognition, the user, or a decluttering session of an earlier version. A note that a save keeps also keeps its source.
              * @enum {string}
              */
             source: "recognition" | "user" | "decluttering";
@@ -2401,38 +1891,71 @@ export interface components {
             };
         };
         /**
-         * Replacement
-         * @description An item that could replace the target, as the search found it.
+         * Replaceable
+         * @description What the search for the things that could replace each other found
+         *     (docs/adr/0036-decluttering-in-the-chat.md). The items' marks are not in it: the app reads
+         *     them from the catalog, so that an earlier answer shows the marks of today.
          */
-        Replacement: {
+        Replaceable: {
             /**
-             * Itemid
-             * Format: uuid
+             * Groups
+             * @description Twelve at most, the nearest first
              */
-            itemId: string;
+            groups: components["schemas"]["ReplaceableGroup"][];
             /**
-             * Matches
-             * @description The target's functions that one of its own lies near, the nearest first, one per function
+             * Moregroups
+             * @description The groups beyond those in `groups`
              */
-            matches: components["schemas"]["MatchedFunction"][];
+            moreGroups: number;
+            /**
+             * Pairscompared
+             * @description The pairs of items whose verdicts the groups rest on, those that this search compared and those compared before
+             */
+            pairsCompared: number;
+            /**
+             * Pairswaiting
+             * @description The pairs that this search did not get to, which the next one compares
+             */
+            pairsWaiting: number;
         };
         /**
-         * SavedNote
-         * @description A note that the agent saved during the turn, with the source `decluttering`.
+         * ReplaceableGroup
+         * @description Items that do one job in the person's life, of which at least one could go.
          */
-        SavedNote: {
+        ReplaceableGroup: {
             /**
-             * Itemid
-             * @description The item the note is on, or null for a note about the person
+             * Items
+             * @description Two or more, the nearest pair first
              */
-            itemId: string | null;
+            items: components["schemas"]["ReplaceableItem"][];
             /**
-             * Relateditemid
-             * @description The item the note links to, or null
+             * Job
+             * @description The job that the items share, in a few words
              */
-            relatedItemId: string | null;
-            /** Text */
-            text: string;
+            job: string;
+        };
+        /**
+         * ReplaceableItem
+         * @description An item of a group of things that could replace each other.
+         */
+        ReplaceableItem: {
+            /**
+             * Cango
+             * @description True when another item of the group does this item's job, so that it could go. Never true of an item that the person marked as loved.
+             */
+            canGo: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Only
+             * @description What only this item does for the person and the others of the group do not, in a few words, or empty
+             */
+            only: string;
         };
         /** SignInOptions */
         SignInOptions: {
@@ -2494,50 +2017,6 @@ export interface components {
             title: string;
         };
         /**
-         * StartedTrial
-         * @description A trial that the agent started during the turn, once the person agreed.
-         */
-        StartedTrial: {
-            /**
-             * Endson
-             * Format: date
-             * @description The last day of the trial, YYYY-MM-DD
-             */
-            endsOn: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Itemid
-             * Format: uuid
-             */
-            itemId: string;
-            /**
-             * Substitutes
-             * @description The names of the substitutes, or empty
-             */
-            substitutes: string;
-        };
-        /**
-         * Target
-         * @description The item a session is on: the replacements that the search found, and the assessment.
-         */
-        Target: {
-            assessment: components["schemas"]["Assessment"];
-            /**
-             * Itemid
-             * Format: uuid
-             */
-            itemId: string;
-            /**
-             * Replacements
-             * @description The items that could replace it, those that cover the most of its functions first
-             */
-            replacements: components["schemas"]["Replacement"][];
-        };
-        /**
          * ToolCall
          * @description One call of a tool during the run.
          */
@@ -2573,80 +2052,6 @@ export interface components {
             text: string;
             /** @description Null when the provider reported no usage */
             usage: components["schemas"]["Usage"] | null;
-        };
-        /**
-         * Trial
-         * @description A trial that is running: the person lives without the item until a day, with the
-         *     substitutes they named.
-         */
-        Trial: {
-            /**
-             * Endson
-             * Format: date
-             * @description The last day of the trial, YYYY-MM-DD
-             */
-            endsOn: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Itemid
-             * Format: uuid
-             */
-            itemId: string;
-            /** Itemname */
-            itemName: string;
-            /**
-             * Itemphotoversion
-             * @description The item's `photoVersion`, or null while it has no photo
-             */
-            itemPhotoVersion: string | null;
-            /**
-             * Startedat
-             * @description Unix milliseconds
-             */
-            startedAt: number;
-            /**
-             * Substitutes
-             * @description What stands in for the item, in the person's words, or empty
-             */
-            substitutes: string;
-        };
-        /** TrialEnd */
-        TrialEnd: {
-            /**
-             * Outcome
-             * @description The person's decision: keep the item, or part with it. The item stays in the catalog either way.
-             * @enum {string}
-             */
-            outcome: "keep" | "part";
-        };
-        /** TrialExtension */
-        TrialExtension: {
-            /**
-             * Endson
-             * Format: date
-             * @description The new last day, YYYY-MM-DD, after today and at most a year ahead
-             */
-            endsOn: string;
-        };
-        /** TrialList */
-        TrialList: {
-            /**
-             * Trials
-             * @description The active trials, the one that ends first at the top
-             */
-            trials: components["schemas"]["Trial"][];
-        };
-        /** TrialNeed */
-        TrialNeed: {
-            /**
-             * What
-             * @description What the item was needed for, at most 461 characters, which the note on the item quotes after the date
-             */
-            what: string;
         };
         /**
          * UnsavedItem
@@ -3670,575 +3075,6 @@ export interface operations {
             };
             /** @description rate_limited */
             429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    list_decluttering_sessions: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Must be `loot-explorer`. Requests without it get 403. */
-                "x-requested-with"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeclutteringSessionList"];
-                };
-            };
-            /** @description unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    start_decluttering_session: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Must be `loot-explorer`. Requests without it get 403. */
-                "x-requested-with"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["DeclutteringSessionStart"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/event-stream": unknown;
-                };
-            };
-            /** @description invalid_request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description rate_limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description not_configured */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    read_decluttering_session: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Must be `loot-explorer`. Requests without it get 403. */
-                "x-requested-with"?: string | null;
-            };
-            path: {
-                /** @description The session's ID */
-                session_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeclutteringSession"];
-                };
-            };
-            /** @description unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description not_found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    close_decluttering_session: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Must be `loot-explorer`. Requests without it get 403. */
-                "x-requested-with"?: string | null;
-            };
-            path: {
-                /** @description The session's ID */
-                session_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["DeclutteringSessionClose"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description invalid_request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description not_found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    send_decluttering_message: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Must be `loot-explorer`. Requests without it get 403. */
-                "x-requested-with"?: string | null;
-            };
-            path: {
-                /** @description The session's ID */
-                session_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DeclutteringMessageInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeclutteringTurnResult"];
-                };
-            };
-            /** @description invalid_request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description not_found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description rate_limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description call_limit_exceeded, invalid_model_output, provider_error */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description not_configured */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description provider_timeout */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    list_trials: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Must be `loot-explorer`. Requests without it get 403. */
-                "x-requested-with"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrialList"];
-                };
-            };
-            /** @description unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    finish_trial: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Must be `loot-explorer`. Requests without it get 403. */
-                "x-requested-with"?: string | null;
-            };
-            path: {
-                /** @description The trial's ID */
-                trial_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TrialEnd"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description invalid_request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description not_found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    move_trial_end: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Must be `loot-explorer`. Requests without it get 403. */
-                "x-requested-with"?: string | null;
-            };
-            path: {
-                /** @description The trial's ID */
-                trial_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TrialExtension"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Trial"];
-                };
-            };
-            /** @description invalid_request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description not_found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    record_trial_need: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Must be `loot-explorer`. Requests without it get 403. */
-                "x-requested-with"?: string | null;
-            };
-            path: {
-                /** @description The trial's ID */
-                trial_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TrialNeed"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Trial"];
-                };
-            };
-            /** @description invalid_request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description not_found */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };

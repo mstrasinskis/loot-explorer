@@ -47,6 +47,8 @@ class ItemContent:
     annual_upkeep: float
     days_between_uses: float
     is_container: bool
+    # A Mark from app/catalog/fields.py, or None
+    mark: str | None
     # In the order they are shown
     functions: list[StoredFunction]
 
@@ -67,6 +69,8 @@ def seal_content(key: Key, item_id: uuid.UUID, content: ItemContent) -> bytes:
 def open_content(key: Key, item_id: uuid.UUID, payload: bytes) -> ItemContent:
     """The fields that `seal_content()` sealed. Raises SealError."""
     value = unseal_json(key, payload, _payload_place(item_id))
+    # The payloads sealed before the mark have none
+    value.setdefault("mark", None)
     functions = [_function(function) for function in value.pop("functions")]
     return ItemContent(**value, functions=functions)
 

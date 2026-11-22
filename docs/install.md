@@ -5,7 +5,7 @@ This guide is for whoever runs an instance of Loot Explorer: on their own comput
 ## What you need
 
 - **Docker with Compose:** Docker Desktop on a Mac or on Windows, or Docker Engine with its Compose plugin on Linux ([Docker's install guide](https://docs.docker.com/get-docker/)). The image is built for amd64 and arm64. It has run under Docker Desktop on a Mac; no Linux machine or Windows has run it yet ([testing.md](testing.md#what-nothing-checks)).
-- **An OpenRouter key with a little credit.** Every model of the app runs on [OpenRouter](https://openrouter.ai/), at the cost of whoever runs the instance: the recognition of photos, the check of each photo for personal data, the three chats, the search and the dictation. The first start embeds the app's library of advice and help for under $0.001, a recognition of a photo cost $0.026 in the demonstration, and a question to the assistant under $0.002; the [demo's table](demo.md#what-spends-credits) has the rest. The key's credit, and a limit on it if you set one at OpenRouter, are the only cap on what the instance spends: the app limits the pace of the requests, not their sum.
+- **An OpenRouter key with a little credit.** Every model of the app runs on [OpenRouter](https://openrouter.ai/), at the cost of whoever runs the instance: the recognition of photos, the check of each photo for personal data, the two chats with the assistant's comparison of things that could replace each other, the search and the dictation. The first start embeds the app's library of advice and help for under $0.001, a recognition of a photo cost $0.026 in the demonstration, and a question to the assistant under $0.002; the [demo's table](demo.md#what-spends-credits) has the rest. The key's credit, and a limit on it if you set one at OpenRouter, are the only cap on what the instance spends: the app limits the pace of the requests, not their sum.
 - **A way to make the instance key,** 32 random bytes as 64 hex characters. `openssl rand -hex 32` makes one on macOS and Linux.
 
 ## Start it
@@ -218,11 +218,11 @@ The server calls three services, and only for what the app is doing at that mome
   - every photo that is to be recognized, and every new photo of the photo editor, to the privacy check first; a photo that it turns away goes nowhere else
   - the photos that pass it, to the recognition
   - the recordings of dictation, which nothing on the instance keeps
-  - the messages of the three chats, with the conversation, the notes about you and the text of the catalog that the agents' tools read, such as the names, the notes and the prices of things
-  - the text of things, for the refresh of their functions in Settings and for the assessment that starts a decluttering session
+  - the messages of the two chats, with the conversation, the notes about you and the text of the catalog that the agents' tools read, such as the names, the notes and the prices of things
+  - the text of things, for the refresh of their functions in Settings, and with the notes about you for the comparison of pairs of things in the search for things that could replace each other
   - the text of each thing, as it is saved, and of each search, to be embedded for search, and the library of advice and help at the first start and after an upgrade that changes it
 - **Open-Meteo,** only when the assistant answers about the weather: the place named in the question, or the browser's location rounded to two decimals, with no key. It sees the instance's address on the internet, not the person's. Nothing stores or logs the location.
-- **LangSmith,** only when `LANGSMITH_API_KEY` is set: the whole runs of the three chats, with their messages, the tools' results and the answers ([settings.md](settings.md#tracing)).
+- **LangSmith,** only when `LANGSMITH_API_KEY` is set: the whole runs of the two chats, with their messages, the tools' results and the answers ([settings.md](settings.md#tracing)).
 
 Nothing else leaves it: no telemetry, no check for a newer version, no mail, no analytics. The page loads nothing from another site, since its Content Security Policy lets it run only the site's own scripts and connect to its own origin, and its fonts are in the image. A link that a person clicks, such as *Source code* in Settings or Open-Meteo's credit under a forecast, opens another site only then. What the browser does on its own, such as finding its location or syncing a passkey through a password manager, is the browser's.
 

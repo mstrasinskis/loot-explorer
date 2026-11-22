@@ -32,6 +32,8 @@ What each release changes for the people who run the app and use it. The format 
 - `SECURITY.md`, which says that only the latest release gets fixes and how to report a vulnerability privately, and `CONTRIBUTING.md`, which says how to set up, check and offer a change and how to report a bug.
 - The image's labels name its version, the commit it was built from, the address of its source and its license, under the names of the OCI annotations, which `docker inspect` shows. An image built from a clone leaves the first three empty.
 - The README says that the knowledge base's texts and the pictures go out under the code's license, AGPL-3.0-only.
+- Decluttering in the chat. Ask the assistant to declutter, everything or a part of it, such as your bags: it compares your things pair by pair and shows, under its reply, the groups of things that could replace each other, each thing with what only it does. While it compares, the chat says how far it is and about how long it still takes. The comparisons are kept, so a later search compares only what is new, and a search of a large catalog compares a part and goes on when you ask again. The comparing spends AI credits, which the answer's cost includes.
+- The marks *Loved* and *Rethink*, on a thing's card and in the groups of a search. A loved thing is never offered to go, and a thing to rethink is left out of the later searches and waits under *To rethink* in *Your things*, which shows a chip for each mark that some thing has. Only you set a mark: the assistant can list the things you marked, and sets none. An export carries the marks, and an import keeps them.
 - Three guides for whoever runs an instance: [docs/install.md](docs/install.md), the start with Compose, HTTPS in front through Tailscale Serve or Caddy, and hosts in the cloud; [docs/settings.md](docs/settings.md), every setting with its default, an example and its effect; and [docs/running.md](docs/running.md), upgrades, backup and restore, a forgotten password, a new instance key, the logs and the first errors. The README starts with the app's screens and the start in a few lines.
 
 ### Changed
@@ -45,10 +47,12 @@ What each release changes for the people who run the app and use it. The format 
 - The database is SQLite: one file, `loot-explorer.db`, beside the photos in one data directory, `backend/data/` unless `DATA_DIR` names another. Neither the app nor its tests need Docker or a database server any more.
 - The knowledge base ranks its full text with SQLite's FTS5, under Porter stemming, in place of Postgres's, so an answer from it may cite other advice than before.
 - The app calls the API on its own origin, and the backend allows no other: there is no CORS any more.
+- `FUNCTION_MATCH_THRESHOLD` is the similarity of two functions from which the search for replaceable things compares their two things, `0.75` by default, where it was the similarity of a replacement's function, `0.8`.
 - The repository on GitHub has the app's name, `mstrasinskis/loot-explorer`, as the image has, and a clone's directory is `loot-explorer`.
 
 ### Removed
 
+- The decluttering page with its sessions, and the trials of living without a thing: *Declutter* in the menu, *Declutter these N things* in the chat, the trials above the chat, and the routes under `/api/decluttering`. The search in the chat and the marks take their place. A note that a session saved keeps its label *From decluttering* in *About you*.
 - The cloud deployment on Render and Supabase: `render.yaml`, the backend's Dockerfile, the predeploy script and the runbook of the deployment. One image that a person runs on a host of their own takes its place.
 - The account token, with its backup in Settings, the creation of a catalog with a passkey alone, and the passkeys' PRF, with the routes `/api/accounts/me/token`, `/api/accounts/with-passkey`, `/api/accounts/with-passkey/options` and `/api/passkeys/confirmations/options`.
 - The settings `DATABASE_URL`, `POSTGRES_PASSWORD`, `PHOTO_DIR`, `PHOTO_STORE`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `SUPABASE_STORAGE_BUCKET`, with `backend/compose.yaml`.

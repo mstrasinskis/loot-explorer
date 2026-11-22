@@ -28,10 +28,14 @@ from app.assistant.schemas import (
     AssistantErrorEvent,
     AssistantEvent,
     AssistantMessage,
+    AssistantProgressEvent,
     AssistantRequest,
     AssistantResponse,
     AssistantStepEvent,
     CitedItem,
+    Replaceable,
+    ReplaceableGroup,
+    ReplaceableItem,
     Source,
     ToolCall,
 )
@@ -42,6 +46,7 @@ from app.catalog.notes import read_notes
 from app.catalog.service import list_items
 from app.crypto import Key
 from app.db import SessionDep, SessionmakerDep
+from app.decluttering.search import Found, Progress
 from app.dependencies import HttpClientDep, SettingsDep, UsageRecorder
 from app.errors import ApiError, ErrorCode, ErrorDetail, error_responses
 from app.knowledge.store import KnowledgeStoreDep
@@ -125,8 +130,9 @@ async def send_message(
     was lost on its way, gets that answer as its one event and starts no run.
 
     Each event's data is a JSON object with its `type`: a `step` for each tool call once it has
-    ended, then one last event, the `answer`, or an `error` with the API's error body and the
-    code `call_limit_exceeded`, `invalid_model_output`, `provider_error` or `provider_timeout`.
+    ended, a `progress` while the search for replaceable things compares, then one last event,
+    the `answer`, or an `error` with the API's error body and the code `call_limit_exceeded`,
+    `invalid_model_output`, `provider_error` or `provider_timeout`.
     The response is 200 once the run starts: only a request that fails before it gets an error
     status. A comment line keeps the connection alive every 15 seconds.
 
@@ -141,9 +147,14 @@ async def send_message(
     stores or logs the location. Without one, when the question names no place, the reply asks
     for it and `needsLocation` is true.
 
-    A request to declutter a part of the catalog, such as a category, gets that part in `items`
-    and `offersDecluttering` true: the app then offers a run of `POST /api/decluttering/analysis`
-    on their IDs.
+    A request to declutter, the whole catalog, a part of it or one item, runs the search for
+    the things that could replace each other, the tool `find_replaceable`, and gets its groups in
+    `replaceable`, beside the reply: each a job with the items that share it, of which one could
+    go. The search compares pairs of items with a model, for up to three minutes beside the
+    run's own time, and keeps its verdicts, so that the next search compares only the pairs that
+    are new. While it compares, `progress` events carry the pairs to compare, those compared and
+    an estimate of the seconds left. The app shows the groups with the buttons that mark an
+    item, `PUT /api/items/{id}` with its `mark`.
 
     A request to see, change or delete an item gets the item in `openItemId`, and the app opens
     its card. A change to the item's name, category, colors, price, upkeep or usage frequency is
@@ -179,6 +190,8 @@ async def send_message(
         trace,
         store,
         WeatherClient(http_client),
+        http_client,
+        settings,
         location=body.location,
     )
     messages = [*history_messages(history), HumanMessage(body.text)]
@@ -199,6 +212,15 @@ async def send_message(
             async for event in events:
                 if isinstance(event, Answer):
                     answer = event
+                elif isinstance(event, Progress):
+                    yield ascii_event(
+                        AssistantProgressEvent(
+                            type="progress",
+                            pairs_total=event.pairs_total,
+                            pairs_compared=event.pairs_compared,
+                            seconds_left=event.seconds_left,
+                        )
+                    )
                 else:
                     step = ToolCall.model_validate(event, from_attributes=True)
                     yield ascii_event(AssistantStepEvent(type="step", tool_call=step))
@@ -225,7 +247,6 @@ async def send_message(
     log["dropped_item_ids"] = answer.dropped_item_ids
     log["dropped_chunk_ids"] = answer.dropped_chunk_ids
     log["needs_location"] = trace.needs_location
-    log["offers_decluttering"] = answer.offers_decluttering
     log["offers_before_you_buy"] = answer.purchase is not None
     log["opens_item"] = answer.open_item is not None
     response = AssistantResponse(
@@ -239,7 +260,7 @@ async def send_message(
         tool_calls=[ToolCall.model_validate(call, from_attributes=True) for call in trace.calls],
         usage=sum_usage(trace, settings.chat_model),
         needs_location=trace.needs_location,
-        offers_decluttering=answer.offers_decluttering,
+        replaceable=None if trace.replaceable is None else _replaceable(trace.replaceable),
         purchase=answer.purchase,
         open_item_id=answer.open_item,
     )
@@ -261,9 +282,41 @@ def _answer_event(answer: AssistantResponse) -> AssistantAnswerEvent:
     return AssistantAnswerEvent(type="answer", answer=answer)
 
 
+def _replaceable(found: Found) -> Replaceable:
+    """What the search found, as the answer carries it, from the tool's own result and not from
+    the model's text."""
+    return Replaceable(
+        groups=[
+            ReplaceableGroup(
+                job=group.job,
+                items=[
+                    ReplaceableItem(
+                        id=item.item_id,
+                        name=found.items[item.item_id].name,
+                        only=item.only,
+                        can_go=item.can_go,
+                    )
+                    for item in group.items
+                ],
+            )
+            for group in found.groups
+        ],
+        more_groups=found.more_groups,
+        pairs_compared=found.pairs_judged + found.pairs_known,
+        pairs_waiting=found.pairs_waiting,
+    )
+
+
 def _log_run(log: dict[str, object], trace: Trace) -> None:
     log["model_call_count"] = trace.model_calls
     log["tool_call_count"] = len(trace.calls)
+    found = trace.replaceable
+    if found is not None:
+        log["replaceable_group_count"] = len(found.groups) + found.more_groups
+        log["pairs_judged"] = found.pairs_judged
+        log["pairs_known"] = found.pairs_known
+        log["pairs_waiting"] = found.pairs_waiting
+        log["failed_judge_calls"] = found.failed_calls
 
 
 def _message(stored: Exchange) -> AssistantMessage:

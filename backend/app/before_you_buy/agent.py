@@ -36,7 +36,7 @@ from app.llm.openrouter import upstream_error_message
 # structured output. The searches are few: the knowledge base, and an item now and then.
 MODEL_CALL_LIMIT = 5
 TOOL_CALL_LIMIT = 8
-# Each phase of a model call, and the whole turn, as long as a decluttering session's
+# Each phase of a model call, and the whole turn
 MODEL_CALL_TIMEOUT_SECONDS = 60
 TURN_TIMEOUT_SECONDS = 120
 # The name of a turn's root in a trace

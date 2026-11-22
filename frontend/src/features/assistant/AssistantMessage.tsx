@@ -7,6 +7,7 @@ import { useUserStore } from '../../store';
 import { formatAiCost } from '../../utils/aiUtils';
 import StoredItemThumbnail from '../inventory/StoredItemThumbnail';
 import type { AssistantResponse, ToolCall } from './assistantApi';
+import ReplaceableGroups from './ReplaceableGroups';
 
 /** A tool call with a key of its own, because the API gives the calls none. */
 export type ToolCallRow = ToolCall & { id: number };
@@ -94,7 +95,13 @@ const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) 
     );
   }
 
-  const { reply, question, items, sources, usage } = turn.answer;
+  const { reply, question, sources, usage } = turn.answer;
+  const replaceable = turn.answer.replaceable ?? null;
+  // The things of a search's groups stand in the groups, not among the cards besides.
+  const grouped = new Set(
+    (replaceable?.groups ?? []).flatMap((group) => group.items.map((item) => item.id)),
+  );
+  const items = turn.answer.items.filter((item) => !grouped.has(item.id));
   // The whole answer's price, its model calls and its searches' embeddings. The API sends no
   // usage when the provider billed nothing.
   const price = formatAiCost(usage?.costCents ?? 0);
@@ -109,6 +116,9 @@ const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) 
         <p data-test-id="assistant-question" className="max-w-prose whitespace-pre-wrap">
           {question}
         </p>
+      )}
+      {replaceable !== null && (
+        <ReplaceableGroups replaceable={replaceable} itemsById={itemsById} />
       )}
       {items.length > 0 && <ItemCards items={items} itemsById={itemsById} />}
       {sources.length > 0 && (

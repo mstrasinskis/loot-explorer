@@ -5,12 +5,9 @@ import {
   BEFORE_YOU_BUY_SESSION,
   CATALOG,
   CONVERSATION,
-  DECLUTTERING_SESSION,
-  DECLUTTERING_SESSIONS,
   DUPLICATES,
   PHOTO_FILES,
   RECOGNITION,
-  TRIALS,
 } from './sample-data';
 
 type DuplicatesRequest = components['schemas']['DuplicatesRequest'];
@@ -55,13 +52,6 @@ const answer = (route: Route): Promise<void> | null => {
     return route.fulfill({ json: RECOGNITION });
   }
   if (read && pathname === '/api/assistant/messages') return route.fulfill({ json: CONVERSATION });
-  if (read && pathname === '/api/decluttering/trials') return route.fulfill({ json: TRIALS });
-  if (read && pathname === '/api/decluttering/sessions') {
-    return route.fulfill({ json: DECLUTTERING_SESSIONS });
-  }
-  if (read && pathname === `/api/decluttering/sessions/${DECLUTTERING_SESSION.id}`) {
-    return route.fulfill({ json: DECLUTTERING_SESSION });
-  }
   if (read && pathname === `/api/before-you-buy/sessions/${BEFORE_YOU_BUY_SESSION.id}`) {
     return route.fulfill({ json: BEFORE_YOU_BUY_SESSION });
   }

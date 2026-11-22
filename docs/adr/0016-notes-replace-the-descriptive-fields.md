@@ -1,6 +1,6 @@
 # ADR-0016: Notes replace the descriptive fields of an item
 
-**Status:** Accepted · 2026-10-11
+**Status:** Accepted · 2026-10-11 · Updated 2026-11-22
 
 ## Context
 
@@ -22,7 +22,7 @@
 
 ## Consequences
 
-- **Provenance per statement.** The decluttering sessions and the assistant can tell the recognition's guess from the person's words, and a later session need not ask what a note already answers.
+- **Provenance per statement.** Each note keeps its source and its time, which tell the recognition's guess from the person's words. Nothing writes the source `decluttering` any more, since the search in the chat replaced the sessions that wrote it ([ADR-0036](0036-decluttering-in-the-chat.md)), and the notes that have it keep it.
 - **The form is shorter,** and the item dialog shows a list of sentences in place of five fields.
 - **The model's reading is the only structure.** Nothing groups the notes by kind, and a question by material is a search, not a filter. A feature that needs a kind puts a word in the text first, and gets a column only when a query needs one.
 - **A link note names the other item in its text, and a rename there does not change the note.** The dialog shows the link by its ID, so the current name is one lookup away.

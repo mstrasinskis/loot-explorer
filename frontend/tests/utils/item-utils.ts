@@ -28,6 +28,7 @@ export const makeApiItem = (name: string, fields: Partial<ApiItem> = {}): ApiIte
     storedIn: '',
     isContainer: false,
     category: 'other',
+    mark: null,
     photoVersion: null,
     ...fields,
   };

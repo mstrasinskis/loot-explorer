@@ -19,6 +19,7 @@ from app.catalog.fields import (
     DaysBetweenUses,
     FunctionSource,
     FunctionText,
+    Mark,
     Name,
     NoteSource,
     NoteText,
@@ -33,8 +34,8 @@ class NoteInput(StrictApiModel):
 
     text: NoteText = Field(description="One statement in free text")
     source: NoteSource = Field(
-        description="Who wrote the note: the recognition, the user or the decluttering agent. A note "
-        "that a save keeps also keeps its source."
+        description="Who wrote the note: the recognition, the user, or a decluttering session "
+        "of an earlier version. A note that a save keeps also keeps its source."
     )
     related_item_id: uuid.UUID | None = Field(
         strict=False,
@@ -147,6 +148,11 @@ class ItemInput(StrictApiModel):
     )
     is_container: bool
     category: Category
+    mark: Mark | None = Field(
+        default=None,
+        description="What the person says of the item: `loved`, never to be let go, or "
+        "`in_question`, a thing to rethink, or null. Only the person sets it.",
+    )
 
 
 def thumbnail_data_url(thumbnail: bytes) -> str:
@@ -160,6 +166,7 @@ class Item(ItemInput):
     id: uuid.UUID
     notes: list[Note]  # type: ignore[assignment]  # the saved notes, with their times
     functions: list[Function]  # type: ignore[assignment]  # the saved functions, with their times
+    mark: Mark | None = Field(description="`loved`, `in_question`, or null for no mark")
     creation_time: int = Field(description="Unix milliseconds, set by the server")
     last_edited_time: int = Field(description="Unix milliseconds, set by the server")
     photo_version: str | None = Field(

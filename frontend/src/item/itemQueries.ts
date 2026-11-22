@@ -18,7 +18,8 @@ import {
   type UnsavedItem,
 } from './itemApi';
 import { keepPicture, type PictureKind, prunePictures } from './itemPictures';
-import type { ItemToSave } from './itemTypes';
+import type { ItemMark } from './itemMark';
+import type { Item, ItemToSave } from './itemTypes';
 
 // The prefix of every item query key. Every catalog write invalidates it.
 const ITEM_QUERY_KEY = ['items'] as const;
@@ -33,7 +34,7 @@ const itemQueryKeys = {
     ['item-pictures', kind, itemId, photoVersion] as const,
 };
 
-/** Fetch every item query again, after a write outside the item API, such as a trial's note. */
+/** Fetch every item query again, after a write outside the item API, such as the assistant's. */
 export const invalidateItems = (queryClient: QueryClient) =>
   queryClient.invalidateQueries({ queryKey: ITEM_QUERY_KEY });
 
@@ -144,6 +145,23 @@ export const useSaveItemWithPhoto = () => {
       queryClient.setQueryData(itemQueryKeys.picture('photo', item.id, saved.photoVersion), photo);
       void keepPicture('photo', item.id, saved.photoVersion, upload);
     }
+  });
+};
+
+/**
+ * Set the item's mark, or clear it with null. The item's queries show the mark at once, and the
+ * refetch after the save shows what the server holds, the old mark again when the save failed.
+ */
+export const useSetItemMark = () => {
+  const queryClient = useQueryClient();
+
+  return useItemMutation(async ({ item, mark }: { item: Item; mark: ItemMark | null }) => {
+    const marked = (stored: Item): Item => (stored.id === item.id ? { ...stored, mark } : stored);
+    queryClient.setQueryData<Item[]>(itemQueryKeys.all, (items) => items?.map(marked));
+    queryClient.setQueryData<Item | null>(itemQueryKeys.byId(item.id), (stored) =>
+      stored ? marked(stored) : stored,
+    );
+    await saveItemWithPhoto({ ...item, mark }, null, true);
   });
 };
 
