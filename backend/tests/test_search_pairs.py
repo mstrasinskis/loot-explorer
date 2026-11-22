@@ -49,20 +49,15 @@ async def test_every_two_items_with_near_functions_are_a_pair_the_nearest_first(
     pairs = await pairs_of(db_connection, token)
 
     # The stovetop kettle and the thermos lie 0.72 from each other, under the threshold.
-    assert sorted(described(pairs[:2], names), key=str) == sorted(
-        [
-            (frozenset({"Electric kettle", "Stovetop kettle"}), 0.9),
-            (frozenset({"Toaster", "Sandwich grill"}), 0.9),
-        ],
-        key=str,
-    )
-    assert sorted(described(pairs[2:], names), key=str) == sorted(
-        [
-            (frozenset({"Electric kettle", "Thermos"}), 0.8),
-            (frozenset({"Canvas tote", "Backpack"}), 0.8),
-        ],
-        key=str,
-    )
+    assert len(pairs) == 4
+    assert set(described(pairs[:2], names)) == {
+        (frozenset({"Electric kettle", "Stovetop kettle"}), 0.9),
+        (frozenset({"Toaster", "Sandwich grill"}), 0.9),
+    }
+    assert set(described(pairs[2:], names)) == {
+        (frozenset({"Electric kettle", "Thermos"}), 0.8),
+        (frozenset({"Canvas tote", "Backpack"}), 0.8),
+    }
     # A pair's first item is the one whose ID sorts first, and equals come in the IDs' order.
     assert all(pair.first < pair.second for pair in pairs)
     assert [(pair.first, pair.second) for pair in pairs[:2]] == sorted(
