@@ -113,9 +113,9 @@ export interface paths {
         };
         /**
          * Read Conversation
-         * @description The conversation so far: the account's last ten exchanges, oldest first, each the person's
+         * @description The conversation so far: the account's latest exchanges, oldest first, each the person's
          *     message with the answer as the run returned it. The chat shows them after a reload, and a
-         *     message sent now follows them.
+         *     message sent now follows them. The summary of the older ones stays on the server.
          */
         get: operations["read_conversation"];
         put?: never;
@@ -123,13 +123,18 @@ export interface paths {
          * Send Message
          * @description Send a message to the assistant, and follow its run as server-sent events.
          *
-         *     The server keeps the conversation: its last ten exchanges, which `GET` returns, go before
-         *     the message as the assistant's history, text only, and the exchange joins them once the run
-         *     has answered, so that a reload shows it and the next message follows it. The notes about the
-         *     person, which `PUT /api/profile` writes, go into the assistant's prompt. A run that fails
-         *     stores nothing, and an answer that cannot be stored still goes out. `id` is the message's,
-         *     made by the client: a request sent again with the ID of a stored message, after its answer
-         *     was lost on its way, gets that answer as its one event and starts no run.
+         *     The server keeps the conversation: its latest exchanges, which `GET` returns, go before the
+         *     message as the assistant's history, text only, each answer with the items it named by their
+         *     handles, and the exchange joins them once the run has answered, so that a reload shows it and
+         *     the next message follows it. Once the exchanges pass 30, or 40,000 characters, the oldest are
+         *     folded into the summary of the conversation after the response, by a call to the chat model,
+         *     until 20 are left, or 25,000 characters; the summary goes into the assistant's prompt, and so
+         *     do the notes about the person, which `PUT /api/profile` writes. The reply may cite an item
+         *     that the conversation named, and the tools act only on the items that they found in the
+         *     request. A run that fails stores nothing, and an answer that cannot be stored still goes
+         *     out. `id` is the message's, made by the client: a request sent again with the ID of a stored
+         *     message, after its answer was lost on its way, gets that answer as its one event and starts no
+         *     run.
          *
          *     Each event's data is a JSON object with its `type`: a `step` for each tool call once it has
          *     ended, a `progress` while the search for replaceable things compares, then one last event,
@@ -167,7 +172,8 @@ export interface paths {
         post: operations["send_message"];
         /**
          * Clear Conversation
-         * @description Delete the conversation: the chat starts empty, and the next message has no history.
+         * @description Delete the conversation, its exchanges and its summary: the chat starts empty, and the next
+         *     message has no history.
          */
         delete: operations["clear_conversation"];
         options?: never;
@@ -872,7 +878,7 @@ export interface components {
         };
         /**
          * AssistantConversation
-         * @description The conversation so far: the last ten exchanges, oldest first.
+         * @description The conversation so far: the latest exchanges, oldest first.
          */
         AssistantConversation: {
             /** Messages */
@@ -950,7 +956,7 @@ export interface components {
             location?: components["schemas"]["Location"] | null;
             /**
              * Text
-             * @description The person's message. The server puts the conversation's last ten exchanges before it.
+             * @description The person's message. The server puts the conversation's latest exchanges before it, and the summary of the older ones in the assistant's prompt.
              */
             text: string;
             /**

@@ -4,7 +4,7 @@ import uuid
 
 import pytest
 
-from app.catalog.handles import CHECK_LETTERS, handle, parse_handle
+from app.catalog.handles import CHECK_LETTERS, handle, numbers_in, parse_handle
 
 
 def test_a_handle_is_the_number_and_its_letter() -> None:
@@ -77,3 +77,12 @@ def test_a_wrong_letter_breaks_the_handle() -> None:
     for letter in CHECK_LETTERS:
         if letter != "K":
             assert parse_handle(f"23{letter}") is None
+
+
+def test_a_text_gives_the_numbers_of_the_handles_it_holds_as_words() -> None:
+    text = (
+        "The person asked about their Rain jacket (23K) and Kettle (7K), then 23K again. "
+        "Not 7k, 23B, K23, 123K4 or a 3D printer."
+    )
+    assert numbers_in(text) == {23, 7}
+    assert numbers_in("") == set()

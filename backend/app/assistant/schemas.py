@@ -32,8 +32,8 @@ class AssistantRequest(StrictApiModel):
         "answer, gets that answer and starts no run."
     )
     text: Annotated[str, StringConstraints(max_length=MAX_MESSAGE_LENGTH), Storable] = Field(
-        description="The person's message. The server puts the conversation's last ten "
-        "exchanges before it."
+        description="The person's message. The server puts the conversation's latest "
+        "exchanges before it, and the summary of the older ones in the assistant's prompt."
     )
     today: IsoDate | None = Field(
         default=None,
@@ -164,7 +164,7 @@ class AssistantMessage(ApiModel):
 
 
 class AssistantConversation(ApiModel):
-    """The conversation so far: the last ten exchanges, oldest first."""
+    """The conversation so far: the latest exchanges, oldest first."""
 
     messages: list[AssistantMessage]
 

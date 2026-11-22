@@ -53,6 +53,7 @@ What each release changes for the people who run the app and use it. The format 
 - The repository on GitHub has the app's name, `mstrasinskis/loot-explorer`, as the image has, and a clone's directory is `loot-explorer`.
 - An answer of the assistant about the app names a button, a menu item or a screen in plain words, where some answers showed asterisks around the name.
 - A turn of a Before you buy session asks its question once, where the session's first turn asked it at the end of the reply and again under it, with any chat model.
+- The assistant remembers more of a conversation: it reads the latest 30 exchanges, where it read ten, and once a talk grows longer, the chat model folds the older ones into a summary, which keeps the things that the talk named, so that "that one" still finds the thing an earlier answer meant. Each answer passes on the things it named to the later ones, and the assistant may show and open them again. A fold costs a model call about every ten exchanges of a long talk, which the usage statistics count. After a reload the chat shows the exchanges that the server keeps, 20 to 30 of a long talk, and *Clear chat* deletes the summary with them.
 
 ### Removed
 

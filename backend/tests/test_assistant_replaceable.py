@@ -451,11 +451,12 @@ async def test_the_groups_are_stored_with_the_exchange_and_replayed_as_text(
         "",
         "The app showed these groups of things that could replace each other:",
     ]
+    # Each item with its handle, which a later turn may cite
+    electric = f"Electric kettle ({handle(1)}; Only the electric kettle)"
+    stovetop = f"Stovetop kettle ({handle(2)}; could go; Only the stovetop kettle)"
     assert lines[3] in (
-        "- Heating water: Electric kettle (Only the electric kettle), "
-        "Stovetop kettle (could go; Only the stovetop kettle)",
-        "- Heating water: Stovetop kettle (could go; Only the stovetop kettle), "
-        "Electric kettle (Only the electric kettle)",
+        f"- Heating water: {electric}, {stovetop}",
+        f"- Heating water: {stovetop}, {electric}",
     )
     # A stored search costs nothing again: the second run called no judge.
     assert judge_route.call_count == 1

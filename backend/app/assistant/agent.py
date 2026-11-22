@@ -85,7 +85,7 @@ class AssistantReply(BaseModel):
     item_ids: list[str] = Field(
         default_factory=list,
         description="The IDs of the items that the reply names, such as 23K, copied exactly from "
-        "the tool results of this turn",
+        "the tool results of this turn or from the items that the conversation named",
     )
     chunk_ids: list[str] = Field(
         default_factory=list,
@@ -102,14 +102,15 @@ class AssistantReply(BaseModel):
     open_item: str | None = Field(
         default=None,
         description="The ID of the one item to open on the screen, such as 23K, when the user "
-        "asked to see, open, change or delete an item, copied from a tool result of this turn, "
-        "and cited in item_ids too",
+        "asked to see, open, change or delete an item, copied from a tool result of this turn or "
+        "from the items that the conversation named, and cited in item_ids too",
     )
 
 
 @dataclass
 class Answer:
-    """The reply after the grounding check: only IDs that the tools returned in this request."""
+    """The reply after the grounding check: only IDs that the tools returned in this request, or
+    the conversation named before it."""
 
     reply: str
     question: str | None
@@ -160,6 +161,7 @@ async def run_assistant(
     run_id: uuid.UUID | None = None,
     today: date | None = None,
     person: Sequence[PersonNote] = (),
+    summary: str | None = None,
 ) -> Answer:
     """Run the agent on the conversation, whose last message is the user's, and return its
     grounded answer. The tools write `context.trace` as they run, and the middleware notes what
@@ -168,7 +170,8 @@ async def run_assistant(
     `tracer` gets the run's callbacks: its root run, named `assistant`, with `run_id` as its ID,
     and every model call and tool call under it (docs/adr/0015-langsmith-tracing.md). `today`,
     the date where the user is, goes into the system prompt, for the weather tool's days, and so
-    do the notes about the user, `person`.
+    do the notes about the user, `person`, and the summary of the conversation's older
+    exchanges, `summary`.
 
     Raises ApiError: `call_limit_exceeded` when a limit ended the run, `invalid_model_output`
     when the model answered without the reply tool, `provider_timeout` on the run's deadline or
@@ -184,6 +187,7 @@ async def run_assistant(
         run_id=run_id,
         today=today,
         person=person,
+        summary=summary,
     ):
         if isinstance(event, Answer):
             answer = event
@@ -201,6 +205,7 @@ async def stream_assistant(
     run_id: uuid.UUID | None = None,
     today: date | None = None,
     person: Sequence[PersonNote] = (),
+    summary: str | None = None,
 ) -> AsyncIterator[ToolCall | Progress | Answer]:
     """Run the agent as `run_assistant()` does, and yield each tool call once it has ended, in
     the order of `context.trace.calls`, the progress of the search for replaceable things while
@@ -211,7 +216,7 @@ async def stream_assistant(
     agent = create_agent(
         model.llm,
         tools=build_tools(context),
-        system_prompt=system_prompt(model.id, today, person),
+        system_prompt=system_prompt(model.id, today, person, summary),
         middleware=[
             # Both end the run instead of raising, so that the run's trace stays readable.
             ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="end"),
@@ -356,12 +361,14 @@ def _no_reply_error(messages: list[BaseMessage], model_calls: int) -> ApiError:
 
 
 def ground(reply: AssistantReply, trace: Trace) -> Answer:
-    """Keep only the items whose handles a tool returned in this request, and the chunk IDs
-    that the knowledge-base search returned. A handle whose letter does not fit its digits,
-    and an ID that does not parse, are dropped too. The thing of a purchase stands only with a
-    name, and the item to open only when a tool returned it, cited with the others."""
-    item_ids, dropped_items = known_items(reply.item_ids, trace.numbers)
-    opened, dropped_open = known_items([reply.open_item] if reply.open_item else [], trace.numbers)
+    """Keep only the items whose handles a tool returned in this request or the conversation
+    named before it, and the chunk IDs that the knowledge-base search returned. A handle whose
+    letter does not fit its digits, and an ID that does not parse, are dropped too. The thing of
+    a purchase stands only with a name, and the item to open only when it is such an item, cited
+    with the others."""
+    citable = trace.citable()
+    item_ids, dropped_items = known_items(reply.item_ids, citable)
+    opened, dropped_open = known_items([reply.open_item] if reply.open_item else [], citable)
     open_item = opened[0] if opened else None
     if open_item is not None and open_item not in item_ids:
         item_ids.append(open_item)

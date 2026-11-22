@@ -28,6 +28,7 @@
   - **`before_you_buy_sessions`:** the thing, the thumbnail and the turns.
   - **`pair_verdicts`:** the verdict of the search for replaceable things on a pair of items, with the hash of what its judge read ([ADR-0036](0036-decluttering-in-the-chat.md)).
   - **`assistant_messages`:** the person's message and the answer.
+  - **`assistant_summaries`:** the summary of the older exchanges.
   - **The photos in the store,** under their file names.
 - **What stays open:** the IDs, the numbers and the times; the links between rows, such as the container of an item, the related item of a note, the items near a Before you buy thing and the two items of a verdict; the statuses and the outcomes of the Before you buy sessions; the photo's file name and type; the model of an item's vectors, so that a stale vector shows; the sources and the positions of the notes; the usage records; the photo deletions; and the knowledge base, a library that all accounts share.
 - **The functions and the vectors are part of the item.** `item_functions` and `item_embeddings` go. A function is a text, a source and a time inside the payload, and nothing outside the item names it. The hashes inside the payload and the vectors are SHA-256, which the seal hides. They need no key of their own.

@@ -67,7 +67,7 @@ const turnsOf = (exchanges: Exchange[]): Turn[] =>
  * The chat, the home page: the turns from the foot of the screen up, and the composer under them,
  * with the camera. Before the first turn, the intro: a greeting, *What can you do?* and example
  * questions, each a button that sends an ordinary message. The conversation lives on the server,
- * which keeps its last ten exchanges, so a reload shows it again. Opened by the capture review,
+ * which keeps its latest exchanges, so a reload shows them again. Opened by the capture review,
  * the chat shows the items that the review saved.
  */
 const AssistantChat: React.FC = () => {

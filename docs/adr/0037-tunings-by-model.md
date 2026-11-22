@@ -1,6 +1,6 @@
 # ADR-0037: The prompts and the reasoning efforts of the chat model are kept by model
 
-**Status:** Accepted · 2026-11-22
+**Status:** Accepted · 2026-11-22 · Updated 2026-11-22
 
 ## Context
 
@@ -15,7 +15,7 @@
 
 ## Decision
 
-- **A tuning is a use of the chat model as tuned for one model:** its prompt and its reasoning effort, `Tuning` in `backend/app/llm/tuning.py`. Each of the four uses keeps its tunings beside the code that calls the model, in a mapping from an OpenRouter model ID to a tuning: `ASSISTANT_TUNINGS`, `BEFORE_YOU_BUY_TUNINGS`, `JUDGE_TUNINGS` and `EXTRACTION_TUNINGS`.
+- **A tuning is a use of the chat model as tuned for one model:** its prompt and its reasoning effort, `Tuning` in `backend/app/llm/tuning.py`. Each use keeps its tunings beside the code that calls the model, in a mapping from an OpenRouter model ID to a tuning: `ASSISTANT_TUNINGS`, `BEFORE_YOU_BUY_TUNINGS`, `JUDGE_TUNINGS`, `EXTRACTION_TUNINGS` and `SUMMARY_TUNINGS`, that of the summary of the assistant's conversation ([ADR-0024](0024-assistant-conversation-on-the-server.md)).
 - **The model's exact ID picks the tuning,** through `tuned_for()`. A model without a tuning of its own runs on that of the default chat model, `DEFAULT_CHAT_MODEL` in `backend/app/config.py`, which is what every model ran on before this decision.
 - **The keys are the IDs as text,** not the default's constant, so that a change of the default leaves each tuning under the model that it was measured on. A test holds that every mapping has a tuning for the default.
 - **The judge's tuning carries a version,** `JudgeTuning.version`, which the hash of a stored verdict holds with the model and the effort. A change to a model's prompt raises that tuning's version and retires the verdicts made under it alone. A change to the schema or to what the input renders of an item, which every model reads, raises every tuning's.

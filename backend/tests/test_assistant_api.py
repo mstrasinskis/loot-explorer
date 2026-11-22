@@ -27,9 +27,10 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.assistant.agent import MODEL_CALL_LIMIT
-from app.assistant.history import MAX_EXCHANGES
+from app.assistant.history import KEPT_EXCHANGES, MAX_EXCHANGES, fold_into_summary
 from app.assistant.prompt import SYSTEM_PROMPT, PersonNote, system_prompt
 from app.assistant.schemas import MAX_MESSAGE_LENGTH
+from app.assistant.summary import SUMMARY_PROMPT
 from app.assistant.weather import FORECAST_URL
 from app.auth.tokens import hash_token
 from app.before_you_buy.thing import BeforeYouBuyThingInput
@@ -42,6 +43,7 @@ from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import Tracing
 from app.main import create_app
 from app.models import Account, SignIn, UsageRecord
+from app.request_limit import within_request_limit
 from tests.assistant import (
     PacedChatModel,
     ScriptedChatModel,
@@ -52,18 +54,20 @@ from tests.assistant import (
     scripted,
     tool_calls,
 )
-from tests.conftest import bearer, create_account, without_accounts
+from tests.conftest import bearer, create_account, db_session, without_accounts
 from tests.helpers import (
     CHAT_MODEL,
     CLIENT_HEADERS,
     EMBEDDING_MODEL,
     OPENROUTER_URL,
     USAGE,
+    completion,
     stream_over_asgi,
 )
 from tests.items import ITEM, new_id, note, put_item
 from tests.knowledge import FAKE_EMBEDDINGS
 from tests.tracing import RecordingClient
+from tests.vectors import keyed_account
 from tests.weather import forecast_body
 
 pytestmark = pytest.mark.anyio
@@ -84,6 +88,17 @@ def use_model(app: FastAPI) -> Callable[[BaseChatModel], None]:
         app.dependency_overrides[get_chat_model] = lambda: as_chat_model(model)
 
     return use
+
+
+@pytest.fixture
+def without_request_limit(app: FastAPI) -> None:
+    """The app without the limit of the requests that call a model, for a test that sends more
+    messages than it lets through in a minute."""
+
+    async def no_limit() -> None:
+        return None
+
+    app.dependency_overrides[within_request_limit] = no_limit
 
 
 def message_body(text: str = QUESTION, **fields: Any) -> dict[str, Any]:
@@ -256,30 +271,194 @@ async def test_the_stored_conversation_reaches_the_model_and_the_chat(
     ]
 
 
-async def test_the_conversation_keeps_the_last_ten_exchanges(
-    api: httpx.AsyncClient, use_model: Callable[[BaseChatModel], None]
+async def test_a_conversation_past_its_window_is_folded_into_the_summary_after_the_answer(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    outbound: respx.MockRouter,
+    use_model: Callable[[BaseChatModel], None],
+    caplog: pytest.LogCaptureFixture,
+    without_request_limit: None,
+) -> None:
+    token = await create_account(api)
+    count = MAX_EXCHANGES + 1
+    folded = count - KEPT_EXCHANGES
+    model = scripted(*(reply(f"Answer {number}") for number in range(1, count + 2)))
+    use_model(model)
+    summary = "The person sent numbered messages."
+    summary_route = outbound.post(OPENROUTER_URL).respond(json=completion(summary))
+    for number in range(1, count):
+        response = await post_message(api, token, f"Message {number}")
+        assert answer_of(response)["reply"] == f"Answer {number}"
+    assert not summary_route.called
+    caplog.clear()
+
+    with caplog.at_level(logging.INFO):
+        response = await post_message(api, token, f"Message {count}")
+
+    assert answer_of(response)["reply"] == f"Answer {count}"
+    # The run replayed every exchange before it, and the fold came after the answer.
+    *history, _ = model.calls[-1][1:]
+    assert len(history) == 2 * (count - 1)
+    [call] = summary_route.calls
+    body = json.loads(call.request.content)
+    assert (body["model"], body["reasoning"]) == (CHAT_MODEL, {"effort": "low"})
+    assert body["messages"] == [
+        {"role": "system", "content": SUMMARY_PROMPT},
+        {
+            "role": "user",
+            "content": "# The summary so far\n\nNone yet.\n\n"
+            "# The exchanges that leave the conversation, oldest first\n\n"
+            + "\n\n".join(
+                f"Person: Message {number}\nAssistant: Answer {number}"
+                for number in range(1, folded + 1)
+            ),
+        },
+    ]
+    assert [message["text"] for message in await read_conversation(api, token)] == [
+        f"Message {number}" for number in range(folded + 1, count + 1)
+    ]
+    fields = log_fields(caplog)
+    assert (fields["folded_exchange_count"], fields["summary_length"]) == (folded, len(summary))
+    assert ("summary", CHAT_MODEL, 2270, None) in await billed_calls(db_connection)
+
+    await post_message(api, token, "One more")
+
+    system, *history, last = model.calls[-1]
+    assert system.content == system_prompt(CHAT_MODEL, None, (), summary)
+    assert [message.content for message in history] == [
+        text
+        for number in range(folded + 1, count + 1)
+        for text in (f"Message {number}", f"Answer {number}")
+    ]
+    assert last.content == "One more"
+    # Within the window again: no second fold
+    assert summary_route.call_count == 1
+
+
+async def test_a_failed_fold_leaves_the_exchanges_to_the_next_one(
+    api: httpx.AsyncClient,
+    outbound: respx.MockRouter,
+    use_model: Callable[[BaseChatModel], None],
+    caplog: pytest.LogCaptureFixture,
+    without_request_limit: None,
 ) -> None:
     token = await create_account(api)
     count = MAX_EXCHANGES + 1
     model = scripted(*(reply(f"Answer {number}") for number in range(1, count + 2)))
     use_model(model)
-    for number in range(1, count + 1):
-        response = await post_message(api, token, f"Message {number}")
-        assert answer_of(response)["reply"] == f"Answer {number}"
+    summary_route = outbound.post(OPENROUTER_URL).mock(
+        side_effect=[UPSTREAM_DOWN, httpx.Response(200, json=completion("Numbered messages."))]
+    )
+    for number in range(1, count):
+        await post_message(api, token, f"Message {number}")
+    caplog.clear()
 
-    response = await post_message(api, token, "One more")
+    with caplog.at_level(logging.INFO):
+        response = await post_message(api, token, f"Message {count}")
 
-    assert answer_of(response)["reply"] == f"Answer {count + 1}"
-    # The run replayed the ten exchanges after the first, 20 messages, before the new message
-    *history, last = model.calls[-1][1:]
-    assert [message.content for message in history] == [
-        text for number in range(2, count + 1) for text in (f"Message {number}", f"Answer {number}")
-    ]
-    assert last.content == "One more"
-    assert [message["text"] for message in await read_conversation(api, token)] == [
-        *(f"Message {number}" for number in range(3, count + 1)),
-        "One more",
-    ]
+    assert answer_of(response)["reply"] == f"Answer {count}"
+    assert log_fields(caplog)["summary_error"] == "provider_error"
+    assert len(await read_conversation(api, token)) == count
+
+    await post_message(api, token, "One more")
+
+    # The next run replayed them all, and the next fold took the older ones with the new one's.
+    *history, _ = model.calls[-1][1:]
+    assert len(history) == 2 * count
+    assert summary_route.call_count == 2
+    assert len(await read_conversation(api, token)) == KEPT_EXCHANGES
+
+
+async def test_a_reply_may_cite_an_item_that_the_conversation_named_but_no_tool_acts_on_it(
+    api: httpx.AsyncClient,
+    embeddings_route: respx.Route,
+    use_model: Callable[[BaseChatModel], None],
+) -> None:
+    token = await create_account(api)
+    kettle = await add_item(api, token, "Electric kettle", purchasePrice=25)
+    model = scripted(
+        tool_calls(("list_catalog", {"categories": ["bags"]})),
+        reply("You have an Electric kettle.", item_ids=[handle(1)]),
+        # A write by the handle of an earlier turn alone
+        tool_calls(("update_item", {"item": handle(1), "purchase_price": 30})),
+        reply("Here it is.", item_ids=[handle(1)], open_item=handle(1)),
+    )
+    use_model(model)
+    await post_message(api, token, "What do I have?")
+
+    response = await post_message(api, token, "Set its price to $30")
+
+    body = answer_of(response)
+    assert (body["items"], body["openItemId"]) == (
+        [{"id": kettle, "name": "Electric kettle"}],
+        kettle,
+    )
+    [update] = body["toolCalls"]
+    assert (update["name"], update["status"]) == ("update_item", "error")
+    stored = await api.get(f"/api/items/{kettle}", headers=bearer(token))
+    assert stored.json()["purchasePrice"] == 25
+    # The earlier answer reached the model with the item's handle
+    assert model.calls[2][2].content == (
+        f"You have an Electric kettle.\n\nItems named: Electric kettle ({handle(1)})"
+    )
+
+
+async def test_an_item_deleted_since_is_neither_named_nor_cited(
+    api: httpx.AsyncClient,
+    embeddings_route: respx.Route,
+    use_model: Callable[[BaseChatModel], None],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = await create_account(api)
+    kettle = await add_item(api, token, "Electric kettle")
+    model = scripted(
+        tool_calls(("list_catalog", {"categories": ["bags"]})),
+        reply("You have an Electric kettle.", item_ids=[handle(1)]),
+        reply("It was your Electric kettle.", item_ids=[handle(1)]),
+    )
+    use_model(model)
+    await post_message(api, token, "What do I have?")
+    assert (await api.delete(f"/api/items/{kettle}", headers=bearer(token))).status_code == 204
+    caplog.clear()
+
+    with caplog.at_level(logging.INFO):
+        response = await post_message(api, token, "Which one was it?")
+
+    assert answer_of(response)["items"] == []
+    assert log_fields(caplog)["dropped_item_ids"] == [handle(1)]
+    assert model.calls[2][2].content == "You have an Electric kettle."
+
+
+async def test_a_reply_may_cite_an_item_that_the_summary_names(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    embeddings_route: respx.Route,
+    use_model: Callable[[BaseChatModel], None],
+) -> None:
+    token = await create_account(api)
+    account = await keyed_account(db_connection, token)
+    kettle = await add_item(api, token, "Electric kettle")
+    model = scripted(
+        reply("Hello."),
+        reply("It is your Electric kettle.", item_ids=[handle(1), handle(2)]),
+    )
+    use_model(model)
+    first = message_body("Hello")
+    await api.post(PATH, json=first, headers=bearer(token))
+    summary = f"The person asked about their Electric kettle ({handle(1)}) and a pan ({handle(2)})."
+    async with db_session(db_connection) as session:
+        assert await fold_into_summary(
+            session, account.key, account.id, summary, None, [uuid.UUID(first["id"])]
+        )
+        await session.commit()
+
+    response = await post_message(api, token, "Which kettle was it?")
+
+    # The pan's handle names no item of the catalog.
+    assert answer_of(response)["items"] == [{"id": kettle, "name": "Electric kettle"}]
+    system, last = model.calls[1]
+    assert system.content == system_prompt(CHAT_MODEL, None, (), summary)
+    assert last.content == "Which kettle was it?"
 
 
 async def test_a_message_sent_again_gets_its_stored_answer_and_no_run(
@@ -573,6 +752,7 @@ async def test_the_log_line_has_counts_but_no_message_text(
         "path": PATH,
         "status": 200,
         "history_count": 0,
+        "has_summary": False,
         "person_note_count": 0,
         "model": CHAT_MODEL,
         "model_call_count": 2,

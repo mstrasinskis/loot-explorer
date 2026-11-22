@@ -31,7 +31,7 @@ from sqlalchemy import Table, event, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from starlette.routing import Route
 
-from app.assistant.history import append_message
+from app.assistant.history import append_message, fold_into_summary
 from app.auth import accounts as accounts_service
 from app.auth import passwords
 from app.auth.dependencies import account_key
@@ -225,8 +225,9 @@ def clock(app: FastAPI) -> Clock:
 async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, token: str) -> None:
     """Give the account of the sign-in `token` a row in every table that holds an account's rows:
     an item with its note and its function, a photo, a note about the person, a usage record, a
-    second item with the verdict of the pair, a Before you buy session, an exchange of the assistant chat, a passkey, a second sign-in and
-    the challenge of a registration not finished."""
+    second item with the verdict of the pair, a Before you buy session, an exchange of the
+    assistant chat with the summary of the conversation, a passkey, a second sign-in and the
+    challenge of a registration not finished."""
     item_id, second_id = sorted([new_id(), new_id()])
     authenticator = FakeAuthenticator()
     added, _ = await add_passkey(api, token, authenticator)
@@ -249,7 +250,8 @@ async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, t
     with respx.mock:
         answer_with_an_item()
         assert (await recognize(api, token)).status_code == 200
-    # A Before you buy session without its turns, the verdict and the exchange, through the services
+    # A Before you buy session without its turns, the verdict, the exchange and the summary,
+    # through the services
     async with db_session(db_connection) as session:
         account = await keyed_account(db_connection, token)
         account_id = account.id
@@ -274,6 +276,8 @@ async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, t
             plain_answer("One thing."),
             now,
         )
+        summary = "They asked what they own."
+        assert await fold_into_summary(session, account.key, account_id, summary, None, [])
         await session.commit()
 
 

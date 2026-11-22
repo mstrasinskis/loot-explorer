@@ -21,7 +21,7 @@ A note is free text about a thing: what it is, what it is made of, what it is fo
 
 ## The conversation
 
-The chat keeps its last ten exchanges on the server, so a reload or another device shows them, and the assistant remembers them. *Clear chat* in the menu deletes them. A Before you buy session keeps its whole talk on its own page.
+The chat keeps your latest exchanges on the server, so a reload or another device shows them, and the assistant remembers them, with the things they named. Of a long talk it keeps a short summary of the earlier part, which may leave out a detail. *Clear chat* in the menu deletes the conversation and its summary. A Before you buy session keeps its whole talk on its own page.
 
 ## What is not kept
 

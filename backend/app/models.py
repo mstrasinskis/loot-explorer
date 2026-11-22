@@ -271,10 +271,10 @@ class BeforeYouBuySession(Base):
 
 class AssistantMessage(Base):
     """One exchange of the assistant chat: the person's message and the answer, as the API
-    returned it. The server keeps the account's last ten exchanges, which a request replays to
-    the model and the chat shows after a reload, and deletes the older ones as new ones come. The
-    client makes the ID, so that a message sent again after a lost answer finds its exchange
-    instead of running again."""
+    returned it. The server keeps the account's latest exchanges, which a request replays to the
+    model and the chat shows after a reload, and folds the older ones into the account's
+    `AssistantSummary` (app/assistant/history.py). The client makes the ID, so that a message
+    sent again after a lost answer finds its exchange instead of running again."""
 
     __tablename__ = "assistant_messages"
 
@@ -288,6 +288,23 @@ class AssistantMessage(Base):
     # The answer as app/assistant/schemas.py's AssistantResponse renders it to JSON, sealed by the
     # account key
     answer: Mapped[bytes]
+
+
+class AssistantSummary(Base):
+    """The summary of the account's assistant conversation before its stored exchanges, which the
+    chat model wrote as the older exchanges left the conversation (app/assistant/summary.py). A
+    request puts it in the assistant's prompt; the chat does not show it, and *Clear chat* deletes
+    it with the exchanges."""
+
+    __tablename__ = "assistant_summaries"
+
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Counts the summary's writes, so that a fold that another one overtook writes nothing
+    revision: Mapped[int]
+    # The summary as a JSON string, sealed by the account key
+    text: Mapped[bytes]
 
 
 class UsageRecord(Base):

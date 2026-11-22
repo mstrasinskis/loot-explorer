@@ -39,7 +39,7 @@ The assistant reads the notes in *About you* in Settings, such as what you do, y
 
 ## The conversation
 
-The chat keeps its last ten exchanges, on the server, so a reload or another device with the same catalog open shows them, and the assistant remembers them within the chat. *Clear chat* in the menu deletes them, after a confirmation.
+The chat keeps your latest exchanges on the server, so a reload or another device with the same catalog open shows them, and the assistant remembers them within the chat, with the things they named, so you can ask about "that one". When a talk grows long, the assistant keeps a short summary of its earlier part in place of every word: it remembers what you asked for and decided, but may forget a detail from long ago, so name the thing again when it does. *Clear chat* in the menu deletes the conversation and its summary, after a confirmation.
 
 ## When it cannot answer
 

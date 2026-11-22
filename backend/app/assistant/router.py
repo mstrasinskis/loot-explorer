@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.sse import EventSourceResponse
 from langchain_core.messages import HumanMessage
 from sqlalchemy.exc import SQLAlchemyError
@@ -15,11 +15,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.assistant.agent import Answer, stream_assistant
 from app.assistant.history import (
     Exchange,
+    NamedItem,
+    Summary,
     append_message,
+    cited_items,
     clear_history,
     find_message,
     history_messages,
+    past_window,
     read_history,
+    read_named_items,
+    read_summary,
+    replayed,
 )
 from app.assistant.prompt import PersonNote
 from app.assistant.schemas import (
@@ -39,9 +46,11 @@ from app.assistant.schemas import (
     Source,
     ToolCall,
 )
+from app.assistant.summary import fold_history
 from app.assistant.tools import ToolContext, Trace, record_billed, sum_usage
 from app.assistant.weather import WeatherClient
 from app.auth.dependencies import AccountKey, CurrentAccount, require_client_header
+from app.catalog.handles import numbers_in
 from app.catalog.notes import read_notes
 from app.catalog.service import list_items
 from app.crypto import Key
@@ -118,16 +127,23 @@ async def send_message(
     session: SessionDep,
     tracing: TracingDep,
     run: AssistantRunDep,
+    record_usage: UsageRecorder,
+    background_tasks: BackgroundTasks,
 ) -> AsyncIterable[AssistantEvent]:
     """Send a message to the assistant, and follow its run as server-sent events.
 
-    The server keeps the conversation: its last ten exchanges, which `GET` returns, go before
-    the message as the assistant's history, text only, and the exchange joins them once the run
-    has answered, so that a reload shows it and the next message follows it. The notes about the
-    person, which `PUT /api/profile` writes, go into the assistant's prompt. A run that fails
-    stores nothing, and an answer that cannot be stored still goes out. `id` is the message's,
-    made by the client: a request sent again with the ID of a stored message, after its answer
-    was lost on its way, gets that answer as its one event and starts no run.
+    The server keeps the conversation: its latest exchanges, which `GET` returns, go before the
+    message as the assistant's history, text only, each answer with the items it named by their
+    handles, and the exchange joins them once the run has answered, so that a reload shows it and
+    the next message follows it. Once the exchanges pass 30, or 40,000 characters, the oldest are
+    folded into the summary of the conversation after the response, by a call to the chat model,
+    until 20 are left, or 25,000 characters; the summary goes into the assistant's prompt, and so
+    do the notes about the person, which `PUT /api/profile` writes. The reply may cite an item
+    that the conversation named, and the tools act only on the items that they found in the
+    request. A run that fails stores nothing, and an answer that cannot be stored still goes
+    out. `id` is the message's, made by the client: a request sent again with the ID of a stored
+    message, after its answer was lost on its way, gets that answer as its one event and starts no
+    run.
 
     Each event's data is a JSON object with its `type`: a `step` for each tool call once it has
     ended, a `progress` while the search for replaceable things compares, then one last event,
@@ -165,21 +181,35 @@ async def send_message(
     # FastAPI documents each event's data by the annotation, and sends a ServerSentEvent as it
     # is: ascii_event() writes the JSON, which pydantic's could not for a lone surrogate.
     log: dict[str, object] = request.state.log_fields
-    # The conversation so far and the notes about the person, read and committed before the run,
-    # so that no transaction is open during it (ADR-0033). A message answered already is one
-    # whose answer was lost on its way: its stored answer goes back, and nothing runs.
+    # The conversation so far, with the items it named, and the notes about the person, read and
+    # committed before the run, so that no transaction is open during it (ADR-0033). A message
+    # answered already is one whose answer was lost on its way: its stored answer goes back, and
+    # nothing runs.
     answered = await find_message(session, key, account.id, body.id)
     history: list[Exchange] = []
+    replay: list[Exchange] = []
+    summary: Summary | None = None
+    named: list[NamedItem] = []
     person: list[PersonNote] = []
     if answered is None:
         history = await read_history(session, key, account.id)
+        replay = replayed(history)
+        summary = await read_summary(session, key, account.id)
+        named = await read_named_items(
+            session,
+            key,
+            account.id,
+            cited_items(exchange.answer for exchange in replay),
+            () if summary is None else numbers_in(summary.text),
+        )
         person = await read_person(session, key, account.id)
     await session.commit()
     if answered is not None:
         log["repeated"] = True
         yield ascii_event(_answer_event(answered.answer))
         return
-    log["history_count"] = len(history)
+    log["history_count"] = len(replay)
+    log["has_summary"] = summary is not None
     log["person_note_count"] = len(person)
     log["model"] = model.id
     trace = run.trace
@@ -195,7 +225,8 @@ async def send_message(
         settings,
         location=body.location,
     )
-    messages = [*history_messages(history), HumanMessage(body.text)]
+    handles = {item.id: trace.add_replayed(item.id, item.number, item.name) for item in named}
+    messages = [*history_messages(replay, handles), HumanMessage(body.text)]
     answer = None
     try:
         events = stream_assistant(
@@ -208,6 +239,7 @@ async def send_message(
             run_id=uuid.UUID(request.state.request_id),
             today=body.today,
             person=person,
+            summary=None if summary is None else summary.text,
         )
         async with aclosing(events):
             async for event in events:
@@ -276,6 +308,20 @@ async def send_message(
     except SQLAlchemyError as error:
         await session.rollback()
         log["store_error"] = type(error).__name__
+    else:
+        # The fold reads the conversation again, after the response, and a model call of its
+        # own does not hold the answer back.
+        if past_window([*history, Exchange(body.id, body.text, response)]):
+            background_tasks.add_task(
+                fold_history,
+                sessionmaker,
+                key,
+                account.id,
+                http_client,
+                settings,
+                record_usage,
+                log,
+            )
     yield ascii_event(_answer_event(response))
 
 
@@ -332,9 +378,9 @@ def _message(stored: Exchange) -> AssistantMessage:
 async def read_conversation(
     account: CurrentAccount, key: AccountKey, session: SessionDep
 ) -> AssistantConversation:
-    """The conversation so far: the account's last ten exchanges, oldest first, each the person's
+    """The conversation so far: the account's latest exchanges, oldest first, each the person's
     message with the answer as the run returned it. The chat shows them after a reload, and a
-    message sent now follows them."""
+    message sent now follows them. The summary of the older ones stays on the server."""
     stored = await read_history(session, key, account.id)
     return AssistantConversation(messages=[_message(row) for row in stored])
 
@@ -346,6 +392,7 @@ async def read_conversation(
     dependencies=[Depends(require_client_header)],
 )
 async def clear_conversation(account: CurrentAccount, session: SessionDep) -> None:
-    """Delete the conversation: the chat starts empty, and the next message has no history."""
+    """Delete the conversation, its exchanges and its summary: the chat starts empty, and the next
+    message has no history."""
     await clear_history(session, account.id)
     await session.commit()
