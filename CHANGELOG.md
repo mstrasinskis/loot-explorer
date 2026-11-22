@@ -50,6 +50,7 @@ What each release changes for the people who run the app and use it. The format 
 - The app calls the API on its own origin, and the backend allows no other: there is no CORS any more.
 - `FUNCTION_MATCH_THRESHOLD` is the similarity of two functions from which the search for replaceable things compares their two things, `0.75` by default, where it was the similarity of a replacement's function, `0.8`.
 - The repository on GitHub has the app's name, `mstrasinskis/loot-explorer`, as the image has, and a clone's directory is `loot-explorer`.
+- An answer of the assistant about the app names a button, a menu item or a screen in plain words, where some answers showed asterisks around the name.
 
 ### Removed
 
