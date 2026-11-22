@@ -201,7 +201,7 @@ def test_the_judged_stage_compares_the_verdicts_and_the_groups_with_the_key(
     [report_path] = (eval_dir / "results").glob("*.md")
     assert report_path.name.endswith("-test-model-judged-by-openai-gpt-5.6-luna.md")
     report = report_path.read_text()
-    assert "- **Judge:** openai/gpt-5.6-luna, version 1 of the prompt" in report
+    assert "- **Judge:** openai/gpt-5.6-luna, version 2 of the prompt" in report
     assert "- **Requests:** 1 to the judge, $0.0003 spent" in report
     assert "The judge read 7 of the 7 candidates at 0.75, in 1 call of up to 20 pairs" in report
     assert "0 of them failed" in report and "In 6 of the judged pairs an item could go." in report

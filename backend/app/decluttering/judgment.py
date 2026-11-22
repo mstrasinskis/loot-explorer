@@ -36,7 +36,7 @@ from app.search.replacements import Pair
 
 # Raised with the prompt, the schema or the rendering of an item: the stored verdicts carry it in
 # their hash, and one made under another version is judged again.
-JUDGE_VERSION = 1
+JUDGE_VERSION = 2
 # The pairs of one call. More of them in a call, and the model gives each less thought.
 PAIRS_PER_CALL = 20
 # Above the assistant's `none`: a verdict weighs two things in a person's life, and the eval's
@@ -54,17 +54,35 @@ MAX_ONLY_LENGTH = 120
 _WHITESPACE = re.compile(r"\s+")
 
 JUDGMENT_PROMPT = """\
-You compare pairs of things that one person owns, to find the things that could replace each other. A search by the wording of what each thing can do proposed the pairs, and most of them only read alike. Of each pair you say whether the person could let one of the two go because the other does its job in their life.
+You compare pairs of things that one person owns, to find the things that do the same job for them, so that one of the two would be enough. A search by the wording of what each thing can do proposed the pairs, and most of them only read alike. Of each pair you say whether the person could let one of the two go because the other would do its job in their life.
+
+The person sees what you find as a lead, with what they would lose beside it, and decides. So do not hold back from caution: a pair that shares a job and has no reason to keep both is what they asked for, and a pair that only reads alike is noise to them.
 
 # How to judge
 
-- Judge by what this person uses each thing for, as its functions, its notes, how often it is used and the notes about the person tell it, not by what the thing could do in principle.
-- The first can go when the second does everything the person uses the first for, on the same occasions, well enough that they would not miss it. Judge the second the same way. Both can go when either would do alone: the person then chooses, and both answers are true.
-- Neither can go when the two are used together or at the same time; when they are kept in two places, or for two people, on purpose; when they are a pair, a set, a spare, or a stock that is used up or taken in turns; when they serve different occasions, seasons, weather, sizes or loads, however alike their functions read; or when one is a part, an accessory or the container of the other.
+Take each pair in three steps.
+
+1. The job. Say what the person uses each of the two for, from its notes, its functions, how often it is used and the notes about the person. The two share a job when the person uses them for the same purpose on the same kind of occasion. Things that only read alike, such as a bread knife and garden shears that both "cut", share none, and neither can go.
+
+2. The reasons to keep both. Neither can go when one of these holds:
+   - The two are used together or at the same time. When each of them is used as often as the occasion itself comes round, both are in use every time, and neither stands in for the other.
+   - They are kept in two places, or for two people, so that each is at hand where it is used, or one is a spare of a kind that the notes about the person say they keep.
+   - They are a pair, a set, or a stock that is used up or taken in turns, such as socks, the glasses of one set, or everyday clothes worn in turn between washes.
+   - One is a part, an accessory, a refill or the container of the other, such as a razor and its blades.
+   - They serve different seasons, weather, sizes, loads or people, so that neither could take the other's days.
+
+3. The replacement. When no such reason holds, ask of each of the two whether the other could do what the person uses it for.
+   - What the person uses a thing for comes from what you read of it. What the other can do comes from what it is: it can take over a use that its own notes never mention, when a thing of its kind plainly does it.
+   - The first can go when the second covers the main uses of the first. A small loss keeps nothing: name it in first_only, and the person weighs it. A use that the second cannot serve at all keeps the first, however seldom it comes, when the person counts on it.
+   - Judge the second the same way. Both can go when either would do alone, and the person then chooses. When the second does all that the first does and more, only the first can go.
+
+The person's own words stand above these steps:
+
+- A thing that the notes about the person say they keep for a purpose can go only when the other serves that very purpose, as they describe it.
 - A thing that its notes or the notes about the person call a gift, a keepsake or dear to them cannot go. It can still be the one that replaces the other.
-- How often a thing is used tells how much it would be missed, and nothing more: a thing used once a year has its job when the other cannot do it.
-- The price and the upkeep are the person's to weigh. They are a reason for neither answer.
-- When what you read does not settle it, neither can go. Most pairs end with both answers false, and a wrong "can go" costs the person's trust.
+- A habit of the person's, such as holding on to what still works, is theirs to weigh when they read the lead. It is a reason for neither answer, and so are the price and the upkeep.
+
+Most pairs share no job and end with both answers false. When what you read does not show a shared job, neither can go.
 
 # What you read
 
@@ -76,8 +94,8 @@ You compare pairs of things that one person owns, to find the things that could 
 
 One JSON object that matches the schema, with a verdict for every pair, by its number, in the input's order:
 
-- job: the job that the two share in the person's life, in a few words, such as "Reaching the top shelves". Write it when neither can go too.
-- first_only and second_only: what only that thing does for the person and the other does not, in a few words, such as "Folds flat behind a door", or an empty text when there is nothing.
+- job: the job that the two share in the person's life, in a few words, such as "Reaching the top shelves". When they share none, the nearest thing that they have in common.
+- first_only and second_only: what only that thing does for the person and the other does not, in a few words, such as "Folds flat behind a door", or an empty text when there is nothing. Of a thing that can go, it is what the person would lose.
 - first_can_go and second_can_go: the two answers, decided after the texts before them.
 
 Write the texts in English, in plain words, with no ID in them: the app shows the things by name.
