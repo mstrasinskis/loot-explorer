@@ -1,24 +1,33 @@
 ---
-title: Decluttering and trials
-tags: [help, decluttering, trials, letting go, replacements, sessions]
+title: Decluttering and the marks
+tags: [help, decluttering, letting go, replace, groups, marks, loved, rethink]
 ---
 
-Decluttering looks at your things one at a time: the app finds a thing that your other things could replace, talks it over with you, and you decide, usually by trying to live without it for a while.
+Decluttering happens in the chat: the assistant looks for the things that could replace each other and shows them in groups, and you mark what you love and what you want to rethink. Nothing is decided for you, and nothing is deleted.
 
-## Starting
+## Asking
 
-*Declutter* in the menu opens the decluttering page. *Find something to let go* looks through the whole catalog for a thing that your other things could replace, by what each thing can do: first for the things that could replace each other, then an AI judgment of what the replacements cover, then the session on the thing it is most sure about. The three steps show under the button and take up to a few minutes. When nothing stands out, the page says so. The things you kept, skipped in the last thirty days or are living without stay out of the next search.
+Ask the chat "Help me declutter", "What could I let go of?" or "What do I have too much of?", and it looks through the whole catalog. Name a part of it, "Help me declutter my bags" or "I have too many kettles", or one thing, "Could I let go of my stovetop kettle?", and it looks at those things.
 
-From the chat, "Help me declutter my bags" or "Could I let go of my stovetop kettle?" finds those things, and *Declutter these N things* or *Declutter this thing* under the answer starts the session on them.
+The search compares your things pair by pair, by what each can do, how often you use it and what its notes say, and an AI judges each pair. While it runs, the chat shows a line such as "Comparing your things: 40 of 120 pairs. About a minute left. I'll answer when this is done", and takes no other message until the answer comes. A first search takes a minute or two. What it compared is kept, so the next search is quick. Over a large catalog one search may not get through every pair: the line under the groups then says how many pairs still wait, and asking again goes on with them. What the search cost is part of the answer's cost, when Settings shows the costs.
 
-## The session
+## The groups
 
-The session's page shows the thing with its verdict, *Could go* or *Could go, with a doubt*, why, the functions that the replacements cover and those that are not covered, the doubt, and the replacements with the pairs of functions that lie near. Beside it, the talk: the assistant says what the replacements cover and what living without the thing would cost, and asks one question at a time. Answer in the field *Answer or ask about it…*, by typing or with the microphone, *Dictate*. What you state is saved as a note on the thing or about you, and the talk shows it.
+Under the reply, each group has the job that its things share, such as "Boiling water for tea", and the things, each with its photo and its name. *Could go* beside a name means that another thing of the group does what this one is used for. *Only this one: …* says what only that thing does, which you would lose with it. Press a photo or a name to open the thing's card.
 
-## Deciding
+When the search found more groups than the answer shows, the line under them says so: mark the things above, then ask again. When it finds no group, every thing it looked at has a job of its own.
 
-Under the talk, choose *14 d*, *30 d* or *90 d* and press *Live without it* to start a trial. *Keep it* closes the session and leaves the thing alone until you edit it; *Skip for now* leaves it alone for thirty days. Once the thing is in a trial, *Close session* closes the session without a decision. The decluttering page lists the sessions under *Sessions*, the open ones first, each *Kept*, *Skipped* or *Closed*, and opening an open one goes on with it.
+## Loved and Rethink
 
-## Trials
+Each thing in a group has two buttons, and so has every thing's card, under its name:
 
-A trial is living without a thing for a while, with the substitutes the session named. The home page shows the active trials above the chat, and the decluttering page lists them: "Living without it until …". *Needed it* takes what you needed the thing for and saves it as a note on it; the trial goes on. *Finish* opens the end of the trial: *Let it go*, *Bring it back*, or *Extend…* to a new last day, up to a year ahead. Once the last day has come, the row says how long the trial ran, and *How did it go* opens the same screen. The thing stays in your catalog whatever you decide: delete it from its card if you part with it. A trial starts only in a session.
+- *Loved*: a thing you would never let go. The search never offers it as one that could go, though it can still be what replaces another thing.
+- *Rethink*: a thing in question. It waits under *To rethink* in *Your things*, and later searches leave it out, because you have put the question already.
+
+Press the pressed button again to take the mark off. Only you set a mark: the assistant never does. "What did I mark to rethink?" or "Show the things I love" lists the marked things in the chat.
+
+## Going through the things to rethink
+
+Once a thing has a mark, *Your things* in the menu shows the chips *Loved* and *To rethink*, each with how many things have the mark, and a marked thing shows its mark in the corner of its photo. Open *To rethink* and decide thing by thing: take the mark off to keep the thing, or part with it and delete it with the bin on its card. The app deletes nothing by itself, so a thing you sold or gave away stays in the catalog until you delete it.
+
+A note changes what the search reads: write on the thing's card what you need it for, in the *Notes* section of the editor, and the next search judges the thing again with it.

@@ -7,21 +7,21 @@ Besides its fields, a thing has functions and notes, and the app keeps notes abo
 
 ## Functions
 
-A function is what a thing can do, in a short phrase: "boils water", "carries a laptop". The recognition writes them when you add a thing, the *Functions* section of the editor changes them, and the card shows them as chips. Decluttering compares things by their functions to find what could replace what.
+A function is what a thing can do, in a short phrase: "boils water", "carries a laptop". The recognition writes them when you add a thing, the *Functions* section of the editor changes them, and the card shows them as chips. The search for the things that could replace each other starts from the functions: two things with a function alike are compared.
 
 *Refresh functions* under *Functions* in Settings asks the AI again for the functions of each thing whose text it has not read yet, such as a thing you edited. The progress shows under the button, then how many things were refreshed.
 
 ## Notes
 
-A note is free text about a thing: what it is, what it is made of, what it is for, what you said about it. The recognition writes the first notes, the *Notes* section of the editor changes them, and decluttering adds what you tell it about a thing, and what you needed it for during a trial. The card lists them, and the assistant reads them when it searches.
+A note is free text about a thing: what it is, what it is made of, what it is for, what you said about it. The recognition writes the first notes, and the *Notes* section of the editor changes them. The card lists them, and the assistant reads them when it searches, also when it looks for the things that could replace each other.
 
 ## About you
 
-*About you* in Settings holds the notes about you: what you do, your habits, your reasons to keep things. The assistant in the chat, decluttering and Before you buy read them, so the assistant can suggest what to wear for your day or keep your reasons in mind, and decluttering saves what you tell it there, marked *From decluttering*. Edit a note in place, *Add a note* adds one, and *Save* keeps them.
+*About you* in Settings holds the notes about you: what you do, your habits, your reasons to keep things. The assistant in the chat and Before you buy read them, so the assistant can suggest what to wear for your day or keep your reasons in mind when it looks for what could go. Only you write them: edit a note in place, *Add a note* adds one, and *Save* keeps them.
 
 ## The conversation
 
-The chat keeps its last ten exchanges on the server, so a reload or another device shows them, and the assistant remembers them. *Clear chat* in the menu deletes them. A decluttering or Before you buy session keeps its whole talk on its own page.
+The chat keeps its last ten exchanges on the server, so a reload or another device shows them, and the assistant remembers them. *Clear chat* in the menu deletes them. A Before you buy session keeps its whole talk on its own page.
 
 ## What is not kept
 

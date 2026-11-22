@@ -1,6 +1,6 @@
 # Product brief: fewer things, without losing what matters
 
-Status: the brief of 2026-10-10, built by the [implementation proposal](excess-review-proposal.md) as Stage 8 on 2026-10-11, under the name decluttering ([ADR-0017](adr/0017-decluttering-with-write-tools.md)). It stays the statement of the product's intent: the journey, the knowledge it needs and the validation. The proposal answers the decisions listed at the end. The app reads the journey one item at a time: the target and its replacements, found by what each can do, in place of the proposed groups ([ADR-0023](adr/0023-decluttering-by-item.md)), and no script applies the stopping rule below: the gate of the journey is a pass of the smoke checks, which their first run gave ([testing.md](testing.md#smoke-checks)), and the scripts that read the rule for a recommendation by item are in git, `git show d324829:backend/evals/decluttering/`.
+Status: the brief of 2026-10-10, built as Stage 8 through the [implementation proposal](excess-review-proposal.md); the search in the chat with marks ([ADR-0036](adr/0036-decluttering-in-the-chat.md)) took its place, so this document describes the design that ADR-0036 replaced.
 
 ## Core function: find excess and help the user try living without it
 

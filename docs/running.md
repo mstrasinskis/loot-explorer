@@ -59,7 +59,7 @@ with `sudo` before `rm` and `tar` where `data/` is not yours. The instance comes
 
 **A host's snapshots** of its disk, Render's daily ones kept for a week and Fly.io's kept for five days, take the whole disk at one moment, which SQLite reads as it reads a disk after a power cut. Nobody has restored the app from one yet ([testing.md](testing.md#what-nothing-checks)).
 
-**Each person can keep a second line of their own** with *Export catalog* in Settings: a ZIP file of their things with their notes, functions and photos and the notes about them, not encrypted, which *Import* adds to a catalog on this instance or another. It leaves out the conversation with the assistant, the decluttering sessions and trials, the Before you buy sessions, the AI use, the passkeys and the account itself ([architecture.md](architecture.md#export-and-import)).
+**Each person can keep a second line of their own** with *Export catalog* in Settings: a ZIP file of their things with their marks, notes, functions and photos and the notes about them, not encrypted, which *Import* adds to a catalog on this instance or another. It leaves out the conversation with the assistant, what the search for things that could replace each other compared, the Before you buy sessions, the AI use, the passkeys and the account itself ([architecture.md](architecture.md#export-and-import)).
 
 ## A forgotten password
 

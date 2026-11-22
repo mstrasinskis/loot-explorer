@@ -39,31 +39,31 @@ One photo of a shelf or a drawer, and one model call lists every thing in it wit
 
 ### Ask the assistant
 
-The home page is a chat with an agent of seven tools. It searches and sums up the catalog, answers care questions from a library of 16 documents of advice, and questions about the app from 8 of help, both searched by vector and by full text and fused with Reciprocal Rank Fusion, picks from your clothes for the forecast from Open-Meteo, and changes a thing's fields when you ask. An answer streams its tool calls, cites the things and the sources it used, opens a thing's card when you ask to see it, and can offer a decluttering run or a talk about a purchase ([Assistant](docs/architecture.md#assistant), [Knowledge base](docs/architecture.md#knowledge-base-rag), [ADR-0018](docs/adr/0018-open-meteo-weather.md)).
+The home page is a chat with an agent of eight tools. It searches and sums up the catalog, answers care questions from a library of 16 documents of advice, and questions about the app from 8 of help, both searched by vector and by full text and fused with Reciprocal Rank Fusion, picks from your clothes for the forecast from Open-Meteo, finds the things that could replace each other when you ask to declutter, and changes a thing's fields when you ask. An answer streams its tool calls, cites the things and the sources it used, opens a thing's card when you ask to see it, and can offer a talk about a purchase ([Assistant](docs/architecture.md#assistant), [Knowledge base](docs/architecture.md#knowledge-base-rag), [ADR-0018](docs/adr/0018-open-meteo-weather.md)).
 
 <img src="docs/screenshots/assistant-phone.png" width="260" alt="The assistant on a phone: the answer about what to wear tomorrow, with the things it cites">
 
 ### Your things
 
-Every thing as a photo, with a search over the names, the functions and the notes, the categories and four orders, and the thing's card beside the grid: its age and its cost per use, from its price, purchase date, upkeep and how often it is used ([The user's journey](docs/architecture.md#the-users-journey)).
+Every thing as a photo, with a search over the names, the functions and the notes, the marks, the categories and four orders, and the thing's card beside the grid: its marks, its age and its cost per use, from its price, purchase date, upkeep and how often it is used ([The user's journey](docs/architecture.md#the-users-journey)).
 
 <p>
-  <img src="docs/screenshots/things-desktop.jpg" width="600" alt="Your things on a desktop: 33 things as a grid of photos with the search and the categories, and one thing's card beside it with its cost per use, price, age, usage and functions">
+  <img src="docs/screenshots/things-desktop.jpg" width="600" alt="Your things on a desktop: 33 things as a grid of photos with the search, the marks and the categories, and one thing's card beside it with the buttons Loved and Rethink, its cost per use, price, age, usage and functions">
   <img src="docs/screenshots/things-phone.jpg" width="190" alt="Your things on a phone: the grid of photos">
 </p>
 
 ### Declutter
 
-A run finds a thing that other things could replace, by the vectors of what each can do, has the chat model assess a shortlist of them in one call, and opens a session on the one it recommends. A second agent talks it over with you, saves what you tell it as notes, and can start a trial of living without the thing for 14, 30 or 90 days. From the chat, a run looks only at the things that an answer named ([Decluttering](docs/architecture.md#decluttering)).
+Ask the assistant to declutter, your whole catalog or a part of it, such as your bags. A search takes the pairs of things that can do something alike, by the vectors of what each can do, has the chat model judge each pair, whether one of the two could go because the other does its job in your life, and forms groups of the things that could replace each other, which the chat shows under the reply; meanwhile the chat says how far the search is and about how long it still takes. You mark what you love, which no search offers to go, and what to rethink, which waits under its filter in *Your things*: no model sets a mark or deletes a thing. The verdicts are kept, so a later search compares only the pairs that are new ([Decluttering](docs/architecture.md#decluttering), [ADR-0036](docs/adr/0036-decluttering-in-the-chat.md)).
 
 <p>
-  <img src="docs/screenshots/decluttering-desktop.png" width="600" alt="A decluttering session on a desktop about a carbon-steel wok: the assessment with the functions covered and not, two replacements with their similarities, two turns of the talk, a saved note and the trial control">
-  <img src="docs/screenshots/decluttering-phone.png" width="190" alt="A decluttering session on a phone">
+  <img src="docs/screenshots/decluttering-desktop.png" width="600" alt="The chat on a desktop after a request to declutter: a group of three pans that fry and sear on the hob, each with what only it does and the buttons Loved and Rethink, the wok marked as one that could go, and a group of kettles under it">
+  <img src="docs/screenshots/decluttering-phone.png" width="190" alt="The groups of a decluttering search in the chat on a phone">
 </p>
 
 ### Before you buy
 
-A photo of a thing you may buy, or a purchase you mention in the chat, opens a talk with a third agent. It sets the thing beside the ten things you own nearest to it, and kindly tries to talk you out of it, until you give a good reason ([Before you buy](docs/architecture.md#before-you-buy)).
+A photo of a thing you may buy, or a purchase you mention in the chat, opens a talk with a second agent. It sets the thing beside the ten things you own nearest to it, and kindly tries to talk you out of it, until you give a good reason ([Before you buy](docs/architecture.md#before-you-buy)).
 
 <p>
   <img src="docs/screenshots/before-you-buy-desktop.png" width="600" alt="Before you buy on a desktop: a drip coffee maker beside three things already owned for coffee, and two turns of the talk about buying it">
@@ -72,7 +72,7 @@ A photo of a thing you may buy, or a purchase you mention in the chat, opens a t
 
 ### And
 
-- **Dictation** in the three chats: the transcription joins your draft for you to edit, and nothing stores the recording or the text ([Dictation](docs/architecture.md#dictation)).
+- **Dictation** in both chats, the assistant's and a Before you buy session's: the transcription joins your draft for you to edit, and nothing stores the recording or the text ([Dictation](docs/architecture.md#dictation)).
 - **Accounts with a name and a password,** with no email, the password hashed with Argon2id, and a passkey as an optional quicker way in, added in Settings. The current password confirms a new password, a passkey's change and the deletion, guesses are limited by the name, and deleting the catalog deletes everything it owns ([ADR-0034](docs/adr/0034-password-accounts-and-an-instance-key.md)).
 - **Export and import:** Settings saves the catalog as a ZIP of its things, notes, functions and photos, unencrypted, and adds such a file's things to a catalog on this instance or another, embedded again ([Export and import](docs/architecture.md#export-and-import)).
 - **What the AI costs:** every billed model call writes a record, each answer shows its price, and Settings the totals ([Models](docs/architecture.md#models)).
@@ -93,14 +93,14 @@ The server calls three services, only for what someone is doing at that moment: 
 
 ## For readers of the code
 
-It is a React SPA over a FastAPI backend, with SQLite, with accounts that sign in with a name and a password or a passkey, each account's data sealed at rest under a key of its own that the instance's key wraps, three LangChain agents on one chat model through OpenRouter, and a RAG knowledge base searched by vector and by full text, all its data in one directory on the machine that runs it. Each section below links to the document with the details.
+It is a React SPA over a FastAPI backend, with SQLite, with accounts that sign in with a name and a password or a passkey, each account's data sealed at rest under a key of its own that the instance's key wraps, two LangChain agents on one chat model through OpenRouter, and a RAG knowledge base searched by vector and by full text, all its data in one directory on the machine that runs it. Each section below links to the document with the details.
 
 ### Architecture at a glance
 
 ```mermaid
 flowchart LR
     person(["The person"]) --> spa["React SPA<br/>frontend/"]
-    spa -- "our API only,<br/>a sign-in as the Bearer" --> api["FastAPI backend<br/>backend/<br/>the three agents, every model call"]
+    spa -- "our API only,<br/>a sign-in as the Bearer" --> api["FastAPI backend<br/>backend/<br/>the two agents, every model call"]
     api --> db[("SQLite<br/>the catalog, the sessions,<br/>the conversation, sealed")]
     api --> photos[("Photo store, sealed<br/>files in the data directory")]
     api -- "one key" --> openrouter["OpenRouter<br/>four models"]
@@ -113,30 +113,28 @@ Three rules hold the design together:
 - **The browser calls only our API** and keeps only the device's sign-in, the settings and the pictures it has shown, until they change or the catalog closes there ([ADR-0029](docs/adr/0029-pictures-on-the-device.md)). The catalog, the sessions and the assistant's conversation live in SQLite, sealed, so the backend keeps nothing in a process between requests.
 - **Every query is scoped to the request's account,** and the agents' tools are bound to it, so no model can name another account.
 
-The app runs on the machine of whoever runs it, with its data in one directory, the SQLite database and the photos ([The data directory](docs/architecture.md#the-data-directory)). Nothing deploys it: one image runs the whole app, which each release publishes to GitHub's container registry and `docker compose up -d` pulls, or builds from a clone while no release has published it ([The image](docs/architecture.md#the-image), [Releases](docs/architecture.md#releases)). [docs/architecture.md](docs/architecture.md) is the full account: the components and their modules, the data, the API, the request flows, the search and RAG, the three agents, the data directory, the error scenarios and the known limits.
+The app runs on the machine of whoever runs it, with its data in one directory, the SQLite database and the photos ([The data directory](docs/architecture.md#the-data-directory)). Nothing deploys it: one image runs the whole app, which each release publishes to GitHub's container registry and `docker compose up -d` pulls, or builds from a clone while no release has published it ([The image](docs/architecture.md#the-image), [Releases](docs/architecture.md#releases)). [docs/architecture.md](docs/architecture.md) is the full account: the components and their modules, the data, the API, the request flows, the search and RAG, the two agents, the data directory, the error scenarios and the known limits.
 
-### Three agents
+### Two agents
 
 ```mermaid
 flowchart LR
     person(["The person"]) --> chat["The chat"]
-    chat --> assistant["The assistant<br/>six tools that read, one that writes"]
-    assistant -- "an answer, which may offer<br/>decluttering or a purchase talk" --> chat
-    person -- "Find something to let go" --> start["A decluttering run:<br/>replacements by vectors,<br/>one assessment call"]
-    chat -- "Declutter these N things" --> start
-    start --> dsession["The decluttering session<br/>save_note, start_trial"]
+    chat --> assistant["The assistant<br/>six tools that read, the search<br/>for replaceable things, one that writes"]
+    assistant -- "an answer, which may carry groups<br/>to mark, or offer a purchase talk" --> chat
+    assistant -- "find_replaceable" --> search["The search:<br/>pairs by vectors, the judge's calls,<br/>groups by the code"]
     person -- "a photo of a thing" --> bsession["The Before you buy session<br/>three read-only tools"]
     chat -- "Think it over" --> bsession
     assistant & bsession --> readers["The readers of the catalog<br/>and the knowledge base"]
 ```
 
-| | Assistant | Decluttering session | Before you buy session |
-|---|---|---|---|
-| Works on | each message of the chat | one item that other items could replace | a thing you may buy, beside the ten items nearest to it |
-| Tools | `search_catalog`, `list_catalog`, `search_knowledge_base`, `search_help`, `summarize_catalog`, `get_weather`, `update_item` | `save_note`, `start_trial` | `search_catalog`, `list_catalog`, `search_knowledge_base` |
-| Writes | the fields of an item you asked to change | a note you stated, a trial you agreed to | nothing |
+| | Assistant | Before you buy session |
+|---|---|---|
+| Works on | each message of the chat | a thing you may buy, beside the ten items nearest to it |
+| Tools | `search_catalog`, `list_catalog`, `search_knowledge_base`, `search_help`, `summarize_catalog`, `get_weather`, `find_replaceable`, `update_item` | `search_catalog`, `list_catalog`, `search_knowledge_base` |
+| Writes | the fields of an item you asked to change, and the verdicts of a search for replaceable things | nothing |
 
-No agent calls another: the assistant only offers a session, and your click starts it. Each agent is a LangChain `create_agent()` built per request on `openai/gpt-5.6-luna`, its reply is a tool call of a fixed shape, a grounding check keeps only the items and sources that its tools returned, and each run has limits on its model and tool calls. The models name items by handles such as `23K`, never by UUIDs ([ADR-0019](docs/adr/0019-item-handles.md)). [The three agents](docs/architecture.md#the-three-agents) sets them side by side.
+No agent calls another: the assistant only offers a session, and your click starts it. The search for replaceable things is no agent: the assistant's tool runs it, structured calls to the same model over pairs of items, and the code forms the groups, so no model decides which things stand together. Each agent is a LangChain `create_agent()` built per request on `openai/gpt-5.6-luna`, its reply is a tool call of a fixed shape, a grounding check keeps only the items and sources that its tools returned, and each run has limits on its model and tool calls. The models name items by handles such as `23K`, never by UUIDs ([ADR-0019](docs/adr/0019-item-handles.md)). [The two agents](docs/architecture.md#the-two-agents) sets them side by side.
 
 The knowledge base behind `search_knowledge_base` and `search_help`:
 
@@ -148,7 +146,7 @@ flowchart LR
     search --> top["The top 5 chunks with their IDs,<br/>which the answer cites"]
 ```
 
-The code of each agent is in `backend/app/`: `assistant/`, `decluttering/` and `before_you_buy/`, with the knowledge base in `knowledge/`, the catalog's searches in `search/`, and the library itself in [backend/knowledge/](backend/knowledge/).
+The code of each agent is in `backend/app/`, `assistant/` and `before_you_buy/`, with the search for replaceable things in `decluttering/`, the knowledge base in `knowledge/`, the catalog's searches in `search/`, and the library itself in [backend/knowledge/](backend/knowledge/).
 
 ### External services
 
@@ -158,7 +156,7 @@ The backend is the only part that calls a service outside the app, and adding on
 |---------|----------|------------------|-------------|----------|
 | OpenRouter | every model call: the privacy check and recognition with `google/gemini-3.5-flash-lite`, the chat with `openai/gpt-5.6-luna`, the embeddings with `voyageai/voyage-4-lite`, dictation with `openai/gpt-4o-mini-transcribe` | photos after their check, recordings, prompts with the catalog's text | `OPENROUTER_API_KEY`, on the backend only | [ADR-0002](docs/adr/0002-recognition-on-backend.md), [ADR-0003](docs/adr/0003-single-recognition-model.md) |
 | Open-Meteo | the forecast of What to wear, free for non-commercial use | a place name, or the location rounded to two decimals, which nothing stores or logs | none | [ADR-0018](docs/adr/0018-open-meteo-weather.md) |
-| LangSmith | the traces of the three agents, only when a key is set | whole agent runs | `LANGSMITH_API_KEY` | [ADR-0015](docs/adr/0015-langsmith-tracing.md) |
+| LangSmith | the traces of the two agents, only when a key is set | whole agent runs | `LANGSMITH_API_KEY` | [ADR-0015](docs/adr/0015-langsmith-tracing.md) |
 
 The build has two services of its own, GitHub Actions, which runs the checks and the releases, and GitHub's container registry, which holds the published image. They get the public source and nothing of an instance ([ADR-0035](docs/adr/0035-releases-and-versions.md)).
 
@@ -173,7 +171,7 @@ flowchart LR
     routes --> check{"The privacy check<br/>of every photo"}
     check -- "personal data,<br/>or no clear answer" --> refused["Refused,<br/>stored nowhere"]
     check -- "nothing found" --> models["Recognition and<br/>the other models"]
-    routes --> agents["Three agents,<br/>tools bound to the account"]
+    routes --> agents["Two agents,<br/>tools bound to the account"]
     agents --> models
     models -. "untrusted output:<br/>strict schemas, grounding" .-> agents
     routes & agents --> db[("SQLite,<br/>every row by account,<br/>its content sealed")]
@@ -181,7 +179,7 @@ flowchart LR
 
 - **The secrets live only in the backend's environment:** the OpenRouter and LangSmith keys, the instance key and the sign-up password. The frontend's bundle holds none, and a scan before every commit looks for them.
 - **A password is stored as an Argon2id hash** and a sign-in as its SHA-256, a sign-in's secret is redacted from the logs and never put in a URL, and after five wrong passwords in a row a name waits before the next guess. Every query filters by the account, and composite foreign keys keep a row from pointing into another account.
-- **An account's content is sealed at rest** with AES-256-GCM under a key of its own, which the database holds only wrapped by a key derived from the instance's key, `ENCRYPTION_KEY`: the items, the notes, the sessions, the conversation, the vectors and the photos. A copy of the data directory reads as noise without that key, so a backup, a snapshot or a disk that changes hands opens nothing; whoever holds the key and the data, the person who runs the instance included, can read every catalog ([ADR-0028](docs/adr/0028-encryption-at-rest.md), [ADR-0034](docs/adr/0034-password-accounts-and-an-instance-key.md)).
+- **An account's content is sealed at rest** with AES-256-GCM under a key of its own, which the database holds only wrapped by a key derived from the instance's key, `ENCRYPTION_KEY`: the items, the notes, the sessions, the conversation, the verdicts of the searches, the vectors and the photos. A copy of the data directory reads as noise without that key, so a backup, a snapshot or a disk that changes hands opens nothing; whoever holds the key and the data, the person who runs the instance included, can read every catalog ([ADR-0028](docs/adr/0028-encryption-at-rest.md), [ADR-0034](docs/adr/0034-password-accounts-and-an-instance-key.md)).
 - **Sign-up closes** once the instance has a catalog, unless a sign-up password lets other people in ([ADR-0014](docs/adr/0014-signup-password.md)).
 - **The privacy check fails closed.** Its answer is a decision and the kinds of personal data found, with no field to copy text into, and a photo it turns away, or one it could not decide on, goes to no other model. The browser re-encodes each photo, which drops EXIF and GPS ([ADR-0026](docs/adr/0026-photo-privacy-check.md)).
 - **Model output is untrusted:** strict JSON schemas, replies as tool calls, a grounding check against what the tools returned, tool arguments validated by the server, call limits per run, and a cap on the tokens of every answer.
@@ -194,14 +192,14 @@ flowchart LR
 
 | Layer | What runs | Cost |
 |-------|-----------|------|
-| Backend tests | 1,437 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
-| Frontend checks | the type check, the lint, the build, and 86 Playwright tests in 9 specs, with the API mocked | free |
+| Backend tests | 1,378 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
+| Frontend checks | the type check, the lint, the build, and 85 Playwright tests in 9 specs, with the API mocked | free |
 | Checks workflow | the two rows above, the secret scan and the release script's 25 tests, on GitHub Actions on every push and pull request and before every release | free |
-| Smoke checks | 16 checks through the app's API on the real models, to tell a working app from a broken one | about $0.04 a run |
+| Smoke checks | 15 checks through the app's API on the real models, to tell a working app from a broken one | about $0.04 in the committed run, which has no search for replaceable things in it |
 | Recognition eval | a candidate model beside the configured one on two synthetic photos, with an HTML report | about $0.08, plus the candidate's |
 | Privacy eval | the privacy check on eight synthetic photos with a known answer, 24 of 24 matched in three rounds | $0.013 |
 | Vectors eval | the searches over nine formats of the stored vectors, on the seed, against the full vectors: 1,024 dimensions as 8-bit integers, which the app keeps, found the same items at a quarter of the size | $0.0003 |
-| Replaceable eval | the pairs of the seed's answer key among the pairs that the search for replacements finds, and on the shortlist of a decluttering run, with no model's judgment | free |
+| Replaceable eval | the search for replaceable things on the seed, against its answer key: the key's pairs among the pairs that the vectors propose, without a request, and with `--judge` the judge's verdicts and the groups, with the calls' cost and time | the first stage free; the judged one spends credits, and no run of it is committed |
 
 [docs/testing.md](docs/testing.md) maps each area to its tests, says what nothing checks yet, and lists the commands, the free ones and the ones that spend credits.
 
@@ -235,7 +233,7 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 | [docs/security-review.md](docs/security-review.md) | The security review of the whole app |
 | [docs/adr/](docs/adr/) | The accepted decisions |
 | [docs/roadmap.md](docs/roadmap.md) and [docs/backlog.md](docs/backlog.md) | The stages, the next steps and the open work |
-| [docs/product-direction.md](docs/product-direction.md) and [docs/excess-review-proposal.md](docs/excess-review-proposal.md) | The product brief of decluttering and its implementation proposal |
+| [docs/product-direction.md](docs/product-direction.md) and [docs/excess-review-proposal.md](docs/excess-review-proposal.md) | The product brief and the implementation proposal of the decluttering that [ADR-0036](docs/adr/0036-decluttering-in-the-chat.md) replaced |
 | [docs/style-guide.md](docs/style-guide.md) | Heather and Mist, the app's style, with the renders of its screens |
 | [docs/README.md](docs/README.md) | How the documents fit together |
 | [CHANGELOG.md](CHANGELOG.md) | What each release changes |
@@ -248,7 +246,7 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 - **The chat keeps its last ten exchanges** on the server, and no more.
 - **The catalog page reads the whole catalog in one response,** with no pages, and searches it by words in the browser; a search by meaning is the assistant's.
 - **A lost instance key loses every catalog on the instance,** and no real device has checked the passkeys yet ([backlog](docs/backlog.md#passkeys-on-real-devices)).
-- **Nothing measures the agents' judgment.** The smoke checks show that each feature works, not that an answer, a decluttering target or a purchase talk is good, and the chat and embedding models are provisional ([D6](docs/backlog.md#provisional-chat-model-d6), [D4](docs/backlog.md#provisional-embedding-model-d4)).
+- **Nothing measures the agents' judgment.** The smoke checks show that each feature works, not that an answer, the groups of a search or a purchase talk is good, no run of the replaceable eval's judged stage is committed, and the chat and embedding models are provisional ([D6](docs/backlog.md#provisional-chat-model-d6), [D4](docs/backlog.md#provisional-embedding-model-d4)).
 - **The privacy check rests on synthetic photos.** Failing closed, it can turn away a clean photo, it can miss small text in a crowded scene, and every photo reaches Google through OpenRouter.
 - **Spending is bounded by pace, not by amount:** 20 model requests a minute per account, and only the key's credit limit caps the total ([backlog](docs/backlog.md#abuse-and-spending-limits)).
 - **One process on one machine,** with one writer at a time, no vector index, and no backup but a copy of the data directory, taken with the app stopped, and each person's export of their catalog ([Scalability](docs/architecture.md#scalability-one-process-and-what-sqlite-allows), [running.md](docs/running.md#backup-and-restore)).

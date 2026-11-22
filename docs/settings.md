@@ -11,7 +11,7 @@ The settings of an instance of Loot Explorer, each with its default, an example 
 
 **`OPENROUTER_API_KEY`** · no default · example: `OPENROUTER_API_KEY=` followed by the key that you make on [openrouter.ai](https://openrouter.ai/)
 
-The key that every model of the app runs on, at the cost of whoever runs the instance: the check of each photo for personal data, the recognition, the three chats, the search, the functions of things and the dictation. The start stops without it, with `OPENROUTER_API_KEY is not set`. A key that OpenRouter refuses, or one without credit, lets the server start, and every request that calls a model then fails ([running.md](running.md#openrouter-refuses)).
+The key that every model of the app runs on, at the cost of whoever runs the instance: the check of each photo for personal data, the recognition, the two chats with the assistant's comparison of things that could replace each other, the search, the functions of things and the dictation. The start stops without it, with `OPENROUTER_API_KEY is not set`. A key that OpenRouter refuses, or one without credit, lets the server start, and every request that calls a model then fails ([running.md](running.md#openrouter-refuses)).
 
 **`ENCRYPTION_KEY`** · no default · example: `ENCRYPTION_KEY=` followed by what `openssl rand -hex 32` prints
 
@@ -41,11 +41,11 @@ The model that lists the things in a photo, for the capture and for Before you b
 
 **`CHAT_MODEL`** · default `openai/gpt-5.6-luna` · example: `CHAT_MODEL=openai/gpt-5.6-luna`
 
-The model of the three chats, the assistant, decluttering and Before you buy, and of the assessment that starts a decluttering session and the refresh of the functions. It must call tools.
+The model of the two chats, the assistant and Before you buy, of the comparison of pairs of things in the search for things that could replace each other, and of the refresh of the functions. It must call tools and answer to a strict JSON schema.
 
 **`EMBEDDING_MODEL`** · default `voyageai/voyage-4-lite` · example: `EMBEDDING_MODEL=voyageai/voyage-4-lite`
 
-The model that turns text into the vectors of search, the duplicate check and decluttering's replacements. Its vectors must have 1,024 dimensions. After a change, the next start embeds the library of advice and help again, and the things of the catalogs need `docker compose exec loot-explorer python -m app.search.backfill`, which embeds every thing whose vectors are of the old model and spends credits.
+The model that turns text into the vectors of search, the duplicate check and the search for things that could replace each other. Its vectors must have 1,024 dimensions. After a change, the next start embeds the library of advice and help again, and the things of the catalogs need `docker compose exec loot-explorer python -m app.search.backfill`, which embeds every thing whose vectors are of the old model and spends credits.
 
 **`TRANSCRIPTION_MODEL`** · default `openai/gpt-4o-mini-transcribe` · example: `TRANSCRIPTION_MODEL=openai/gpt-4o-mini-transcribe`
 
@@ -63,7 +63,7 @@ OpenRouter's API. The app speaks OpenRouter's API alone, its model IDs, its tran
 
 **`OPENROUTER_TIMEOUT_SECONDS`** · default `60` · example: `OPENROUTER_TIMEOUT_SECONDS=90`
 
-How long, in seconds, a call to OpenRouter may take for the check of a photo, a recognition, a transcription and the functions of a thing. The chats and the embeddings have limits of their own. A call that runs out fails with "unavailable right now" in the app, and OpenRouter may bill it all the same.
+How long, in seconds, a call to OpenRouter may take for the check of a photo, a recognition, a transcription and the functions of a thing. The chats, the comparisons of the search for things that could replace each other and the embeddings have limits of their own. A call that runs out fails with "unavailable right now" in the app, and OpenRouter may bill it all the same.
 
 **`MAX_UPLOAD_BYTES`** · default `8388608`, 8 MiB · example: `MAX_UPLOAD_BYTES=16777216`
 
@@ -75,7 +75,7 @@ The largest archive that *Import* in Settings takes, and the most that it may un
 
 **`MODEL_REQUESTS_PER_MINUTE`** · default `20` · example: `MODEL_REQUESTS_PER_MINUTE=30`
 
-The requests that call a model that one catalog may send in a minute: a recognition, a check of a photo, a message in any of the chats, the start of a decluttering session or a Before you buy session, a dictation, a duplicate check, a refresh of the functions and an import. Past it, the app says "Too many AI requests in a minute. Wait a moment and try again." and the request costs nothing. Saving things does not count. It bounds the pace, not the spending: only the key's credit caps the total.
+The requests that call a model that one catalog may send in a minute: a recognition, a check of a photo, a message in either chat, the start of a Before you buy session, a dictation, a duplicate check, a refresh of the functions and an import. Past it, the app says "Too many AI requests in a minute. Wait a moment and try again." and the request costs nothing. Saving things does not count. It bounds the pace, not the spending: only the key's credit caps the total.
 
 ## Tracing
 
@@ -83,7 +83,7 @@ The three settings of [LangSmith](https://smith.langchain.com), which records th
 
 **`LANGSMITH_API_KEY`** · no default · example: `LANGSMITH_API_KEY=` followed by a key of a LangSmith organization
 
-With it, each run of the assistant and each turn of a decluttering or Before you buy session goes to LangSmith: the prompt, with the notes about the person and, in a session, the things of the catalog, the conversation, each tool's results, with the names, notes and prices of things, and the answer, though no photo, OpenRouter key, sign-in, account's ID or coordinates. Recognition, the privacy check and the embeddings are not traced. Leave it unset on an instance that other people use: their conversations would go to your LangSmith account.
+With it, each run of the assistant and each turn of a Before you buy session goes to LangSmith: the prompt, with the notes about the person and, in a session, the thing and the things of the catalog near it, the conversation, each tool's results, with the names, notes and prices of things, and the answer, though no photo, OpenRouter key, sign-in, account's ID or coordinates. Recognition, the privacy check, the embeddings and the comparisons of pairs in the search for things that could replace each other are not traced; the search's result is, as a tool's result. Leave it unset on an instance that other people use: their conversations would go to your LangSmith account.
 
 **`LANGSMITH_PROJECT`** · default `loot-explorer` · example: `LANGSMITH_PROJECT=loot-explorer-home`
 

@@ -1,16 +1,16 @@
 # Tests and evals
 
-Loot Explorer is checked in three layers. The tests, free and offline, run on every change, on the author's machine and in the [Checks workflow](#the-checks-workflow) on every push. The smoke checks send each feature that calls a model a request or two through the app's API, on the real models, to tell a working app from a broken one. Three evals measure the recognition model, the privacy model, and what smaller stored vectors would cost the searches. [architecture.md](architecture.md) describes what the checks exercise, and the [security review](security-review.md#verified-properties) maps each security property to the tests that show it.
+Loot Explorer is checked in three layers. The tests, free and offline, run on every change, on the author's machine and in the [Checks workflow](#the-checks-workflow) on every push. The smoke checks send each feature that calls a model a request or two through the app's API, on the real models, to tell a working app from a broken one. Four evals measure the recognition model, the privacy model, what smaller stored vectors would cost the searches, and the search for replaceable things. [architecture.md](architecture.md) describes what the checks exercise, and the [security review](security-review.md#verified-properties) maps each security property to the tests that show it.
 
 ## The layers
 
 | Layer | What runs | What it shows | Cost |
 |-------|-----------|---------------|------|
-| Backend tests | 1,437 tests in `backend/tests/`, with pytest, one file per feature, each on a SQLite database of its own in a temporary directory, every outbound request mocked, the models played by scripts and the passkeys by a fake authenticator | the API and its errors, the isolation of the accounts, the seal of their data under the instance key, the passwords and their guess limit, the passkeys, the sign-ins and the password's confirmations, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the archive of a catalog and the refusals of a broken one, the migrations against the models, the seed, the built frontend on the API's origin with its headers, the image's start, and that no request calls out while it holds a transaction | free |
-| Frontend checks | the type check, the lint, the build, the generated API types against `backend/openapi.json`, and 86 Playwright tests in 9 specs in `frontend/tests/`, in Chromium, with the API mocked | the screens and their flows: the start screen and Settings with its version, the export and import of a catalog, the chat, the capture review, the catalog page, the item dialog, dictation and the theme | free |
+| Backend tests | 1,378 tests in `backend/tests/`, with pytest, one file per feature, each on a SQLite database of its own in a temporary directory, every outbound request mocked, the models played by scripts and the passkeys by a fake authenticator | the API and its errors, the isolation of the accounts, the seal of their data under the instance key, the passwords and their guess limit, the passkeys, the sign-ins and the password's confirmations, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the archive of a catalog and the refusals of a broken one, the migrations against the models, the seed, the built frontend on the API's origin with its headers, the image's start, and that no request calls out while it holds a transaction | free |
+| Frontend checks | the type check, the lint, the build, the generated API types against `backend/openapi.json`, and 85 Playwright tests in 9 specs in `frontend/tests/`, in Chromium, with the API mocked | the screens and their flows: the start screen and Settings with its version, the export and import of a catalog, the chat, the capture review, the catalog page, the item dialog, dictation and the theme | free |
 | Release script | 25 tests in `scripts/test_release.py`, with the standard library's unittest, on temporary copies of the repository's files | that `scripts/release.py` writes a version into every file that holds it and nothing else, moves the changelog's lines, refuses what it must without writing, checks a tag and gives the notes and the image's tags of a release or a candidate, and tells a started image's right version from a wrong one, a stopped container and a silent one | free |
 | [Checks workflow](#the-checks-workflow) | the backend tests, Ruff, the frontend checks, the secret scan of [AGENTS.md](../AGENTS.md#secrets), `release.py --check` and the release script's tests, on GitHub Actions on every push and pull request, and before every release | that a change passes on a clean Linux machine, with nothing of the author's | free |
-| [Smoke checks](#smoke-checks) | 16 checks through the app's API on the real models, over the seed catalog, judged by loose rules | that each feature that calls a model still works after a change to a prompt, a model or the code, and nothing about quality | about $0.04 a run |
+| [Smoke checks](#smoke-checks) | 15 checks through the app's API on the real models, over the seed catalog, judged by loose rules | that each feature that calls a model still works after a change to a prompt, a model or the code, and nothing about quality | about $0.04 in the committed run, which has no search for replaceable things in it |
 | [Recognition eval](#recognition-eval) | a candidate model beside the configured one on two synthetic photos, two rounds each, with an HTML report | whether a candidate is worse than the configured model, judged by eye | about $0.08, plus the candidate's |
 | [Privacy eval](#privacy-eval) | the privacy check on eight synthetic photos with a known answer | the decisions that match, the false and the missed rejections, and the cost of a check | $0.013 for three rounds |
 | [Vectors eval](#vectors-eval) | the app's searches over nine formats of the stored vectors, on the seed, with labelled queries, recognitions and replaceable pairs | what each format changes against the full vectors, its recall and precision, and the thresholds it would need | $0.00027 a run |
@@ -27,7 +27,7 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 | Accounts, names and passwords, the guess limit and the cap of the sign-ins checked at once, the sign-ins and their ends, sign-up, the reset of a password, and the guards of every request | 169: `accounts`, `auth_passwords`, `auth_reset_password`, `signup_password`, `app`, `body_limit`, `request_limit`, `config` | `account-start` | | |
 | Passkeys: adding one with the password, signing in with it, removing one, the relying party and the origin of `BASE_URL` | 18: `passkeys`, with the fake authenticator of `tests/passkeys.py` | `account-start`, one test on Chromium's virtual authenticator | | |
 | The keys and the sealed values | 22: `crypto`, with the values that WebCrypto sealed, and `auth_keys`, the instance key's wrapping of the account keys, its check at the start and its rotation; each area's file checks that its rows hold the content only sealed | | | |
-| The catalog: items, photos, notes, handles, the notes about the person, photo deletions | 140: `items`, `photos`, `catalog_*`, `profile`, `photo_deletions`, `periodic` | `item-dialog`, `account-start` | | |
+| The catalog: items and their marks, photos, notes, handles, the notes about the person, photo deletions | 143: `items`, `photos`, `catalog_*`, `profile`, `photo_deletions`, `periodic` | `item-dialog`, `account-start` | | |
 | The catalog page: the grid, the search, the categories and the orders, the pictures kept on the device | | `catalog` | | |
 | The export and import of a catalog: the archive's document and photos both ways, its version, the export's headers and what it leaves out, the import's limits, the entries it refuses, the links and photos it checks, the numbers, the notes about the person it merges, the photos it deletes when it fails, the failed embedding, the usage and the log, and that an entry's name never becomes a path | 41: `archive` | `catalog-archive` | | |
 | The one origin: the built frontend's files, their types, its routes and its caching, the paths it refuses, the Content Security Policy and the other headers on every response; the image's start, its order, its failures, every problem of its settings in one start, its log of the settings, its stop before it serves, from its first lines, and its drop to the image's user | 55: `frontend`, `start` | | | |
@@ -35,25 +35,25 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 | The release: the version in every file, the changelog's entry, the tags, the notes and the try of an image | 25 in `scripts/test_release.py`, apart from the backend's | | | |
 | The privacy check of photos | 61: `privacy` | `capture-recognition`, `item-dialog` | 1 | privacy |
 | Recognition | 93: `recognize`, `recognition_validation` | `capture-recognition` | 2 | recognition |
-| The catalog search, the sealed vectors, the embeddings and the duplicate check | 122: `search_*`, `embeddings` | `capture-recognition` | 1 | in git, vectors |
+| The catalog search, the sealed vectors, the embeddings and the duplicate check | 119: `search_*`, `embeddings` | `capture-recognition` | 1 | in git, vectors |
 | The knowledge base (RAG) | 49: `knowledge_*`, the store's FTS5 and numpy rankings in `knowledge_store` | | 2, of the assistant's | in git |
-| The assistant | 165: `assistant_*`, `chat_model` | `assistant-chat` | 7 | in git |
-| Decluttering | 109: `decluttering_*` | | 1 | in git, replaceable |
+| The assistant | 176: `assistant_*`, `chat_model` | `assistant-chat` | 7 | in git |
+| The search for replaceable things: its judge, the verdicts and their seal, the groups | 38: `replaceable_*` | | 1, of the assistant's | replaceable, vectors |
 | Before you buy | 36: `before_you_buy_*` | | 1 | |
 | The refresh of the functions | 11: `functions_refresh` | | 1 | |
 | Dictation | 65: `transcribe`, `audio_duration` | `dictation` | 2 | |
 | Usage records and tracing | 18: `usage`, `tracing` | `capture-recognition` | | |
 | The database, the API contract and the seed | 160: `db`, `openapi`, `seed`, `seed_data` | | | |
-| The evals' own code | 103: `eval_*` | | | |
+| The evals' own code | 104: `eval_*` | | | |
 | The theme | | `theme` | | |
 
 ## What nothing checks
 
-- **The quality of the agents' answers.** The smoke checks judge by loose rules, and the evals that measured the search, the assistant and decluttering are in git ([Evals in git](#evals-in-git)).
+- **The quality of the agents' answers.** The smoke checks judge by loose rules, and the evals that measured the search and the assistant are in git ([Evals in git](#evals-in-git)).
 - **What the judge of the search for replaceable things gets right.** The replaceable eval has a stage that sends the seed's pairs to the judge and compares its verdicts with the answer key, and no run of it is committed, so the numbers of the search rest on none ([backlog.md](backlog.md#the-search-for-replaceable-things-not-calibrated)).
 - **The current recognition prompt,** with its notes and its functions: the recognition eval has not run on it.
 - **The knowledge base's ranking on FTS5.** The search eval measured the full text of PostgreSQL, and the tests check FTS5's matches and order on texts of their own; only the assistant's two smoke checks over the knowledge base run it on the library.
-- **Decluttering and Before you buy in the browser.** No spec opens their pages, apart from the dictation in their composers.
+- **The search for replaceable things, the marks and Before you buy in the browser.** No spec shows the groups under an answer, the buttons *Loved* and *Rethink* or the chips *Loved* and *To rethink*, and none opens Before you buy's pages, apart from the dictation in its composer.
 - **Other browsers, phones and real recordings.** The specs run Chromium, with a fake microphone that plays a tone.
 - **Passkeys on real devices.** The backend tests sign with a fake authenticator, an EC P-256 key that answers the server's options as a browser does, and the Playwright spec with Chromium's virtual authenticator. No real authenticator or browser has run a ceremony: the passkeys of the author's devices and password managers, and the sign-in by QR code from a phone, are untested ([backlog.md](backlog.md#passkeys-on-real-devices)).
 - **The removal of a passkey in the browser.** One spec adds a passkey with the password and signs in with it; no spec removes one from Settings' *Passkeys*.
@@ -101,7 +101,7 @@ python3 scripts/release.py --check
 
 | Command | What it does | Cost |
 |---------|-------------|------|
-| `uv run python -m evals.smoke.run --max-cost-usd 0.30` | The smoke checks: sixteen checks through the app's API on the seed, a request or two per feature that calls a model, each judged by loose rules | $0.0365 on 2026-10-20 |
+| `uv run python -m evals.smoke.run --max-cost-usd 0.30` | The smoke checks: fifteen checks through the app's API on the seed, a request or two per feature that calls a model, each judged by loose rules | $0.0365 on 2026-10-20 |
 | `uv run python -m evals.privacy.run --max-cost-usd 0.25` | The privacy check on five drawings with made-up personal data, a product's box and the two recognition photos: the decisions that matched, the false and missed rejections, and the cost per check; `--model` tries another model | $0.0128 for three rounds of its eight checks on 2026-10-21, $0.00053 a check |
 | `uv run python -m evals.vectors.run --max-cost-usd 0.05` | Embeds the seed, the catalog queries and the recognitions, and measures the catalog search, the duplicate check and the replaceable pairs over nine formats of the stored vectors; `--from <file>.npz` measures saved vectors again without a request | $0.00027 on 2026-10-25 |
 | `uv run python -m evals.replaceable.run --from <file>.npz --judge --max-cost-usd 1` | Sends the pairs that the search for replaceable things proposes on the seed to its judge, and compares the verdicts and the groups with the seed's answer key; `--model` tries another judge, and without `--judge` it only counts the pairs and makes no request | not run yet |
@@ -124,22 +124,21 @@ It holds no key and needs none, and its token only reads the repository. A run t
 The smoke checks in `backend/evals/smoke/` tell a working app from a broken one after a change to a prompt, a model or the code. Each feature that calls a model gets a request or two through the app's API, as the frontend sends them, judged by loose rules. They measure no quality: the recognition and privacy evals below do that for their models.
 
 - **Setup:** `run.py` makes a temporary data directory, migrates a new database in it, loads the seed into an account and ingests the library at the app's chunk setting. Then it serves the app in the run's own process, over that directory, with no periodic jobs, an instance key and a sign-up password made for the run, and no limit on the model requests a minute. It signs in to the seed account with the name and a password made for the run. The development database is never touched.
-- **Checks,** sixteen in `checks.py`, in the order they run:
+- **Checks,** fifteen in `checks.py`, in the order they run:
   - the privacy check turns away the privacy eval's parcel label with `personal_data`
   - the recognition, and the recognition of Before you buy, find at least three things in `files/kitchen-and-tools.jpg`, a corner of the recognition eval's photo, a kettle among them, and some functions
   - the duplicate check finds the seed's Kindle when it is sent again, and nothing for a snowboard, which the seed lacks
-  - the assistant, one message each in a cleared conversation: "Where is my Kindle?" cites the Kindle, "How do I wash my wool sweater?" the wool-knitwear document, and "How do I delete a thing from my catalog?" a document of the help; "What should I wear tomorrow?", with Riga as the location, gets the weather and suggests items; "Change the price of my Kindle to 120 dollars." changes it; "Help me declutter my bags" offers decluttering, and "I'm thinking of buying a black rain jacket" a Before you buy session
-  - decluttering: a run over the whole catalog opens a session, whose opening and one turn have a reply
+  - the assistant, one message each in a cleared conversation: "Where is my Kindle?" cites the Kindle, "How do I wash my wool sweater?" the wool-knitwear document, and "How do I delete a thing from my catalog?" a document of the help; "What should I wear tomorrow?", with Riga as the location, gets the weather and suggests items; "Change the price of my Kindle to 120 dollars." changes it; "Help me declutter my bags" gets a search for replaceable things that compared at least one pair, and "I'm thinking of buying a black rain jacket" a Before you buy session
   - Before you buy: a session on a black rain jacket, as the chat starts one, whose opening names items of the catalog, then one turn
   - the refresh of the functions, in an account of its own with one kettle, gives it functions in one call
   - the transcription of two recordings in `files/`, made with macOS's `say`, one English and one Russian, each with a word it must hold
-- **Judging:** a check reads only what the API returns: the status, a stream's last event, the cited items, the sources and the replies. A failed request, an error event or an answer of another shape fails the check, and the run goes on. The weather comes from Open-Meteo live, so its check sees a new forecast on every run.
+- **Judging:** a check reads only what the API returns: the status, a stream's last event, the cited items, the sources, the search's groups and the replies. A failed request, an error event or an answer of another shape fails the check, and the run goes on. The weather comes from Open-Meteo live, so its check sees a new forecast on every run.
 - **Budget:** before each check, the run reads the spend that `GET /api/usage` records for its accounts, adds the setup's embeddings, and starts no further check once it reaches `--max-cost-usd`, $0.30 by default.
 - **Output:** `results/<date>-<commit>.md`, with the commit, `-dirty` when tracked files differ from it, the models, the verdicts, the time and the cost of each check, the failures and what the app answered. The command exits with status 1 when a check failed.
-- **Tracing:** with `LANGSMITH_API_KEY` set, the assistant's runs and the sessions' turns are traced into the project `<LANGSMITH_PROJECT>-evals`, apart from the app's runs ([ADR-0015](adr/0015-langsmith-tracing.md)).
+- **Tracing:** with `LANGSMITH_API_KEY` set, the assistant's runs and the Before you buy turns are traced into the project `<LANGSMITH_PROJECT>-evals`, apart from the app's runs ([ADR-0015](adr/0015-langsmith-tracing.md)).
 - **Tests:** `tests/test_eval_smoke.py` runs every check against a fake app that answers well, wrongly or with an error, and tests the cost cap and the summary offline.
 
-The first run, of 2026-10-20 on commit 7819088, passed 16 of 16 for $0.0365, the setup's $0.0008 included, in `results/2026-10-20-7819088.md`. The decluttering check took 20 s, and every other under 10 s.
+The first run, of 2026-10-20 on commit 7819088, passed 16 of 16 for $0.0365, the setup's $0.0008 included, in `results/2026-10-20-7819088.md`. It ran that commit's sixteen checks, two of which, the offer of decluttering and a decluttering session, are not among today's fifteen; the session's check took 20 s, and every other under 10 s. `assistant-replaceable` has not run.
 
 ## Recognition eval
 
