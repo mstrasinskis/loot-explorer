@@ -4,6 +4,7 @@ and the knowledge base, the call limits, and the grounding check of its structur
 
 import asyncio
 import json
+import re
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -46,6 +47,9 @@ RUN_NAME = "before_you_buy"
 OPENING = "I'm thinking of buying this."
 # The assistant's tools that the agent gets: the ones that read the catalog and the knowledge base
 TOOL_NAMES = ("search_catalog", "list_catalog", "search_knowledge_base")
+# A reply whose last sentence is a question: it ends in a question mark, the full-width one
+# (U+FF1F) and the Arabic one (U+061F) too, with only quotes, brackets and spaces after it.
+_ENDS_IN_QUESTION = re.compile("[?\uff1f\u061f][\\s\"'\u201d\u2019\u00bb)\\]]*$")
 
 
 class Turn(BaseModel):
@@ -74,22 +78,30 @@ class TurnResult:
     turn: BeforeYouBuyTurn
     dropped_item_ids: list[str]
     dropped_chunk_ids: list[str]
+    dropped_question: bool = False
 
 
 def ground(turn: Turn, trace: Trace) -> TurnResult:
     """Keep only the items whose handles the agent was shown, which `trace.numbers` holds: the
     prompt's, the earlier turns' and its tools', and the chunks that its searches returned. A
-    text that is no handle, or whose check letter does not fit its digits, is dropped too."""
+    text that is no handle, or whose check letter does not fit its digits, is dropped too.
+
+    The question is dropped when the reply ends in a question itself: the session shows the
+    question under the reply, and some models ask in both, which would show it twice."""
     item_ids, dropped_items = known_items(turn.item_ids, trace.numbers)
     chunk_ids, dropped_chunks = known_chunks(turn.chunk_ids, trace.chunks)
     sources = [
         Source.model_validate(trace.chunks[chunk_id], from_attributes=True)
         for chunk_id in chunk_ids
     ]
+    asked_twice = turn.question is not None and bool(_ENDS_IN_QUESTION.search(turn.reply))
     result = BeforeYouBuyTurn(
-        reply=turn.reply, item_ids=item_ids, sources=sources, question=turn.question
+        reply=turn.reply,
+        item_ids=item_ids,
+        sources=sources,
+        question=None if asked_twice else turn.question,
     )
-    return TurnResult(result, dropped_items, dropped_chunks)
+    return TurnResult(result, dropped_items, dropped_chunks, asked_twice)
 
 
 def turn_message(turn: BeforeYouBuyTurn, handles: Mapping[uuid.UUID, str]) -> AIMessage:
