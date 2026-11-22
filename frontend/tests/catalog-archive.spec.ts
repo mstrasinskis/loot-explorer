@@ -48,6 +48,7 @@ const mockServer = async (page: Page, server: Server): Promise<void> => {
       itemCount: server.items.length,
       name: 'Sam',
       signedInBy: 'password',
+      chatMode: 'quick',
     };
     return route.fulfill({ json: account });
   });

@@ -45,7 +45,13 @@ const mockAccount = async (
   passkeys: PasskeyResponse[] = [],
   signedInBy: AccountResponse['signedInBy'] = 'password',
 ): Promise<void> => {
-  const account: AccountResponse = { createdAt: CREATED_AT, itemCount: 3, name: NAME, signedInBy };
+  const account: AccountResponse = {
+    createdAt: CREATED_AT,
+    itemCount: 3,
+    name: NAME,
+    signedInBy,
+    chatMode: 'quick',
+  };
   const usage: UsageResponse = {
     requestCount: 0,
     totalTokens: 0,
