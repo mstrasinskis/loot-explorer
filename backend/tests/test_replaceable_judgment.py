@@ -15,11 +15,13 @@ import respx
 from app.catalog.handles import handle
 from app.config import Settings
 from app.decluttering.judgment import (
+    JUDGE_TUNINGS,
     JUDGMENT_OUTPUT_SCHEMA,
     JUDGMENT_PROMPT,
     MAX_JOB_LENGTH,
     MAX_ONLY_LENGTH,
     Catalog,
+    JudgeTuning,
     Verdict,
     build_judgment_input,
     input_hash,
@@ -185,6 +187,26 @@ def test_the_hash_follows_what_the_judge_reads_of_the_two_items() -> None:
     assert input_hash(PAIRS[1], CATALOG, CHAT_MODEL) != first
 
 
+def test_a_new_version_of_a_tuning_retires_the_verdicts_of_its_models_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pair = PAIRS[0]
+    own = JudgeTuning(version=1, prompt="Another prompt.", reasoning_effort="high")
+    monkeypatch.setitem(JUDGE_TUNINGS, "another/model", own)
+    first = input_hash(pair, CATALOG, "another/model")
+    of_the_default = input_hash(pair, CATALOG, CHAT_MODEL)
+    without_a_tuning = input_hash(pair, CATALOG, "a-third/model")
+
+    monkeypatch.setitem(JUDGE_TUNINGS, "another/model", replace(own, version=2))
+
+    assert input_hash(pair, CATALOG, "another/model") != first
+    assert input_hash(pair, CATALOG, CHAT_MODEL) == of_the_default
+    assert input_hash(pair, CATALOG, "a-third/model") == without_a_tuning
+    # A model without a tuning is judged under the default model's, and its verdicts go with it.
+    monkeypatch.setitem(JUDGE_TUNINGS, CHAT_MODEL, replace(JUDGE_TUNINGS[CHAT_MODEL], version=99))
+    assert input_hash(pair, CATALOG, "a-third/model") != without_a_tuning
+
+
 async def test_the_judge_asks_the_chat_model_under_the_schema_and_returns_the_verdicts(
     outbound: respx.MockRouter, make_settings: Callable[..., Settings]
 ) -> None:
@@ -214,6 +236,32 @@ async def test_the_judge_asks_the_chat_model_under_the_schema_and_returns_the_ve
     assert judged.usage.total_tokens == USAGE["total_tokens"]
 
 
+async def test_a_model_with_a_tuning_of_its_own_is_asked_with_its_prompt_at_its_effort(
+    outbound: respx.MockRouter,
+    make_settings: Callable[..., Settings],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(
+        JUDGE_TUNINGS,
+        "another/model",
+        JudgeTuning(version=1, prompt="Another prompt.", reasoning_effort="high"),
+    )
+    route = outbound.post(OPENROUTER_URL).respond(json=chat_completion('{"verdicts": []}'))
+
+    async with httpx.AsyncClient() as client:
+        await judge(client, make_settings(chat_model="another/model"), PAIRS, CATALOG)
+        await judge(client, make_settings(chat_model="a-third/model"), PAIRS, CATALOG)
+
+    own, of_the_default = (json.loads(call.request.content) for call in route.calls)
+    assert own["model"] == "another/model"
+    assert own["messages"][0]["content"] == "Another prompt."
+    assert own["reasoning"] == {"effort": "high"}
+    # A model without a tuning is asked under the default model's.
+    assert of_the_default["model"] == "a-third/model"
+    assert of_the_default["messages"][0]["content"] == JUDGMENT_PROMPT
+    assert of_the_default["reasoning"] == {"effort": "medium"}
+
+
 @pytest.mark.parametrize("content", ["", "not JSON", '{"verdicts": "none"}'])
 async def test_an_answer_that_is_not_the_schemas_fails_with_what_it_billed(
     outbound: respx.MockRouter, make_settings: Callable[..., Settings], content: str
@@ -234,4 +282,5 @@ def test_the_prompt_names_no_item_of_the_seed() -> None:
     from app import seed
 
     names = [str(item["name"]) for item in json.loads((seed.SEED_DIR / "items.json").read_text())]
-    assert [name for name in names if name.lower() in JUDGMENT_PROMPT.lower()] == []
+    for tuning in JUDGE_TUNINGS.values():
+        assert [name for name in names if name.lower() in tuning.prompt.lower()] == []

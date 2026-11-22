@@ -25,9 +25,10 @@ from app.assistant.agent import (
     MODEL_CALL_LIMIT,
     TOOL_CALL_LIMIT,
     Answer,
+    build_assistant_model,
     run_assistant,
 )
-from app.assistant.prompt import PERSON_SECTION, SYSTEM_PROMPT, PersonNote
+from app.assistant.prompt import ASSISTANT_TUNINGS, PERSON_SECTION, SYSTEM_PROMPT, PersonNote
 from app.assistant.tools import Billed, ToolContext
 from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.fields import MAX_NOTE_LENGTH
@@ -36,9 +37,9 @@ from app.config import Settings
 from app.errors import ApiError
 from app.knowledge.chunking import chunk_library
 from app.knowledge.ingest import chunk_id
-from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import Tracing
+from app.llm.tuning import Tuning
 from tests.assistant import (
     CHAT_USAGE,
     EMBEDDING_USAGE_RECORD,
@@ -500,7 +501,7 @@ async def test_the_real_client_answers_through_the_reply_tool(
 ) -> None:
     settings = make_settings()
     async with httpx.AsyncClient(timeout=60) as http_client:
-        model = build_chat_model(http_client, settings, timeout_seconds=10)
+        model = build_assistant_model(http_client, settings, timeout_seconds=10)
         with respx.mock:
             route = respx.post(OPENROUTER_URL).mock(
                 side_effect=[
@@ -543,12 +544,49 @@ async def test_the_real_client_answers_through_the_reply_tool(
     assert context.trace.billed[0].usage.total_tokens == 2270
 
 
+async def first_request(settings: Settings, context: ToolContext) -> dict[str, Any]:
+    """What the assistant's model, as the app builds it, sends for a question."""
+    async with httpx.AsyncClient(timeout=60) as http_client:
+        model = build_assistant_model(http_client, settings, timeout_seconds=10)
+        with respx.mock:
+            route = respx.post(OPENROUTER_URL).respond(
+                json=completion_with_tool_call("AssistantReply", {"reply": "Nothing yet."})
+            )
+            await ask(model, settings, context, "What do I own?")
+    sent: dict[str, Any] = json.loads(route.calls.last.request.content)
+    return sent
+
+
+async def test_a_model_with_a_tuning_of_its_own_gets_its_prompt_and_its_effort(
+    make_settings: Callable[..., Settings], context: ToolContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(
+        ASSISTANT_TUNINGS, "another/model", Tuning(prompt="Another prompt.", reasoning_effort="low")
+    )
+
+    sent = await first_request(make_settings(chat_model="another/model"), context)
+
+    assert sent["model"] == "another/model"
+    assert sent["messages"][0] == {"role": "system", "content": "Another prompt."}
+    assert sent["reasoning"] == {"effort": "low"}
+
+
+async def test_a_model_without_a_tuning_runs_on_the_default_models(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    sent = await first_request(make_settings(chat_model="another/model"), context)
+
+    assert sent["model"] == "another/model"
+    assert sent["messages"][0] == {"role": "system", "content": SYSTEM_PROMPT}
+    assert sent["reasoning"] == {"effort": "none"}
+
+
 async def test_a_failed_response_of_the_real_client_is_a_provider_error(
     make_settings: Callable[..., Settings], context: ToolContext
 ) -> None:
     settings = make_settings()
     async with httpx.AsyncClient(timeout=60) as http_client:
-        model = build_chat_model(http_client, settings, timeout_seconds=10)
+        model = build_assistant_model(http_client, settings, timeout_seconds=10)
         with respx.mock:
             respx.post(OPENROUTER_URL).respond(
                 502, json={"error": {"code": 502, "message": "Bad gateway"}}
@@ -609,7 +647,7 @@ async def test_a_trace_of_the_real_client_holds_no_key_and_no_account(
     settings = make_settings()
     client = RecordingClient()
     async with httpx.AsyncClient(timeout=60) as http_client:
-        model = build_chat_model(http_client, settings, timeout_seconds=10)
+        model = build_assistant_model(http_client, settings, timeout_seconds=10)
         with respx.mock:
             respx.post(OPENROUTER_URL).mock(
                 side_effect=[

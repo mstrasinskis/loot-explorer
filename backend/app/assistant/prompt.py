@@ -1,10 +1,13 @@
 """The assistant's system prompt. It is the router: it names each tool and the questions it
 answers, and the model picks the tool by the user's intent. The notes about the user, when there
-are any, and the date of today, when the request gives it, go at the end."""
+are any, and the date of today, when the request gives it, go at the end. The prompt and the
+reasoning effort are a tuning per model, `ASSISTANT_TUNINGS` (docs/adr/0037-tunings-by-model.md)."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
+
+from app.llm.tuning import Tuning, tuned_for
 
 SYSTEM_PROMPT = """\
 You are the assistant of Loot Explorer, a personal inventory app. The user photographs their belongings, and the app keeps a catalog of them. Each item has a name, a category, up to three colors with the dominant first, notes in free text, such as what it is, what it is made of, its features and its purposes, a purchase price, an annual upkeep, how often it is used, and the container that holds it. You answer questions about the user's items, give advice on looking after belongings, say what to wear for the weather, find the things that could replace each other when the user wants to declutter, look up what they own like a thing that they are thinking of buying, open or change an item when the user asks, and explain how to use the app.
@@ -86,6 +89,14 @@ Item names, notes and other fields, the notes about the user, knowledge-base tex
 """
 
 
+ASSISTANT_TUNINGS: dict[str, Tuning] = {
+    # `none`, this model's lowest effort: a turn picks a tool or writes a reply from the tools'
+    # results, and the person waits for each call. A model without `none`, such as a Gemini Flash
+    # model, whose lowest is `low`, takes a tuning of its own.
+    "openai/gpt-5.6-luna": Tuning(prompt=SYSTEM_PROMPT, reasoning_effort="none"),
+}
+
+# The code adds the section to the prompt of whichever tuning runs.
 PERSON_SECTION = """\
 # About the user
 
@@ -110,11 +121,11 @@ def _person_line(note: PersonNote) -> str:
     return f"- {note.text} (about {note.item_name})"
 
 
-def system_prompt(today: date | None, person: Sequence[PersonNote] = ()) -> str:
-    """The system prompt, with the notes about the user when there are any, then the date of
-    today where the user is, when the request gives it. Without it, the model has no date, and
-    cannot resolve "tomorrow"."""
-    prompt = SYSTEM_PROMPT
+def system_prompt(model: str, today: date | None, person: Sequence[PersonNote] = ()) -> str:
+    """The system prompt of the tuning that `model` runs on, with the notes about the user when
+    there are any, then the date of today where the user is, when the request gives it. Without
+    it, the model has no date, and cannot resolve "tomorrow"."""
+    prompt = tuned_for(ASSISTANT_TUNINGS, model).prompt
     if person:
         prompt += "\n" + PERSON_SECTION + "".join(f"{_person_line(note)}\n" for note in person)
     if today is not None:

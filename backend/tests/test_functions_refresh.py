@@ -20,9 +20,11 @@ from app.catalog.fields import CATEGORY_LABELS
 from app.config import Settings
 from app.functions.extraction import (
     EXTRACTION_PROMPT,
-    EXTRACTION_REASONING_EFFORT,
+    EXTRACTION_TUNINGS,
     OUTPUT_SCHEMA_NAME,
+    build_request_body,
 )
+from app.llm.tuning import Tuning
 from app.main import create_app
 from app.models import UsageRecord
 from app.search.template import text_hash
@@ -200,7 +202,7 @@ async def test_a_run_asks_the_model_for_each_item_writes_its_functions_and_embed
     ]
     sent = json.loads(route.calls[0].request.content)
     assert sent["model"] == CHAT_MODEL
-    assert sent["reasoning"] == {"effort": EXTRACTION_REASONING_EFFORT}
+    assert sent["reasoning"] == {"effort": "low"}
     assert sent["max_tokens"] == 4096
     assert sent["provider"] == {"require_parameters": True}
     assert sent["response_format"]["json_schema"]["name"] == OUTPUT_SCHEMA_NAME
@@ -226,6 +228,31 @@ async def test_a_run_asks_the_model_for_each_item_writes_its_functions_and_embed
     fields = log_fields(caplog)
     assert (fields["item_count"], fields["generated"], fields["model_call_count"]) == (2, 2, 2)
     assert "error_code" not in fields
+
+
+def test_a_model_with_a_tuning_of_its_own_is_asked_with_its_prompt_at_its_effort(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(
+        EXTRACTION_TUNINGS,
+        "another/model",
+        Tuning(prompt="Another prompt.", reasoning_effort="high"),
+    )
+
+    own = build_request_body("another/model", TOTE_TEXT)
+    of_the_default = build_request_body("a-third/model", TOTE_TEXT)
+
+    assert own["messages"] == [
+        {"role": "system", "content": "Another prompt."},
+        {"role": "user", "content": TOTE_TEXT},
+    ]
+    assert own["reasoning"] == {"effort": "high"}
+    # A model without a tuning is asked under the default model's.
+    assert of_the_default["messages"] == [
+        {"role": "system", "content": EXTRACTION_PROMPT},
+        {"role": "user", "content": TOTE_TEXT},
+    ]
+    assert of_the_default["reasoning"] == {"effort": "low"}
 
 
 async def test_a_second_run_skips_the_items_whose_text_the_model_read_and_asks_for_an_edited_one(

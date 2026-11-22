@@ -231,7 +231,7 @@ async def run_session_turn(
         item.id: context.trace.add_item(item.id, item.number, item.name) for item in items.values()
     }
     similar = [owned_item(items[item_id]) for item_id in similar_ids if item_id in items]
-    prompt = build_session_prompt(thing, similar, profile_notes, now)
+    prompt = build_session_prompt(settings.chat_model, thing, similar, profile_notes, now)
     return await run_turn(
         model,
         settings,

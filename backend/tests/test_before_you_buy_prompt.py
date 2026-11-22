@@ -2,9 +2,16 @@
 price and cost per use, the notes about the person, and the date."""
 
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
+import httpx
+import pytest
+from langchain_openrouter import ChatOpenRouter
+
+from app.before_you_buy.agent import build_before_you_buy_model
 from app.before_you_buy.prompt import (
+    BEFORE_YOU_BUY_TUNINGS,
     RULES,
     UNKNOWN_PURCHASE_DATE,
     OwnedItem,
@@ -14,8 +21,11 @@ from app.before_you_buy.prompt import (
 )
 from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.handles import handle
+from app.config import Settings
 from app.decluttering.rendering import CatalogNote
+from app.llm.tuning import Tuning
 from app.schemas import unix_ms
+from tests.helpers import CHAT_MODEL
 
 NOW = datetime(2026, 10, 13, 12, tzinfo=UTC)
 THING = BeforeYouBuyThing(
@@ -62,7 +72,7 @@ def test_the_prompt_lists_the_thing_the_items_near_it_and_the_person() -> None:
         CatalogNote("Wears it on rainy rides.", shell.id),
     ]
 
-    prompt = build_session_prompt(THING, [shell, parka], notes, NOW)
+    prompt = build_session_prompt(CHAT_MODEL, THING, [shell, parka], notes, NOW)
 
     assert prompt.startswith(RULES)
     assert (
@@ -90,11 +100,40 @@ def test_a_thing_without_price_or_colors_and_nothing_near_it() -> None:
         update={"colors": [], "purchase_price": None, "notes": [], "functions": []}
     )
 
-    prompt = build_session_prompt(thing, [], [], NOW)
+    prompt = build_session_prompt(CHAT_MODEL, thing, [], [], NOW)
 
     assert "**Black rain jacket**\n\n- Category: clothing\n- Price: unknown\n\n" in prompt
     assert "# What they own like it\n\nNothing: their catalog holds no item near it.\n" in prompt
     assert "# About the person\n\nNothing is known about the person.\n" in prompt
+
+
+@pytest.mark.anyio
+async def test_a_model_with_a_tuning_of_its_own_gets_its_rules_and_its_effort(
+    make_settings: Callable[..., Settings], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(
+        BEFORE_YOU_BUY_TUNINGS,
+        "another/model",
+        Tuning(prompt="Other rules.\n", reasoning_effort="high"),
+    )
+
+    def effort(model: object) -> object:
+        assert isinstance(model, ChatOpenRouter)
+        return model.reasoning
+
+    async with httpx.AsyncClient() as client:
+        own = build_before_you_buy_model(client, make_settings(chat_model="another/model"))
+        of_the_default = build_before_you_buy_model(
+            client, make_settings(chat_model="a-third/model")
+        )
+
+    assert build_session_prompt("another/model", THING, [], [], NOW).startswith(
+        "Other rules.\n\n# The thing\n"
+    )
+    assert effort(own) == {"effort": "high"}
+    # A model without a tuning runs on the default model's.
+    assert build_session_prompt("a-third/model", THING, [], [], NOW).startswith(RULES)
+    assert effort(of_the_default) == {"effort": "low"}
 
 
 def test_cost_per_use_counts_a_year_at_least_and_needs_a_use_and_a_date() -> None:

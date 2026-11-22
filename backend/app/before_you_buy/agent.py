@@ -25,12 +25,13 @@ from pydantic import BaseModel, Field
 from app.assistant.agent import UsageMiddleware, known_chunks, known_items
 from app.assistant.schemas import Source
 from app.assistant.tools import ToolContext, Trace, build_tools
-from app.before_you_buy.prompt import BEFORE_YOU_BUY_REASONING_EFFORT
+from app.before_you_buy.prompt import BEFORE_YOU_BUY_TUNINGS
 from app.before_you_buy.schemas import BeforeYouBuyTurn
 from app.config import Settings
 from app.errors import ApiError
 from app.llm.chat import build_chat_model
 from app.llm.openrouter import upstream_error_message
+from app.llm.tuning import tuned_for
 
 # A turn is one model call, one or two more after the searches, and room for the retries of the
 # structured output. The searches are few: the knowledge base, and an item now and then.
@@ -197,13 +198,14 @@ def _no_turn_error(messages: list[BaseMessage], model_calls: int) -> ApiError:
 
 
 def build_before_you_buy_model(http_client: httpx.AsyncClient, settings: Settings) -> BaseChatModel:
-    """CHAT_MODEL at the sessions' reasoning effort, with the timeout of a session's model call.
-    Raises ApiError without a key."""
+    """CHAT_MODEL at the reasoning effort of the sessions' tuning for it, with the timeout of a
+    session's model call. Raises ApiError without a key."""
+    tuning = tuned_for(BEFORE_YOU_BUY_TUNINGS, settings.chat_model)
     return build_chat_model(
         http_client,
         settings,
+        reasoning_effort=tuning.reasoning_effort,
         timeout_seconds=MODEL_CALL_TIMEOUT_SECONDS,
-        reasoning_effort=BEFORE_YOU_BUY_REASONING_EFFORT,
     )
 
 

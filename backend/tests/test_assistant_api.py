@@ -666,6 +666,7 @@ async def test_the_notes_about_the_person_reach_the_prompt_and_stay_out_of_the_l
     system = model.calls[0][0]
     assert isinstance(system, SystemMessage)
     assert system.content == system_prompt(
+        CHAT_MODEL,
         None,
         [
             PersonNote("I cycle to work every day"),

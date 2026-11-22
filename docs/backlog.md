@@ -146,7 +146,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 - **Cost of a switch:**
   - a new `CHAT_MODEL` value
   - a run of the smoke checks on it
-  - a new `REASONING_EFFORT` in `app/llm/chat.py`, when the model lacks `none`. The Gemini Flash models above have `low` as their lowest.
+  - a tuning for the model in each use whose prompt or reasoning effort does not fit it ([ADR-0037](adr/0037-tunings-by-model.md)), the assistant's when the model lacks `none`. The Gemini Flash models above have `low` as their lowest.
 
 ### Provisional recognition model
 
@@ -172,7 +172,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 - **Blocks:** nothing. The groups that the search shows are leads, which the person decides on with a mark.
 - **Why it is open:** every number of the search is a guess ([ADR-0036](adr/0036-decluttering-in-the-chat.md)). `FUNCTION_MATCH_THRESHOLD`, the cosine similarity from which two functions make their items a pair for the judge, is 0.75, where the replaceable eval still found all four planted pairs of the seed, among 234 ([testing.md](testing.md#replaceable-eval)). The judge reads twenty pairs a call at a medium reasoning effort, six calls run at once, and a search judges 240 new pairs at most within three minutes. The chat's estimate counts 45 seconds for a round of calls. A run of the eval's judged stage reads the 234 pairs for $0.05, in two rounds of about 30 seconds. On version 1 of the judge's prompt the verdicts matched one of the four pairs that the answer key lets go and one of the three that it keeps apart, and on version 2 three of the four and two of the three, in each of its two runs. The two runs did not miss the same pair: one kept the field jacket and the other the headphones, both let either pool towel go, and of the eight pairs in which an item could go five were the same. So one run cannot tell two settings apart by a pair or two. With `openai/gpt-6.1-terra` as the judge, version 2 matched all four pairs and two of the three kept apart in each of two runs, with the same verdicts of the key's pairs in both, for $0.08 and $0.14 a run in rounds of 16 to 32 seconds; it let an item go in 13 and 14 pairs, some of them wrongly, such as the blanket for the sweater. Nothing has measured a higher reasoning effort or smaller calls.
-- **To resolve:** each measured by several runs of the judged stage that the author starts, because two runs of one setting differ in three of their eight pairs: a higher reasoning effort, fewer pairs a call, another model, for the judge or for every chat, and a field of the verdict that names the reason to keep both from a closed list, which the code can hold the two answers to, until the verdicts match the answer key in every run; then the numbers are set, in `backend/app/config.py`, `backend/app/decluttering/judgment.py` and `backend/app/decluttering/search.py`. A change to the judge's prompt or to what it reads raises `JUDGE_VERSION`. Then this entry goes.
+- **To resolve:** each measured by several runs of the judged stage that the author starts, because two runs of one setting differ in three of their eight pairs: a higher reasoning effort, fewer pairs a call, another model, for the judge or for every chat, and a field of the verdict that names the reason to keep both from a closed list, which the code can hold the two answers to, until the verdicts match the answer key in every run; then the numbers are set, in `backend/app/config.py`, `backend/app/decluttering/judgment.py` and `backend/app/decluttering/search.py`. A change to the judge's prompt for a model raises the version of that model's tuning, and a change to what the judge reads raises every tuning's ([ADR-0037](adr/0037-tunings-by-model.md)). Then this entry goes.
 
 ### Duplicate threshold not calibrated for template version 3
 
@@ -328,7 +328,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 ### The decluttering matrix
 
 - **Why:** the decluttering renders show a group as a matrix: its items against its purposes, a dot where an item serves a purpose, a total per purpose, *Bags per job*, and a guessed purpose with a question mark, which a click corrects ([style-guide.md](style-guide.md#decluttering)). The groups in the chat show the job that a group shares and what only each thing does as lines, not as a matrix of the things against their purposes.
-- **Where to start:** the purposes of each thing of a pair in the judge's schema, which raises `JUDGE_VERSION`, drawn as a matrix under the answer, and a corrected dot written as a note on the item ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)), which changes what the judge reads and so asks for a new verdict.
+- **Where to start:** the purposes of each thing of a pair in the judge's schema, which raises the version of every tuning of the judge, drawn as a matrix under the answer, and a corrected dot written as a note on the item ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)), which changes what the judge reads and so asks for a new verdict.
 
 ### What Before you buy left for later
 

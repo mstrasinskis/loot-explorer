@@ -42,8 +42,7 @@ import httpx
 from app.config import Settings
 from app.decluttering.groups import form_groups
 from app.decluttering.judgment import (
-    JUDGE_VERSION,
-    JUDGMENT_REASONING_EFFORT,
+    JUDGE_TUNINGS,
     PAIRS_PER_CALL,
     Catalog,
     Verdict,
@@ -52,6 +51,7 @@ from app.decluttering.judgment import (
 from app.decluttering.rendering import CatalogItem, CatalogNote
 from app.decluttering.search import CONCURRENT_CALLS, batches_of
 from app.errors import ApiError
+from app.llm.tuning import tuning_model
 from app.models import EMBEDDING_DIMENSION
 from app.search import replacements
 from app.search.replacements import find_pairs
@@ -609,9 +609,13 @@ def render_report(
     if judging is None:
         lines.append("- **Requests:** none. No model judged a pair.")
     else:
+        # A model without a tuning of its own judges under the default chat model's.
+        tuned = tuning_model(JUDGE_TUNINGS, judging.model)
+        tuning = JUDGE_TUNINGS[tuned]
+        prompt = "the prompt" if tuned == judging.model else f"the prompt of {tuned}"
         lines += [
-            f"- **Judge:** {judging.model}, version {JUDGE_VERSION} of the prompt, reasoning "
-            f"effort {JUDGMENT_REASONING_EFFORT}, with the seed's notes about the person",
+            f"- **Judge:** {judging.model}, version {tuning.version} of {prompt}, reasoning "
+            f"effort {tuning.reasoning_effort}, with the seed's notes about the person",
             f"- **Requests:** {len(judging.calls)} to the judge, ${judging.spent_usd:.4f} spent",
         ]
     lines += ["", *_candidates_section(key, cases, account, threshold)]

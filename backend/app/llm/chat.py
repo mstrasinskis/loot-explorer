@@ -1,4 +1,5 @@
-"""The chat model for the assistant: ChatOpenRouter on an OpenRouter SDK client of our own."""
+"""The chat model of the agents, the assistant's and the Before you buy sessions': ChatOpenRouter
+on an OpenRouter SDK client of our own."""
 
 from typing import Annotated
 
@@ -19,9 +20,6 @@ from app.schemas import Usage
 # ChatOpenRouter's max_retries=0 keeps the SDK's default, which retries server errors and lost
 # connections for up to an hour.
 _NO_RETRIES = RetryConfig("none", BackoffStrategy(0, 0, 0, 0), retry_connection_errors=False)
-# The lowest reasoning effort of CHAT_MODEL. A switch to a model without `none`, such as a Gemini
-# Flash model, whose lowest is `low`, changes this too.
-REASONING_EFFORT = "none"
 # The tokens that one model call may write, its reasoning included. A turn's tool calls or its
 # reply take a few hundred, so the bound is on what a call costs, not on what it says.
 MAX_OUTPUT_TOKENS = 8192
@@ -34,10 +32,11 @@ def build_chat_model(
     http_client: httpx.AsyncClient,
     settings: Settings,
     *,
+    reasoning_effort: str,
     timeout_seconds: float = MODEL_CALL_TIMEOUT_SECONDS,
-    reasoning_effort: str = REASONING_EFFORT,
 ) -> ChatOpenRouter:
-    """CHAT_MODEL at `reasoning_effort`, sending through the app's HTTP client.
+    """CHAT_MODEL at `reasoning_effort`, which the caller takes from its tuning for the model
+    (app/llm/tuning.py), sending through the app's HTTP client.
 
     `timeout_seconds` bounds each phase of a request, as in httpx, so the caller bounds the
     whole call with `asyncio.timeout()`. Raises ApiError without a key.
