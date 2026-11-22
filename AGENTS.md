@@ -110,4 +110,4 @@ Each application can be installed, run and tested from a copy of its own directo
 
 - A commit message is a summary line plus a description of the work done, and nothing else.
 - Keep one coherent change per commit. Moves and renames go in commits separate from behavior changes.
-- Never push automatically.
+- Push `main` to `origin` without asking, once a change is committed there and its checks pass. Never push a tag and never force-push without the author's word: a tag `vX.Y.Z` publishes a release.
