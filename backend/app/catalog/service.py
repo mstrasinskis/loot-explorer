@@ -149,28 +149,6 @@ async def save_item(
     return opened, existing is None, text
 
 
-async def mark_edited(
-    session: AsyncSession,
-    key: Key,
-    account_id: uuid.UUID,
-    item_id: uuid.UUID,
-    now: datetime,
-    embedding_model: str,
-) -> str | None:
-    """After a note was added to the item outside a save: set its edit time to `now` and drop
-    its stale vectors. Return the text to embed, or None when the item is gone or its embedding
-    is current. The caller commits."""
-    edited = await session.scalar(
-        update(Item)
-        .where(Item.account_id == account_id, Item.id == item_id)
-        .values(last_edited_time=unix_ms(now))
-        .returning(Item.id)
-    )
-    if edited is None:
-        return None
-    return await drop_stale_vectors(session, key, account_id, item_id, embedding_model)
-
-
 async def delete_item(session: AsyncSession, account_id: uuid.UUID, item_id: uuid.UUID) -> None:
     """Delete an item, queue its photo, and empty the storedIn of the items it held.
 
