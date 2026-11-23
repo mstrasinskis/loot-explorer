@@ -2,11 +2,13 @@
 the knowledge base, its advice and its help with the app, and the weather. `find_replaceable`
 runs the search for the things that could replace each other, which calls a model and keeps its
 verdicts (docs/adr/0036-decluttering-in-the-chat.md). `update_item` changes the fields of an
-item that the user asked to change, bound to the items that a tool returned in the request.
+item that the user asked to change, bound to the items that a tool returned in the request,
+and refuses one that the user's words fit no better than another of them.
 Each records its call in the request's trace, and returns an explicit error result when it
 fails, so that the model can never mistake a failure for data."""
 
 import json
+import os
 import re
 import time
 import uuid
@@ -63,6 +65,8 @@ MAX_LISTED = 50
 # instruction in the catalog's text from sending the catalog there.
 MAX_PLACE_LENGTH = 100
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+# A word: letters and digits in any script, with the hyphens inside it
+_WORD = re.compile(r"[^\W_]+(?:-[^\W_]+)*")
 # The usage frequencies as update_item takes them, the labels of the results, in lower case
 _DAYS_BY_FREQUENCY = {label.lower(): days for days, label in USAGE_FREQUENCIES.items()}
 # The argument of update_item behind each field of the item whose value can fail validation
@@ -227,6 +231,9 @@ class ToolContext(CatalogContext):
     client: httpx.AsyncClient
     settings: Settings
     location: Location | None = None
+    # The user's message of the request, by whose words update_item checks that it changes the
+    # item they meant
+    message: str = ""
 
     async def run(
         self, name: str, arguments: dict[str, Any], work: Awaitable[tuple[dict[str, Any], str]]
@@ -376,7 +383,9 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         result has the item as it is now, and `changed`, each field that changed with its old
         and its new value. An ID that no tool returned in this turn, an item that is no longer in
         the catalog, a value outside the lists or below zero, and a call without a field are
-        errors, and change nothing."""
+        errors, and change nothing. So is an item that the user's words fit no better than
+        another item of this turn, such as one of two kettles for "the kettle": ask the user
+        which one they mean instead."""
         arguments = {
             "name": name,
             "category": category,
@@ -613,6 +622,50 @@ def _known_item(trace: Trace, text: str) -> uuid.UUID:
     return item_id
 
 
+def _words(text: str) -> list[str]:
+    """The words of a text in lower case, a hyphen inside a word kept, as in "T-shirt"."""
+    return [word.casefold() for word in _WORD.findall(text)]
+
+
+def _same_word(first: str, second: str) -> bool:
+    """Whether two words are one up to an ending of a few letters, such as "kettle" and
+    "kettles", or "чайник" and "чайнику", which a language that inflects its nouns needs."""
+    if first == second:
+        return True
+    common = len(os.path.commonprefix([first, second]))
+    return common >= max(4, max(len(first), len(second)) - 3)
+
+
+def _rivals(trace: Trace, message: str, item_id: uuid.UUID) -> list[int]:
+    """The numbers of the other items of this turn that the user's message fits as well as the
+    item: each one's name holds every word of the message that the item's name holds, and its
+    last word, which names the kind of thing in an English name, is one of the message's. So
+    "the kettle" fits two kettles alike, and "the bike" a city bike better than a bike helmet.
+    None when the message names the item by no word of its name, which the code cannot judge,
+    or by its whole name, and none that the conversation did not name when it named the item."""
+    words = _words(message)
+
+    def said(name_word: str) -> bool:
+        return any(_same_word(word, name_word) for word in words)
+
+    def fitting(name_words: list[str]) -> set[str]:
+        return {word for word in words if any(_same_word(word, name) for name in name_words)}
+
+    name_words = _words(trace.items[item_id])
+    fits = fitting(name_words)
+    if not fits or all(said(word) for word in name_words):
+        return []
+    replayed = set(trace.replayed.values())
+    rivals = []
+    for number, other_id in trace.numbers.items():
+        if other_id == item_id or (item_id in replayed and other_id not in replayed):
+            continue
+        other_words = _words(trace.items[other_id])
+        if other_words and said(other_words[-1]) and fitting(other_words) >= fits:
+            rivals.append(number)
+    return rivals
+
+
 def _requested_fields(changes: dict[str, Any]) -> dict[str, Any]:
     """The fields of the item behind update_item's arguments: the texts trimmed, the list values
     in lower case, as their lists are, and the usage frequency as the days between uses."""
@@ -649,9 +702,22 @@ def _problems(error: ValidationError) -> str:
 async def _update(
     context: ToolContext, item: str, changes: dict[str, Any]
 ) -> tuple[dict[str, Any], str]:
-    item_id = _known_item(context.trace, item)
+    trace = context.trace
+    item_id = _known_item(trace, item)
     if not changes:
         raise ToolError("Nothing to change: give at least one field.")
+    rivals = _rivals(trace, context.message, item_id)
+    if rivals:
+        numbers = [parse_handle(item), *rivals]
+        listed = ", ".join(
+            f"{trace.items[trace.numbers[number]]} ({handle(number)})"
+            for number in numbers
+            if number is not None
+        )
+        raise ToolError(
+            f"The user's words fit more than one item of this turn: {listed}. Nothing was "
+            "changed: ask the user which one they mean, with these IDs in item_ids."
+        )
     fields = _requested_fields(changes)
     async with context.sessionmaker() as session:
         # Under the write lock until the commit, so that the save writes over no edit made

@@ -224,6 +224,7 @@ async def send_message(
         http_client,
         settings,
         location=body.location,
+        message=body.text,
     )
     handles = {item.id: trace.add_replayed(item.id, item.number, item.name) for item in named}
     messages = [*history_messages(replay, handles), HumanMessage(body.text)]

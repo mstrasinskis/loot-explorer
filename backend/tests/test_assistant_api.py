@@ -963,6 +963,33 @@ async def test_a_request_to_change_an_item_changes_it_and_opens_it(
     assert log_fields(caplog)["opens_item"] is True
 
 
+async def test_a_change_that_the_message_fits_to_two_items_changes_neither(
+    api: httpx.AsyncClient, use_model: Callable[[BaseChatModel], None]
+) -> None:
+    token = await create_account(api)
+    electric = await add_item(api, token, "Electric kettle", category="kitchen", purchasePrice=40)
+    await add_item(api, token, "Enamel stovetop kettle", category="kitchen", purchasePrice=35)
+    model = scripted(
+        tool_calls(("list_catalog", {"categories": ["kitchen"]})),
+        tool_calls(("update_item", {"item": handle(1), "purchase_price": 30})),
+        reply("Which kettle?", item_ids=[handle(1), handle(2)]),
+    )
+    use_model(model)
+
+    body = answer_of(await post_message(api, token, "Set the kettle's price to $30"))
+
+    _, update = body["toolCalls"]
+    assert (update["name"], update["status"]) == ("update_item", "error")
+    # The route hands the tool the message, by whose words it found two kettles
+    assert json.loads(str(model.calls[2][-1].content)) == {
+        "error": f"The user's words fit more than one item of this turn: Electric kettle "
+        f"({handle(1)}), Enamel stovetop kettle ({handle(2)}). Nothing was changed: ask the user "
+        "which one they mean, with these IDs in item_ids."
+    }
+    stored = await api.get(f"/api/items/{electric}", headers=bearer(token))
+    assert stored.json()["purchasePrice"] == 40
+
+
 async def test_a_purchase_being_thought_over_comes_with_the_thing(
     api: httpx.AsyncClient,
     use_model: Callable[[BaseChatModel], None],
