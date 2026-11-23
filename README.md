@@ -93,7 +93,7 @@ The server calls three services, only for what someone is doing at that moment: 
 
 ## For readers of the code
 
-It is a React SPA over a FastAPI backend, with SQLite, with accounts that sign in with a name and a password or a passkey, each account's data sealed at rest under a key of its own that the instance's key wraps, two LangChain agents on one chat model through OpenRouter, and a RAG knowledge base searched by vector and by full text, all its data in one directory on the machine that runs it. Each section below links to the document with the details.
+It is a React SPA over a FastAPI backend, with SQLite, with accounts that sign in with a name and a password or a passkey, each account's data sealed at rest under a key of its own that the instance's key wraps, two LangChain agents on a quick or a thorough chat model through OpenRouter, and a RAG knowledge base searched by vector and by full text, all its data in one directory on the machine that runs it. Each section below links to the document with the details.
 
 ### Architecture at a glance
 
@@ -103,14 +103,14 @@ flowchart LR
     spa -- "our API only,<br/>a sign-in as the Bearer" --> api["FastAPI backend<br/>backend/<br/>the two agents, every model call"]
     api --> db[("SQLite<br/>the catalog, the sessions,<br/>the conversation, sealed")]
     api --> photos[("Photo store, sealed<br/>files in the data directory")]
-    api -- "one key" --> openrouter["OpenRouter<br/>four models"]
+    api -- "one key" --> openrouter["OpenRouter<br/>five models"]
     api -- "a place or a rounded location" --> meteo["Open-Meteo"]
 ```
 
 Three rules hold the design together:
 
 - **The keys stay on the backend.** Every model call, every query and every photo goes through it, and the browser never contacts OpenRouter, the database or the photo store ([ADR-0002](docs/adr/0002-recognition-on-backend.md), [ADR-0033](docs/adr/0033-one-image-with-sqlite.md)).
-- **The browser calls only our API** and keeps only the device's sign-in, the settings and the pictures it has shown, until they change or the catalog closes there ([ADR-0029](docs/adr/0029-pictures-on-the-device.md)). The catalog, the sessions and the assistant's conversation live in SQLite, sealed, so the backend keeps nothing in a process between requests.
+- **The browser calls only our API** and keeps only the device's sign-in, the settings and the pictures it has shown, until they change or the catalog closes there ([ADR-0029](docs/adr/0029-pictures-on-the-device.md)). The catalog, the sessions and the assistant's conversation live in SQLite, sealed, and the backend's process keeps no content between requests, only the counts of an account's model requests and of a name's wrong passwords, which a restart forgets.
 - **Every query is scoped to the request's account,** and the agents' tools are bound to it, so no model can name another account.
 
 The app runs on the machine of whoever runs it, with its data in one directory, the SQLite database and the photos ([The data directory](docs/architecture.md#the-data-directory)). Nothing deploys it: one image runs the whole app, which each release publishes to GitHub's container registry and `docker compose up -d` pulls, or builds from a clone while no release has published it ([The image](docs/architecture.md#the-image), [Releases](docs/architecture.md#releases)). [docs/architecture.md](docs/architecture.md) is the full account: the components and their modules, the data, the API, the request flows, the search and RAG, the two agents, the data directory, the error scenarios and the known limits.
@@ -134,7 +134,7 @@ flowchart LR
 | Tools | `search_catalog`, `list_catalog`, `search_knowledge_base`, `search_help`, `summarize_catalog`, `get_weather`, `find_replaceable`, `update_item` | `search_catalog`, `list_catalog`, `search_knowledge_base` |
 | Writes | the fields of an item you asked to change, and the verdicts of a search for replaceable things | nothing |
 
-No agent calls another: the assistant only offers a session, and your click starts it. The search for replaceable things is no agent: the assistant's tool runs it, structured calls to the same model over pairs of items, and the code forms the groups, so no model decides which things stand together. Each agent is a LangChain `create_agent()` built per request on `openai/gpt-5.6-luna`, its reply is a tool call of a fixed shape, a grounding check keeps only the items and sources that its tools returned, and each run has limits on its model and tool calls. The models name items by handles such as `23K`, never by UUIDs ([ADR-0019](docs/adr/0019-item-handles.md)). [The two agents](docs/architecture.md#the-two-agents) sets them side by side.
+No agent calls another: the assistant only offers a session, and your click starts it. The search for replaceable things is no agent: the assistant's tool runs it, structured calls to `openai/gpt-5.6-luna` over pairs of items, and the code forms the groups, so no model decides which things stand together. Each agent is a LangChain `create_agent()` built per request on the model of the account's *Answers* in Settings, `openai/gpt-6.1-terra` for *Thorough*, a new account's, or `openai/gpt-5.6-luna` for *Quick* ([ADR-0038](docs/adr/0038-quick-and-thorough-chats.md)), its reply is a tool call of a fixed shape, a grounding check keeps only the items and sources that its tools returned, and each run has limits on its model and tool calls. The models name items by handles such as `23K`, never by UUIDs ([ADR-0019](docs/adr/0019-item-handles.md)). [The two agents](docs/architecture.md#the-two-agents) sets them side by side.
 
 The knowledge base behind `search_knowledge_base` and `search_help`:
 
@@ -154,7 +154,7 @@ The backend is the only part that calls a service outside the app, and adding on
 
 | Service | What for | What it receives | Credentials | Decision |
 |---------|----------|------------------|-------------|----------|
-| OpenRouter | every model call: the privacy check and recognition with `google/gemini-3.5-flash-lite`, the chat with `openai/gpt-5.6-luna`, the embeddings with `voyageai/voyage-4-lite`, dictation with `openai/gpt-4o-mini-transcribe` | photos after their check, recordings, prompts with the catalog's text | `OPENROUTER_API_KEY`, on the backend only | [ADR-0002](docs/adr/0002-recognition-on-backend.md), [ADR-0003](docs/adr/0003-single-recognition-model.md) |
+| OpenRouter | every model call: the privacy check and recognition with `google/gemini-3.5-flash-lite`, the chats with `openai/gpt-6.1-terra`, or on *Quick* with `openai/gpt-5.6-luna`, which also judges the search for replaceable things, extracts the functions and summarizes the conversation, the embeddings with `voyageai/voyage-4-lite`, dictation with `openai/gpt-4o-mini-transcribe` | photos after their check, recordings, prompts with the catalog's text | `OPENROUTER_API_KEY`, on the backend only | [ADR-0002](docs/adr/0002-recognition-on-backend.md), [ADR-0003](docs/adr/0003-single-recognition-model.md) |
 | Open-Meteo | the forecast of What to wear, free for non-commercial use | a place name, or the location rounded to two decimals, which nothing stores or logs | none | [ADR-0018](docs/adr/0018-open-meteo-weather.md) |
 | LangSmith | the traces of the two agents, only when a key is set | whole agent runs | `LANGSMITH_API_KEY` | [ADR-0015](docs/adr/0015-langsmith-tracing.md) |
 
@@ -195,7 +195,7 @@ flowchart LR
 | Backend tests | 1,447 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
 | Frontend checks | the type check, the lint, the build, and 92 Playwright tests in 10 specs, with the API mocked | free |
 | Checks workflow | the two rows above, the secret scan and the release script's 25 tests, on GitHub Actions on every push and pull request and before every release | free |
-| Smoke checks | 15 checks through the app's API on the real models, to tell a working app from a broken one | about $0.04 in the committed run, which has no search for replaceable things in it |
+| Smoke checks | 15 checks through the app's API on the real models, to tell a working app from a broken one | about $0.03 a run on `openai/gpt-5.6-luna`, the quick model that it runs on, and $0.06 to $0.08 on `openai/gpt-6.1-terra` |
 | Recognition eval | a candidate model beside the configured one on two synthetic photos, with an HTML report | about $0.08, plus the candidate's |
 | Privacy eval | the privacy check on eight synthetic photos with a known answer, 24 of 24 matched in three rounds | $0.013 |
 | Vectors eval | the searches over nine formats of the stored vectors, on the seed, against the full vectors: 1,024 dimensions as 8-bit integers, which the app keeps, found the same items at a quarter of the size | $0.0003 |
