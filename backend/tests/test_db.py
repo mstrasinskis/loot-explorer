@@ -183,6 +183,33 @@ async def test_the_migrations_keep_the_rows_that_refer_to_a_rebuilt_table(
         assert {"accounts", "items", "knowledge_chunks", "knowledge_chunks_fts"} <= set(tables)
 
 
+async def test_an_account_made_before_thorough_became_the_default_keeps_its_mode(
+    db_connection: AsyncConnection,
+) -> None:
+    async def insert_account(connection: AsyncConnection) -> None:
+        number = uuid.uuid4()
+        await connection.execute(
+            text(
+                "insert into accounts (id, name, name_key, password_hash, wrapped_key, created_at)"
+                " values (:id, :name, :name, 'hash', x'00', '2026-11-22 12:00:00')"
+            ),
+            {"id": number.hex, "name": number.hex[:12]},
+        )
+
+    async with db_connection.engine.connect() as connection:
+        await connection.run_sync(
+            lambda sync: command.downgrade(alembic_config(sync), "31037ac19fec")
+        )
+        await insert_account(connection)
+        await connection.commit()
+        await connection.run_sync(lambda sync: command.upgrade(alembic_config(sync), "head"))
+        await insert_account(connection)
+        await connection.commit()
+        modes = await connection.scalars(text("select chat_mode from accounts order by rowid"))
+
+        assert list(modes) == ["quick", "thorough"]
+
+
 @pytest.mark.filterwarnings("error")
 async def test_migrations_match_the_models(db_connection: AsyncConnection) -> None:
     # Fails when a model changes without a migration.

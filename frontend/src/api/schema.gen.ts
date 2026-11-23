@@ -845,7 +845,7 @@ export interface components {
         AccountResponse: {
             /**
              * Chatmode
-             * @description The mode of the assistant and the Before you buy sessions that the account chose, `quick` by default, or null when the instance offers no choice
+             * @description The mode of the assistant and the Before you buy sessions that the account chose, `thorough` by default, or null when the instance offers no choice
              */
             chatMode: ("quick" | "thorough") | null;
             /**

@@ -32,6 +32,7 @@ from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app import seed
+from app.auth.accounts import set_chat_mode
 from app.auth.dependencies import CLIENT_HEADER_VALUE
 from app.auth.keys import instance_wrapping_key
 from app.auth.passwords import hash_password
@@ -92,8 +93,8 @@ class Results:
 
 
 async def prepare(settings: Settings) -> tuple[str, float]:
-    """Migrate the database of `settings`, load the seed into the account of `SEED_NAME` and
-    ingest the library. Returns the account's password, made for the run, and what the
+    """Migrate the database of `settings`, load the seed into the account of `SEED_NAME`, in the
+    quick mode, and ingest the library. Returns the account's password, made for the run, and what the
     embeddings cost."""
     password = secrets.token_urlsafe(24)
     engine = create_engine(settings)
@@ -104,7 +105,7 @@ async def prepare(settings: Settings) -> tuple[str, float]:
             # As the app's sessions, because the service functions read objects after a commit.
             sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
             async with sessionmaker() as session:
-                await seed.load_seed(
+                account = await seed.load_seed(
                     session,
                     DirectoryPhotoStore(settings.photo_dir),
                     embeddings,
@@ -112,6 +113,9 @@ async def prepare(settings: Settings) -> tuple[str, float]:
                     SEED_NAME,
                     await hash_password(password),
                 )
+                # The quick mode, so that the chats run on CHAT_MODEL, the model that the
+                # results name, and not on the thorough model of a new account
+                await set_chat_mode(session, account.id, "quick")
             chunks = chunk_library(LIBRARY_DIR, CHUNK_SETTING)
             await ingest(engine, embeddings, chunks, IngestCounts())
     finally:

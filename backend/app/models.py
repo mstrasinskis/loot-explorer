@@ -41,7 +41,7 @@ class Account(Base):
     last_item_number: Mapped[int] = mapped_column(default=0, server_default="0")
     # The mode of the account's assistant and Before you buy sessions, `quick` or `thorough`,
     # which picks their chat model (app/llm/chat.py, ADR-0038). A preference, so open.
-    chat_mode: Mapped[str] = mapped_column(default="quick", server_default="quick")
+    chat_mode: Mapped[str] = mapped_column(default="thorough", server_default="thorough")
 
 
 class Passkey(Base):

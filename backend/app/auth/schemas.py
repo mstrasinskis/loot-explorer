@@ -84,7 +84,7 @@ class AccountResponse(ApiModel):
     )
     chat_mode: ChatMode | None = Field(
         description="The mode of the assistant and the Before you buy sessions that the account "
-        "chose, `quick` by default, or null when the instance offers no choice"
+        "chose, `thorough` by default, or null when the instance offers no choice"
     )
 
 
