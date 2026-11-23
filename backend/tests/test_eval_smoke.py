@@ -319,14 +319,17 @@ async def test_the_setup_signs_in_to_the_seed_account(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The setup offline, with the embeddings mocked and no check run: the seed and the library
-    in a new database, and the app served on it with the seed account signed in."""
+    in a new database, and the app served on it with the seed account signed in, in the quick
+    mode, so that the chats run on CHAT_MODEL."""
     settings = smoke_run.smoke_settings(make_settings(), tmp_path / "smoke")
     seen: list[Smoke] = []
     listed: list[httpx.Response] = []
+    accounts: list[httpx.Response] = []
 
     async def no_checks(smoke: Smoke, *args: object) -> smoke_run.Results:
         seen.append(smoke)
         listed.append(await smoke.api.get("/api/items"))
+        accounts.append(await smoke.api.get("/api/accounts/me"))
         return smoke_run.Results(0.0)
 
     monkeypatch.setattr(smoke_run, "run_all", no_checks)
@@ -336,5 +339,6 @@ async def test_the_setup_signs_in_to_the_seed_account(
     [smoke] = seen
     assert listed[0].status_code == 200
     assert len(listed[0].json()["items"]) == len(SEED_ITEMS)
+    assert accounts[0].json()["chatMode"] == "quick"
     assert smoke.signup_password == settings.signup_password.get_secret_value()
     assert len(smoke.secrets) == 1

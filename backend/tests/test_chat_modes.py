@@ -123,20 +123,20 @@ async def test_a_tuning_of_the_thorough_model_gives_its_effort(
     assert model.llm.reasoning == {"effort": "low"}
 
 
-async def test_an_account_starts_quick_and_chooses_its_mode_for_itself_alone(
+async def test_an_account_starts_thorough_and_chooses_its_mode_for_itself_alone(
     api: httpx.AsyncClient,
 ) -> None:
     secret = await create_account(api)
     other = await create_account(api)
-    assert await chat_mode(api, secret) == "quick"
+    assert await chat_mode(api, secret) == "thorough"
 
-    response = await set_mode(api, secret, "thorough")
+    response = await set_mode(api, secret, "quick")
 
     assert response.status_code == 204
-    assert await chat_mode(api, secret) == "thorough"
-    assert await chat_mode(api, other) == "quick"
-    assert (await set_mode(api, secret, "quick")).status_code == 204
     assert await chat_mode(api, secret) == "quick"
+    assert await chat_mode(api, other) == "thorough"
+    assert (await set_mode(api, secret, "thorough")).status_code == 204
+    assert await chat_mode(api, secret) == "thorough"
 
 
 async def test_an_unknown_mode_is_refused(api: httpx.AsyncClient) -> None:
@@ -146,7 +146,7 @@ async def test_an_unknown_mode_is_refused(api: httpx.AsyncClient) -> None:
         response = await api.put(MODE_PATH, json=body, headers=bearer(secret))
         assert response.status_code == 400
         assert response.json()["error"]["code"] == "invalid_request"
-    assert await chat_mode(api, secret) == "quick"
+    assert await chat_mode(api, secret) == "thorough"
 
 
 @pytest.mark.parametrize("app_settings", [ONE_MODEL], indirect=True)
@@ -158,11 +158,11 @@ async def test_an_instance_of_one_model_offers_no_mode_and_keeps_the_one_chosen(
     assert list(app.state.assistant_models) == [CHAT_MODEL]
     assert list(app.state.before_you_buy_models) == [CHAT_MODEL]
 
-    assert (await set_mode(api, secret, "thorough")).status_code == 204
+    assert (await set_mode(api, secret, "quick")).status_code == 204
 
     assert await chat_mode(api, secret) is None
     # Kept for the day the instance offers the mode
-    assert (await db_connection.execute(select(Account.chat_mode))).scalar_one() == "thorough"
+    assert (await db_connection.execute(select(Account.chat_mode))).scalar_one() == "quick"
     app.dependency_overrides[get_knowledge_store] = lambda: None
     app.state.assistant_models = {CHAT_MODEL: as_chat_model(scripted(reply("Here.")))}
     assert (await ask(api, secret))["usage"]["model"] == CHAT_MODEL
@@ -181,13 +181,13 @@ async def test_the_assistant_runs_on_the_model_of_the_accounts_mode(
     secret = await create_account(api)
 
     first = await ask(api, secret)
-    assert (await set_mode(api, secret, "thorough")).status_code == 204
+    assert (await set_mode(api, secret, "quick")).status_code == 204
     second = await ask(api, secret)
 
-    assert (first["reply"], first["usage"]["model"]) == ("A quick answer.", CHAT_MODEL)
-    assert (second["reply"], second["usage"]["model"]) == ("A thorough answer.", THOROUGH)
+    assert (first["reply"], first["usage"]["model"]) == ("A thorough answer.", THOROUGH)
+    assert (second["reply"], second["usage"]["model"]) == ("A quick answer.", CHAT_MODEL)
     assert (len(quick.calls), len(thorough.calls)) == (1, 1)
-    assert await billed_models(db_connection) == [("chat", CHAT_MODEL), ("chat", THOROUGH)]
+    assert await billed_models(db_connection) == [("chat", THOROUGH), ("chat", CHAT_MODEL)]
 
 
 async def test_a_before_you_buy_session_runs_on_the_model_of_the_accounts_mode(
@@ -202,7 +202,7 @@ async def test_a_before_you_buy_session_runs_on_the_model_of_the_accounts_mode(
         THOROUGH: as_chat_model(thorough, THOROUGH),
     }
     secret = await create_account(api)
-    assert (await set_mode(api, secret, "thorough")).status_code == 204
+    assert (await set_mode(api, secret, "quick")).status_code == 204
     thing = {"name": "Black rain jacket", "category": "clothing", "colors": [], "notes": []}
 
     response = await api.post(
@@ -211,7 +211,7 @@ async def test_a_before_you_buy_session_runs_on_the_model_of_the_accounts_mode(
 
     assert response.status_code == 201
     body = response.json()
-    assert body["messages"][0]["turn"]["reply"] == "Nothing like it here."
-    assert body["usage"]["model"] == THOROUGH
-    assert (len(quick.calls), len(thorough.calls)) == (0, 1)
-    assert ("before_you_buy", THOROUGH) in await billed_models(db_connection)
+    assert body["messages"][0]["turn"]["reply"] == "Nothing like it yet."
+    assert body["usage"]["model"] == CHAT_MODEL
+    assert (len(quick.calls), len(thorough.calls)) == (1, 0)
+    assert ("before_you_buy", CHAT_MODEL) in await billed_models(db_connection)

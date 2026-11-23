@@ -30,7 +30,7 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `OPENROUTER_API_KEY` | none | Needed for recognition. The app starts without it. |
 | `RECOGNITION_MODEL` | `google/gemini-3.5-flash-lite` | OpenRouter model ID for recognition. Nothing lists the accepted models: a wrong ID fails on the first request. |
 | `CHAT_MODEL` | `openai/gpt-5.6-luna` | OpenRouter model ID of the chat model: the assistant's and the Before you buy sessions' in the quick mode, and the judge's and the functions' always, each at the reasoning effort of its tuning ([ADR-0037](../docs/adr/0037-tunings-by-model.md)). |
-| `THOROUGH_CHAT_MODEL` | `openai/gpt-6.1-terra` | OpenRouter model ID of the assistant and the Before you buy sessions of an account that chose *Thorough* in Settings ([ADR-0038](../docs/adr/0038-quick-and-thorough-chats.md)). The same ID as `CHAT_MODEL` offers no choice. |
+| `THOROUGH_CHAT_MODEL` | `openai/gpt-6.1-terra` | OpenRouter model ID of the assistant and the Before you buy sessions of an account in the thorough mode, a new account's, until it chooses *Quick* in Settings ([ADR-0038](../docs/adr/0038-quick-and-thorough-chats.md)). The same ID as `CHAT_MODEL` offers no choice. |
 | `EMBEDDING_MODEL` | `voyageai/voyage-4-lite` | OpenRouter model ID for the embeddings of search. Its vectors must have 1,024 dimensions, the size of the stored vectors. |
 | `TRANSCRIPTION_MODEL` | `openai/gpt-4o-mini-transcribe` | OpenRouter model ID for the transcription of the chats' dictation, which OpenRouter's `audio/transcriptions` serves. It must read WebM, Ogg and MP4 audio, the formats that browsers record. |
 | `PRIVACY_MODEL` | `google/gemini-3.5-flash-lite` | OpenRouter model ID for the privacy check of photos ([ADR-0026](../docs/adr/0026-photo-privacy-check.md)). It must take an image and a strict JSON schema. |
@@ -206,7 +206,7 @@ The smoke checks ([testing.md](../docs/testing.md#smoke-checks)) send each featu
 uv run python -m evals.smoke.run --max-cost-usd 0.30
 ```
 
-- A run makes a temporary data directory with a new database in it, so it never touches the development database. It loads the seed into an account, which embeds its items, ingests the library, and serves the app in its own process.
+- A run makes a temporary data directory with a new database in it, so it never touches the development database. It loads the seed into an account, which embeds its items, puts the account in the quick mode, so that the chats run on `CHAT_MODEL`, ingests the library, and serves the app in its own process.
 - The fifteen checks are in `evals/smoke/checks.py`, with the photo and the recordings they send in `evals/smoke/files/`. The console shows each check's verdict, time and cost as it ends.
 - Before each check, the run reads the spend of its accounts from `GET /api/usage`, and starts no further check once the spend, the setup's embeddings included, reaches `--max-cost-usd`, $0.30 by default.
 - The summary goes to `evals/smoke/results/<date>-<commit>.md`, never over an earlier one: the verdicts, the failures and what the app answered. The command exits with status 1 when a check failed.
