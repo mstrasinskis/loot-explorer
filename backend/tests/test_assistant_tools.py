@@ -6,6 +6,7 @@ import json
 import uuid
 from collections.abc import AsyncIterator, Callable
 from typing import Any
+from unittest.mock import ANY
 
 import anyio
 import httpx
@@ -784,6 +785,96 @@ async def test_update_item_reports_an_item_deleted_meanwhile(
 
     assert result == {"error": "This item is no longer in the catalog: it was deleted."}
     assert await session.get(Item, (context.account_id, item_id)) is None
+
+
+@pytest.fixture
+async def kitchen(context: ToolContext) -> ToolContext:
+    """The seed's context with its kitchen and mobility items listed in this turn: two kettles,
+    a fondue set, a frying pan, a city bike and a bike helmet."""
+    await call(context, "list_catalog", categories=["kitchen", "mobility"])
+    return context
+
+
+def seed_handle(name: str) -> str:
+    return SEED_HANDLES[BY_NAME[name]]
+
+
+async def test_update_item_asks_when_the_users_words_fit_another_item_as_well(
+    session: AsyncSession, kitchen: ToolContext
+) -> None:
+    kitchen.message = "Set the kettle's price to $30."
+    electric, stovetop = seed_handle("Electric kettle"), seed_handle("Enamel stovetop kettle")
+
+    result = await call(kitchen, "update_item", item=electric, purchase_price=30)
+
+    assert result == {
+        "error": f"The user's words fit more than one item of this turn: Electric kettle "
+        f"({electric}), Enamel stovetop kettle ({stovetop}). Nothing was changed: ask the user "
+        "which one they mean, with these IDs in item_ids."
+    }
+    assert kitchen.trace.calls[-1].status == "error"
+    item = await stored(session, kitchen, uuid.UUID(BY_NAME["Electric kettle"]))
+    assert item.purchase_price == 45
+
+
+@pytest.mark.parametrize(
+    ("message", "name", "rival"),
+    [
+        # The bike's name holds the message's word, and so does the helmet's, but the helmet is
+        # no bike: the last word of a name is the kind of thing.
+        ("I use the bike daily now.", "Bike helmet", "City bike"),
+        ("The kettle cost $30.", "Enamel stovetop kettle", "Electric kettle"),
+    ],
+)
+async def test_update_item_names_the_other_item_that_the_words_fit(
+    kitchen: ToolContext, message: str, name: str, rival: str
+) -> None:
+    kitchen.message = message
+
+    result = await call(kitchen, "update_item", item=seed_handle(name), purchase_price=30)
+
+    assert f"{rival} ({seed_handle(rival)})" in result["error"]
+
+
+@pytest.mark.parametrize(
+    ("message", "name"),
+    [
+        ("Set the electric kettle's price to $30.", "Electric kettle"),
+        ("The kettles on the stove cost $30.", "Enamel stovetop kettle"),
+        ("I use the bike daily now, and it cost $30.", "City bike"),
+        # Its whole name: no other item fits better
+        ("Set the price of the bike helmet to $30.", "Bike helmet"),
+        # No word of the name, which the code cannot judge, and the prompt's check does
+        ("Set its price to $30.", "Electric kettle"),
+        ("Поставь чайнику цену 30 долларов.", "Electric kettle"),
+    ],
+)
+async def test_update_item_changes_the_item_that_the_users_words_fit_best(
+    session: AsyncSession, kitchen: ToolContext, message: str, name: str
+) -> None:
+    kitchen.message = message
+
+    result = await call(kitchen, "update_item", item=seed_handle(name), purchase_price=30)
+
+    assert result["changed"] == {"purchasePrice": {"from": ANY, "to": 30}}
+    item = await stored(session, kitchen, uuid.UUID(BY_NAME[name]))
+    assert item.purchase_price == 30
+
+
+async def test_update_item_takes_the_item_of_the_conversation_over_one_it_did_not_name(
+    kitchen: ToolContext,
+) -> None:
+    electric_id = BY_NAME["Electric kettle"]
+    kitchen.trace.add_replayed(uuid.UUID(electric_id), SEED_NUMBERS[electric_id], "Electric kettle")
+    kitchen.message = "Set the kettle's price to $30."
+
+    named = await call(kitchen, "update_item", item=seed_handle("Electric kettle"), annual_upkeep=1)
+    other = await call(
+        kitchen, "update_item", item=seed_handle("Enamel stovetop kettle"), annual_upkeep=1
+    )
+
+    assert named["changed"] == {"annualUpkeep": {"from": ANY, "to": 1}}
+    assert other["error"].startswith("The user's words fit more than one item of this turn:")
 
 
 def test_update_items_description_names_every_category_color_and_frequency() -> None:
