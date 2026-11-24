@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app import db
 from app.config import Settings
-from app.db import create_engine, get_session, get_sessionmaker, lock_database
+from app.db import Base, create_engine, get_session, get_sessionmaker, lock_database
 from app.main import create_app
 from app.models import Account
 from tests.conftest import alembic_config, db_session
@@ -208,6 +208,21 @@ async def test_an_account_made_before_thorough_became_the_default_keeps_its_mode
         modes = await connection.scalars(text("select chat_mode from accounts order by rowid"))
 
         assert list(modes) == ["quick", "thorough"]
+
+
+def test_every_foreign_key_has_an_index_that_starts_with_its_columns() -> None:
+    # SQLite looks up the rows that refer to a deleted row by the foreign key's columns, and
+    # without an index it reads the whole table for each deleted row, under the write lock.
+    missing = []
+    for table in Base.metadata.tables.values():
+        starts = [[column.name for column in index.columns] for index in table.indexes]
+        starts.append([column.name for column in table.primary_key.columns])
+        for constraint in table.foreign_key_constraints:
+            columns = [column.name for column in constraint.columns]
+            if not any(start[: len(columns)] == columns for start in starts):
+                missing.append(f"{table.name}({', '.join(columns)})")
+
+    assert missing == []
 
 
 @pytest.mark.filterwarnings("error")

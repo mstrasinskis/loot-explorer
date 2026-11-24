@@ -94,7 +94,7 @@ class PasskeyChallenge(Base):
     # One of the purposes in app/auth/passkeys.py
     purpose: Mapped[str]
     account_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("accounts.id", ondelete="CASCADE")
+        ForeignKey("accounts.id", ondelete="CASCADE"), index=True
     )
     expires_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
@@ -167,6 +167,8 @@ class Note(Base):
             ondelete="CASCADE",
         ),
         Index("ix_notes_account_id_item_id", "account_id", "item_id"),
+        # The deletion of an item looks for the links to it
+        Index("ix_notes_account_id_related_item_id", "account_id", "related_item_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
@@ -225,6 +227,8 @@ class PairVerdict(Base):
         Index(
             "ix_pair_verdicts_pair", "account_id", "first_item_id", "second_item_id", unique=True
         ),
+        # The deletion of an item looks for the verdicts that name it second
+        Index("ix_pair_verdicts_account_id_second_item_id", "account_id", "second_item_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)

@@ -56,6 +56,10 @@ What each release changes for the people who run the app and use it. The format 
 - The assistant remembers more of a conversation: it reads the latest 30 exchanges, where it read ten, and once a talk grows longer, the chat model folds the older ones into a summary, which keeps the things that the talk named, so that "that one" still finds the thing an earlier answer meant. Each answer passes on the things it named to the later ones, and the assistant may show and open them again. A fold costs a model call about every ten exchanges of a long talk, which the usage statistics count. After a reload the chat shows the exchanges that the server keeps, 20 to 30 of a long talk, and *Clear chat* deletes the summary with them.
 - Before it changes a thing, the assistant checks that the thing is the one you meant, by its name or kind or by what the conversation said of it, and asks when only the thing's notes fit your words, where it sometimes changed such a thing, such as a book whose note says it will be lent to a friend, for "the thing I'm lending to Anna". When your words fit two things alike, such as "the kettle" with two kettles, it changes neither and asks which one you mean, where the quick model changed one of them.
 
+### Fixed
+
+- Deleting a thing, replacing a catalog and deleting an account find the notes and the verdicts that refer to a deleted thing by an index. Before, each deleted thing had the database read both tables whole, of every catalog on the instance, so a large catalog took seconds to go, during which every other save waited or failed. The upgrade's migration adds the indexes.
+
 ### Removed
 
 - The decluttering page with its sessions, and the trials of living without a thing: *Declutter* in the menu, *Declutter these N things* in the chat, the trials above the chat, and the routes under `/api/decluttering`. The search in the chat and the marks take their place. A note that a session saved keeps its label *From decluttering* in *About you*.
