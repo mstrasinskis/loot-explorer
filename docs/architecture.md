@@ -1455,13 +1455,13 @@ flowchart TB
 - Two kinds of error have other bodies. A routing error, such as a 404 for an unknown path, keeps FastAPI's `{"detail": …}`, and an unhandled error, such as a database failure, is a plain-text 500.
 - A call that the provider billed writes its usage record even when it fails, and a failed request's error body carries the usage.
 - Pydantic checks every JSON request body on the backend, strictly, so an unknown field fails too, and a failed check answers 400 `invalid_request`. Its `details` list every problem with the field and the code of the rule it broke: Pydantic's error type, such as `missing` or `string_too_long`, or the app's own for a rule of its own, such as `nul_character`. The frontend's item editor has no schema of its own: it parses its inputs into values that the API accepts.
-- The backend retries no model call. The frontend's queries retry network errors and 5xx answers three times, and never a 4xx. The assistant's request is never retried on its own: a failed one shows a retry button, which sends the message again under its ID, so that an answer the server stored meanwhile comes back without another run.
+- The backend retries no model call. The frontend's queries retry network errors and 5xx answers three times, and never a 4xx. Every request is sent whatever the browser says of its network, so a device without one gets the failure of an unreachable server, with its retry, and a failed load reads again once the browser says the network is back. The assistant's request is never retried on its own: a failed one shows a retry button, which sends the message again under its ID, so that an answer the server stored meanwhile comes back without another run.
 
 ### Any request
 
 | Scenario | Backend | The user sees |
 |----------|---------|---------------|
-| The server is down or unreachable | — | "Can't reach the Loot Explorer server. Check your connection and try again." |
+| The server is down or unreachable, or the device has no network | — | "Can't reach the Loot Explorer server. Check your connection and try again." |
 | The stored sign-in is unknown: it expired, *Sign out everywhere* or a new password ended it on another device, the account was deleted there, or the database was recreated | 401 `unauthorized` | The start screen, with *Your sign-in expired* and "Sign in again with your password or a passkey." |
 | A request lacks the client header, such as a cross-site form | 403 `forbidden` | Nothing: the app always sends it |
 | A request body is larger than the largest upload, 8 MiB, with 64 KiB of slack, or on the import's path than `MAX_IMPORT_BYTES`, by its Content-Length or, without one, once that much has arrived | 413 `request_too_large`, before the client header, the sign-in or the body is read | Nothing, but for an import ([Export and import](#export-and-import-1)): the app sends no other body that large |
