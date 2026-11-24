@@ -14,7 +14,7 @@ import CaptureFootBar from './preview/CaptureFootBar';
 import NeedsALookPanel, { type FlaggedItem } from './preview/NeedsALookPanel';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { buildPendingItems, toUnsavedItem } from './preview/capturePreviewUtils';
-import type { CaptureLocationState, PendingItem } from './preview/types';
+import type { CaptureLocationState, CaptureRecognition, PendingItem } from './preview/types';
 import { Button } from '../../components/ui/button';
 import { homeLocationState, routes } from '../../routes';
 import { useUserStore } from '../../store';
@@ -35,20 +35,19 @@ const CapturePreview: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const locationState = (location.state as CaptureLocationState | null) || null;
-  const { data: existingItems } = useAllItems();
+  const { data: existingItems, isPending: isCatalogPending } = useAllItems();
   // The analysis reads the items when its request returns, and this render's list may be stale by
   // then.
   const existingItemsRef = useRef<Item[]>([]);
   const { mutateAsync: saveItem } = useSaveItemWithPhoto();
-  const { dialogNode, showAlert } = useAppDialog();
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [photoPreview, setPhotoPreview] = useState<string | null>(
-    locationState?.photoPreview || null,
-  );
-  const [sourcePhoto, setSourcePhoto] = useState<string | null>(
-    locationState?.sourcePhoto || locationState?.photoPreview || null,
-  );
+  const { dialogNode, showAlert, showConfirm } = useAppDialog();
+  // The photo is the history entry's, and a new photo takes the entry.
+  const photoPreview = locationState?.photoPreview || null;
+  const sourcePhoto = locationState?.sourcePhoto || photoPreview;
+  const [isAnalyzing, setIsAnalyzing] = useState(photoPreview !== null);
   const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
+  // Whether the person changed a row since the photo's answer
+  const [isEdited, setIsEdited] = useState(false);
   const [totalCostCents, setTotalCostCents] = useState<number | null>(null);
   const [privacyCostCents, setPrivacyCostCents] = useState<number | null>(null);
   const showAiCosts = useUserStore((state) => state.showAiCosts);
@@ -58,7 +57,14 @@ const CapturePreview: React.FC = () => {
   const [isScrollTopVisible, setIsScrollTopVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const hasStartedAnalysis = React.useRef(false);
+  const isOpen = useRef(true);
 
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
   useEffect(() => {
     const handleScroll = () => setIsScrollTopVisible(window.scrollY > 320);
     handleScroll();
@@ -97,13 +103,26 @@ const CapturePreview: React.FC = () => {
     return similarItems.length > 0 ? [{ item, index, similarItems }] : [];
   });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: performAnalysis is an inline function guarded by hasStartedAnalysis ref
+  // A photo is recognized once, a billed call: its answer stays in the history entry, and an
+  // entry opened again, by going back to it or by loading the page, shows that answer.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the functions are inline, and hasStartedAnalysis lets a photo start once
   useEffect(() => {
-    if (photoPreview && sourcePhoto && !hasStartedAnalysis.current) {
+    if (!photoPreview || !sourcePhoto || hasStartedAnalysis.current) return;
+    if (locationState?.refusal !== undefined) {
+      hasStartedAnalysis.current = true;
+      setAnalysisError(locationState.refusal);
+      setCanRetryAnalysis(false);
+      setIsAnalyzing(false);
+    } else if (locationState?.recognition !== undefined) {
+      // The names of the found things need the catalog's, so the rows wait for it, or its failure.
+      if (isCatalogPending) return;
+      hasStartedAnalysis.current = true;
+      void showKeptRecognition(locationState.recognition, sourcePhoto);
+    } else {
       hasStartedAnalysis.current = true;
       void performAnalysis(photoPreview, sourcePhoto);
     }
-  }, [photoPreview, sourcePhoto]);
+  }, [photoPreview, sourcePhoto, isCatalogPending]);
 
   const handleManualCapture = async () => {
     try {
@@ -112,14 +131,58 @@ const CapturePreview: React.FC = () => {
         const originalPhoto = await fileToDataUrl(file);
         const resizedForRecognition = await resizeImage(originalPhoto);
         hasStartedAnalysis.current = false;
+        setIsAnalyzing(true);
         setAnalysisError(null);
         setPendingItems([]);
-        setPhotoPreview(resizedForRecognition);
-        setSourcePhoto(originalPhoto);
+        setIsEdited(false);
+        const state: CaptureLocationState = {
+          photoPreview: resizedForRecognition,
+          sourcePhoto: originalPhoto,
+        };
+        navigate(routes.capture, { replace: true, state });
       }
     } catch (error) {
       console.error('Manual capture error:', error);
       void showAlert(PHOTO_CAPTURE_FAILED_ALERT);
+    }
+  };
+
+  const showRecognition = async (recognition: CaptureRecognition, originalPhoto: string) => {
+    setTotalCostCents(recognition.totalCents);
+    setPrivacyCostCents(recognition.privacyCents);
+    setPendingItems(
+      await buildPendingItems(recognition.items, originalPhoto, existingItemsRef.current),
+    );
+  };
+
+  const showKeptRecognition = async (recognition: CaptureRecognition, originalPhoto: string) => {
+    try {
+      await showRecognition(recognition, originalPhoto);
+    } catch (error) {
+      console.error('Kept recognition error:', error);
+      setAnalysisError('Failed to analyze photo.');
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  /** Put the photo's answer in its history entry, unless the person has left the review. */
+  const keepAnswer = (
+    analysisPhoto: string,
+    originalPhoto: string,
+    answer: Pick<CaptureLocationState, 'recognition' | 'refusal'>,
+  ) => {
+    if (!isOpen.current) return;
+    const state: CaptureLocationState = {
+      photoPreview: analysisPhoto,
+      sourcePhoto: originalPhoto,
+      ...answer,
+    };
+    try {
+      navigate(routes.capture, { replace: true, state });
+    } catch (error) {
+      // A browser may refuse a state this large. The entry then keeps its photo alone.
+      console.error('The review could not keep the answer in the history:', error);
     }
   };
 
@@ -130,31 +193,35 @@ const CapturePreview: React.FC = () => {
       setTotalCostCents(null);
       setPrivacyCostCents(null);
 
-      const result = await analyzeImage(analysisPhoto);
-      setTotalCostCents(result.totalCents);
-      setPrivacyCostCents(result.privacyCents);
-      setPendingItems(
-        await buildPendingItems(result.items, originalPhoto, existingItemsRef.current),
-      );
+      const { items, totalCents, privacyCents } = await analyzeImage(analysisPhoto);
+      const recognition: CaptureRecognition = { items, totalCents, privacyCents };
+      await showRecognition(recognition, originalPhoto);
+      keepAnswer(analysisPhoto, originalPhoto, { recognition });
     } catch (error) {
       console.error('Analysis error:', error);
+      const message = error instanceof Error ? error.message : 'Failed to analyze photo.';
+      const isRefusal = error instanceof Error && isAboutPhoto(error.cause);
       setPendingItems([]);
       setTotalCostCents(null);
       setPrivacyCostCents(null);
-      setAnalysisError(error instanceof Error ? error.message : 'Failed to analyze photo.');
-      setCanRetryAnalysis(!(error instanceof Error && isAboutPhoto(error.cause)));
+      setAnalysisError(message);
+      setCanRetryAnalysis(!isRefusal);
+      // A photo turned away is not sent again, on a load of the page either.
+      if (isRefusal) keepAnswer(analysisPhoto, originalPhoto, { refusal: message });
     } finally {
       setIsAnalyzing(false);
     }
   };
 
   const updatePendingItem = (id: string, updates: Partial<PendingItem>) => {
+    setIsEdited(true);
     setPendingItems((previousItems) =>
       previousItems.map((item) => (item.id === id ? { ...item, ...updates } : item)),
     );
   };
 
   const toggleIgnore = (id: string) => {
+    setIsEdited(true);
     setPendingItems((previousItems) =>
       previousItems.map((item) => (item.id === id ? { ...item, ignored: !item.ignored } : item)),
     );
@@ -169,8 +236,10 @@ const CapturePreview: React.FC = () => {
       for (const item of itemsToSave) {
         await saveItem({ item, photo: item.croppedPhoto });
       }
-      // The chat shows the saved items when it opens.
+      // The chat shows the saved items when it opens. It takes the review's history entry, so that
+      // going back never shows the saved things as found ones again.
       navigate(routes.home, {
+        replace: true,
         state: homeLocationState(itemsToSave.map(({ id, name }) => ({ id, name }))),
       });
     } catch (error) {
@@ -184,7 +253,19 @@ const CapturePreview: React.FC = () => {
     }
   };
 
-  const cancel = () => navigate(routes.home);
+  const cancel = async () => {
+    if (isEdited) {
+      const shouldDiscard = await showConfirm({
+        title: 'Discard this review?',
+        message: 'None of these things will be saved, and your changes to them will be lost.',
+        confirmLabel: 'Discard',
+        cancelLabel: 'Keep reviewing',
+      });
+      if (!shouldDiscard) return;
+    }
+    // The chat takes the review's history entry, which held the photo and what was found on it.
+    navigate(routes.home, { replace: true });
+  };
 
   if (!photoPreview) {
     return (
@@ -195,7 +276,7 @@ const CapturePreview: React.FC = () => {
             Take a photo of your things, and I'll find each of them on it.
           </p>
           <CaptureFootBar
-            onCancel={cancel}
+            onCancel={() => void cancel()}
             action={{ label: 'Open camera', onClick: () => void handleManualCapture() }}
           />
         </main>
@@ -360,7 +441,7 @@ const CapturePreview: React.FC = () => {
           </div>
 
           <CaptureFootBar
-            onCancel={cancel}
+            onCancel={() => void cancel()}
             action={{
               label: isSaving ? 'Saving…' : `Keep ${things(activeItemsCount)}`,
               onClick: () => void saveAll(),

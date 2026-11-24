@@ -8,7 +8,22 @@ export interface PendingItem extends ItemToSave {
   ignored: boolean;
 }
 
+/** What the recognition found on a photo, and what it and the privacy check cost. */
+export interface CaptureRecognition {
+  items: DetectedItem[];
+  totalCents: number;
+  privacyCents: number;
+}
+
+/**
+ * What the review's history entry carries in `location.state`: the photo, and once the photo has
+ * its answer, the answer too, so that coming back to the entry, or loading it again, sends the
+ * photo to no model a second time.
+ */
 export interface CaptureLocationState {
   photoPreview?: string;
   sourcePhoto?: string;
+  recognition?: CaptureRecognition;
+  /** The text of an answer about the photo itself, such as personal data on it. */
+  refusal?: string;
 }

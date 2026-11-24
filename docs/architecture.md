@@ -555,7 +555,7 @@ flowchart LR
 
 ### Capture and save
 
-The browser prepares the photo, the backend checks it for personal data and recognizes it, the review checks for duplicates ([Duplicate check](#duplicate-check)), and each accepted item is saved with its crop, with the notes and the functions that the recognition read. The chat then opens with the saved items, their photos opening the items, and the assistant does not read them. The embedding of a saved item is made after its commit, in a background task, so a search never meets a vector of old text ([Item embeddings](#item-embeddings)). A second task embeds the item's new functions, each on its own ([ADR-0022](adr/0022-item-functions.md)).
+The browser prepares the photo, the backend checks it for personal data and recognizes it, the review checks for duplicates ([Duplicate check](#duplicate-check)), and each accepted item is saved with its crop, with the notes and the functions that the recognition read. The chat then opens with the saved items, their photos opening the items, and the assistant does not read them. A photo is recognized once: the review keeps the recognition's answer beside the photo in its history entry, so going back to the review, or loading the page again, shows the found things without another call, and saving or cancelling replaces the entry. The embedding of a saved item is made after its commit, in a background task, so a search never meets a vector of old text ([Item embeddings](#item-embeddings)). A second task embeds the item's new functions, each on its own ([ADR-0022](adr/0022-item-functions.md)).
 
 ```mermaid
 sequenceDiagram
