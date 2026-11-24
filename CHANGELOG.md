@@ -59,6 +59,7 @@ What each release changes for the people who run the app and use it. The format 
 ### Fixed
 
 - Deleting a thing, replacing a catalog and deleting an account find the notes and the verdicts that refer to a deleted thing by an index. Before, each deleted thing had the database read both tables whole, of every catalog on the instance, so a large catalog took seconds to go, during which every other save waited or failed. The upgrade's migration adds the indexes.
+- A photo is written through to the disk before its thing names it. Before, a power cut just after a save could leave a thing with an empty or missing photo.
 
 ### Removed
 

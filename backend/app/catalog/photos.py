@@ -10,6 +10,7 @@ The store seals each photo with the account's key under its path, and opens it a
 """
 
 import io
+import os
 import secrets
 import shutil
 import uuid
@@ -128,15 +129,36 @@ class DirectoryPhotoStore:
 
 
 def _write(directory: Path, name: str, data: bytes) -> None:
+    """Write a photo so that it outlives a power cut: the row that names it is committed after
+    this returns, and the database syncs its commits, so the file and its name are synced first."""
+    is_new = not directory.is_dir()
     directory.mkdir(parents=True, exist_ok=True)
     temporary = directory / f"{name}.tmp"
+    final = directory / name
     try:
-        temporary.write_bytes(data)
+        with temporary.open("wb") as file:
+            file.write(data)
+            file.flush()
+            os.fsync(file.fileno())
         # The rename is atomic, so a file under its final name is always complete.
-        temporary.replace(directory / name)
+        temporary.replace(final)
+        _sync_directory(directory)
+        if is_new:
+            _sync_directory(directory.parent)
     except OSError:
         temporary.unlink(missing_ok=True)
+        # The caller never learns the name of a write that failed.
+        final.unlink(missing_ok=True)
         raise
+
+
+def _sync_directory(directory: Path) -> None:
+    """Sync a directory's entries, a new file's name among them."""
+    descriptor = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
 
 
 async def _in_thread[T](operation: Callable[[], T]) -> T:
