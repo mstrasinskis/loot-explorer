@@ -89,7 +89,8 @@ class AssistantReply(BaseModel):
     )
     chunk_ids: list[str] = Field(
         default_factory=list,
-        description="The IDs of the knowledge-base chunks that the advice comes from",
+        description="The IDs of the knowledge-base chunks that the advice comes from, such as "
+        "C1, copied exactly from the tool results of this turn",
     )
     question: str | None = Field(
         default=None, description="One clarifying question, when the request is ambiguous"
@@ -362,8 +363,9 @@ def _no_reply_error(messages: list[BaseMessage], model_calls: int) -> ApiError:
 
 def ground(reply: AssistantReply, trace: Trace) -> Answer:
     """Keep only the items whose handles a tool returned in this request or the conversation
-    named before it, and the chunk IDs that the knowledge-base search returned. A handle whose
-    letter does not fit its digits, and an ID that does not parse, are dropped too. The thing of
+    named before it, and the chunks whose handles the knowledge-base search of this request
+    returned. A handle whose letter does not fit its digits, and a text that is no handle, are
+    dropped too. The thing of
     a purchase stands only with a name, and the item to open only when it is such an item, cited
     with the others."""
     citable = trace.citable()
@@ -372,7 +374,7 @@ def ground(reply: AssistantReply, trace: Trace) -> Answer:
     open_item = opened[0] if opened else None
     if open_item is not None and open_item not in item_ids:
         item_ids.append(open_item)
-    chunk_ids, dropped_chunks = known_chunks(reply.chunk_ids, trace.chunks)
+    chunk_ids, dropped_chunks = known_chunks(reply.chunk_ids, trace.chunk_handles)
     return Answer(
         reply=reply.reply,
         question=reply.question,
@@ -432,20 +434,17 @@ def known_items(
 
 
 def known_chunks(
-    cited: list[str], known: Mapping[uuid.UUID, object]
+    cited: list[str], handles: Mapping[str, uuid.UUID]
 ) -> tuple[list[uuid.UUID], list[str]]:
-    """The IDs in `cited` that `known` holds, once each and in order, and the rest."""
+    """The chunks whose handles `cited` holds, once each and in order, and the rest: a handle
+    that no search of the request returned."""
     kept: list[uuid.UUID] = []
     dropped: list[str] = []
     for text in cited:
-        try:
-            cited_id = uuid.UUID(text)
-        except ValueError:
-            # Clipped to an ID's length, because it is model output.
+        chunk_id = handles.get(text.strip().upper())
+        if chunk_id is None:
+            # Clipped to a UUID's length, because it is model output.
             dropped.append(text[:36])
-            continue
-        if cited_id not in known:
-            dropped.append(text)
-        elif cited_id not in kept:
-            kept.append(cited_id)
+        elif chunk_id not in kept:
+            kept.append(chunk_id)
     return kept, dropped

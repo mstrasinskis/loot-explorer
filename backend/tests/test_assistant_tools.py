@@ -468,15 +468,16 @@ async def test_search_knowledge_base_returns_the_chunks_that_match(
     }
     rack = chunks["wool-care.md", "Drying wool > Drying on a rack"]
     assert result["chunks"][0] == {
-        "id": str(chunk_id(rack, EMBEDDING_MODEL)),
+        "id": "C1",
         "document": "Caring for wool sweaters",
         "section": "Drying wool > Drying on a rack",
         "content": rack.content,
     }
-    assert len(result["chunks"]) == 5
-    assert {str(found) for found in knowledge_context.trace.chunks} == {
-        chunk["id"] for chunk in result["chunks"]
-    }
+    # Each chunk by a handle of the request, which the reply cites it by
+    assert [chunk["id"] for chunk in result["chunks"]] == ["C1", "C2", "C3", "C4", "C5"]
+    trace = knowledge_context.trace
+    assert trace.chunk_handles["C1"] == chunk_id(rack, EMBEDDING_MODEL)
+    assert set(trace.chunks) == set(trace.chunk_handles.values())
     assert knowledge_context.trace.chunks[chunk_id(rack, EMBEDDING_MODEL)].title == (
         "Caring for wool sweaters"
     )
@@ -508,7 +509,7 @@ async def test_search_help_and_search_knowledge_base_each_search_their_own_docum
     }
     deleting = by_section["help/using-the-chat.md", "Deleting a thing"]
     assert help_result["chunks"][0] == {
-        "id": str(chunk_id(deleting, EMBEDDING_MODEL)),
+        "id": "C1",
         "document": "Using the chat",
         "section": "Deleting a thing",
         "content": deleting.content,
@@ -517,9 +518,21 @@ async def test_search_help_and_search_knowledge_base_each_search_their_own_docum
     assert len(advice["chunks"]) == 5
     assert "Using the chat" not in {chunk["document"] for chunk in advice["chunks"]}
     assert [call.summary for call in knowledge_context.trace.calls] == ["2 chunks", "5 chunks"]
-    assert {str(found) for found in knowledge_context.trace.chunks} == {
-        chunk["id"] for chunk in help_result["chunks"] + advice["chunks"]
-    }
+    # The handles go on from one search to the next of the request.
+    assert [chunk["id"] for chunk in help_result["chunks"] + advice["chunks"]] == [
+        f"C{number}" for number in range(1, 8)
+    ]
+    assert knowledge_context.trace.chunk_handles["C1"] == chunk_id(deleting, EMBEDDING_MODEL)
+
+
+async def test_a_chunk_that_two_searches_return_keeps_its_handle(
+    knowledge_context: ToolContext,
+) -> None:
+    first = await call(knowledge_context, "search_knowledge_base", question="mesh rack")
+    again = await call(knowledge_context, "search_knowledge_base", question="mesh rack")
+
+    assert [chunk["id"] for chunk in again["chunks"]] == [chunk["id"] for chunk in first["chunks"]]
+    assert len(knowledge_context.trace.chunk_handles) == 5
 
 
 async def test_search_help_without_help_in_the_library_returns_no_chunks(

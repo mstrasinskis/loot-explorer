@@ -322,13 +322,16 @@ async def test_a_cited_chunk_comes_through(
     rack = chunk_id(chunks["Drying wool > Drying on a rack"], EMBEDDING_MODEL)
     model = scripted(
         tool_calls(("search_knowledge_base", {"question": "drying a sweater on a rack"})),
-        reply("Dry it flat on a mesh rack.", chunk_ids=[str(rack), str(uuid.uuid4())]),
+        # The rack's handle, as a model may copy it, its UUID, which the model was never shown,
+        # and a handle that the search did not give
+        reply("Dry it flat on a mesh rack.", chunk_ids=[" c1", str(rack), "C9"]),
     )
 
     answer = await ask(model, make_settings(), context, "How do I dry my sweater?")
 
+    assert context.trace.chunk_handles["C1"] == rack
     assert answer.chunk_ids == [rack]
-    assert len(answer.dropped_chunk_ids) == 1
+    assert answer.dropped_chunk_ids == [str(rack), "C9"]
     assert context.trace.chunks[rack].title == "Caring for wool sweaters"
     assert context.trace.billed == [
         Billed("chat", CHAT_USAGE, None),
@@ -351,9 +354,7 @@ async def test_a_how_to_question_gets_the_help_and_changes_nothing(
     deleting = chunk_id(chunks["Deleting a thing"], EMBEDDING_MODEL)
     model = scripted(
         tool_calls(("search_help", {"question": "How do I delete my boots?"})),
-        reply(
-            "Open the boots, then press the bin at the foot of the card.", chunk_ids=[str(deleting)]
-        ),
+        reply("Open the boots, then press the bin at the foot of the card.", chunk_ids=["C1"]),
     )
     async with db_session(db_connection) as session:
         boots = await find_item(session, account.key, account.id, uuid.UUID(SHOES[0]))
@@ -368,6 +369,7 @@ async def test_a_how_to_question_gets_the_help_and_changes_nothing(
     ]
     result = json.loads(str(last_tool_message(model.calls[1]).content))
     assert {chunk["document"] for chunk in result["chunks"]} == {"Using the chat"}
+    assert [chunk["id"] for chunk in result["chunks"]] == ["C1", "C2"]
     assert answer.chunk_ids == [deleting]
     assert context.trace.chunks[deleting].kind == "help"
     assert (answer.item_ids, answer.open_item) == ([], None)
