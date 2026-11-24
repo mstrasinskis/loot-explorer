@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { expect, type Page, type Route, test } from '@playwright/test';
+import { expect, type Page, type Request, type Route, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
 import { mockEmptyConversation } from './utils/assistant-utils';
 import { makeSignInSecret, storeSignIn } from './utils/account-utils';
@@ -333,7 +333,32 @@ const mockItemWrites = async (page: Page, isFailing = false): Promise<ItemWrite[
   return writes;
 };
 
-const reviewLampAndStapler = async (page: Page): Promise<void> => {
+/** Answer every recognition with `response`, and keep the requests that asked for one. */
+const mockRecognition = async (
+  page: Page,
+  response: Parameters<Route['fulfill']>[0],
+): Promise<Request[]> => {
+  const requests: Request[] = [];
+  await page.route('**/api/recognize', (route) => {
+    requests.push(route.request());
+    return route.fulfill(response);
+  });
+  return requests;
+};
+
+// The chat's *Add from a photo* opens the review as a history entry after the chat's, as a person
+// reaches it.
+const analyzeDemoPhotoFromChat = async (page: Page): Promise<void> => {
+  await page.goto('/');
+  await uploadPhoto(page, page.getByTestId('home-add-item-button'), DEMO_PHOTO);
+  await expect(page).toHaveURL('/capture');
+};
+
+/** Open the review of a lamp and a stapler, and return the recognitions that the app asked for. */
+const reviewLampAndStapler = async (
+  page: Page,
+  analyze: (page: Page) => Promise<void> = analyzeDemoPhoto,
+): Promise<Request[]> => {
   const response: RecognizeResponse = {
     items: [
       detectedItem('Desk lamp', [100, 100, 500, 400]),
@@ -342,9 +367,10 @@ const reviewLampAndStapler = async (page: Page): Promise<void> => {
     usage: USAGE,
     privacyUsage: PRIVACY_USAGE,
   };
-  await page.route('**/api/recognize', (route) => route.fulfill({ json: response }));
-  await analyzeDemoPhoto(page);
+  const recognitions = await mockRecognition(page, { json: response });
+  await analyze(page);
   await expect(page.getByRole('heading', { name: 'Stapler' })).toBeVisible();
+  return recognitions;
 };
 
 test('adds the kept items as edited, each with its photo, and returns to the chat', async ({
@@ -382,7 +408,9 @@ test('adds the kept items as edited, each with its photo, and returns to the cha
   expect(writes[1].multipart).toContain('name="image"');
 });
 
-test('cancels the review without saving anything', async ({ page }) => {
+test('cancels a review that the person left as it was, without a question or a save', async ({
+  page,
+}) => {
   const writes = await mockItemWrites(page);
   await reviewLampAndStapler(page);
 
@@ -404,4 +432,110 @@ test('keeps the review when saving fails', async ({ page }) => {
   await expect(page).toHaveURL('/capture');
   await expect(page.getByRole('heading', { name: 'Desk lamp' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Keep 2 things' })).toBeEnabled();
+});
+
+test('asks before cancelling a review that the person changed, and leaves none behind', async ({
+  page,
+}) => {
+  const writes = await mockItemWrites(page);
+  await reviewLampAndStapler(page, analyzeDemoPhotoFromChat);
+  await page.getByTestId('capture-item-ignore-toggle-2').click();
+
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByTestId('app-dialog-title')).toHaveText('Discard this review?');
+  await page.getByTestId('app-dialog-cancel-button').click();
+
+  await expect(page).toHaveURL('/capture');
+  await expect(page.getByRole('button', { name: 'Keep 1 thing' })).toBeEnabled();
+
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByTestId('app-dialog-confirm-button').click();
+
+  await expect(page).toHaveURL('/');
+  await expect(page.getByTestId('assistant-input')).toBeVisible();
+  // The chat took the review's history entry, so the entry before it is the chat's too.
+  await page.goBack();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByTestId('assistant-input')).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
+test('leaves no review to go back to after a save', async ({ page }) => {
+  const writes = await mockItemWrites(page);
+  const recognitions = await reviewLampAndStapler(page, analyzeDemoPhotoFromChat);
+
+  await page.getByRole('button', { name: 'Keep 2 things' }).click();
+  await expect(page.getByText('Added 2 things to your catalog.')).toBeVisible();
+  await page.goBack();
+
+  await expect(page).toHaveURL('/');
+  await expect(page.getByTestId('assistant-input')).toBeVisible();
+  expect(recognitions).toHaveLength(1);
+  // Each of the two items with its photo, once.
+  expect(writes).toHaveLength(4);
+});
+
+// A recognition is a billed call. Its answer stays in the review's history entry, so an entry that
+// is opened again shows that answer, and its photo goes to no model a second time.
+test('shows the review again after a reload, without another recognition', async ({ page }) => {
+  const recognitions = await reviewLampAndStapler(page);
+
+  await page.reload();
+
+  await expect(page.getByRole('heading', { name: 'Desk lamp' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Stapler' })).toBeVisible();
+  await expect(page.getByTestId('capture-total-cost')).toHaveText(
+    'Privacy check 0.009 ¢ · Recognized for 0.0321 ¢',
+  );
+  await expect(page.getByRole('button', { name: 'Keep 2 things' })).toBeEnabled();
+  expect(recognitions).toHaveLength(1);
+});
+
+test('shows the review again when the person comes back to it, without another recognition', async ({
+  page,
+}) => {
+  const recognitions = await reviewLampAndStapler(page, analyzeDemoPhotoFromChat);
+
+  await page.goBack();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByTestId('assistant-input')).toBeVisible();
+  await page.goForward();
+
+  await expect(page).toHaveURL('/capture');
+  await expect(page.getByRole('heading', { name: 'Desk lamp' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Stapler' })).toBeVisible();
+  expect(recognitions).toHaveLength(1);
+});
+
+test('does not send a turned-away photo again after a reload', async ({ page }) => {
+  const recognitions = await mockRecognition(page, {
+    status: 422,
+    json: errorResponse('personal_data', PRIVACY_USAGE, ['document', 'vehicle_plate']),
+  });
+  const refusal =
+    'This photo shows personal data: a document, card or screen and a vehicle plate. Retake ' +
+    'it with nothing personal in view, the background and reflections included.';
+  await analyzeDemoPhoto(page);
+  await expect(page.getByTestId('capture-analysis-error')).toContainText(refusal);
+
+  await page.reload();
+
+  await expect(page.getByTestId('capture-analysis-error')).toContainText(refusal);
+  await expect(page.getByTestId('capture-retry-analysis-button')).toHaveCount(0);
+  expect(recognitions).toHaveLength(1);
+});
+
+// A failure that is not about the photo is not kept, so the photo gets another try.
+test('sends the photo again after a reload when its recognition failed', async ({ page }) => {
+  const recognitions = await mockRecognition(page, {
+    status: 502,
+    json: errorResponse('provider_error'),
+  });
+  await analyzeDemoPhoto(page);
+  await expect(page.getByTestId('capture-retry-analysis-button')).toBeVisible();
+
+  await page.reload();
+
+  await expect(page.getByTestId('capture-retry-analysis-button')).toBeVisible();
+  expect(recognitions).toHaveLength(2);
 });

@@ -215,6 +215,109 @@ test('keeps the editor open when the save fails', async ({ page }) => {
   await expect(page.getByTestId('item-detail-name')).toHaveText('Desk lamp');
 });
 
+/** Open the editor of a stored lamp, and return the lamp's writes. */
+const editStoredLamp = async (page: Page): Promise<ItemRequest[]> => {
+  const lamp = makeApiItem('Desk lamp');
+  const writes = await mockStoredItem(page, lamp);
+  await page.goto(`/item/${lamp.id}`);
+  await page.getByTestId('item-detail-edit-button').click();
+  await expect(page.getByTestId('item-edit-name-input')).toHaveValue('Desk lamp');
+  return writes;
+};
+
+test('asks before Escape drops the changes in the editor, and not when there are none', async ({
+  page,
+}) => {
+  const writes = await editStoredLamp(page);
+  const editor = page.getByTestId('item-edit-dialog');
+  const question = page.getByTestId('app-dialog');
+
+  await page.keyboard.press('Escape');
+
+  // The item's card stays open under the editor.
+  await expect(editor).toHaveCount(0);
+  await expect(question).toHaveCount(0);
+  await page.getByTestId('item-detail-edit-button').click();
+  await page.getByTestId('item-edit-name-input').fill('Reading lamp');
+  await page.keyboard.press('Escape');
+
+  await expect(page.getByTestId('app-dialog-title')).toHaveText('Discard changes?');
+  // Escape on the question answers no, as *Keep editing* does.
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expect(page.getByTestId('item-edit-name-input')).toHaveValue('Reading lamp');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('app-dialog-cancel-button').click();
+  await expect(question).toHaveCount(0);
+  await expect(page.getByTestId('item-edit-name-input')).toHaveValue('Reading lamp');
+
+  await page.keyboard.press('Escape');
+  await page.getByTestId('app-dialog-confirm-button').click();
+
+  await expect(editor).toHaveCount(0);
+  await expect(question).toHaveCount(0);
+  expect(writes).toEqual([]);
+  // Opened again, the editor starts from the item.
+  await page.getByTestId('item-detail-edit-button').click();
+  await expect(page.getByTestId('item-edit-name-input')).toHaveValue('Desk lamp');
+});
+
+test('asks before the cross or a click beside the editor drops its changes', async ({ page }) => {
+  await editStoredLamp(page);
+  await page.getByTestId('item-edit-name-input').fill('Reading lamp');
+
+  await page.getByTestId('item-edit-dialog').getByRole('button', { name: 'Close' }).click();
+
+  await expect(page.getByTestId('app-dialog-title')).toHaveText('Discard changes?');
+  await page.getByTestId('app-dialog-cancel-button').click();
+  await expect(page.getByTestId('item-edit-name-input')).toHaveValue('Reading lamp');
+
+  // The corner of the page is beside both the editor and the question.
+  await page.mouse.click(5, 5);
+
+  await expect(page.getByTestId('app-dialog-title')).toHaveText('Discard changes?');
+  // A click beside the question answers no, and the editor stays.
+  await page.mouse.click(5, 5);
+  await expect(page.getByTestId('app-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('item-edit-name-input')).toHaveValue('Reading lamp');
+});
+
+test('drops the changes in the editor on Cancel, without a question', async ({ page }) => {
+  const writes = await editStoredLamp(page);
+  await page.getByTestId('item-edit-name-input').fill('Reading lamp');
+
+  await page.getByTestId('item-edit-cancel-button').click();
+
+  await expect(page.getByTestId('item-edit-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('app-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('item-detail-name')).toHaveText('Desk lamp');
+  expect(writes).toEqual([]);
+});
+
+test('keeps the editor open while a save runs', async ({ page }) => {
+  const lamp = makeApiItem('Desk lamp');
+  await mockStoredItem(page, lamp);
+  const { promise: released, resolve: release } = Promise.withResolvers<void>();
+  // Registered after mockStoredItem, so Playwright tries it first.
+  await page.route(`**/api/items/${lamp.id}`, async (route) => {
+    if (route.request().method() === 'PUT') await released;
+    return route.fallback();
+  });
+  await page.goto(`/item/${lamp.id}`);
+  await page.getByTestId('item-detail-edit-button').click();
+  await page.getByTestId('item-edit-name-input').fill('Reading lamp');
+  await page.getByTestId('item-edit-save-button').click();
+  await expect(page.getByTestId('item-edit-save-button')).toBeDisabled();
+
+  await page.keyboard.press('Escape');
+
+  await expect(page.getByTestId('app-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('item-edit-dialog')).toBeVisible();
+  release();
+  await expect(page.getByTestId('item-edit-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('item-detail-name')).toHaveText('Reading lamp');
+});
+
 test('deletes the item only after the confirmation, and closes the dialog', async ({ page }) => {
   const lamp = makeApiItem('Desk lamp');
   const writes = await mockStoredItem(page, lamp);
