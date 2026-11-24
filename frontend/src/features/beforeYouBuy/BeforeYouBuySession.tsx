@@ -282,7 +282,7 @@ const BeforeYouBuySession: React.FC<BeforeYouBuySessionProps> = ({ sessionId }) 
             value={draft}
             onChange={setDraft}
             onSend={() => sendText(draft.trim())}
-            disabled={send.isPending}
+            busy={send.isPending}
             label="Your message"
             placeholder="Answer or ask about it…"
             maxLength={MAX_MESSAGE_LENGTH}

@@ -11,8 +11,11 @@ type ComposerProps = {
   onChange: (value: string) => void;
   /** Sends the text. Enter sends it too, and Shift+Enter breaks the line. */
   onSend: () => void;
-  /** Disables the text, the send button and a new dictation, while a message is on its way. */
-  disabled: boolean;
+  /**
+   * Holds the send, Enter and a new dictation while a message is on its way. The text stays
+   * editable, and keeps its focus, so that the person can write the next message meanwhile.
+   */
+  busy: boolean;
   /** The text's accessible name. */
   label: string;
   placeholder: string;
@@ -34,7 +37,7 @@ const Composer: React.FC<ComposerProps> = ({
   value,
   onChange,
   onSend,
-  disabled,
+  busy,
   label,
   placeholder,
   maxLength,
@@ -65,15 +68,22 @@ const Composer: React.FC<ComposerProps> = ({
     return () => observer.disconnect();
   }, []);
 
+  const send = () => {
+    if (busy) return;
+    onSend();
+    // The send button, which the empty text disables, would leave the focus nowhere.
+    inputRef.current?.focus();
+  };
+
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    onSend();
+    send();
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
-      onSend();
+      send();
     }
   };
 
@@ -98,20 +108,19 @@ const Composer: React.FC<ComposerProps> = ({
           }}
           onKeyDown={handleKeyDown}
           maxLength={maxLength}
-          disabled={disabled}
           placeholder={placeholder}
           aria-label={label}
           rows={1}
-          className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base outline-none placeholder:text-muted-foreground disabled:opacity-50"
+          className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base outline-none placeholder:text-muted-foreground"
         />
-        <DictationButton dictation={dictation} disabled={disabled} />
+        <DictationButton dictation={dictation} disabled={busy} />
         <Button
           type="submit"
           variant={sendVariant}
           size="icon"
           aria-label="Send"
           data-test-id={sendTestId}
-          disabled={disabled || value.trim() === ''}
+          disabled={busy || value.trim() === ''}
         >
           <ArrowUp aria-hidden="true" />
         </Button>

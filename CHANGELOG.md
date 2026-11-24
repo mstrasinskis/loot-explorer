@@ -55,6 +55,9 @@ What each release changes for the people who run the app and use it. The format 
 - A turn of a Before you buy session asks its question once, where the session's first turn asked it at the end of the reply and again under it, with any chat model.
 - The assistant remembers more of a conversation: it reads the latest 30 exchanges, where it read ten, and once a talk grows longer, the chat model folds the older ones into a summary, which keeps the things that the talk named, so that "that one" still finds the thing an earlier answer meant. Each answer passes on the things it named to the later ones, and the assistant may show and open them again. A fold costs a model call about every ten exchanges of a long talk, which the usage statistics count. After a reload the chat shows the exchanges that the server keeps, 20 to 30 of a long talk, and *Clear chat* deletes the summary with them.
 - Before it changes a thing, the assistant checks that the thing is the one you meant, by its name or kind or by what the conversation said of it, and asks when only the thing's notes fit your words, where it sometimes changed such a thing, such as a book whose note says it will be lent to a friend, for "the thing I'm lending to Anna". When your words fit two things alike, such as "the kettle" with two kettles, it changes neither and asks which one you mean, where the quick model changed one of them.
+- While the assistant answers, each lookup shows in words, such as "Searched your things for “boots”: 1 item", where it showed the tool call as the model made it; the line *N tool calls* under the answer still lists the calls.
+- While the assistant answers, the message field stays open, keeps its focus and takes the next message, which it sends once the answer has come. Before, the field was disabled and lost its focus with every message. The same holds in a Before you buy session.
+- The browser's tab names the page, such as "Your things · Loot Explorer", and the open thing by its name.
 - The assistant cites the knowledge base's advice and help by short codes, such as C1, in place of long IDs, which a model can copy wrong.
 
 ### Fixed
@@ -64,6 +67,9 @@ What each release changes for the people who run the app and use it. The format 
 - The review of a photo recognizes the photo once. Before, going back to the review after *Keep N things*, or loading its page again, sent the photo to the AI again, a second billed recognition, and showed the things just saved as new ones. Now the review remembers what was found, a photo turned away for personal data is not sent again either, and after *Keep N things* or *Cancel* going back does not open the review. *Cancel* asks first once a row was changed.
 - The editor of a thing asks "Discard changes?" before Escape, a click beside it or the cross in its corner closes it with changes in it. Before, each of them dropped the changes without a word. *Cancel* still drops them at once.
 - A message, a save or a page opened while the device has no network fails with "Can't reach the Loot Explorer server." and its *Try again*. Before, the chat stayed on "Thinking…" and a page on its loading state for as long as the network was away, and a server on the same machine could not be reached at all while the browser counted itself offline.
+- Leaving the chat while the assistant answers no longer loses the message: the answer joins the chat wherever you are, and the chat opened again shows the message, its lookups and its progress, or its *Try again*. An answer that opens a thing opens it only while you are in the chat, where before it took you there from any page.
+- A thing's card opens before its photo has loaded, and a photo that fails to load shows *Try again* in its place. Before, the card waited for the full photo, and a failed photo hid the whole card, with *Edit* and the bin.
+- A screen reader reads out each new message and answer of the chat.
 
 ### Removed
 
