@@ -53,10 +53,12 @@ type ItemEditFormProps = {
   item: EditableItemFields;
   onSave: (fields: EditableItemFields) => Promise<void>;
   onClose: () => void;
+  /** Where the form puts its answer to a dismissal of the dialog, which knows no draft. */
+  dismissRef: React.RefObject<() => void>;
 };
 
-const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) => {
-  const { dialogNode, showAlert } = useAppDialog();
+const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose, dismissRef }) => {
+  const { dialogNode, showAlert, showConfirm } = useAppDialog();
   // Built once: the draft's note rows get their keys when it is built.
   const [initialDraft] = React.useState(() => buildItemDraft(item));
   const [draft, setDraft] = React.useState(initialDraft);
@@ -84,6 +86,26 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
     }
     onClose();
   };
+
+  // Escape, a click beside the dialog and its close button are easy to hit by accident, so they
+  // ask before they drop changes. *Cancel* says what it does and asks nothing.
+  const dismiss = async () => {
+    // While a save runs there is no way out, as *Cancel* is disabled.
+    if (isSaving) return;
+    if (hasChanges) {
+      const shouldDiscard = await showConfirm({
+        title: 'Discard changes?',
+        message: 'Your changes to this item will be lost.',
+        confirmLabel: 'Discard',
+        cancelLabel: 'Keep editing',
+      });
+      if (!shouldDiscard) return;
+    }
+    onClose();
+  };
+  React.useEffect(() => {
+    dismissRef.current = () => void dismiss();
+  });
 
   return (
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-col gap-6">
@@ -192,27 +214,34 @@ type ItemEditDialogProps = {
   onSave: (fields: EditableItemFields) => Promise<void>;
 };
 
-/** The one editor of an item's fields, opened by the item page and the capture cards. */
-const ItemEditDialog: React.FC<ItemEditDialogProps> = ({ open, onClose, item, onSave }) => (
-  <Dialog
-    open={open}
-    onOpenChange={(next) => {
-      if (!next) onClose();
-    }}
-  >
-    <DialogContent
-      aria-describedby={undefined}
-      data-test-id="item-edit-dialog"
-      className="flex max-h-11/12 flex-col"
+/**
+ * The one editor of an item's fields, opened by the item page and the capture cards. Dismissed with
+ * changes in it, by Escape, a click beside it or its close button, it asks before it drops them.
+ */
+const ItemEditDialog: React.FC<ItemEditDialogProps> = ({ open, onClose, item, onSave }) => {
+  const dismissRef = React.useRef<() => void>(onClose);
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) dismissRef.current();
+      }}
     >
-      <DialogHeader>
-        {/* Clear of the close button in the corner. */}
-        <DialogTitle className="pr-10">Edit item</DialogTitle>
-      </DialogHeader>
-      {/* The dialog mounts its content when it opens, so the form starts from the item each time. */}
-      <ItemEditForm item={item} onSave={onSave} onClose={onClose} />
-    </DialogContent>
-  </Dialog>
-);
+      <DialogContent
+        aria-describedby={undefined}
+        data-test-id="item-edit-dialog"
+        className="flex max-h-11/12 flex-col"
+      >
+        <DialogHeader>
+          {/* Clear of the close button in the corner. */}
+          <DialogTitle className="pr-10">Edit item</DialogTitle>
+        </DialogHeader>
+        {/* The dialog mounts its content when it opens, so the form starts from the item each time. */}
+        <ItemEditForm item={item} onSave={onSave} onClose={onClose} dismissRef={dismissRef} />
+      </DialogContent>
+    </Dialog>
+  );
+};
 
 export default ItemEditDialog;

@@ -26,7 +26,7 @@ The card shows the photo, the name with the category and the colors, the buttons
 
 ## Editing
 
-*Edit* at the foot of the card opens the editor: *Basic* with the name and the category; *Notes*; *Functions*; *Cost & usage* with the price, the day you got it, the upkeep per year and the usage frequency; and *Physical* with up to three colors. *Save* keeps the changes, *Cancel* drops them.
+*Edit* at the foot of the card opens the editor: *Basic* with the name and the category; *Notes*; *Functions*; *Cost & usage* with the price, the day you got it, the upkeep per year and the usage frequency; and *Physical* with up to three colors. *Save* keeps the changes, *Cancel* drops them. Closing the editor another way, with Escape, a click beside it or the cross in its corner, asks "Discard changes?" first when you changed something, and *Keep editing* returns to it.
 
 The photo on the card opens the photo editor, with *Add photo* or *Replace photo*, *Rotate left*, *Rotate right* and *Save*. A new photo is checked for personal data first, as a photo of new things is: "Checking the photo for personal data…" shows meanwhile, and the photo appears in the editor only once it passes. A photo that shows a face, a document, a name, an address, contact details, a vehicle plate or an identifying code gets *Photo not accepted*, with what was found and how to retake it, and the thing keeps its old photo. When the check fails, *Photo not checked* offers *Try again*. What the check cost shows under the photo, when Settings shows the costs.
 
