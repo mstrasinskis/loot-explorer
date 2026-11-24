@@ -93,6 +93,31 @@ test('opens from the menu with every thing, newest first, named on hover', async
   await expect(tile(page, 'Travel mug')).toContainText('Travel mug');
 });
 
+test('names the page and the open thing in the browser tab, and the home page by the app alone', async ({
+  page,
+}) => {
+  await mockCatalog(page, [mug, kettle]);
+  await page.goto('/');
+  await expect(page.getByTestId('assistant-intro')).toBeVisible();
+  await expect(page).toHaveTitle('Loot Explorer');
+
+  await page.getByTestId('app-menu-button').click();
+  await page.getByTestId('catalog-link').click();
+  await expect(page).toHaveTitle('Your things · Loot Explorer');
+
+  await tile(page, 'Electric kettle').click();
+  await expect(page.getByTestId('item-detail-name')).toHaveText('Electric kettle');
+  await expect(page).toHaveTitle('Electric kettle · Loot Explorer');
+
+  // Closing the thing gives the tab back to the page under it.
+  await page.getByTestId('item-dialog-close').click();
+  await expect(page.getByTestId('item-dialog')).toHaveCount(0);
+  await expect(page).toHaveTitle('Your things · Loot Explorer');
+
+  await page.getByTestId('catalog-back-home-link').click();
+  await expect(page).toHaveTitle('Loot Explorer');
+});
+
 test('opens a thing beside the grid and pages through the things shown', async ({ page }) => {
   await mockCatalog(page, [mug, kettle, jacket]);
   await page.goto('/things?category=kitchen');
