@@ -456,7 +456,8 @@ async def test_the_turn_draws_on_the_knowledge_base_and_cites_its_sources(
         [chunk] = await search_by_vector(store, question, FAKE_EMBEDDINGS.embed_query(question), 1)
         model = scripted(
             tool_calls(("search_knowledge_base", {"question": question})),
-            turn("Wait a few days first.", chunk_ids=[str(chunk.chunk_id)]),
+            # The first chunk of the search, which the turn names C1
+            turn("Wait a few days first.", chunk_ids=["C1"]),
         )
         use_model(model)
 
@@ -756,15 +757,16 @@ def test_grounding_keeps_the_items_and_the_chunks_the_agent_was_shown() -> None:
     trace = Trace()
     trace.add_item(shell, 1, "Shell")
     trace.add_item(parka, 2, "Parka")
-    trace.chunks[chunk_id] = KnowledgeResult(
-        chunk_id, "buying.md", "advice", "Buying", "Wait", "Text"
+    chunk_handle = trace.add_chunk(
+        KnowledgeResult(chunk_id, "buying.md", "advice", "Buying", "Wait", "Text")
     )
     # The shell's digits with the parka's letter
     miscopied = handle(1)[:-1] + handle(2)[-1]
     model_turn = Turn(
         reply="R.",
         item_ids=[handle(2), handle(1), handle(2), handle(3), miscopied, str(shell)],
-        chunk_ids=[str(chunk_id), str(uuid.uuid4()), "nope"],
+        # The chunk by its handle and by its ID, which the agent was never shown, and an invented one
+        chunk_ids=[chunk_handle, str(chunk_id), "C2", "nope"],
         question="Q?",
     )
 
@@ -784,7 +786,7 @@ def test_grounding_keeps_the_items_and_the_chunks_the_agent_was_shown() -> None:
         "question": "Q?",
     }
     assert grounded.dropped_item_ids == [handle(3), miscopied, str(shell)]
-    assert grounded.dropped_chunk_ids == [model_turn.chunk_ids[1], "nope"]
+    assert grounded.dropped_chunk_ids == [str(chunk_id), "C2", "nope"]
     assert not grounded.dropped_question
 
 

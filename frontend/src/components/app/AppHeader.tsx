@@ -13,6 +13,7 @@ import {
 import { useClearConversation } from '../../features/assistant/assistantApi';
 import { useBeforeYouBuyCamera } from '../../features/beforeYouBuy/useBeforeYouBuyCamera';
 import { useAppDialog } from '../../hooks/useAppDialog';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useHideOnScroll } from '../../hooks/useHideOnScroll';
 import { cn } from '../../lib/utils';
 import { routes } from '../../routes';
@@ -33,7 +34,7 @@ import Logo from './Logo';
 const HEADER_HEIGHT = 64;
 
 type AppHeaderProps = {
-  /** The page's name, after the logo on the desktop. The home page has none. */
+  /** The page's name, after the logo on the desktop and in the browser's tab. The home page has none. */
   title?: string;
   /**
    * Where an inner page goes back to, and the back button's test ID: the back button stands at
@@ -143,6 +144,7 @@ const ThemeRow: React.FC = () => {
  */
 const AppHeader: React.FC<AppHeaderProps> = ({ title, back }) => {
   const isFlow = title !== undefined && back === undefined;
+  useDocumentTitle(title);
   // Outside the menu, whose items go when it closes, so that its alert outlives the menu.
   const beforeYouBuyCamera = useBeforeYouBuyCamera();
   // Outside it too, so that the confirmation of the clearing outlives the menu.

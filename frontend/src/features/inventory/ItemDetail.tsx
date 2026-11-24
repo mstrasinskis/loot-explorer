@@ -14,6 +14,7 @@ import {
   useSaveItemWithPhoto,
 } from '../../item/itemQueries';
 import { useAppDialog } from '../../hooks/useAppDialog';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { MoneyAmount } from '../../components/MoneyAmount';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -47,7 +48,8 @@ type ItemDetailProps = {
 /**
  * An item's photo, its name with the line of its category, colours and container, its marks, its
  * cost per use and its other figures, its functions as chips, its notes, and at the foot its actions, which
- * stay in view.
+ * stay in view. The card shows once the item has loaded, and the photo, larger, comes after it in
+ * its place, which a failed photo fills with its retry: the edit and the delete never wait for it.
  */
 const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
   const itemQuery = useItemById(itemId);
@@ -65,15 +67,10 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
   const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false);
 
   const currentPhoto = itemPhoto ?? '';
+  // The photo failed to load, and the query client has stopped retrying.
+  const photoFailed = itemPhoto === undefined && photoQuery.isError && !photoQuery.isFetching;
 
-  React.useEffect(() => {
-    if (!item) return;
-    const previousTitle = document.title;
-    document.title = item.name;
-    return () => {
-      document.title = previousTitle;
-    };
-  }, [item]);
+  useDocumentTitle(item?.name);
 
   const handleDelete = async () => {
     const shouldDelete = await showConfirm({
@@ -100,20 +97,14 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
   if (item === null) {
     return <p className="px-6 text-muted-foreground">Item not found</p>;
   }
-  if (item === undefined || itemPhoto === undefined) {
-    const loadQueries = [itemQuery, photoQuery];
-    const failedQuery = loadQueries.find((query) => query.isError && !query.isFetching);
-    if (failedQuery) {
+  if (item === undefined) {
+    if (itemQuery.isError && !itemQuery.isFetching) {
       return (
         <div className="px-6">
           <LoadError
-            error={failedQuery.error}
+            error={itemQuery.error}
             message="Couldn't load the item."
-            onRetry={() => {
-              for (const query of loadQueries) {
-                if (query.isError) void query.refetch();
-              }
-            }}
+            onRetry={() => void itemQuery.refetch()}
             testId="item-detail-load-error"
           />
         </div>
@@ -141,27 +132,47 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
   return (
     <div data-test-id="item-detail-page" className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pb-6">
-        <button
-          type="button"
-          data-test-id="item-detail-photo-button"
-          aria-label={itemPhoto ? `Open photo for ${item.name}` : `Add photo for ${item.name}`}
-          onClick={() => setIsPhotoModalOpen(true)}
-          className="group shrink-0 overflow-hidden rounded-3xl"
-        >
-          {itemPhoto ? (
-            <img
-              data-test-id="item-detail-photo"
-              src={itemPhoto}
-              alt={item.name}
-              className="aspect-2/1 w-full object-cover transition duration-150 group-hover:brightness-95"
+        {/* The photo editor opens only on the photo as it is stored, or on none. */}
+        {photoFailed ? (
+          <div className="flex aspect-2/1 w-full shrink-0 items-center justify-center rounded-3xl bg-muted px-6">
+            <LoadError
+              error={photoQuery.error}
+              message="Couldn't load the photo."
+              onRetry={() => void photoQuery.refetch()}
+              testId="item-detail-photo-error"
             />
-          ) : (
-            <span className="flex aspect-2/1 w-full flex-col items-center justify-center gap-2 bg-muted text-muted-foreground transition duration-150 group-hover:bg-accent">
-              <ImageIcon className="size-6" aria-hidden="true" />
-              <span className="text-sm">Add photo</span>
-            </span>
-          )}
-        </button>
+          </div>
+        ) : itemPhoto === undefined ? (
+          <div
+            role="status"
+            data-test-id="item-detail-photo-loading"
+            className="aspect-2/1 w-full shrink-0 animate-pulse rounded-3xl bg-muted"
+          >
+            <span className="sr-only">Loading the photo…</span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            data-test-id="item-detail-photo-button"
+            aria-label={itemPhoto ? `Open photo for ${item.name}` : `Add photo for ${item.name}`}
+            onClick={() => setIsPhotoModalOpen(true)}
+            className="group shrink-0 overflow-hidden rounded-3xl"
+          >
+            {itemPhoto ? (
+              <img
+                data-test-id="item-detail-photo"
+                src={itemPhoto}
+                alt={item.name}
+                className="aspect-2/1 w-full object-cover transition duration-150 group-hover:brightness-95"
+              />
+            ) : (
+              <span className="flex aspect-2/1 w-full flex-col items-center justify-center gap-2 bg-muted text-muted-foreground transition duration-150 group-hover:bg-accent">
+                <ImageIcon className="size-6" aria-hidden="true" />
+                <span className="text-sm">Add photo</span>
+              </span>
+            )}
+          </button>
+        )}
 
         <div className="flex flex-col gap-1">
           <h2
@@ -275,8 +286,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
         open={isEditorOpen}
         onClose={() => setIsEditorOpen(false)}
         item={item}
+        // The fields alone: the photo stays as it is stored, whether it has loaded or not.
         onSave={(fields) =>
-          saveItem({ item: { ...item, ...fields }, photo: currentPhoto, storedPhoto: itemPhoto })
+          saveItem({ item: { ...item, ...fields }, photo: '', storedPhoto: itemPhoto ?? null })
         }
       />
 

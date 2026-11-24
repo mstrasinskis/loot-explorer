@@ -66,7 +66,8 @@ class Turn(BaseModel):
     )
     chunk_ids: list[str] = Field(
         default_factory=list,
-        description="The IDs of the knowledge-base chunks that the reply draws on",
+        description="The IDs of the knowledge-base chunks that the reply draws on, such as C1, "
+        "copied exactly from the tool results of this turn",
     )
     question: str | None = Field(default=None, description="One question for the person, or null")
 
@@ -84,13 +85,14 @@ class TurnResult:
 
 def ground(turn: Turn, trace: Trace) -> TurnResult:
     """Keep only the items whose handles the agent was shown, which `trace.numbers` holds: the
-    prompt's, the earlier turns' and its tools', and the chunks that its searches returned. A
-    text that is no handle, or whose check letter does not fit its digits, is dropped too.
+    prompt's, the earlier turns' and its tools', and the chunks whose handles its searches
+    returned, which `trace.chunk_handles` holds. A text that is no handle, or whose check letter
+    does not fit its digits, is dropped too.
 
     The question is dropped when the reply ends in a question itself: the session shows the
     question under the reply, and some models ask in both, which would show it twice."""
     item_ids, dropped_items = known_items(turn.item_ids, trace.numbers)
-    chunk_ids, dropped_chunks = known_chunks(turn.chunk_ids, trace.chunks)
+    chunk_ids, dropped_chunks = known_chunks(turn.chunk_ids, trace.chunk_handles)
     sources = [
         Source.model_validate(trace.chunks[chunk_id], from_attributes=True)
         for chunk_id in chunk_ids

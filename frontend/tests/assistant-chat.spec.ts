@@ -308,7 +308,7 @@ test('clears the chat from the menu after a confirmation, on the server too', as
   await expect(page.getByTestId('assistant-message-assistant')).toHaveCount(0);
 });
 
-test('shows a progress line and disables the input while a request runs', async ({ page }) => {
+test('shows a progress line and holds the next message while a request runs', async ({ page }) => {
   let release = (): void => {};
   const released = new Promise<void>((resolve) => {
     release = resolve;
@@ -319,18 +319,27 @@ test('shows a progress line and disables the input while a request runs', async 
     await route.fulfill(runEvents(answer('Two items.')));
   });
   await page.goto('/');
+  const input = page.getByTestId('assistant-input');
 
   await ask(page, 'What do I own?');
 
   await expect(page.getByTestId('assistant-progress')).toBeVisible();
-  await expect(page.getByTestId('assistant-input')).toBeDisabled();
+  // The input keeps the focus that the send button took, and takes the next message, which
+  // neither the button nor Enter sends before the answer.
+  await expect(input).toBeFocused();
+  await input.fill('And what do I never use?');
+  await input.press('Enter');
   await expect(page.getByTestId('assistant-send')).toBeDisabled();
+  await expect(input).toHaveValue('And what do I never use?');
 
   release();
 
   await expect(page.getByTestId('assistant-message-assistant')).toContainText('Two items.');
   await expect(page.getByTestId('assistant-progress')).toHaveCount(0);
-  await expect(page.getByTestId('assistant-input')).toBeEnabled();
+  await expect(page.getByTestId('assistant-message-user')).toHaveCount(1);
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('And what do I never use?');
+  await expect(page.getByTestId('assistant-send')).toBeEnabled();
 });
 
 test('shows a failed request with a retry button that sends the message again under its ID', async ({

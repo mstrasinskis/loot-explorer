@@ -22,7 +22,7 @@ Ask the chat: "Show all my bags", "How many blue things do I have?", "Where is m
 
 ## The card
 
-The card shows the photo, the name with the category and the colors, the buttons *Loved* and *Rethink*, the cost per use once the thing has a price, a purchase date and a usage frequency, the figures *Paid*, *Owned*, *Upkeep* and *Used* or *Worn*, the functions as chips and the notes. On a wide screen the card opens in a panel beside the chat or the photos of *Your things*, on a phone as a sheet over them. The arrows at its top, "1 of N", page through the things of the answer, or the things that *Your things* shows. Closing it returns to the chat or the page as you left it.
+The card shows the photo, the name with the category and the colors, the buttons *Loved* and *Rethink*, the cost per use once the thing has a price, a purchase date and a usage frequency, the figures *Paid*, *Owned*, *Upkeep* and *Used* or *Worn*, the functions as chips and the notes. On a wide screen the card opens in a panel beside the chat or the photos of *Your things*, on a phone as a sheet over them. The card opens before its photo has loaded, so *Edit* and the bin work at once; when the photo cannot be loaded, its place says so, with *Try again*. The arrows at its top, "1 of N", page through the things of the answer, or the things that *Your things* shows. Closing it returns to the chat or the page as you left it.
 
 ## Editing
 

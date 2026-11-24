@@ -7,7 +7,7 @@ The chat is the home page. The assistant answers from your catalog, from a libra
 
 ## Sending a message
 
-Type in the field *Ask about your things…* at the foot of the page and press the arrow, or Enter. Shift+Enter breaks a line. While the assistant works, the line "Thinking… this can take up to a minute and a half" shows, with each lookup listed above it as it ends. A search for the things that could replace each other takes longer, and its line says how far it is: "Comparing your things: 40 of 120 pairs. About a minute left. I'll answer when this is done." When a message fails to send, *Try again* sends it again.
+Type in the field *Ask about your things…* at the foot of the page and press the arrow, or Enter. Shift+Enter breaks a line. While the assistant works, the line "Thinking… this can take up to a minute and a half" shows, with each lookup listed above it in words as it ends, such as "Searched your things for “boots”: 1 item". A search for the things that could replace each other takes longer, and its line says how far it is: "Comparing your things: 40 of 120 pairs. About a minute left. I'll answer when this is done." Meanwhile you can type your next message, and send it once the answer has come. You can also leave the chat, for *Your things* or *Settings*: the assistant goes on, and its answer is in the chat when you come back. When a message fails to send, *Try again* sends it again.
 
 ## Dictating a message
 

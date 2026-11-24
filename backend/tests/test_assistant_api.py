@@ -74,7 +74,7 @@ pytestmark = pytest.mark.anyio
 
 PATH = "/api/assistant/messages"
 QUESTION = "Where are my boots?"
-INVENTED_CHUNK = "11111111-1111-4111-8111-111111111111"
+INVENTED_CHUNK = "C9"
 UPSTREAM_DOWN = httpx.Response(502, json={"error": {"code": 502, "message": "Upstream is down"}})
 
 
@@ -193,7 +193,8 @@ async def test_the_reply_carries_the_cited_items_sources_tool_calls_and_usage(
             reply(
                 "Your Brown Chelsea boots want a leather conditioner.",
                 item_ids=[handle(1)],
-                chunk_ids=[str(chunk.chunk_id)],
+                # The search's first chunk, the one found above
+                chunk_ids=["C1"],
             ),
         )
         use_model(model)
