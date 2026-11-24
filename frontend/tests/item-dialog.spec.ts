@@ -156,6 +156,67 @@ test('offers a retry when the item fails to load', async ({ page }) => {
   await expect(loadError).toHaveCount(0);
 });
 
+test('shows the card before its photo, and offers a retry in the place of a photo that failed', async ({
+  page,
+}) => {
+  const lamp = makeApiItem('Desk lamp', { category: 'home', photoVersion: 'version0' });
+  const writes = await mockStoredItem(page, lamp);
+  let photo: 'held' | 'failing' | 'stored' = 'held';
+  let releasePhoto = (): void => {};
+  const held = new Promise<void>((resolve) => {
+    releasePhoto = resolve;
+  });
+  // Registered after mockStoredItem, so Playwright tries it first, for the reads of the photo.
+  await page.route(`**/api/items/${lamp.id}/photo`, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    if (photo === 'held') await held;
+    return photo === 'stored'
+      ? route.fulfill({ path: DEMO_PHOTO, contentType: 'image/jpeg' })
+      : route.fulfill({ status: 404, json: errorResponse('not_found') });
+  });
+
+  await page.goto(`/item/${lamp.id}`);
+
+  // The card, its edit and its delete stand while the photo loads.
+  const dialog = page.getByTestId('item-dialog');
+  await expect(dialog.getByTestId('item-detail-name')).toHaveText('Desk lamp');
+  await expect(dialog.getByTestId('item-detail-photo-loading')).toBeVisible();
+  await expect(dialog.getByTestId('item-detail-edit-button')).toBeEnabled();
+  await expect(dialog.getByTestId('delete-item-button')).toBeEnabled();
+
+  photo = 'failing';
+  releasePhoto();
+
+  const photoError = dialog.getByTestId('item-detail-photo-error');
+  await expect(photoError).toContainText("Couldn't load the photo.");
+  await expect(dialog.getByTestId('item-detail-photo-button')).toHaveCount(0);
+  await expect(dialog.getByTestId('item-detail-name')).toHaveText('Desk lamp');
+
+  // The fields saved while the photo is missing go alone, and the stored photo stays.
+  await dialog.getByTestId('item-detail-edit-button').click();
+  await page.getByTestId('item-edit-name-input').fill('Reading lamp');
+  await page.getByTestId('item-edit-save-button').click();
+
+  await expect(dialog.getByTestId('item-detail-name')).toHaveText('Reading lamp');
+  expect(writes).toEqual([
+    {
+      method: 'PUT',
+      path: `/api/items/${lamp.id}`,
+      json: {
+        ...toItemInput(lamp),
+        name: 'Reading lamp',
+        notes: [{ text: 'A desk lamp.', source: 'recognition', relatedItemId: null }],
+      },
+    },
+  ]);
+
+  photo = 'stored';
+  await dialog.getByTestId('item-detail-photo-error-retry-button').click();
+
+  await expect(dialog.getByTestId('item-detail-photo')).toBeVisible();
+  await expect(photoError).toHaveCount(0);
+});
+
 test('edits the item and shows the fields that the server stored', async ({ page }) => {
   const lamp = makeApiItem('Desk lamp', { category: 'home' });
   const writes = await mockStoredItem(page, lamp);
