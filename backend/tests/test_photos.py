@@ -5,6 +5,7 @@ import errno
 import io
 import os
 import re
+import stat
 import struct
 import uuid
 import zlib
@@ -440,6 +441,57 @@ async def test_a_failed_write_leaves_no_file_and_no_path_in_the_error(
 
     # The path holds the account ID, which the server's log must never show.
     assert str(raised.value) == f"[Errno {errno.ENOSPC}] {os.strerror(errno.ENOSPC)}"
+    assert photo_files(tmp_path) == []
+    assert (await get_item(api, token, item_id)).json() == created
+
+
+async def test_a_photo_and_its_name_are_synced_to_the_disk_before_the_row_names_it(
+    api: httpx.AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    token = await create_account(api)
+    item_id, _ = await create_item(api, token)
+    synced: list[tuple[str, bool]] = []
+    fsync = os.fsync
+
+    def record(descriptor: int) -> None:
+        # What is synced, and whether a photo is already under its final name
+        kind = "directory" if stat.S_ISDIR(os.fstat(descriptor).st_mode) else "file"
+        named = [file for file in photo_files(tmp_path) if file.suffix != ".tmp"]
+        synced.append((kind, named != []))
+        fsync(descriptor)
+
+    monkeypatch.setattr("app.catalog.photos.os.fsync", record)
+    await put_photo(api, token, item_id, jpeg(40, 30))
+    monkeypatch.undo()
+
+    # The file's bytes before the rename, then the account's new directory and its parent
+    assert synced == [("file", False), ("directory", True), ("directory", True)]
+
+    synced.clear()
+    monkeypatch.setattr("app.catalog.photos.os.fsync", record)
+    await put_photo(api, token, item_id, jpeg(40, 30))
+
+    # The account's directory exists by now, so its parent has nothing new
+    assert [kind for kind, _ in synced] == ["file", "directory"]
+
+
+async def test_a_photo_whose_directory_cannot_be_synced_leaves_no_file(
+    api: httpx.AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    token = await create_account(api)
+    item_id, created = await create_item(api, token)
+    fsync = os.fsync
+
+    def fail_for_a_directory(descriptor: int) -> None:
+        if stat.S_ISDIR(os.fstat(descriptor).st_mode):
+            raise OSError(errno.EIO, os.strerror(errno.EIO))
+        fsync(descriptor)
+
+    monkeypatch.setattr("app.catalog.photos.os.fsync", fail_for_a_directory)
+    with pytest.raises(OSError, match=os.strerror(errno.EIO)):
+        await put_photo(api, token, item_id, jpeg(40, 30))
+    monkeypatch.undo()
+
     assert photo_files(tmp_path) == []
     assert (await get_item(api, token, item_id)).json() == created
 

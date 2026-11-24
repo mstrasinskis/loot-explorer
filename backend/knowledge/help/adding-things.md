@@ -27,7 +27,9 @@ A thing that may already be in your catalog shows under *Needs a look*, beside t
 
 ## Keeping or cancelling
 
-*Keep N things* at the foot saves the kept things, each with its crop as its photo, and returns to the chat, which shows them as "Added N things to your catalog." with their photos. *Cancel* drops the photo and the found things. A saved thing can be asked about right away.
+*Keep N things* at the foot saves the kept things, each with its crop as its photo, and returns to the chat, which shows them as "Added N things to your catalog." with their photos. *Cancel* drops the photo and the found things; once you changed something in the review, it asks "Discard this review?" first, and *Keep reviewing* stays. A saved thing can be asked about right away.
+
+After *Keep N things* or *Cancel*, going back in the browser does not open the review again. Until then, a review that you left or loaded again shows the things as the AI found them, without recognizing the photo a second time, but without the changes you had made to the rows.
 
 ## After the save
 
