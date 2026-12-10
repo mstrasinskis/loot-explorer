@@ -181,6 +181,19 @@ const fillNewCatalog = async (page: Page, name: string, password: string, again 
   await page.getByTestId('account-new-catalog-button').click();
 };
 
+/**
+ * Pass by the passkey's offer after a creation, where the browser can make passkeys: Chromium and
+ * WebKit on macOS can, and WebKit on Linux, which CI runs, cannot, so no offer comes there.
+ */
+const passOfferBy = async (page: Page) => {
+  const canMakePasskeys = await page.evaluate(
+    () =>
+      typeof window.PublicKeyCredential !== 'undefined' &&
+      typeof navigator.credentials?.create === 'function',
+  );
+  if (canMakePasskeys) await page.getByTestId('account-passkey-offer-skip-button').click();
+};
+
 const signIn = async (page: Page, name: string, password: string) => {
   await page.getByTestId('account-sign-in-name-input').fill(name);
   await page.getByTestId('account-sign-in-password-input').fill(password);
@@ -207,9 +220,7 @@ test('creates a catalog with a name and a password, and opens it signed in', asy
     'new-password',
   );
   await fillNewCatalog(page, `  ${NAME} `, ` ${PASSWORD} `);
-  // The browser can make passkeys, so the catalog offers one first.
-  await expect(page.getByTestId('account-passkey-offer')).toBeVisible();
-  await page.getByTestId('account-passkey-offer-skip-button').click();
+  await passOfferBy(page);
 
   await expect(page.getByTestId('assistant-input')).toBeVisible();
   const request = await sentRequest;
@@ -272,6 +283,7 @@ test("asks for the server's sign-up password, and says when the server creates n
   );
   await signupPassword.fill(' the right one ');
   await page.getByTestId('account-new-catalog-button').click();
+  await passOfferBy(page);
 
   await expect(page.getByTestId('assistant-input')).toBeVisible();
   expect(creations.map(({ body }) => (body as CreateAccountRequest).signupPassword)).toEqual([
@@ -495,7 +507,8 @@ test('offers a passkey to a new catalog, and sets a new password with it once fo
   );
   await page.getByTestId('account-reset-button').click();
 
-  await expect(page.getByTestId('assistant-input')).toBeVisible();
+  // The catalog opens where the device signed out, in Settings.
+  await expect(page.getByTestId('settings-account-name')).toHaveText(NAME);
   const { assertion, newPassword: sent } = resets[1].body as PasswordResetRequest;
   expect(sent).toBe(newPassword);
   expect(assertion).toMatchObject({

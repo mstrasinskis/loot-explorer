@@ -54,8 +54,13 @@ test('runs the built app under its policy, signed in by its cookie alone', async
     await page.getByTestId('account-new-catalog-button').click();
     await page.getByTestId('account-signup-password-input').fill(signupPassword);
     await page.getByTestId('account-new-catalog-button').click();
-    // The browser can make passkeys on this address, so the catalog offers one first.
-    await page.getByTestId('account-passkey-offer-skip-button').click();
+    // Where the browser can make passkeys, the catalog offers one first: WebKit on Linux cannot.
+    const canMakePasskeys = await page.evaluate(
+      () =>
+        typeof window.PublicKeyCredential !== 'undefined' &&
+        typeof navigator.credentials?.create === 'function',
+    );
+    if (canMakePasskeys) await page.getByTestId('account-passkey-offer-skip-button').click();
     await expect(page.getByTestId('assistant-intro')).toBeVisible();
   });
 
