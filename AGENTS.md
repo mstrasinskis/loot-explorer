@@ -23,8 +23,6 @@ Loot Explorer is a personal inventory. The user photographs their belongings, AI
 | [docs/backlog.md](docs/backlog.md) | The open work: the gates of going live, the provisional decisions, the boards that the design canvas lacks, and unscheduled features such as edit conflicts between devices |
 | [docs/style-guide.md](docs/style-guide.md) | Heather and Mist, the app's style: tokens, type, radii, components, contrasts, and the renders of the screens |
 | [docs/demo.md](docs/demo.md) | The demo script: the setup from a fresh clone, then the demonstration, step by step |
-| [docs/product-direction.md](docs/product-direction.md) | The product brief of the decluttering that Stage 8 built, with sessions and trials, which [ADR-0036](docs/adr/0036-decluttering-in-the-chat.md) replaced: the journey, the knowledge it needs, the validation and the stopping rule |
-| [docs/excess-review-proposal.md](docs/excess-review-proposal.md) | The implementation proposal of that decluttering, with the decisions taken while building it |
 | [docs/security-review.md](docs/security-review.md) | The security review of the whole app: the trust boundaries, the findings fixed and open, the properties verified, the assumptions not verified, and a demo of the protections |
 | [docs/simplification-review.md](docs/simplification-review.md) | The review before the first public release: what to simplify, the gaps against current standards, what to keep, and the decisions taken from it |
 

@@ -230,7 +230,6 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 | [docs/security-review.md](docs/security-review.md) | The security review of the whole app |
 | [docs/adr/](docs/adr/) | The accepted decisions |
 | [docs/roadmap.md](docs/roadmap.md) and [docs/backlog.md](docs/backlog.md) | The stages, the next steps and the open work |
-| [docs/product-direction.md](docs/product-direction.md) and [docs/excess-review-proposal.md](docs/excess-review-proposal.md) | The product brief and the implementation proposal of the decluttering that [ADR-0036](docs/adr/0036-decluttering-in-the-chat.md) replaced |
 | [docs/style-guide.md](docs/style-guide.md) | Heather and Mist, the app's style, with the renders of its screens |
 | [docs/README.md](docs/README.md) | How the documents fit together |
 | [CHANGELOG.md](CHANGELOG.md) | What each release changes |

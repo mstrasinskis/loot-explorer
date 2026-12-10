@@ -256,7 +256,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### A reminder of the things to rethink
 
-- **Why:** a thing marked *Rethink* waits under the chip *To rethink* of *Your things* until the person looks there, and nothing brings it back to them, in the app or outside it; the mark holds no date ([ADR-0036](adr/0036-decluttering-in-the-chat.md)). The brief left notifications undecided ([product-direction.md](product-direction.md#decisions-still-needed-before-implementation)).
+- **Why:** a thing marked *Rethink* waits under the chip *To rethink* of *Your things* until the person looks there, and nothing brings it back to them, in the app or outside it; the mark holds no date ([ADR-0036](adr/0036-decluttering-in-the-chat.md)). The product brief of Stage 8 left notifications undecided.
 - **Where to start:** the app has no push channel, no email and no scheduler. The day of the mark beside it, and a line in the chat about the things marked long ago, cost nothing. Anything beyond needs a channel, which is an external service and an ADR.
 
 ### Following an item through donation or sale
@@ -266,7 +266,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### Records of individual uses
 
-- **Why:** the catalog holds how often an item is used as one figure per item, which the recognition guesses and the person edits, and nothing records a use. The judge of the search for replaceable things reads the figure, and would judge better with evidence of use. Usage from photos, a use recorded when the recognition sees an item again, was named in the proposal's scope as out ([excess-review-proposal.md](excess-review-proposal.md#scope)).
+- **Why:** the catalog holds how often an item is used as one figure per item, which the recognition guesses and the person edits, and nothing records a use. The judge of the search for replaceable things reads the figure, and would judge better with evidence of use. Usage from photos, a use recorded when the recognition sees an item again, was out of Stage 8's scope.
 - **Where to start:** a `uses` table, or a note per use, and a way to record one: a button on the item, or the recognition noting an item it recognized again. The cost per use and `summarize_catalog` would then read the records.
 
 ### An LLM judge over the decluttering journey

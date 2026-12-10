@@ -31,7 +31,7 @@ The ADRs, the backlog and the history name the stages by their numbers. Stages 1
 - **5:** the assistant chat with tools
 - **6:** a release with its demonstration
 - **7:** the cloud deployment on Render and Supabase, which Stage 9 removed
-- **8:** decluttering, built from the [proposal](excess-review-proposal.md) and now the search for replaceable things in the chat, with the marks *Loved* and *Rethink* on the things ([ADR-0036](adr/0036-decluttering-in-the-chat.md)); no run has measured its judge ([backlog](backlog.md#the-search-for-replaceable-things-not-calibrated))
+- **8:** decluttering, built from an implementation proposal that git keeps, and now the search for replaceable things in the chat, with the marks *Loved* and *Rethink* on the things ([ADR-0036](adr/0036-decluttering-in-the-chat.md)); no run has measured its judge ([backlog](backlog.md#the-search-for-replaceable-things-not-calibrated))
 - **9:** the self-hosted release, [below](#stage-9-the-self-hosted-release)
 
 Going live waits for the gates in [backlog.md](backlog.md#gates).
@@ -66,7 +66,7 @@ What needs the author on the way: the paid runs, which are the ingestion of the 
 
 ## Open decisions
 
-The [product direction brief](product-direction.md), drafted on 2026-10-10, set the core journey: discovering functional overlap between belongings and trying life without selected items. The [proposal](excess-review-proposal.md) answered its nine open decisions, Stage 8 built the journey, and the search for replaceable things in the chat, with the marks, took its place ([ADR-0036](adr/0036-decluttering-in-the-chat.md)).
+The product direction brief, drafted on 2026-10-10, set the core journey: discovering functional overlap between belongings and trying life without selected items. The implementation proposal answered its nine open decisions, and git keeps both; Stage 8 built the journey, and the search for replaceable things in the chat, with the marks, took its place ([ADR-0036](adr/0036-decluttering-in-the-chat.md)).
 
 | ID | Question | Decide before | Recommendation |
 |----|----------|---------------|----------------|

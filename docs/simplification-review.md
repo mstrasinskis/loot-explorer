@@ -114,7 +114,7 @@ The simpler shape:
 
 - Split the agent instructions as decided above.
 - Bring `architecture.md` down to a few thousand words around its diagrams.
-- Delete `product-direction.md` and `excess-review-proposal.md`. Both describe a design that [ADR-0036](adr/0036-decluttering-in-the-chat.md) replaced, and git keeps them.
+- `product-direction.md` and `excess-review-proposal.md` are deleted. Both described a design that [ADR-0036](adr/0036-decluttering-in-the-chat.md) replaced, and git keeps them.
 - For a public repository, these documents are also the first thing a reader opens.
 
 ### 2. Smaller mechanisms
