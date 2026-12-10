@@ -13,7 +13,7 @@ Loot Explorer is a personal inventory. The user photographs their belongings, AI
 
 | Document | Purpose |
 |----------|---------|
-| [docs/install.md](docs/install.md) | The install guide: from two files to a first catalog with Compose, HTTPS in front, the hosts in the cloud, how to keep the data safe, and what leaves an instance |
+| [docs/install.md](docs/install.md) | The install guide: the quickest way onto a computer and the phones, from two files to a first catalog with Compose, HTTPS in front, the hosts in the cloud, how to keep the data safe, and what leaves an instance |
 | [docs/settings.md](docs/settings.md) | Every setting of an instance, with its default, and when a change applies |
 | [docs/running.md](docs/running.md) | Running an instance: upgrades, backups, a forgotten password, the logs and the first errors |
 | [docs/roadmap.md](docs/roadmap.md) | Stages, status, open decisions |

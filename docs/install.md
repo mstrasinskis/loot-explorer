@@ -7,6 +7,19 @@ Loot Explorer is for personal use: an instance holds your own catalog and those 
 - **Docker with Compose:** Docker Desktop on a Mac or on Windows, or Docker Engine with its Compose plugin on Linux ([Docker's install guide](https://docs.docker.com/get-docker/)). The image is built for amd64 and arm64. It has run under Docker Desktop on a Mac; no Linux machine or Windows has run it yet ([testing.md](testing.md#what-nothing-checks)).
 - **An OpenRouter key with a little credit.** Every model of the app runs on [OpenRouter](https://openrouter.ai/), at the cost of whoever runs the instance: the recognition of photos, the two chats with the assistant's comparison of things that could replace each other, the search and the dictation. The first start embeds the app's library of advice and help for under $0.001, a recognition of a photo cost $0.026 in the demonstration, and a question to the assistant under $0.002; the [demo's table](demo.md#what-spends-credits) has the rest. The key's credit, and a limit on it if you set one at OpenRouter, are the only cap on what the instance spends: the app limits the pace of the requests, not their sum.
 
+## The quickest way
+
+The app is made for the phone, which photographs the things, so the quickest ways put it on your phones as well as on a computer. Two take the fewest steps:
+
+- **On your own computer, with Tailscale for the phones.** The data stays on your computer, and each phone opens the app over HTTPS wherever it is, while the computer is on and awake. It takes Docker Desktop and four commands.
+  1. Install Docker Desktop on the computer, and [Tailscale](https://tailscale.com/download) on it and on each phone, signed in to one Tailscale account. Docker Desktop's setting to start when you sign in brings the app back after a restart.
+  2. Follow [Start it](#start-it): the clone, `.env` with your OpenRouter key, and `docker compose up -d`.
+  3. Run `tailscale serve --bg 8000`, set `BASE_URL` in `.env` to the `https://…ts.net` address that it prints, and run `docker compose up -d` again ([Tailscale Serve](#tailscale-serve)).
+  4. Open that address on the phone, create your catalog, and add a passkey in Settings.
+- **On Railway, in the cloud.** It runs without your computer and needs no command line, for a monthly bill, and whoever controls the Railway account can read the catalogs. It needs the image that a release publishes, which the first release, `v0.2.0`, has yet to do. [Railway](#railway) has the steps: a service from the image, a volume at `/data`, your key, a sign-up password and `BASE_URL` as its variables, and a domain that Railway makes.
+
+When unsure, start on your computer. A catalog moves to a host later with *Export catalog* and *Replace catalog* in Settings ([running.md](running.md#backup-and-restore)).
+
 ## Start it
 
 You need two files from the app's repository, `compose.yaml` and `.env.example`, in a directory of their own:

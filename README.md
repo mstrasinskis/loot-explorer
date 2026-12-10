@@ -24,7 +24,7 @@ In `.env`, set `OPENROUTER_API_KEY` to the key. Then:
 docker compose up -d
 ```
 
-and open <http://localhost:8000>, where *Create a new catalog* makes yours. Compose pulls the image that a release publishes, or builds it from the clone while none has. The catalogs live in `data/` beside it, in the clear, so encrypt the disk and the backups ([Keep the data safe](docs/install.md#keep-the-data-safe)). [docs/install.md](docs/install.md) is the whole guide, with HTTPS for other devices and hosts in the cloud; [docs/settings.md](docs/settings.md) lists every setting, and [docs/running.md](docs/running.md) covers upgrades, backups and the first errors.
+and open <http://localhost:8000>, where *Create a new catalog* makes yours. Compose pulls the image that a release publishes, or builds it from the clone while none has. The catalogs live in `data/` beside it, in the clear, so encrypt the disk and the backups ([Keep the data safe](docs/install.md#keep-the-data-safe)). To have it on your phone too, [the quickest way](docs/install.md#the-quickest-way) adds Tailscale on your computer, or runs it on Railway. [docs/install.md](docs/install.md) is the whole guide, with HTTPS for other devices and hosts in the cloud; [docs/settings.md](docs/settings.md) lists every setting, and [docs/running.md](docs/running.md) covers upgrades, backups and the first errors.
 
 ## What it does
 
