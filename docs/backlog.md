@@ -58,17 +58,13 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 - **Why:** the repository is also the author's portfolio. The [README](../README.md) opens with the app's screens, from `docs/screenshots/`, and the start with Compose; what it still lacks is the author's to add.
 - **Where to start:**
   - **A recording:** one short recording of a photo becoming items, beside the pictures.
-  - **Badges of the release and the license,** beside that of the Checks workflow, once the first release gives them something to show ([ADR-0035](adr/0035-releases-and-versions.md)).
+  - **Badges of the release and the license,** beside that of the Checks workflow, now that a release gives them something to show ([ADR-0035](adr/0035-releases-and-versions.md)).
   - **The repository on GitHub:** its social preview. Its description and its topics are set.
 
 ### Releases and versions
 
-- **Blocks:** the first image that people can pull.
-- **Why:** [ADR-0035](adr/0035-releases-and-versions.md) is built: the version in `/api/health` and in Settings with the link to the source, the image's labels, `scripts/release.py`, and the Checks and Release workflows. The Checks workflow runs on every push and passes on `main`. No release has used the rest: no image is published, and the Release workflow has not run.
-- **Where to start:** the author's first release, once the repository is public:
-  - switch on private vulnerability reporting in the repository's settings, *Code security*, which [SECURITY.md](../SECURITY.md) sends reports to
-  - `python3 scripts/release.py 0.2.0`, read the change, commit it as `Release 0.2.0`, push `main`, then the annotated tag `v0.2.0`, or a candidate `v0.2.0-rc.1` first to try the Release workflow without moving `latest`
-  - after the first push of the image, look at the package `loot-explorer` on GitHub: make it public, since GitHub may create it private, and check that it is linked to the repository
+- **Why:** [ADR-0035](adr/0035-releases-and-versions.md) is built, and the release 0.2.0 published the first image, public and linked to the repository. [SECURITY.md](../SECURITY.md) sends reports of a vulnerability to GitHub's private reporting, which the repository has not switched on.
+- **Where to start:** switch on private vulnerability reporting in the repository's settings, *Code security*.
 
 ### Another provider, or local models
 

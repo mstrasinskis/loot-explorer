@@ -2,7 +2,7 @@
 
 **Status:** Accepted · 2026-11-20 · Updated 2026-12-10
 
-Most of this ADR is built ([architecture.md](../architecture.md#releases)): both packages say 0.1.0, [CHANGELOG.md](../../CHANGELOG.md) has its entry, and the tag `v0.1.0` names it; `/api/health` and Settings show the version with the link to the source, the image's labels say what it is, `scripts/release.py` prepares and checks a release, `.github/workflows/` holds the two workflows, and [SECURITY.md](../../SECURITY.md) says which releases get fixes. The Checks workflow runs on every push and passes on `main`; the Release workflow has not run. The first release that publishes the image, `v0.2.0`, is the author's to tag, and [install.md](../install.md) and [running.md](../running.md#upgrading) are the guides to installing and upgrading it. It builds on [ADR-0033](0033-one-image-with-sqlite.md), whose image a release publishes, says what that ADR's upgrades promise, and is the ADR that the build's two external services need, GitHub Actions and GitHub's container registry.
+This ADR is built ([architecture.md](../architecture.md#releases)): both packages say the version, [CHANGELOG.md](../../CHANGELOG.md) has an entry for each release, and its tag names it, `v0.1.0` and `v0.2.0`; `/api/health` and Settings show the version with the link to the source, the image's labels say what it is, `scripts/release.py` prepares and checks a release, `.github/workflows/` holds the two workflows, and [SECURITY.md](../../SECURITY.md) says which releases get fixes. The Checks workflow runs on every push and passes on `main`. The Release workflow published the first image, `0.2.0`, after its candidate `0.2.0-rc.1`, with a signed provenance that `gh attestation verify` accepts, and [install.md](../install.md) and [running.md](../running.md#upgrading) are the guides to installing and upgrading it. It builds on [ADR-0033](0033-one-image-with-sqlite.md), whose image a release publishes, says what that ADR's upgrades promise, and is the ADR that the build's two external services need, GitHub Actions and GitHub's container registry.
 
 ## Context
 
@@ -59,6 +59,6 @@ Most of this ADR is built ([architecture.md](../architecture.md#releases)): both
 - **The arm64 image is built on a machine that the author never sees.** The workflow starts it once and asks for its version, and nothing else tries it before it is published.
 - **`latest` moves with every release,** those that need a step by hand included. The install guide pins a version for that reason, and says so.
 - **A changed instance names its source only if whoever runs it sets `SOURCE_URL`.** The app cannot tell that it was changed.
-- **GitHub may create the image's package private.** The first release ends with a look at its visibility.
+- **GitHub may create the image's package private.** That of the first release came out public and linked to the repository.
 - **A published tag stays where it is.** A release that went out wrong gets a patch release after it, never a tag moved to another commit, because instances and registries hold what the tag named.
 - **Nothing is published before the repository is public,** and making it public is the author's step ([roadmap](../roadmap.md#stage-9-the-self-hosted-release)).
