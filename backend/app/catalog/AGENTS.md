@@ -5,7 +5,7 @@ The code map of `app/catalog/`, and the rules of the item's fields. [backend/AGE
 ## Code map
 
 - `app/catalog/`: the items, their content, notes, functions and photos.
-  - `content.py`: the item's content: `ItemContent`, the payload, with `StoredFunction` ([ADR-0022](../../../docs/adr/0022-item-functions.md)). `dump_content()` and `load_content()` turn it into the payload's JSON and back. Every reader of the catalog takes an item, with its notes, through `open_item()`. A client keeps the pictures under `photo_version()`, new with each upload ([ADR-0029](../../../docs/adr/0029-pictures-on-the-device.md)).
+  - `content.py`: the item's content: `ItemContent`, the payload, with `StoredFunction` ([ADR-0022](../../../docs/adr/0022-item-functions.md)). `dump_content()` and `load_content()` turn it into the payload's JSON and back. Every reader of the catalog takes an item, with its notes, through `open_item()`. A picture's URL carries `photo_version()`, new with each upload, in `v`, so the browser's cache keeps each photo's pictures ([ADR-0040](../../../docs/adr/0040-the-sign-in-in-a-cookie.md)).
   - `fields.py`: the item's vocabulary and the rules of its fields, which recognition, the search and the assistant import. Only the person sets a `Mark` ([ADR-0036](../../../docs/adr/0036-decluttering-in-the-chat.md)). Nothing writes the note source `decluttering` any more, but old notes keep it.
   - `handles.py`: `handle()` and `parse_handle()`, an item's handle, its number with a check letter, such as `23K`, by which the models name it ([ADR-0019](../../../docs/adr/0019-item-handles.md)).
   - `schemas.py`: `ItemInput` and `Item`, with their notes and functions. `Item` carries `photoVersion` and no picture.
@@ -14,7 +14,7 @@ The code map of `app/catalog/`, and the rules of the item's fields. [backend/AGE
   - `photos.py`: the thumbnails and `PhotoStore`, whose `DirectoryPhotoStore` keeps each photo in a folder of its account. A write syncs the file and its name to the disk before it returns, because the row that names the photo commits after it.
   - `photo_deletions.py`: the queue of the photos that no row names any more ([docs/architecture.md](../../../docs/architecture.md#photo-deletions)). `delete_queued_photos()` deletes from the store first and the row after, and never raises. The routes run it after their response, and a periodic job for every account.
   - `service.py`: the queries, each filtered by the account. A photo is written before the commit that names it, and the old one queued in that commit, so a row never names a missing photo.
-  - `router.py`: `GET /api/items`, `GET`, `PUT` and `DELETE /api/items/{id}`, `GET` and `PUT /api/items/{id}/photo`, and `GET /api/items/{id}/thumbnail`. The pictures are answered `private, no-store`. A `PUT` of an item embeds it in background tasks after the response.
+  - `router.py`: `GET /api/items`, `GET`, `PUT` and `DELETE /api/items/{id}`, `GET` and `PUT /api/items/{id}/photo`, and `GET /api/items/{id}/thumbnail`. The two GETs of the pictures, which an `<img>` loads, need no client header, read no `v`, and answer `private, max-age=31536000, immutable`. A `PUT` of an item embeds it in background tasks after the response.
 
 ## Rules
 

@@ -9,10 +9,10 @@ The code map of `tests/`, and the rules of writing a test. [backend/AGENTS.md](.
   - `make_settings` turns the periodic jobs off, because a job would run beside the test.
   - `client`, through `without_accounts()`, serves the routes that store nothing, with no sign-in and no database.
   - `db_engine` is the test's copy of `migrated_database`. `db_connection` runs the test's own statements, each committed, and `db_session()` opens a session as the app does.
-  - `app` and `api` run the app on the test's database, with `create_account()` and `bearer()`. A module overrides `app_settings` for other settings. A request through `api` returns only after its background tasks.
+  - `app` and `api` run the app on the test's database, with `create_account()`, `bearer()` and `cookie()`. `api` keeps no cookie, so a request carries only the sign-in that the test sends. A module overrides `app_settings` for other settings. A request through `api` returns only after its background tasks.
   - `outbound` is the respx router of the outbound HTTP, with `embeddings_route` on it. A request that nothing mocks fails.
 - `transactions.py`: the watch for a transaction left open during a call out. `api` fails the test for any call, to a provider or to a scripted model, made while the app's engine had a connection out of its pool.
-- `helpers.py`, `items.py` and `photos.py`: request builders, bodies and images, and `stream_over_asgi()`.
+- `helpers.py`, `items.py` and `photos.py`: request builders, bodies and images, `signed_in_secret()`, the secret of a response's cookie, which no body holds, `load_by_url()`, a GET as an `<img>` sends it, and `stream_over_asgi()`.
 - `assistant.py`: the seed in an account, a tool context, `ScriptedChatModel`, and `PacedChatModel`, which holds its calls until the test lets them answer.
 - `knowledge.py`, `replaceable.py`, `passkeys.py`, `tracing.py`, `vectors.py`, `weather.py`, `commands.py` and `recordings.py`: the fixture library, a judge on OpenRouter's mocked route, `FakeAuthenticator`, `RecordingClient`, `AccountRef`, Open-Meteo's bodies with `NOW`, the weather tests' clock, `run_on()` for the commands, and recordings in the browsers' containers.
 

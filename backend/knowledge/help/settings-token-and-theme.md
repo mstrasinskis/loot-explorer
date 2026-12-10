@@ -24,7 +24,7 @@ A device stays signed in for 30 days; then the start screen says *Your sign-in e
 *Account* in Settings says *Signed in as* with the catalog's name, the day it was created and how many things it holds.
 
 - **Change password** asks for the *Current password*, then the *New password* twice, and *Save password* saves it. This device stays signed in, and every other device signs in again with the new password.
-- **Sign out** closes the catalog on this device at once and keeps it on the server: your name and password, or a passkey, open it again. The photos of your things stay on a device once they have shown there, so that they load at once, and signing out or deleting the catalog removes them from it.
+- **Sign out** closes the catalog on this device at once and keeps it on the server: your name and password, or a passkey, open it again. The photos of your things stay on a device once they have shown there, so that they load at once, and signing out or deleting the catalog asks the browser to remove them.
 - **Sign out everywhere** signs out every device, this one too, after a confirmation. Your password and your passkeys sign in again.
 - **Delete catalog** deletes the catalog with all its things, photos and statistics. It asks for your password, and names how many things go. This cannot be undone, and nothing opens the catalog from then on.
 

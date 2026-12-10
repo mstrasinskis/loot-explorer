@@ -100,7 +100,7 @@ It is a React SPA over a FastAPI backend, with SQLite, with accounts that sign i
 ```mermaid
 flowchart LR
     person(["The person"]) --> spa["React SPA<br/>frontend/"]
-    spa -- "our API only,<br/>a sign-in as the Bearer" --> api["FastAPI backend<br/>backend/<br/>the two agents, every model call"]
+    spa -- "our API only,<br/>a sign-in in a cookie" --> api["FastAPI backend<br/>backend/<br/>the two agents, every model call"]
     api --> db[("SQLite<br/>the catalog, the sessions,<br/>the conversation")]
     api --> photos[("Photo store<br/>files in the data directory")]
     api -- "one key" --> openrouter["OpenRouter<br/>five models"]
@@ -110,7 +110,7 @@ flowchart LR
 Three rules hold the design together:
 
 - **The keys stay on the backend.** Every model call, every query and every photo goes through it, and the browser never contacts OpenRouter, the database or the photo store ([ADR-0002](docs/adr/0002-recognition-on-backend.md), [ADR-0033](docs/adr/0033-one-image-with-sqlite.md)).
-- **The browser calls only our API** and keeps only the device's sign-in, the settings and the pictures it has shown, until they change or the catalog closes there ([ADR-0029](docs/adr/0029-pictures-on-the-device.md)). The catalog, the sessions and the assistant's conversation live in SQLite, and the backend's process keeps no content between requests, only the counts of an account's model requests and of a name's wrong passwords, which a restart forgets.
+- **The browser calls only our API** and keeps only the device's sign-in, in a cookie that no script reads, the settings, and the pictures it has shown, in its own cache until a sign-out there clears it ([ADR-0040](docs/adr/0040-the-sign-in-in-a-cookie.md)). The catalog, the sessions and the assistant's conversation live in SQLite, and the backend's process keeps no content between requests, only the counts of an account's model requests and of a name's wrong passwords, which a restart forgets.
 - **Every query is scoped to the request's account,** and the agents' tools are bound to it, so no model can name another account.
 
 The app runs on the machine of whoever runs it, with its data in one directory, the SQLite database and the photos ([The data directory](docs/architecture.md#the-data-directory)). Nothing deploys it: one image runs the whole app, which each release publishes to GitHub's container registry and `docker compose up -d` pulls, or builds from a clone while no release has published it ([The image](docs/architecture.md#the-image), [Releases](docs/architecture.md#releases)). [docs/architecture.md](docs/architecture.md) is the full account: the components and their modules, the data, the API, the request flows, the search and RAG, the two agents, the data directory, the error scenarios and the known limits.
@@ -176,13 +176,13 @@ flowchart LR
 ```
 
 - **The secrets live only in the backend's environment:** the OpenRouter and LangSmith keys and the sign-up password. The frontend's bundle holds none, and a scan before every commit looks for them.
-- **A password is stored as an Argon2id hash** and a sign-in as its SHA-256, a sign-in's secret is redacted from the logs and never put in a URL, and after five wrong passwords in a row a name waits before the next guess. Every query filters by the account, and composite foreign keys keep a row from pointing into another account.
+- **A password is stored as an Argon2id hash** and a sign-in as its SHA-256. The browser keeps a sign-in's secret in an `HttpOnly` cookie, which no script on the page reads, the logs redact it, no URL holds it, and after five wrong passwords in a row a name waits before the next guess. Every query filters by the account, and composite foreign keys keep a row from pointing into another account.
 - **The data directory holds the catalogs in the clear:** whoever reads it, or a copy of it, reads every catalog, the person who runs the instance included. The disk's encryption and an encrypting backup tool, such as restic or borg, protect it and its copies, not a key of the app ([ADR-0039](docs/adr/0039-no-encryption-at-rest.md)).
 - **Sign-up closes** once the instance has a catalog, unless a sign-up password lets other people in ([ADR-0014](docs/adr/0014-signup-password.md)).
 - **The browser re-encodes each photo** before it leaves the device, which drops EXIF and GPS.
 - **Model output is untrusted:** strict JSON schemas, replies as tool calls, a grounding check against what the tools returned, tool arguments validated by the server, call limits per run, and a cap on the tokens of every answer.
 - **Catalog text is data, not instructions:** the prompts mark the items' fields, the notes, the knowledge base's text and the tool results as data. The assistant's one tool that writes changes only an item that a tool returned in the request, and no model can delete anything.
-- **The web edge:** the site and the API share one origin, which the backend serves, and no other origin is allowed, so another site's page cannot send the client header. Every response carries a strict Content Security Policy, with only the site's own scripts and connections ([ADR-0033](docs/adr/0033-one-image-with-sqlite.md)).
+- **The web edge:** the site and the API share one origin, which the backend serves, and no other origin is allowed, so another site's page cannot send the client header, and the sign-in's cookie is `SameSite=Lax`. Every response carries a strict Content Security Policy, with only the site's own scripts and connections ([ADR-0033](docs/adr/0033-one-image-with-sqlite.md)).
 
 [docs/security-review.md](docs/security-review.md) is the review of the whole app: the trust boundaries, the findings fixed and the ones open, the properties verified with their tests, the assumptions not verified, and a demo of the protections.
 
@@ -190,8 +190,8 @@ flowchart LR
 
 | Layer | What runs | Cost |
 |-------|-----------|------|
-| Backend tests | 1,338 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
-| Frontend checks | the type check, the lint, the build, and 109 Playwright tests in 12 specs, with the API mocked | free |
+| Backend tests | 1,350 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
+| Frontend checks | the type check, the lint, the build, and 110 Playwright tests in 12 specs, with the API mocked | free |
 | Checks workflow | the two rows above, the secret scan and the release script's 25 tests, on GitHub Actions on every push and pull request and before every release | free |
 | Smoke checks | 14 checks through the app's API on the real models, to tell a working app from a broken one | about $0.03 a run on `openai/gpt-5.6-luna`, the quick model that it runs on, and $0.06 to $0.08 on `openai/gpt-6.1-terra` |
 | Recognition eval | a candidate model beside the configured one on two synthetic photos, with an HTML report | about $0.08, plus the candidate's |

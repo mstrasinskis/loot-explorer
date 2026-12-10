@@ -44,7 +44,7 @@ from app.knowledge.ingest import IngestCounts, ingest
 from app.llm.embeddings import InputType, OpenRouterEmbeddings
 from app.main import create_app
 from app.schemas import Usage
-from evals.smoke.checks import CHECKS, Check, Failed, Outcome, Smoke
+from evals.smoke.checks import CHECKS, Check, Failed, Outcome, Smoke, signed_in_secret
 from evals.smoke.database import migrate
 
 EVAL_DIR = Path(__file__).resolve().parent
@@ -190,7 +190,7 @@ async def run_smoke(
             "/api/sign-ins/password", json={"name": SEED_NAME, "password": password}
         )
         signed_in.raise_for_status()
-        secret = signed_in.json()["secret"]
+        secret = signed_in_secret(signed_in)
         api.headers["Authorization"] = f"Bearer {secret}"
         assert settings.signup_password is not None
         smoke = Smoke(api, date.today(), [secret], settings.signup_password.get_secret_value())

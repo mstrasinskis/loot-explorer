@@ -1,8 +1,10 @@
 import os
 import shutil
+import urllib.request
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
 from datetime import UTC, datetime
+from http.cookiejar import Cookie, CookieJar, DefaultCookiePolicy
 from pathlib import Path
 
 import httpx
@@ -15,6 +17,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Connection
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 
+from app.auth.cookie import SIGN_IN_COOKIE
 from app.auth.dependencies import current_account
 from app.config import BACKEND_DIR, Settings
 from app.db import create_engine
@@ -24,7 +27,7 @@ from app.main import create_app
 from app.models import Account
 from app.schemas import Usage
 from app.usage.service import UsageKind
-from tests.helpers import CLIENT_HEADERS, EMBEDDINGS_URL, embed_each_text
+from tests.helpers import CLIENT_HEADERS, EMBEDDINGS_URL, embed_each_text, signed_in_secret
 from tests.transactions import transactions
 
 # A dummy. Tests never call the real provider.
@@ -179,9 +182,15 @@ def app(app_settings: Settings, db_engine: AsyncEngine) -> FastAPI:
     return create_app(app_settings)
 
 
+class KeepNoCookies(DefaultCookiePolicy):
+    def set_ok(self, cookie: Cookie, request: urllib.request.Request) -> bool:
+        return False
+
+
 @pytest.fixture
 async def api(app: FastAPI, embeddings_route: respx.Route) -> AsyncIterator[httpx.AsyncClient]:
-    """A client for `app`. It sends the client header, but no sign-in.
+    """A client for `app`. It sends the client header, but no sign-in, and keeps no cookie, so a
+    request carries only the sign-in that the test gives it, as a Bearer or a Cookie header.
 
     The app runs on the tests' event loop, beside the test's own engine, so this is httpx over
     ASGI rather than Starlette's TestClient. The ASGI transport returns a response only after the
@@ -196,7 +205,10 @@ async def api(app: FastAPI, embeddings_route: respx.Route) -> AsyncIterator[http
     async with (
         app.router.lifespan_context(app),
         httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://test", headers=CLIENT_HEADERS
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://test",
+            headers=CLIENT_HEADERS,
+            cookies=CookieJar(KeepNoCookies()),
         ) as client,
     ):
         transactions.engine, transactions.open = app.state.engine, []
@@ -227,8 +239,13 @@ async def create_account(
         },
     )
     assert response.status_code == 201, response.text
-    return response.json()["secret"]
+    return signed_in_secret(response)
 
 
 def bearer(secret: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {secret}"}
+
+
+def cookie(secret: str) -> dict[str, str]:
+    """The sign-in's cookie, as a browser sends it."""
+    return {"Cookie": f"{SIGN_IN_COOKIE}={secret}"}

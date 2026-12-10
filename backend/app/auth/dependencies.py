@@ -1,13 +1,14 @@
 """The dependencies that guard every route: the client header, the sign-in that the request's
-Bearer secret opens, its account, and the limit of the wrong passwords (ADR-0034)."""
+Bearer secret or cookie opens, its account, and the limit of the wrong passwords (ADR-0034)."""
 
 from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, Header, Request
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBearer
 
 from app.auth.accounts import Credential, find_credential
+from app.auth.cookie import SIGN_IN_COOKIE
 from app.auth.passwords import PasswordGuesses, SignInChecks
 from app.db import SessionDep
 from app.errors import ApiError
@@ -16,10 +17,18 @@ from app.models import Account
 CLIENT_HEADER_VALUE = "loot-explorer"
 
 
-# Declares the scheme in openapi.json. The dependency below sends the 401 itself.
+# Declare the two schemes in openapi.json. The dependency below sends the 401 itself.
 bearer_token = HTTPBearer(
     scheme_name="SignIn",
-    description="The secret of a sign-in, which the password or a passkey opened",
+    description="The secret of a sign-in, which the password or a passkey opened, as a script "
+    "sends it. It wins over the cookie.",
+    auto_error=False,
+)
+cookie_token = APIKeyCookie(
+    name=SIGN_IN_COOKIE,
+    scheme_name="SignInCookie",
+    description="The secret of a sign-in, in the HttpOnly cookie that the sign-in's response set, "
+    "as the browser sends it",
     auto_error=False,
 )
 
@@ -31,24 +40,29 @@ def require_client_header(
     ] = None,
 ) -> None:
     # A custom header makes the browser send a CORS preflight, which nothing admits, since the
-    # API allows no other origin, so other sites cannot post forms here and spend the credits.
+    # API allows no other origin, so other sites cannot post forms here with the sign-in's
+    # cookie and spend the credits.
     if x_requested_with != CLIENT_HEADER_VALUE:
         raise ApiError("forbidden", f"Send the X-Requested-With: {CLIENT_HEADER_VALUE} header.")
 
 
 async def current_credential(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_token)],
+    cookie: Annotated[str | None, Depends(cookie_token)],
     session: SessionDep,
 ) -> Credential:
-    """The sign-in that the request carries, with its account. Any other request gets 401.
+    """The sign-in that the request carries, in its Bearer header, or else in its cookie, with
+    its account. Any other request gets 401.
 
     Routes declare `require_client_header` in `dependencies`, which run first.
     """
-    if credentials is None:
+    secret = credentials.credentials if credentials is not None else cookie
+    if secret is None:
         raise ApiError(
-            "unauthorized", "Send the sign-in's secret in an Authorization: Bearer header."
+            "unauthorized",
+            "Send the sign-in's cookie, or its secret in an Authorization: Bearer header.",
         )
-    credential = await find_credential(session, credentials.credentials, datetime.now(UTC))
+    credential = await find_credential(session, secret, datetime.now(UTC))
     if credential is None:
         raise ApiError("unauthorized", "The sign-in is not valid. Sign in again.")
     # Ends the lookup's transaction, so that a route can wait for a model without holding a

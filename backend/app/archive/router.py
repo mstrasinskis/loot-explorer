@@ -39,9 +39,8 @@ ARCHIVE_TYPE = "application/zip"
             "description": "The archive of the catalog, a ZIP of `catalog.json` and the photos",
             "content": {ARCHIVE_TYPE: {"schema": {"type": "string", "format": "binary"}}},
         },
-        **error_responses("unauthorized", "forbidden"),
+        **error_responses("unauthorized"),
     },
-    dependencies=[Depends(require_client_header)],
 )
 async def export_catalog(
     request: Request,
@@ -55,7 +54,7 @@ async def export_catalog(
 
     The archive is built as it streams, never on the server's disk, and no cache keeps it. A
     photo deleted with its item while the archive streams is left out with its item's link to
-    it."""
+    it. A download's link fetches it, with the sign-in's cookie and no client header."""
     catalog = await read_catalog(session, account.id)
     log = request.state.log_fields
     log["export_items"] = len(catalog.items)

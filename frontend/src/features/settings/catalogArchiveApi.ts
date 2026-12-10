@@ -1,17 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiRequest, apiRequestBlob } from '../../api/client';
+import { apiRequest } from '../../api/client';
 import { type ErrorCode, userMessage } from '../../api/errors';
 import type { components } from '../../api/schema.gen';
 import { invalidateItems } from '../../item/itemQueries';
 import { MAX_PROFILE_NOTES } from '../../item/note';
-import { getTodayDateInputValue } from '../../utils/dateInputUtils';
 import { ACCOUNT_QUERY_KEY } from '../auth/accountApi';
 import { invalidateProfile } from './profileApi';
 import { USAGE_QUERY_KEY } from './usageApi';
 
 export type CatalogImport = components['schemas']['CatalogImport'];
 
-const EXPORT_FAILED_MESSAGE = 'The catalog could not be exported. Please try again.';
 const IMPORT_FAILED_MESSAGE = 'The file could not be imported. Please try again.';
 const NOT_A_CATALOG_MESSAGE =
   "This file isn't a catalog that Loot Explorer exported, or it is damaged. Nothing was imported.";
@@ -31,27 +29,11 @@ const IMPORT_MESSAGES: Partial<Record<ErrorCode, string>> = {
 };
 
 /**
- * Download the catalog as a ZIP file: the things with their notes, functions and photos, and the
- * notes about the person. The browser saves it under the day's date.
+ * The address of the catalog as a ZIP file: the things with their notes, functions and photos, and
+ * the notes about the person. A link to it with `download` has the browser save it to the disk as
+ * it streams, under the day's date that the server names it by, with the sign-in's cookie.
  */
-export const exportCatalog = async (): Promise<void> => {
-  let archive: Blob;
-  try {
-    archive = await apiRequestBlob('/api/catalog/export');
-  } catch (error) {
-    throw new Error(userMessage(error, EXPORT_FAILED_MESSAGE));
-  }
-  const url = URL.createObjectURL(archive);
-  try {
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `loot-explorer-catalog-${getTodayDateInputValue()}.zip`;
-    link.click();
-  } finally {
-    // After the click has started the download, which reads the blob on its own
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-  }
-};
+export const CATALOG_EXPORT_URL = '/api/catalog/export';
 
 export type CatalogImportRequest = {
   file: File;
@@ -71,8 +53,6 @@ const importCatalog = async ({ file, replace }: CatalogImportRequest): Promise<C
     throw new Error(userMessage(error, IMPORT_FAILED_MESSAGE, IMPORT_MESSAGES));
   }
 };
-
-export const useExportCatalog = () => useMutation({ mutationFn: exportCatalog });
 
 export const useImportCatalog = () => {
   const queryClient = useQueryClient();

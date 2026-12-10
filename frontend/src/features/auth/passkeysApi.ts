@@ -40,6 +40,9 @@ export const deletePasskey = (id: string, password: string): Promise<void> =>
 export const readSignInOptions = (): Promise<SignInOptions> =>
   apiRequest<SignInOptions>('/api/sign-ins/options', { method: 'POST', withoutSignIn: true });
 
-/** Open a sign-in of this device with a passkey's assertion. Only this response holds its secret. */
+/**
+ * Open a sign-in of this device with a passkey's assertion, whose secret the answer's cookie
+ * carries.
+ */
 export const signInWithPasskey = (body: SignInRequest): Promise<SignInResponse> =>
   apiRequest<SignInResponse>('/api/sign-ins', { method: 'POST', json: body, withoutSignIn: true });

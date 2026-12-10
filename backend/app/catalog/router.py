@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Path, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Path, Query, Request, Response
 
 from app.auth.dependencies import CurrentAccount, require_client_header
 from app.catalog import service
@@ -21,10 +21,17 @@ from app.uploads import ImageUpload, read_image
 router = APIRouter()
 
 ItemId = Annotated[uuid.UUID, Path(description="A UUID that the client generates")]
+PhotoVersion = Annotated[
+    str | None,
+    Query(
+        description="The item's `photoVersion`, so that a new photo has a new URL. The server "
+        "does not read it."
+    ),
+]
 
-# The browser's HTTP cache keeps no picture: the client keeps them in a store of its own, which
-# signing out empties (ADR-0029).
-PRIVATE_NO_STORE = {"Cache-Control": "private, no-store"}
+# A picture's URL changes with its photo, so the browser's own cache keeps it, and no shared
+# cache does. The end of a sign-in clears that cache (app/auth/cookie.py).
+PICTURE_CACHE = {"Cache-Control": "private, max-age=31536000, immutable"}
 
 
 def _item(stored: OpenItem) -> Item:
@@ -163,18 +170,19 @@ async def save_photo(
             "description": "The thumbnail of the item's photo, a JPEG",
             "content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}},
         },
-        **error_responses("invalid_request", "unauthorized", "forbidden", "not_found"),
+        **error_responses("invalid_request", "unauthorized", "not_found"),
     },
-    dependencies=[Depends(require_client_header)],
 )
-async def read_thumbnail(id: ItemId, account: CurrentAccount, session: SessionDep) -> Response:
-    """The thumbnail of an item's photo, which the list of items leaves out. The client keeps it
-    under the item's `photoVersion`. An item without a photo gets the same 404 as a missing
-    item."""
+async def read_thumbnail(
+    id: ItemId, account: CurrentAccount, session: SessionDep, v: PhotoVersion = None
+) -> Response:
+    """The thumbnail of an item's photo, which the list of items leaves out. An `<img>` loads it
+    by its URL, with the sign-in's cookie and no client header, and the browser's cache keeps it.
+    An item without a photo gets the same 404 as a missing item."""
     thumbnail = await service.read_thumbnail(session, account.id, id)
     if thumbnail is None:
         raise ApiError("not_found", "No item with this ID has a photo.")
-    return Response(thumbnail, media_type="image/jpeg", headers=PRIVATE_NO_STORE)
+    return Response(thumbnail, media_type="image/jpeg", headers=PICTURE_CACHE)
 
 
 @router.get(
@@ -185,20 +193,20 @@ async def read_thumbnail(id: ItemId, account: CurrentAccount, session: SessionDe
             "description": "The photo as it was uploaded, with its MIME type",
             "content": {"image/*": {"schema": {"type": "string", "format": "binary"}}},
         },
-        **error_responses("invalid_request", "unauthorized", "forbidden", "not_found"),
+        **error_responses("invalid_request", "unauthorized", "not_found"),
     },
-    dependencies=[Depends(require_client_header)],
 )
 async def read_photo(
     id: ItemId,
     account: CurrentAccount,
     session: SessionDep,
     photos: PhotoStoreDep,
+    v: PhotoVersion = None,
 ) -> Response:
-    """An item's photo. The client keeps it under the item's `photoVersion`. An item without a
+    """An item's photo, which an `<img>` loads as the thumbnail is loaded. An item without a
     photo gets the same 404 as a missing item."""
     photo = await service.read_photo(session, photos, account.id, id)
     if photo is None:
         raise ApiError("not_found", "No item with this ID has a photo.")
     data, mime_type = photo
-    return Response(data, media_type=mime_type, headers=PRIVATE_NO_STORE)
+    return Response(data, media_type=mime_type, headers=PICTURE_CACHE)

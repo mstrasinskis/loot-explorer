@@ -127,7 +127,10 @@ class FakeApp:
             case "POST /api/accounts":
                 created = body(request, CreateAccountRequest)
                 assert created.signup_password == SIGNUP_PASSWORD
-                return httpx.Response(201, json={"secret": f"loot_{secrets.token_hex(16)}"})
+                cookie = f"loot_sign_in=loot_{secrets.token_hex(16)}; HttpOnly; Path=/api"
+                return httpx.Response(
+                    201, json={"expiresAt": 1_790_000_000_000}, headers={"Set-Cookie": cookie}
+                )
             case "PUT /api/items/{id}":
                 item = body(request, ItemInput)
                 self.items[request.url.path.rsplit("/", 1)[1]] = {

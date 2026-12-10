@@ -15,9 +15,10 @@ from starlette.routing import get_route_path
 from starlette.staticfiles import NotModifiedResponse, StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-# A sign-in's secret is the catalog's key and sits in localStorage, so only the site's own scripts
-# run, and the page connects to its own origin alone. Radix injects <style> elements, so inline
-# styles are allowed. The thumbnails, the photos and the icons of index.css are data URLs.
+# A script on the page could send requests with the sign-in's cookie, so only the site's own
+# scripts run, and the page connects to its own origin alone. Radix injects <style> elements, so
+# inline styles are allowed. The thumbnails and the photos come from the API, on the same origin,
+# and the icons of index.css are data URLs.
 CONTENT_SECURITY_POLICY = "; ".join(
     [
         "default-src 'self'",

@@ -27,7 +27,7 @@ from app.catalog.photos import DirectoryPhotoStore, get_photo_store
 from app.config import Settings
 from app.models import Account, Item
 from tests.conftest import TEST_PASSWORD, bearer, create_account
-from tests.helpers import EMBEDDING_MODEL, EMBEDDING_USAGE, embed_each_text
+from tests.helpers import EMBEDDING_MODEL, EMBEDDING_USAGE, embed_each_text, load_by_url
 from tests.items import ITEM, function, list_items, new_id, note, put_item
 from tests.photos import encode, get_photo, get_thumbnail, jpeg, put_photo
 from tests.test_items import now_ms
@@ -247,6 +247,24 @@ async def test_the_export_is_a_zip_of_the_document_and_the_photos_that_no_cache_
             note("I read at night", "user", ids["Desk lamp"]),
         ]
     }
+
+
+async def test_a_download_link_fetches_the_export_with_the_cookie_alone(
+    api: httpx.AsyncClient,
+) -> None:
+    token = await create_account(api)
+    await build_catalog(api, token)
+    by_bearer = await export(api, token)
+
+    response = await load_by_url(api, EXPORT, token)
+
+    assert response.status_code == 200
+    for name in ("content-type", "cache-control", "content-disposition"):
+        assert response.headers[name] == by_bearer.headers[name], name
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        assert archive.read("catalog.json") == zipfile.ZipFile(io.BytesIO(by_bearer.content)).read(
+            "catalog.json"
+        )
 
 
 async def test_the_export_holds_no_password_no_sign_in_and_no_vector(

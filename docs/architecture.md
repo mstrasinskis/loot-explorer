@@ -15,7 +15,7 @@ flowchart LR
     subgraph backend["Backend, the only place with keys"]
         api["FastAPI app<br/>backend/"]
     end
-    spa -- "our API only<br/>a sign-in's secret as the Bearer + client header" --> api
+    spa -- "our API only<br/>the sign-in's cookie + client header" --> api
     api -- "recognition, chat,<br/>embeddings, transcription" --> openrouter["OpenRouter"]
     openrouter --> models["google/gemini-3.5-flash-lite<br/>openai/gpt-5.6-luna<br/>voyageai/voyage-4-lite<br/>openai/gpt-4o-mini-transcribe"]
     api --> db[("SQLite<br/>data/loot-explorer.db")]
@@ -26,7 +26,7 @@ flowchart LR
 
 | Part | What it is | What it holds |
 |------|-----------|---------------|
-| **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, with the groups of a search for replaceable things under the answers that found them, an item in a sheet over the chat on the phone and in a panel beside it on the desktop, the catalog page, *Your things*, the capture review, the pick and the sessions of Before you buy and the settings. Each chat's message field takes dictation, which the browser records. It calls our API with the secret of the device's sign-in, which the name and the password or a passkey opened, as the Bearer, and a client header, and nothing else: no database, no provider SDK. It makes and uses the passkeys through the browser's WebAuthn. In an instance the backend serves the build on the API's origin, under a strict Content Security Policy, and in development the dev server serves it and proxies `/api` ([One origin](#one-origin)). | The sign-in's secret and the settings in `localStorage`, and the items' pictures in Cache Storage, by version, until they change or *Sign out*. The catalog and the conversation only in an in-memory query cache, the location once shared only in the chat page's state, and a dictation's recording only in memory until its transcription. |
+| **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, with the groups of a search for replaceable things under the answers that found them, an item in a sheet over the chat on the phone and in a panel beside it on the desktop, the catalog page, *Your things*, the capture review, the pick and the sessions of Before you buy and the settings. Each chat's message field takes dictation, which the browser records. It calls our API with a client header, and the browser adds the cookie of the device's sign-in, which the name and the password or a passkey opened, and nothing else: no database, no provider SDK. It makes and uses the passkeys through the browser's WebAuthn. In an instance the backend serves the build on the API's origin, under a strict Content Security Policy, and in development the dev server serves it and proxies `/api` ([One origin](#one-origin)). | The sign-in's secret in an `HttpOnly` cookie that no script reads, the settings with whether the device is signed in in `localStorage`, and the items' pictures in the browser's HTTP cache, by version, until *Sign out* clears it. The catalog and the conversation only in an in-memory query cache, the location once shared only in the chat page's state, and a dictation's recording only in memory until its transcription. |
 | **Backend** | A FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the two agents, for the assistant and Before you buy, and the assistant's search for replaceable things, makes every model call and every weather lookup, transcribes the chats' dictation, and records what each model call billed. It binds to `127.0.0.1` on the author's machine, serves the built frontend beside the API in the image ([The image](#the-image)), keeps all its data in one directory, `DATA_DIR` ([ADR-0033](adr/0033-one-image-with-sqlite.md)). | Nothing between requests: no copy of the catalog, no session and no conversation. A process holds only its settings, the counts of the request limit and of the wrong passwords, and clients: the database pool, the HTTP client, the photo store, the assistant's and the Before you buy sessions' models, one of each for each of the two chat models, and the embeddings client. |
 | **Database** | SQLite, one file, `loot-explorer.db` in the data directory: the accounts with their names, password hashes, passkeys and sign-ins, the items with their thumbnails, their notes, their functions and their vectors, the knowledge chunks with their full-text index, the usage records, the assistant's conversations, each account's latest exchanges with a summary of the older ones, the verdicts of the search for replaceable things, and the Before you buy sessions. Every account's content is stored in the clear ([Content in the clear](#content-in-the-clear)). Only the backend opens it, through async SQLAlchemy on aiosqlite, with WAL, the foreign keys on and a busy timeout of five seconds. It has one writer at a time: a transaction that reads what it will write takes the write lock as it begins, `lock_database()`, and every other write waits until its commit ([ADR-0033](adr/0033-one-image-with-sqlite.md)). | The source of truth |
 | **Photo store** | `PhotoStore`, files in `photos/` of the data directory, a directory per account ([ADR-0033](adr/0033-one-image-with-sqlite.md)). | One photo per item, the crop that the review confirmed, or a photo that replaced it. The originals are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
@@ -74,14 +74,15 @@ flowchart LR
 
 ### Data
 
-The browser keeps no catalog data but the items' pictures, which it keeps until they change or the catalog closes ([ADR-0029](adr/0029-pictures-on-the-device.md)). The server holds the catalog and the photos, the repository holds the knowledge library and the seed, and the secrets live only in the backend's environment.
+The browser keeps no catalog data but the items' pictures, which its HTTP cache keeps by version until a sign-out on the device clears it ([ADR-0040](adr/0040-the-sign-in-in-a-cookie.md)). The server holds the catalog and the photos, the repository holds the knowledge library and the seed, and the secrets live only in the backend's environment.
 
 ```mermaid
 flowchart TB
     subgraph browser["Browser"]
-        ls["localStorage, the Zustand store<br/>the secret of the device's sign-in,<br/>and the settings"]
+        cookie["The cookie loot_sign_in, HttpOnly<br/>the secret of the device's sign-in,<br/>which no script reads"]
+        ls["localStorage, the Zustand store<br/>the settings, and whether and until when<br/>the device is signed in"]
         mem["Memory only<br/>the TanStack Query cache of the catalog<br/>and of the conversation"]
-        pictures["Cache Storage<br/>the items' thumbnails and photos by version,<br/>until they change or Sign out"]
+        pictures["The HTTP cache<br/>the items' thumbnails and photos by version,<br/>until Sign out clears it"]
     end
     subgraph server["Backend process"]
         env["Environment, backend/.env locally<br/>OpenRouter key,<br/>sign-up password, LangSmith key"]
@@ -293,7 +294,7 @@ flowchart TB
     subgraph http["HTTP layer"]
         main["main.py<br/>create_app(): error handlers,<br/>request log, lifespan"]
         frontend["frontend.py<br/>the built frontend with STATIC_DIR,<br/>the security headers"]
-        deps["dependencies.py, auth/dependencies.py<br/>client header, the sign-in's Bearer secret,<br/>the password guesses, usage recorder"]
+        deps["dependencies.py, auth/dependencies.py<br/>client header, the sign-in from its Bearer<br/>or its cookie, the password guesses, usage recorder"]
     end
     subgraph features["Feature packages, one router each"]
         auth["auth/<br/>accounts, passwords and their guesses,<br/>sign-ins, sign-up password,<br/>passkeys over py_webauthn"]
@@ -365,11 +366,11 @@ flowchart TB
 | `periodic.py` | the periodic jobs, which the lifespan runs at startup and at each interval while the app runs ([Periodic jobs](#periodic-jobs)) |
 | `evals/` | the smoke checks, the recognition eval, the vectors eval and the replaceable eval, with their committed results |
 
-`frontend/src/` is a set of features over one data layer. Every request goes through `api/client.ts`, `apiRequest()` for JSON, `apiRequestBlob()` for a photo and `apiRequestEvents()` for the assistant's stream of server-sent events, and the catalog only through the query hooks in `item/itemQueries.ts`. The API types are generated from `backend/openapi.json`, the API contract. [frontend/AGENTS.md](../frontend/AGENTS.md) has the details.
+`frontend/src/` is a set of features over one data layer. Every request that the code sends goes through `api/client.ts`, `apiRequest()` for JSON and `apiRequestEvents()` for the assistant's stream of server-sent events, and the catalog only through the query hooks in `item/itemQueries.ts`. The pictures and the export are URLs that the browser loads itself, an `<img>` and a link. The API types are generated from `backend/openapi.json`, the API contract. [frontend/AGENTS.md](../frontend/AGENTS.md) has the details.
 
 ```mermaid
 flowchart TB
-    gate["AccountGate<br/>the start screen while no sign-in is stored"]
+    gate["AccountGate<br/>the start screen while the device is not signed in"]
     subgraph routes["Routes, React Router 7"]
         home["/ — the assistant chat"]
         item["/item/:id — the item, a child route<br/>over the chat or beside it"]
@@ -392,10 +393,9 @@ flowchart TB
     end
     subgraph data["Data layer"]
         queries["item/itemQueries.ts<br/>TanStack Query hooks, in-memory cache"]
-        pictureStore["item/itemPictures.ts<br/>the pictures in Cache Storage, by version"]
         store["item/itemApi.ts<br/>every catalog read and write"]
-        client["api/client.ts<br/>apiRequest(), apiRequestBlob(), apiRequestEvents():<br/>adds the sign-in's secret and X-Requested-With"]
-        zustand["store.ts, Zustand<br/>the sign-in's secret and the settings,<br/>persisted in localStorage"]
+        client["api/client.ts<br/>apiRequest(), apiRequestEvents():<br/>adds X-Requested-With"]
+        zustand["store.ts, Zustand<br/>whether the device is signed in and the settings,<br/>persisted in localStorage, no secret"]
         types["api/schema.gen.ts<br/>generated from backend/openapi.json"]
     end
     gate --> routes
@@ -409,7 +409,6 @@ flowchart TB
     assistantF & beforeYouBuyF --> dictation
     assistantF -- "the mark buttons" --> inventory
     assistantF & captureF & catalogF & inventory & settingsF & beforeYouBuyF --> queries --> store --> client
-    store --> pictureStore
     settingsF --> authF
     authF & dictation --> client
     client --> zustand
@@ -424,7 +423,7 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | Method | Path | What it does |
 |--------|------|--------------|
 | `GET` | `/api/health` | the health check, with no header and no sign-in: the status, the version and the address of the source ([Releases](#releases)) |
-| `POST` | `/api/accounts` | creates a catalog with a name and a password, with no sign-in, 201: the account and a sign-in of the device, whose secret it returns with its expiry. Sign-up closes once the instance has a catalog: without `SIGNUP_PASSWORD`, a second creation gets 403 `signup_closed`, and with it, every creation carries that password, or gets 403 `invalid_signup_password`. A name that the instance has, whatever its case, gets 409 `name_taken`. |
+| `POST` | `/api/accounts` | creates a catalog with a name and a password, with no sign-in, 201: the account and a sign-in of the device, whose cookie it sets, and its expiry. Sign-up closes once the instance has a catalog: without `SIGNUP_PASSWORD`, a second creation gets 403 `signup_closed`, and with it, every creation carries that password, or gets 403 `invalid_signup_password`. A name that the instance has, whatever its case, gets 409 `name_taken`. |
 | `GET` | `/api/accounts/me` | checks the sign-in, and returns the account's name, its creation time, its item count, `signedInBy`, `password` or `passkey`, what opened the sign-in, and `chatMode`, `quick` or `thorough`, or null when the instance offers no choice |
 | `PUT` | `/api/accounts/me/chat-mode` | sets the mode of the account's assistant and Before you buy sessions, 204, without the password; a mode set while the instance offers no choice is kept |
 | `PUT` | `/api/accounts/me/password` | sets a new password, 204, with the current one, and ends every other sign-in of the account |
@@ -433,15 +432,15 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `POST` | `/api/passkeys` | adds a passkey, 201, from the creation's response and a name, with the current password |
 | `GET` | `/api/passkeys` | the account's passkeys, oldest first, each with its name, when it was added and when it last signed in |
 | `DELETE` | `/api/passkeys/{id}` | removes a passkey, the last one included, with the current password. The sign-ins it opened stay. |
-| `POST` | `/api/sign-ins/password` | signs in with the name and the password, with no sign-in, 201, and returns the secret of a sign-in, which lasts 30 days. An unknown name and a wrong password get the same 401, and five wrong passwords in a row for a name 429 `rate_limited`, as does a sign-in while the instance checks four others |
+| `POST` | `/api/sign-ins/password` | signs in with the name and the password, with no sign-in, 201: sets the cookie of a sign-in, which lasts 30 days, and returns its expiry. An unknown name and a wrong password get the same 401, and five wrong passwords in a row for a name 429 `rate_limited`, as does a sign-in while the instance checks four others |
 | `POST` | `/api/sign-ins/options` | the options of a sign-in with any passkey of the site, with no sign-in |
-| `POST` | `/api/sign-ins` | signs in with a passkey, with no sign-in, 201: verifies its assertion, and returns the secret of a sign-in, which lasts 30 days |
-| `DELETE` | `/api/sign-ins/current` | ends the request's sign-in, *Sign out* |
-| `DELETE` | `/api/sign-ins` | ends every sign-in of the account, this one included, *Sign out everywhere* |
+| `POST` | `/api/sign-ins` | signs in with a passkey, with no sign-in, 201: verifies its assertion, sets the cookie of a sign-in, which lasts 30 days, and returns its expiry |
+| `DELETE` | `/api/sign-ins/current` | ends the request's sign-in, *Sign out*, expires the cookie and clears the browser's cache |
+| `DELETE` | `/api/sign-ins` | ends every sign-in of the account, this one included, *Sign out everywhere*, expires the cookie and clears the browser's cache |
 | `GET` | `/api/items` | the account's items, each with its photo's version, without the pictures |
 | `GET`, `PUT`, `DELETE` | `/api/items/{id}` | one item: read, upsert with validation, delete with its photo. The person's mark, `loved`, `in_question` or none, which the buttons *Loved* and *Rethink* set, is one of its fields. |
-| `GET`, `PUT` | `/api/items/{id}/photo` | the item's photo: read it, or replace it and its thumbnail, which gives it a new version |
-| `GET` | `/api/items/{id}/thumbnail` | the item's 256 px JPEG thumbnail |
+| `GET`, `PUT` | `/api/items/{id}/photo` | the item's photo: read it, which an `<img>` does by its URL with the version, without the client header, and the browser caches, or replace it and its thumbnail, which gives it a new version |
+| `GET` | `/api/items/{id}/thumbnail` | the item's 256 px JPEG thumbnail, which an `<img>` loads by its URL with the version, without the client header, and the browser caches |
 | `POST` | `/api/recognize` | the items in a photo, from the recognition model |
 | `POST` | `/api/items/duplicates` | which stored items the pending ones may be, by embedding similarity |
 | `POST` | `/api/functions/refresh` | refreshes the functions of every item, what each can do: one call to the chat model per item whose text the model has not read, as server-sent events, each item once it is done, then the counts and the cost |
@@ -451,7 +450,7 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `GET` | `/api/before-you-buy/sessions/{id}` | one session with its messages |
 | `POST` | `/api/before-you-buy/sessions/{id}/messages`, `…/close` | one turn of the session's agent on the person's message, or the close with the person's decision, `skip` or `buy` |
 | `GET`, `PUT` | `/api/profile` | the notes about the person: read them, or replace the list, keeping the notes it repeats with their times and sources |
-| `GET` | `/api/catalog/export` | the catalog as a ZIP to download, in the clear: `catalog.json`, the items' fields, notes and functions and the notes about the person, and the photos, built as it streams, never kept, with `Cache-Control: private, no-store` |
+| `GET` | `/api/catalog/export` | the catalog as a ZIP to download, in the clear: `catalog.json`, the items' fields, notes and functions and the notes about the person, and the photos, built as it streams, never kept, with `Cache-Control: private, no-store`, which a link downloads without the client header |
 | `POST` | `/api/catalog/import` | adds the items of such a ZIP, sent as the body, up to `MAX_IMPORT_BYTES`, each as a new one, with the notes about the person that the catalog lacks, or with `replace=true` puts them and the archive's notes about the person in place of the catalog's, once the whole archive has passed the checks of a save; then embeds them, and returns what it added, whether every embedding succeeded and what they cost |
 | `POST` | `/api/transcribe` | the text of a dictation, a WebM, Ogg or MP4 recording of up to 2 MiB and a minute in a multipart body, in the language spoken, which nothing stores |
 | `GET` | `/api/usage` | what the account's model calls cost: the billed requests, their tokens and their cents, with the times of the first and the last, and the transcriptions' part apart |
@@ -466,7 +465,7 @@ The user reaches an item through the catalog page, *Your things* in the menu, an
 
 ```mermaid
 flowchart TD
-    open(["Open the app"]) --> gate{"A sign-in<br/>in localStorage?"}
+    open(["Open the app"]) --> gate{"Signed in<br/>on this device?"}
     gate -- no --> start["Start screen: Sign in"]
     start -- "the name and the password" --> signIn["POST /api/sign-ins/password:<br/>a sign-in for 30 days"]
     start -- "Sign in with a passkey" --> passkey["POST /api/sign-ins<br/>after the device's unlock:<br/>a sign-in for 30 days"]
@@ -500,10 +499,10 @@ flowchart TD
 
 ### Every request
 
-- The frontend sends each request through `src/api/client.ts`, which adds the client header `X-Requested-With: loot-explorer` and the secret of the device's sign-in as `Authorization: Bearer loot_…`. Creating a catalog and the three requests that sign in send none.
+- The frontend sends each request through `src/api/client.ts`, which adds the client header `X-Requested-With: loot-explorer`. The browser adds the device's sign-in by itself: the cookie `loot_sign_in`, `HttpOnly`, which no script on the page reads, `SameSite=Lax`, on `Path=/api`, and `Secure` when `BASE_URL` is `https` ([ADR-0040](adr/0040-the-sign-in-in-a-cookie.md)). The pictures and the export are URLs that the browser loads by itself, with the cookie and without the client header: `GET /api/items/{id}/thumbnail` and `GET /api/items/{id}/photo` from an `<img>`, and `GET /api/catalog/export` from a link. A script sends the sign-in's secret as `Authorization: Bearer loot_…` instead.
 - The backend checks the client header first, then the sign-in. The health check needs neither, and `POST /api/accounts`, `POST /api/sign-ins/password`, `POST /api/sign-ins/options` and `POST /api/sign-ins` need no sign-in ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)). Creating a catalog follows the rules of sign-up: without `SIGNUP_PASSWORD`, the instance takes its first catalog and no other, and with it, every creation carries that password in its body, which the backend compares in constant time ([ADR-0033](adr/0033-one-image-with-sqlite.md), [ADR-0014](adr/0014-signup-password.md)).
-  - Without the header, it answers 403 `forbidden`. A cross-site page cannot add the header without a CORS preflight, which nothing admits: the site and the API share one origin, and the backend allows no other ([One origin](#one-origin)).
-  - It checks the Bearer's format, hashes it and looks the hash up among the sign-ins that have not expired. Without a match, it answers 401 `unauthorized`. With one, it commits the lookup, so that no request waits for a model with a transaction open ([ADR-0033](adr/0033-one-image-with-sqlite.md)).
+  - Without the header, it answers 403 `forbidden`, on every route but the two pictures and the export, which only read. A cross-site page cannot add the header without a CORS preflight, which nothing admits: the site and the API share one origin, and the backend allows no other ([One origin](#one-origin)). The cookie keeps off the requests of another site but its top-level navigations by GET, under `SameSite=Lax`, and no GET of the API changes anything, so the header and the cookie together are the guard against requests forged by another site.
+  - It takes the sign-in's secret from the Bearer when the request has one, and from the cookie otherwise, checks its format, hashes it and looks the hash up among the sign-ins that have not expired. Without a match, it answers 401 `unauthorized`. With one, it commits the lookup, so that no request waits for a model with a transaction open ([ADR-0033](adr/0033-one-image-with-sqlite.md)).
   - A new password, a passkey's adding or removal, and the catalog's deletion check the current password in their body next, whichever way the sign-in opened: without it, or with a wrong one, 403 `invalid_password`. The wrong ones count against the name's limit of guesses, so a sign-in that leaked cannot guess the password either ([Passwords, passkeys and sign-ins](#passwords-passkeys-and-sign-ins)).
 - A request that calls a model counts against its account's limit, `MODEL_REQUESTS_PER_MINUTE`, 20 by default, in a sliding minute. Beyond it, the request gets 429 `rate_limited` before it reaches a model, with `Retry-After`, the seconds until the oldest request of the minute leaves it, and a refused request does not count. The limited routes are the two recognitions, the transcription, the duplicate check, the refresh of the functions, the assistant's messages, the starts and turns of the Before you buy sessions, and the import of a catalog, for its embeddings, nine in all. A search for replaceable things counts once, as the message whose run calls it, however many calls its judge makes. The saves of the items, whose background tasks embed, count against nothing. The count lives in the process, the image's one, and a restart forgets it. It bounds the pace of an account, not a day's spending.
 - Every query filters by the request's account. The foreign keys between an account's rows include the account, so a row cannot point into another account.
@@ -513,12 +512,13 @@ flowchart TD
 flowchart LR
     req["A request"] --> hdr{"X-Requested-With:<br/>loot-explorer?"}
     hdr -- no --> f403["403 forbidden"]
-    hdr -- yes --> tok{"Authorization:<br/>Bearer loot_… known?"}
+    hdr -- yes --> tok{"Bearer loot_…, or else<br/>the cookie loot_sign_in, known?"}
+    req -- "the thumbnail, the photo<br/>or the export, a GET" --> tok
     tok -- "missing or unknown" --> f401["401 unauthorized"]
     tok -- "its SHA-256 is in sign_ins,<br/>unexpired" --> commit["The lookup commits, so no transaction<br/>is open while a model thinks"]
     commit --> limit{"A route that calls a model:<br/>20 already in the minute?"}
     limit -- yes --> f429["429 rate_limited<br/>with Retry-After"]
-    limit -- "no, or another route" --> route["The route: every query<br/>filtered by the account,<br/>the content opened with its key"]
+    limit -- "no, or another route" --> route["The route: every query<br/>filtered by the account"]
 ```
 
 ### Capture and save
@@ -557,13 +557,12 @@ sequenceDiagram
         A->>P: store the photo under the account
         A->>D: the 256 px thumbnail on the item's row, commit
         A-->>B: the item with its photo's new version
-        B->>B: keep the crop in Cache Storage under it
         A-)O: background task: embed the item's text
         A->>D: take the write lock, check the text hash, write the vector into the row
         A-)O: background task: embed the item's new functions
         A->>D: take the write lock, write their vectors into the row
     end
-    Note over B: the chat opens with the saved items' photos
+    Note over B: the chat opens with the saved items' photos,<br/>which the browser loads by the new version's URL
 ```
 
 ### Search
@@ -756,7 +755,7 @@ sequenceDiagram
 
 ### Passwords, passkeys and sign-ins
 
-A catalog opens with its name and its password, or with a passkey that Settings added, and either opens a sign-in, a device's credential, whose secret every request carries for 30 days ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)). The current password confirms each change that outlives a sign-in.
+A catalog opens with its name and its password, or with a passkey that Settings added, and either opens a sign-in, a device's credential, whose secret every request carries in a cookie for 30 days ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)). The current password confirms each change that outlives a sign-in.
 
 ```mermaid
 sequenceDiagram
@@ -771,7 +770,7 @@ sequenceDiagram
     A->>A: the password's Argon2id hash, in a thread
     A->>D: the write lock, the rules and the name again
     A->>D: the account and a sign-in
-    A-->>B: 201, the sign-in's secret and its expiry
+    A-->>B: 201, the expiry, and the sign-in's cookie
     Note over B,D: Signing in with the password, on the start screen
     B->>A: POST /api/sign-ins/password: the name, the password
     A->>A: the sign-ins checked at once: 429 beyond four
@@ -779,7 +778,7 @@ sequenceDiagram
     A->>D: the account by its name, then commit
     A->>A: verify the password, against a dummy hash for an unknown name
     A->>D: a new hash where its parameters are older, a sign-in
-    A-->>B: 201, the sign-in's secret and its expiry
+    A-->>B: 201, the expiry, and the sign-in's cookie
     Note over B,D: Adding a passkey, in Settings, with the current password
     B->>A: POST /api/passkeys/options
     A->>D: a challenge bound to the account, for five minutes
@@ -798,19 +797,19 @@ sequenceDiagram
     A->>D: spend the challenge, find the passkey by its credential ID
     A->>A: verify the signature against its public key
     A->>D: the sign count and the last use, a sign-in
-    A-->>B: 201, the sign-in's secret and its expiry
-    B->>B: store the secret, the Bearer of every request from now on
+    A-->>B: 201, the expiry, and the sign-in's cookie
+    B->>B: keep the cookie, sent with every request to /api from now on
 ```
 
-1. *Create a new catalog*, on the start screen, takes a name, 3 to 40 characters, which it trims, and a password, 12 to 128, typed twice, and checks them before it sends anything. `POST /api/accounts` checks the rules of sign-up, hashes the password outside the write lock, then takes the lock and checks the rules and the name again, so that no two requests are both the first catalog or take one name. It creates the account and a sign-in of the device, whose secret the response holds, so the catalog opens. A server with a sign-up password refuses the first try, which sends none, with 403 `invalid_signup_password`, and the form then asks for it; a server without one that holds a catalog already refuses with 403 `signup_closed`.
+1. *Create a new catalog*, on the start screen, takes a name, 3 to 40 characters, which it trims, and a password, 12 to 128, typed twice, and checks them before it sends anything. `POST /api/accounts` checks the rules of sign-up, hashes the password outside the write lock, then takes the lock and checks the rules and the name again, so that no two requests are both the first catalog or take one name. It creates the account and a sign-in of the device, whose cookie the response sets, so the catalog opens. A server with a sign-up password refuses the first try, which sends none, with 403 `invalid_signup_password`, and the form then asks for it; a server without one that holds a catalog already refuses with 403 `signup_closed`.
 2. **The password** is stored as an Argon2id hash, a PHC string with its parameters and a salt of its own, at 19 MiB of memory, two passes and one lane, made by `cryptography` in one of two threads that every hash shares, so that the event loop goes on meanwhile and no hash takes a thread of the default pool. Nothing limits its characters but their number. A name is unique whatever its case: the database compares `name_key`, the name NFKC-normalized and case-folded.
 3. *Sign in*, on the start screen, sends the name and the password to `POST /api/sign-ins/password`. The backend finds the account by its name, commits, and verifies the password against its hash, or against a fixed dummy hash for a name that no account has, so an unknown name and a wrong password get the same 401 after the same work. A right password whose hash has older parameters gets a new hash, written only over the hash that was checked, so that a password changed meanwhile stays. The backend then deletes the account's expired sign-ins and opens a sign-in, `signed_in_by` `password`.
 4. **The wrong guesses** count per name, in the process. A guess counts before it is checked, so that guesses sent at once cannot pass the limit together, and a right one clears the count. After five wrong passwords in a row, the name takes none for a minute, then for twice as long after each further wrong one, up to fifteen minutes: 429 `rate_limited` with `Retry-After`, for a name that no account has too. The sign-in with the password and the confirmations share the count, and a passkey signs in all the same. A restart forgets it. The names are kept in the order of their last wrong password and forgotten from the old end: a name an hour after its last wrong one, and, beyond 100,000 names, the oldest for a new one, so that a try does no work that grows with the names. Across the instance, at most four sign-ins with a password are checked at once; the next get 429 `rate_limited` with `Retry-After: 1` before their name's count, so that a try that was never checked is no wrong guess ([security-review.md](security-review.md#o-10--medium--anyone-who-reaches-the-api-can-hold-the-password-sign-in-busy), O-10).
 5. *Add a passkey*, in the *Passkeys* section of Settings, takes a name for it, 1 to 40 characters, then the current password in a dialog, then the device's unlock. `POST /api/passkeys/options` gives the options of a creation, with a resident key and user verification required, `Loot Explorer` as the name that the device's picker shows, the account's ID as the user handle and its name as the user's name, the account's passkeys excluded, under a challenge bound to the account. `POST /api/passkeys` carries the creation's response, the name and the password. The backend checks the password before it spends the challenge, so the dialog sends the same passkey again after a wrong password. It then spends the challenge, whatever the verification finds, verifies the response with py_webauthn against the origin of `BASE_URL` and its host as the relying party, with user verification required, and stores the credential ID, the public key, the sign count and the name. Nothing asks for the PRF, and no assertion follows the creation.
 6. *Sign in with a passkey*, beside *Sign in*, asks for the options with no sign-in: a challenge that names no account, since the passkey will name it. The device offers its passkeys of the site, and the one the person picks signs, after the device's unlock. `POST /api/sign-ins` spends the challenge, finds the passkey by its credential ID, verifies the signature against its public key and its sign count, and checks the user handle when the response carries one. An unknown passkey and a signature that does not verify get 401. The backend then updates the sign count and the last use, deletes the account's expired sign-ins, and opens a sign-in, `signed_in_by` `passkey`.
-7. **A sign-in** is a random secret, `loot_` and 32 hex characters, stored as its SHA-256, for 30 days. The browser keeps it in `localStorage`, and every request carries it as the Bearer ([Every request](#every-request)). Once it has expired or been ended, the next request gets 401, and the start screen says *Your sign-in expired*, with the password and the passkeys to sign in again.
+7. **A sign-in** is a random secret, `loot_` and 32 hex characters, stored as its SHA-256, for 30 days. The response that opens it sets it as the cookie `loot_sign_in`, `HttpOnly`, with `Max-Age` the seconds until it expires, and no response body holds it. The browser sends the cookie with every request to `/api`, and the app keeps only whether the device is signed in and until when ([Every request](#every-request)). A device that a version before the cookie signed in, whose store held the secret, signs in once more. Once it has expired or been ended, the next request gets 401, and the start screen says *Your sign-in expired*, with the password and the passkeys to sign in again.
 8. **The current password confirms** what outlives a sign-in, whichever way it opened: *Change password*, `PUT /api/accounts/me/password`, *Add a passkey*, *Remove*, `DELETE /api/passkeys/{id}`, and *Delete catalog*, `DELETE /api/accounts/me`, carry it in their body. Without it, or with a wrong one, they get 403 `invalid_password`, and the dialog stays open for another try. The wrong ones count against the name's limit, so a sign-in that leaked reads and edits the catalog until it ends, and cannot guess the password, change it, add a passkey or delete the catalog.
-9. *Change password* takes the current password and the new one, typed twice, and ends every other sign-in of the account, so the other devices sign in again with the new one. *Sign out* ends the device's sign-in, `DELETE /api/sign-ins/current`, and *Sign out everywhere* every sign-in of the account, `DELETE /api/sign-ins`, this device's too. *Remove* deletes a passkey, the last one included, and ends none of the sign-ins it opened.
+9. *Change password* takes the current password and the new one, typed twice, and ends every other sign-in of the account, so the other devices sign in again with the new one. *Sign out* ends the device's sign-in, `DELETE /api/sign-ins/current`, and *Sign out everywhere* every sign-in of the account, `DELETE /api/sign-ins`, this device's too. Each response expires the cookie, with its name, path and attributes and `Max-Age=0`, and answers `Clear-Site-Data: "cache"`, so that the browser drops the pictures it cached. A new password leaves this device's cookie as it is. *Remove* deletes a passkey, the last one included, and ends none of the sign-ins it opened.
 10. **A forgotten password** has no reset by mail: whoever runs the instance runs `python -m app.auth.reset_password NAME`, which asks for the new password twice, without an echo, stores its hash and ends every sign-in of the account ([Commands](#commands)). Nothing of the catalog is lost.
 
 ### Account deletion
@@ -818,7 +817,7 @@ sequenceDiagram
 1. Settings asks for the current password in a dialog that names the item count, then sends `DELETE /api/accounts/me` with it in its body. A wrong password gets 403 `invalid_password`, and the dialog stays open.
 2. In one transaction, the backend deletes the account's row, and the foreign keys delete the rest: its passkeys, its sign-ins and its open challenges, its items, with the functions and the vectors that their rows hold, and their notes, the notes about the person, its usage records, the verdicts of its searches for replaceable things, its Before you buy sessions and its exchanges with the assistant. The same transaction queues the account's photo folder ([Photo deletions](#photo-deletions)).
 3. The response is 204, and its background task deletes the folder from the store, then the folder's row of the queue. The store removes the account's directory.
-4. The app clears the sign-in and its cache, as signing out does, and shows the start screen. The next request with a sign-in of another device gets 401, because every request looks its hash up, and the name and the password open nothing: there is no grace period and no way back.
+4. The response expires the cookie and clears the browser's cache, as signing out does, and the app shows the start screen. The next request with a sign-in of another device gets 401, because every request looks its hash up, and the name and the password open nothing: there is no grace period and no way back.
 
 A failure of the store leaves the folder queued, and the periodic job deletes it at its next run that reaches the store, while the person sees the deletion done. A request of another tab cannot store a photo of the deleted account: the upload writes its file, then takes the write lock and reads its item again, so it either commits before the deletion, whose folder takes the photo, or finds the item gone and deletes its file, which can leave the deleted account's folder behind, empty.
 
@@ -835,10 +834,10 @@ A catalog leaves the app as a file and enters another catalog from one, in `app/
 
 **The export:**
 
-1. *Export catalog* sends `GET /api/catalog/export` with the sign-in in its header and nothing in its URL.
+1. *Export catalog* is a link to `GET /api/catalog/export` with `download`, which the browser follows with the sign-in's cookie, without the client header and with nothing of the sign-in in its URL.
 2. The route opens the account's items and notes about the person in one read, and returns a stream. The stream writes the archive as it goes, in memory a piece at a time: each photo, read from the store and opened as its entry is written, stored without compression, since a photo is compressed already, then `catalog.json`, deflated, then the central directory. Nothing goes to the server's disk, and the response says `Cache-Control: private, no-store` and names the file `loot-explorer-catalog-YYYY-MM-DD.zip`.
 3. A photo that the store no longer has, deleted with its item after the read, is left out with its item's link to it. The log line holds the counts of the items and the photos.
-4. The app reads the response as a blob and saves it through a link with `download`, under the day's date where the person is.
+4. The browser saves the response to the disk as it streams, under the name that `Content-Disposition` gives, whose date is the day in UTC.
 
 **The import:**
 
@@ -1276,11 +1275,11 @@ flowchart LR
 - **A backup is a copy of the directory,** taken while the server is stopped, so that the database and its log are one file and the photos match the rows, as [running.md](running.md#backup-and-restore) describes for an instance and the [backend README](../backend/README.md#database) in development. It holds every account in the clear, so it needs encryption of its own, such as an encrypting backup tool's ([install.md](install.md#keep-the-data-safe)).
 - **Nothing deploys the image.** `docker build .` and `compose.yaml` make and run it from a clone, and the release workflow publishes it at a tag that the author pushes, which no tag has done yet ([Releases](#releases)); [install.md](install.md) is the guide to running it.
 
-What keeps it safe with a sign-in's secret in `localStorage`, a key of the instance and a paid key on the server:
+What keeps it safe with a sign-in in the browser's cookie, the catalogs in the clear and a paid key on the server:
 
 - **The secrets** live only in `backend/.env` in development and in the `.env` beside `compose.yaml` for an instance, both of which git ignores, outside the data directory, and the frontend's bundle holds none.
 - **The server binds to `127.0.0.1` in development,** since anyone who reaches it can spend the key's credits, while the image listens on the port that `compose.yaml` maps, on every interface of the host, and the sign-up closes once the instance has its first catalog, unless a sign-up password lets in those who know it ([ADR-0033](adr/0033-one-image-with-sqlite.md), [ADR-0014](adr/0014-signup-password.md)).
-- **One origin:** the backend allows no other, so the client header keeps cross-site pages out, and every response carries the site's Content Security Policy ([One origin](#one-origin), [Every request](#every-request)).
+- **One origin:** the backend allows no other, so the client header and the sign-in's `SameSite=Lax` cookie keep cross-site pages out, and every response carries the site's Content Security Policy ([One origin](#one-origin), [Every request](#every-request)).
 - **The database and the photos are files of the operator's,** and hold every account's content in the clear, which the disk's encryption protects, not the app ([Content in the clear](#content-in-the-clear)).
 
 ### The image
@@ -1334,10 +1333,10 @@ With `STATIC_DIR` set, as in the image, the backend serves the built frontend be
 - **What no route answers** goes to the build: a file of it as it is; a path outside `/api` whose last part has no dot, a route of the app, with `index.html`; and anything else, every unknown path under `/api` among it, with a 404 in JSON. A route that matches a path but not its method keeps its 405. Nothing outside the directory is served, and no link out of it.
 - **Caching:** the files of `assets/`, named by the hash of their content, are cached for a year as immutable, and every other, `index.html` among them, is `no-cache`, so that a new release shows at the next load.
 - **Content types:** each kind of file that the build holds, the page, the scripts, the style sheet, the icon, the manifest and the fonts, gets the type that `MEDIA_TYPES` names, whatever the host's table says: the image's has none, and Python's own lacks the fonts. With `nosniff`, a script or a style sheet of another type would be refused.
-- **The headers,** on every response, the API's too: the Content Security Policy, `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`, with `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. Styles may be inline, because Radix injects `<style>` elements, and images may be data URLs, as the thumbnails and photos are.
+- **The headers,** on every response, the API's too: the Content Security Policy, `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`, with `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. Styles may be inline, because Radix injects `<style>` elements, and images may be data URLs, as the crops of a photo in the browser and a Before you buy session's thumbnail are.
 - **No CORS:** the frontend calls the API by its path alone, and the backend allows no other origin, so a page of another site cannot send the client header ([Every request](#every-request)).
-- **No pages of the docs:** FastAPI's `/docs` and `/redoc` load their scripts from a CDN that the policy refuses, and would run on the origin that holds the sign-in's secret, so they are off while the frontend is served. `/openapi.json` stays.
-- **`BASE_URL`** is the address that people open, `http://localhost:8000` by default, kept as its origin as a browser writes it, an international name in its IDNA form, `xn--…`, and refused with a path or with a host that is neither a domain name nor an IP address. Its origin is the one that may answer a passkey's ceremony, and its host is the passkeys' relying party.
+- **No pages of the docs:** FastAPI's `/docs` and `/redoc` load their scripts from a CDN that the policy refuses, and would run on the origin whose requests carry the sign-in's cookie, so they are off while the frontend is served. `/openapi.json` stays.
+- **`BASE_URL`** is the address that people open, `http://localhost:8000` by default, kept as its origin as a browser writes it, an international name in its IDNA form, `xn--…`, and refused with a path or with a host that is neither a domain name nor an IP address. Its origin is the one that may answer a passkey's ceremony, and its host is the passkeys' relying party. Its scheme decides the sign-in's cookie: `Secure` with `https`, which a browser then keeps over HTTPS alone, and without it with `http`, so that plain HTTP on a local network keeps working ([ADR-0040](adr/0040-the-sign-in-in-a-cookie.md)).
 - **In development** the Vite dev server serves the frontend on `http://localhost:5173`, without the policy, and proxies `/api` to `127.0.0.1:8000`, so the API keeps one origin there too. `BASE_URL` is then the dev server's address, for the passkeys.
 
 ### Scalability: one process, and what SQLite allows
@@ -1383,8 +1382,8 @@ flowchart TB
 | Scenario | Backend | The user sees |
 |----------|---------|---------------|
 | The server is down or unreachable, or the device has no network | — | "Can't reach the Loot Explorer server. Check your connection and try again." |
-| The stored sign-in is unknown: it expired, *Sign out everywhere* or a new password ended it on another device, the account was deleted there, or the database was recreated | 401 `unauthorized` | The start screen, with *Your sign-in expired* and "Sign in again with your password or a passkey." |
-| A request lacks the client header, such as a cross-site form | 403 `forbidden` | Nothing: the app always sends it |
+| The device's sign-in is unknown or missing: it expired, *Sign out everywhere* or a new password ended it on another device, the account was deleted there, the database was recreated, or the browser did not keep its cookie, as over plain HTTP when `BASE_URL` is `https` | 401 `unauthorized` | The start screen, with *Your sign-in expired* and "Sign in again with your password or a passkey." |
+| A request lacks the client header, such as a cross-site form, on any route but the two pictures and the export | 403 `forbidden` | Nothing: the app always sends it |
 | A request body is larger than the largest upload, 8 MiB, with 64 KiB of slack, or on the import's path than `MAX_IMPORT_BYTES`, by its Content-Length or, without one, once that much has arrived | 413 `request_too_large`, before the client header, the sign-in or the body is read | Nothing, but for an import ([Export and import](#export-and-import-1)): the app sends no other body that large |
 | An account sends more than 20 requests that call a model in a minute | 429 `rate_limited` with `Retry-After`, before any model | "Too many AI requests in a minute. Wait a moment and try again.", in place of the feature's own text for a failure |
 | A new catalog, on a server with a sign-up password | 403 `invalid_signup_password` to the first try, which sends none | The start screen asks for the sign-up password |
@@ -1513,7 +1512,7 @@ Settings shows the run's progress under the button, then its result line, and a 
 
 | Scenario | Backend | The user sees |
 |----------|---------|---------------|
-| The export fails, or the store fails while it streams | an error before the stream, or a stream cut short | "Export failed": "The catalog could not be exported. Please try again.", or the browser's failed download |
+| The export fails, or the store fails while it streams | an error before the stream, or a stream cut short | The browser's failed download, in its list of downloads |
 | The archive is larger than `MAX_IMPORT_BYTES` | 413 `request_too_large`, before the body is read further | "Import failed": "This file is larger than this server imports. Nothing was imported." |
 | It declares more entries than an import takes, more bytes unpacked than `MAX_IMPORT_BYTES` beside its document, or a document over 32 MiB, or it has a ZIP64 end record | 413 `archive_too_large`, before anything is unpacked | The same |
 | It is no ZIP, or a damaged one: no end of the central directory, a failed CRC, or an entry encrypted or packed in another way | 400 `not_an_archive` | "This file isn't a catalog that Loot Explorer exported, or it is damaged. Nothing was imported." |
@@ -1643,7 +1642,7 @@ The composer shows the error above the message field, in the destructive colour,
 - **A large import holds the write lock while it writes its rows,** made beforehand, and every other write of the instance waits for up to five seconds meanwhile. Thousands of items take a moment.
 - **A crash between the photos and the commit,** such as the process killed, leaves the photos written in the store with no row and no queue entry, which nothing deletes.
 - **The upload passes through a temporary file** in the system's temporary directory, the container's in the image, which has no name on the disk and goes with the request, but holds the archive in the clear while the request runs, and the file system does not wipe its blocks.
-- **Memory:** the export and the import hold one photo at a time and the document, up to 32 MiB with its parsed form, on the server. The browser holds the whole export as a blob before it saves it, so a catalog of many large photos needs that much memory on the device.
+- **Memory:** the export and the import hold one photo at a time and the document, up to 32 MiB with its parsed form, on the server. The browser saves the export to the disk as it streams, and holds none of it in the page.
 - **A body over the limit can look like a failed connection:** the server answers 413 before the browser has sent the whole body, and a browser that sees the connection close before it reads the answer says the server is unreachable.
 - **Items without vectors** after a failed embedding are missed by the search, the duplicate check and the search for replaceable things until their next save or the backfill.
 
@@ -1676,7 +1675,7 @@ The composer shows the error above the message field, in the destructive colour,
 
 ### Accounts and backups
 
-- **A sign-in is the device's whole access while it lasts:** anyone who has its secret reads and edits the catalog until it expires, within 30 days, or *Sign out everywhere*, a new password or `reset_password` ends it, and cannot change the password, add or remove a passkey or delete the catalog, which take the current password. The one that the device uses sits in `localStorage`, where any script in the page could read it. A strict Content Security Policy guards against that wherever the backend serves the site ([One origin](#one-origin)): only the site's own scripts run, and the page connects only to its own origin. The dev server sends none. Styles may be inline, because Radix injects `<style>` elements, and images may be data URLs, as the thumbnails and photos are. The items' pictures sit in the clear in the browser's Cache Storage while the catalog is open there, which *Sign out* empties ([ADR-0029](adr/0029-pictures-on-the-device.md)).
+- **A sign-in is the device's whole access while it lasts:** anyone who has its secret reads and edits the catalog until it expires, within 30 days, or *Sign out everywhere*, a new password or `reset_password` ends it, and cannot change the password, add or remove a passkey or delete the catalog, which take the current password. The one that the device uses sits in an `HttpOnly` cookie, which no script in the page can read, but a script that runs there can send requests with it while the page is open. A strict Content Security Policy guards against such a script wherever the backend serves the site ([One origin](#one-origin)): only the site's own scripts run, and the page connects only to its own origin. The dev server sends none. Styles may be inline, because Radix injects `<style>` elements, and images may be data URLs, as the crops of a photo in the browser are. The items' pictures sit in the clear in the browser's HTTP cache, which *Sign out*, *Sign out everywhere* and the deletion of the catalog clear with `Clear-Site-Data`; whether Safari honours it is not verified, and a sign-in that expires clears nothing ([ADR-0040](adr/0040-the-sign-in-in-a-cookie.md)).
 - **A password alone opens a catalog:** there is no second factor, and a passkey is an addition that leaves the password working. The limit of the wrong guesses counts by name, not by address, in the process, and a restart forgets it, so it slows a guesser rather than stops one; and anyone who knows a name can keep its password out for up to fifteen minutes at a time by guessing at it, while its passkeys and its sign-ins keep working. A flood of sign-ins with other names holds the four checks at once, so that everyone's password gets 429 while it lasts, and a flood of 100,000 names forgets a name's count early ([security-review.md](security-review.md#o-10--medium--anyone-who-reaches-the-api-can-hold-the-password-sign-in-busy), O-10). Over plain HTTP beyond `localhost`, the password travels in the clear.
 - **Whoever has the data directory reads every catalog** on the instance: the person who runs it, a host that keeps it, and whoever gets a copy, such as a backup or the database alone. A copy holds every item, mark, note, function, vector, verdict, Before you buy session, conversation, thumbnail and photo, with the accounts' names, the passwords' hashes, which can be guessed at at Argon2id's pace, and the passkeys with their names ([Content in the clear](#content-in-the-clear)). Only the disk's encryption and an encrypting backup tool keep a copy closed, and both are the operator's ([install.md](install.md#keep-the-data-safe)). What a leaked sign-in, a compromised server and the providers reach is in [security-review.md](security-review.md#trust-boundaries).
 - **No recovery without the instance:** a forgotten password is set again by whoever runs the instance, with `reset_password`, and nothing of the catalog is lost; there is no reset by mail. The server stores only the hashes of the passwords and the sign-ins, so nobody can read one back.

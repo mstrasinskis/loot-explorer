@@ -6,7 +6,7 @@ import SignInForm from './SignInForm';
 import StartLayout from './StartLayout';
 
 type StartScreenProps = {
-  // The server answered 401 to the stored sign-in: it expired, or it was ended.
+  // The stored sign-in expired, or the server answered 401 to it.
   signInExpired: boolean;
 };
 

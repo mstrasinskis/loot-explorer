@@ -30,7 +30,12 @@ const settle = async (page: Page): Promise<void> => {
   expect(unknownRequests, 'requests that the sample does not answer').toEqual([]);
   const failedFonts = await page.evaluate(async () => {
     await document.fonts.ready;
-    await Promise.all([...document.images].map((image) => image.decode().catch(() => undefined)));
+    // Only the pictures in the window: a lazy one far below it never loads, nor decodes.
+    const inWindow = [...document.images].filter((image) => {
+      const { top, bottom, left, right } = image.getBoundingClientRect();
+      return bottom > 0 && top < window.innerHeight && right > 0 && left < window.innerWidth;
+    });
+    await Promise.all(inWindow.map((image) => image.decode().catch(() => undefined)));
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     return [...document.fonts]
       .filter(({ status }) => status === 'error')

@@ -57,11 +57,6 @@ const failedRun: ErrorResponse = {
   usage: null,
 };
 
-const notFoundResponse: ErrorResponse = {
-  error: { code: 'not_found', message: 'Developer text that the UI never shows.' },
-  usage: null,
-};
-
 /**
  * The response to a request, the run's server-sent events: a step for each of the answer's tool
  * calls, then the answer, or the error of a run that failed. The mock sends them all at once.
@@ -174,7 +169,6 @@ test('shows the answer with its items, sources and tool calls, and sends each me
   );
   const request = await sentRequest;
   expect(await request.headerValue('x-requested-with')).toBe('loot-explorer');
-  expect(await request.headerValue('authorization')).toBe(`Bearer ${SECRET}`);
 
   await ask(page, 'And how often?');
 
@@ -374,9 +368,6 @@ test('opens a cited item over the chat, pages through the answer, and keeps the 
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
   for (const item of [BOOTS, sneakers]) {
     await page.route(`**/api/items/${item.id}`, (route) => route.fulfill({ json: item }));
-    await page.route(`**/api/items/${item.id}/photo`, (route) =>
-      route.fulfill({ status: 404, json: notFoundResponse }),
-    );
   }
   await mockAssistant(page, [
     answer('You have Brown Chelsea boots and White sneakers.', {
@@ -419,9 +410,6 @@ test('opens a cited item over the chat, pages through the answer, and keeps the 
 
 test('opens the item that the answer names, and keeps the conversation', async ({ page }) => {
   await page.route(`**/api/items/${BOOTS.id}`, (route) => route.fulfill({ json: BOOTS }));
-  await page.route(`**/api/items/${BOOTS.id}/photo`, (route) =>
-    route.fulfill({ status: 404, json: notFoundResponse }),
-  );
   await mockAssistant(page, [
     answer('Here are your Brown Chelsea boots.', {
       items: [{ id: BOOTS.id, name: BOOTS.name }],

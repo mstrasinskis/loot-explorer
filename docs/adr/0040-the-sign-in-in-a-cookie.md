@@ -1,0 +1,44 @@
+# ADR-0040: The browser carries the sign-in in a cookie that no script reads, and caches the pictures itself
+
+**Status:** Accepted · 2026-12-10
+
+It supersedes [ADR-0029](0029-pictures-on-the-device.md), whose list without pictures, `photoVersion` and thumbnail route stand, and revises how the browser carries a sign-in in [ADR-0034](0034-password-accounts-and-an-instance-key.md), whose sign-ins stand. The [simplification review](../simplification-review.md) weighed it before the first public release.
+
+## Context
+
+- **The secret sits where any script reads it.** The frontend keeps the sign-in's secret, `loot_` and 32 hex characters, in its persisted store in `localStorage`, and sends it as `Authorization: Bearer` ([ADR-0034](0034-password-accounts-and-an-instance-key.md)). Any script that runs on the page can read it, and use it from anywhere for up to 30 days. The Content Security Policy, which lets only the site's own scripts run, is the one guard.
+- **An `<img>` and a link send no header of the app's,** so every picture and the export go through code:
+  - **The pictures:** each thumbnail and photo is fetched with the header, read as a blob, turned into a data URL and kept in a Cache Storage of the app's own, `loot-explorer-pictures`, by item, kind and version, with code that loads it as it comes near the window, prunes the store by the list and empties it at *Sign out* ([ADR-0029](0029-pictures-on-the-device.md)).
+  - **The export:** the app reads the whole ZIP into memory as a blob before it saves it, so a catalog of many large photos needs that much memory on the device.
+- **ADR-0029's reasons against the HTTP cache left with the one origin.** In the cloud the API was on another origin, where a request with the token is preflighted, so a cached picture still cost a request, and the egress of Supabase's Free plan was the limit. One image now serves the site and the API on one origin ([ADR-0033](0033-one-image-with-sqlite.md)), with no preflight and no cloud. Its third reason, that a script cannot empty the HTTP cache at *Sign out*, is what `Clear-Site-Data` answers.
+- **ADR-0034's reason against a cookie is the gain.** It turned an `HttpOnly` cookie down because "the loading of the pictures would change". With the cookie, a picture and the export are plain URLs that the browser loads with its credential.
+- **A cookie rides on cross-site requests.** A browser sends a cookie with a request that another site starts, which it never did with a header that the app adds. The API already requires `X-Requested-With: loot-explorer` on every route but the health check, a header that a cross-site form or image cannot send and that no CORS rule lets another origin add.
+- **The app is for personal use** ([ADR-0039](0039-no-encryption-at-rest.md)): an instance holds the catalogs of a person and the people they live with.
+- **The alternatives weighed:**
+  - **Drop only the Cache Storage, and keep the secret in `localStorage`:** about 110 lines fewer, every picture downloaded again on each load of a page, and the secret still readable by any script.
+  - **The secret in each picture's URL:** it would reach the browser's history, the logs and the referrer, where [AGENTS.md](../../AGENTS.md#secrets) forbids it.
+
+## Decision
+
+- **The browser's sign-in is a cookie,** `loot_sign_in`, which holds the sign-in's secret in its format, `loot_` and 32 hex characters, which the server stores as its SHA-256 as before. Its attributes are `HttpOnly`, `SameSite=Lax`, `Path=/api` and `Max-Age`, the seconds until the sign-in expires, 30 days. It is `Secure` when the scheme of `BASE_URL` is `https`, and only then, so that an instance opened over plain HTTP on a local network keeps working.
+- **The routes that open a sign-in set it:** the creation of a catalog, `POST /api/accounts`, and the sign-ins with the password and with a passkey, `POST /api/sign-ins/password` and `POST /api/sign-ins`. Each answers only the sign-in's expiry, `expiresAt`. No response body holds a sign-in's secret.
+- **A request's sign-in** comes from `Authorization: Bearer` when the request has one, and from the cookie otherwise. The Bearer stays for scripts, the tests and the smoke checks, which read the secret from the cookie that the response set; the browser never sends it. A request with neither, or with a secret that is unknown or expired, gets 401 `unauthorized`, as before.
+- **The end of a sign-in clears the device:** `DELETE /api/sign-ins/current`, `DELETE /api/sign-ins` and the deletion of the account, `DELETE /api/accounts/me`, expire the cookie, with its name, path and attributes and `Max-Age=0`, and answer `Clear-Site-Data: "cache"`, so that the browser drops the pictures it cached. A new password ends the account's other sign-ins and leaves this device's cookie as it is.
+- **Cross-site requests:** `SameSite=Lax` keeps the cookie off another site's requests, but for its top-level navigations by GET, and every route still requires the client header, which a cross-site form cannot send. Three routes do without the header, because the browser loads them by their URL: `GET /api/items/{id}/thumbnail`, `GET /api/items/{id}/photo` and `GET /api/catalog/export`. Each only reads, and no GET of the API changes anything.
+- **The pictures are plain images:** the app shows `<img src="/api/items/{id}/thumbnail?v={photoVersion}" loading="lazy">`, and the photo the same way. The two routes answer `Cache-Control: private, max-age=31536000, immutable`, so the browser's HTTP cache keeps each version, and a new photo has a new URL. The server reads no `v` and refuses none.
+- **What stands of ADR-0029:** the list of the items carries no picture, an item carries `photoVersion`, the random part of its photo's name, new with each upload, and the thumbnail has a route of its own. The list stays fresh for five minutes.
+- **The export is a link,** `<a href="/api/catalog/export" download>`, which the browser follows with the cookie and saves as the response streams, under the day's file name that `Content-Disposition` gives. The route answers `private, no-store`, as before.
+- **The frontend keeps no secret.** Its store keeps whether the device is signed in, the sign-in's expiry and an ID of the device's own for it, which is no credential. A 401 to a request sent under an earlier sign-in leaves a newer one alone. The store's version rises, and its migration drops the secret that an earlier version kept. The app deletes the Cache Storage that an earlier version filled with the pictures, `loot-explorer-pictures`, once.
+
+## Consequences
+
+- **No script on the page can read the credential.** A script that runs there can still send requests with the cookie while the page is open, as the person can, but it cannot carry the sign-in elsewhere. The Content Security Policy stays the guard against such a script.
+- **A device signed in before signs in once more,** with the password or a passkey: its store drops the secret, and nothing turns it into a cookie.
+- **The browser's HTTP cache holds the pictures,** in the clear, as Cache Storage did. *Sign out*, *Sign out everywhere* and the deletion of the catalog clear the cache with `Clear-Site-Data`, which may take the site's own files with it, and they load again. Whether Safari honours it is not verified; where a browser does not, the pictures stay until it evicts them. A sign-in that expires, or that another device ends, clears nothing on this device.
+- **Plain HTTP caches the pictures too,** which Cache Storage, which needs a secure context, did not.
+- **With `BASE_URL` on `https`, the plain `http` address keeps no sign-in.** A browser refuses a `Secure` cookie over plain HTTP, so a sign-in there falls back to the start screen at its first request. Whoever puts HTTPS in front opens the HTTPS address.
+- **Every GET must stay without side effects.** A top-level navigation from another site carries the cookie, and the three routes without the client header answer it. They only read: another site can make the browser show a picture or save the person's own catalog to the person's own disk, and reads nothing of either. A GET that changed something would be open to such a request, so the root [AGENTS.md](../../AGENTS.md#architecture) forbids one.
+- **The pictures and the export leave the code:** the Cache Storage, the pictures as data URLs, the loading near the window by script and the export's blob go, about 250 lines of the frontend. The browser streams the export to the disk, whatever its size.
+- **A script or `curl` signs in as before,** reads the secret from the `Set-Cookie` header of the response, where it read the body, and sends it as the Bearer, or keeps the cookie and sends it back.
+- **The API changes:** the three responses that open a sign-in hold no secret, and `openapi.json` and the generated types follow. The site and the API change together.
+- **No new dependency and no new external service.**

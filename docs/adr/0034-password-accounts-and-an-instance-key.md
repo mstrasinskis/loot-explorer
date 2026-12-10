@@ -2,7 +2,7 @@
 
 **Status:** Accepted · 2026-11-20 · Updated 2026-12-10
 
-The code implements this ADR, from step 3 of [Stage 9](../roadmap.md#stage-9-the-self-hosted-release), and the container and `BASE_URL` that it names from step 4, the image. It stands on who runs the app in [ADR-0033](0033-one-image-with-sqlite.md), and needs neither its image nor SQLite. It supersedes [ADR-0006](0006-token-accounts.md), [ADR-0030](0030-passkey-sign-in.md) and [ADR-0031](0031-passkeys-first.md), and revises what a creation takes in [ADR-0014](0014-signup-password.md). It also decided a key of the instance, `ENCRYPTION_KEY`, which wrapped the account keys of the seal at rest of [ADR-0028](0028-encryption-at-rest.md): [ADR-0039](0039-no-encryption-at-rest.md) removed the key with the seal, and stores the content in the clear.
+The code implements this ADR, from step 3 of [Stage 9](../roadmap.md#stage-9-the-self-hosted-release), and the container and `BASE_URL` that it names from step 4, the image. It stands on who runs the app in [ADR-0033](0033-one-image-with-sqlite.md), and needs neither its image nor SQLite. It supersedes [ADR-0006](0006-token-accounts.md), [ADR-0030](0030-passkey-sign-in.md) and [ADR-0031](0031-passkeys-first.md), and revises what a creation takes in [ADR-0014](0014-signup-password.md). It also decided a key of the instance, `ENCRYPTION_KEY`, which wrapped the account keys of the seal at rest of [ADR-0028](0028-encryption-at-rest.md): [ADR-0039](0039-no-encryption-at-rest.md) removed the key with the seal, and stores the content in the clear. [ADR-0040](0040-the-sign-in-in-a-cookie.md) carries the browser's sign-in in an `HttpOnly` cookie, where this ADR kept it in `localStorage`.
 
 ## Context
 
@@ -17,7 +17,7 @@ The code implements this ADR, from step 3 of [Stage 9](../roadmap.md#stage-9-the
 - **The alternatives weighed:**
   - **The account key sealed by the password,** as the token sealed it, with a slow derivation and a recovery key beside it: it keeps a host that holds the disk and the settings out of the stored content. It keeps every cost above, and a forgotten password without a saved recovery key loses a catalog.
   - **A pepper in the password hashes,** a secret setting of the instance: a copy of the database without it would give nothing to guess against. It would be one more required key, and a new one would end every password.
-  - **A session cookie, `HttpOnly`,** in place of the secret in `localStorage`: no script on the page could read it. Every request and the loading of the pictures would change, against a risk that the Content Security Policy bounds already.
+  - **A session cookie, `HttpOnly`,** in place of the secret in `localStorage`: no script on the page could read it. Every request and the loading of the pictures would change, against a risk that the Content Security Policy bounds already. [ADR-0040](0040-the-sign-in-in-a-cookie.md) made that change, for the pictures that the browser then caches itself.
   - **An identity provider of the household,** over OpenID Connect: only those who run one want it, and nothing here stands in its way later.
   - **An email address as the name, with a reset by mail:** a mail service and personal data, which [ADR-0006](0006-token-accounts.md) kept out.
 
@@ -28,12 +28,12 @@ The code implements this ADR, from step 3 of [Stage 9](../roadmap.md#stage-9-the
   - **The password** has 12 to 128 characters, with no rule on what they are. Its fields are password fields, so a password manager makes and keeps it.
   - **It is stored as an Argon2id hash,** a PHC string with a salt of its own, at 19 MiB, two passes and one lane, made by `cryptography` in a thread. A sign-in whose hash has older parameters stores a new one.
   - **A new password** takes the current one, in Settings, and ends every other sign-in of the account.
-- **Creating a catalog:** `POST /api/accounts` takes the name and the password, with the sign-up password where the instance asks for one ([ADR-0033](0033-one-image-with-sqlite.md)). It creates the account and a sign-in of the device, and answers the sign-in's secret, so the catalog opens. A name that is taken is refused.
+- **Creating a catalog:** `POST /api/accounts` takes the name and the password, with the sign-up password where the instance asks for one ([ADR-0033](0033-one-image-with-sqlite.md)). It creates the account and a sign-in of the device, and sets the sign-in's cookie, so the catalog opens. A name that is taken is refused.
 - **Signing in:**
   - **With the password:** `POST /api/sign-ins/password` takes the name and the password. An unknown name and a wrong password get the same 401 after the same work, because the server hashes for an unknown name too.
   - **With a passkey:** `POST /api/sign-ins/options` and `POST /api/sign-ins`, as today without the PRF. The passkey names the account, and the server verifies its signature.
 - **The guesses are limited by the name.** After five wrong passwords in a row for a name, the server refuses the next ones with 429 `rate_limited`, for a minute at first and twice as long after each further one, up to fifteen minutes, until a right password. The count lives in the process, as the request limit does. A passkey signs in all the same, and the sign-ins that exist keep working.
-- **A sign-in is a device's credential,** as today: a secret in the token's format, `loot_` and 32 hex characters, stored as its SHA-256, the Bearer of every request for 30 days, kept in `localStorage`. `GET /api/accounts/me` says the name and which of the two opened the sign-in. `DELETE /api/sign-ins/current` ends the device's, and `DELETE /api/sign-ins` all of them.
+- **A sign-in is a device's credential,** as today: a secret in the token's format, `loot_` and 32 hex characters, stored as its SHA-256, for 30 days. The browser carries it in an `HttpOnly` cookie, `loot_sign_in`, and a script as the Bearer ([ADR-0040](0040-the-sign-in-in-a-cookie.md)). `GET /api/accounts/me` says the name and which of the two opened the sign-in. `DELETE /api/sign-ins/current` ends the device's, and `DELETE /api/sign-ins` all of them.
 - **A passkey is an addition, made in Settings:**
   - `POST /api/passkeys/options` gives the creation's options, with a resident key and user verification required, the account's passkeys excluded, the account's ID as the user handle and its name as the user's name. `POST /api/passkeys` takes the creation's response and a label. No assertion follows the creation, and nothing asks for the PRF.
   - `GET /api/passkeys` lists them, and `DELETE /api/passkeys/{id}` removes one, the last included.
@@ -59,7 +59,7 @@ The code implements this ADR, from step 3 of [Stage 9](../roadmap.md#stage-9-the
 - **A password alone opens a catalog.** There is no second factor. A passkey is the stronger way in, and nothing requires one. An instance on the public internet rests on the length of its passwords and on the limit of the guesses.
 - **The limit can hold a name's password back:** whoever knows a name keeps it at the limit with wrong guesses. The person's passkey and their open sign-ins still work, and a restart clears the count.
 - **A person who signs in only with a passkey still needs the password** to change the keys, and asks for a reset if they lost it.
-- **On a plain HTTP address the password crosses the network in the clear** at each sign-in, as the token does today with every request.
+- **On a plain HTTP address the password crosses the network in the clear** at each sign-in, as the sign-in's secret does with every request.
 - **No catalog is lost with a passkey or with a host name.** Another host in `BASE_URL` orphans the passkeys, and the password signs in and adds them again.
 - **A passkey works on every authenticator that can make one.** Adding it takes one prompt of the device and the password, where it took three prompts. No real device has run the ceremonies yet ([backlog](../backlog.md#passkeys-on-real-devices)), and the PRF is no longer among the unknowns.
 - **A job can read the catalogs** without a credential of an account: the backfill over every account after a change of the embedding model, on a schedule too. Nothing here decides one.

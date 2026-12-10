@@ -1,9 +1,10 @@
 """Sign-ins: a device's credential, which the password or a passkey opens and which expires
 (ADR-0034).
 
-A sign-in's secret is `loot_` and 128 random bits, and travels in the Bearer header of every
-request. The database holds its SHA-256 digest, so an expired or deleted sign-in opens nothing,
-and a leak from a device loses a sign-in, not the password.
+A sign-in's secret is `loot_` and 128 random bits, and travels in the browser's HttpOnly cookie
+(app/auth/cookie.py), or in the Bearer header of a script's request. The database holds its
+SHA-256 digest, so an expired or deleted sign-in opens nothing, and a leak from a device loses a
+sign-in, not the password.
 """
 
 import uuid

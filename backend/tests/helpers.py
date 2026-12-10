@@ -1,8 +1,9 @@
 """Helpers for tests that mock OpenRouter with respx: the chat completions of recognition and of
-the chat model, the embeddings of search and the transcriptions of recorded messages; and a
-request over ASGI itself, for the routes that stream."""
+the chat model, the embeddings of search and the transcriptions of recorded messages; the
+sign-in's cookie of a response; and a request over ASGI itself, for the routes that stream."""
 
 import json
+from http.cookies import Morsel, SimpleCookie
 from typing import Any
 
 import anyio
@@ -10,6 +11,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.auth.cookie import SIGN_IN_COOKIE
 from app.models import EMBEDDING_DIMENSION
 from tests.recordings import webm
 
@@ -52,6 +54,31 @@ ITEM_OUTPUT: dict[str, Any] = {
     "colors": ["beige"],
     "purchasePrice": 25,
 }
+
+
+def sign_in_cookie(response: httpx.Response) -> Morsel[str]:
+    """The one `loot_sign_in` cookie that the response sets, with its attributes."""
+    [header] = [
+        header
+        for header in response.headers.get_list("set-cookie")
+        if header.startswith(f"{SIGN_IN_COOKIE}=")
+    ]
+    cookie: SimpleCookie = SimpleCookie()
+    cookie.load(header)
+    return cookie[SIGN_IN_COOKIE]
+
+
+def signed_in_secret(response: httpx.Response) -> str:
+    """The secret of the sign-in that the response opened, which only its cookie holds."""
+    return sign_in_cookie(response).value
+
+
+async def load_by_url(api: httpx.AsyncClient, url: str, secret: str) -> httpx.Response:
+    """GET `url` as a browser loads an `<img>` or a download's link: with the sign-in's cookie,
+    and neither the client header nor a Bearer."""
+    request = api.build_request("GET", url, headers={"Cookie": f"{SIGN_IN_COOKIE}={secret}"})
+    del request.headers["X-Requested-With"]
+    return await api.send(request)
 
 
 def post_image(

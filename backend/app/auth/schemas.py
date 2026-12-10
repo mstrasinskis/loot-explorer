@@ -63,10 +63,8 @@ class PasswordSignInRequest(StrictApiModel):
 
 
 class SignInResponse(ApiModel):
-    secret: str = Field(
-        description="The sign-in's secret, `loot_` and 32 hex characters: the Bearer of every "
-        "request from this device until it expires or is ended. No other response holds it."
-    )
+    """The response's `loot_sign_in` cookie carries the sign-in's secret, which no body holds."""
+
     expires_at: int = Field(description="Unix milliseconds")
 
 

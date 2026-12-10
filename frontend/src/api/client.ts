@@ -1,5 +1,4 @@
-import { useUserStore } from '../store';
-import { rejectSignIn } from '../features/auth/authState';
+import { rejectSignIn, storedSignInId } from '../features/auth/authState';
 import { ApiRequestError, ServerUnreachableError } from './errors';
 
 // Every failed request gets its one console line here, with the request ID when there is one, so
@@ -21,7 +20,7 @@ type ApiRequestOptions = {
   json?: unknown;
   signal?: AbortSignal;
   /**
-   * Sent without the stored sign-in, as the creation of a catalog and a sign-in are. A 401 then
+   * A request that needs no sign-in, as the creation of a catalog and a sign-in do. A 401 to it
    * leaves the stored sign-in alone.
    */
   withoutSignIn?: boolean;
@@ -47,16 +46,18 @@ const parseJson = (text: string): unknown => {
 
 const readJson = async (response: Response): Promise<unknown> => parseJson(await response.text());
 
-/** Send a request with the client header and the sign-in's secret. Only a success returns. */
+/**
+ * Send a request with the client header. The browser adds the sign-in's cookie, because the API
+ * shares the page's origin. Only a success returns.
+ */
 const send = async (path: string, options: ApiRequestOptions): Promise<Response> => {
   const { withoutSignIn = false, json, body, ...init } = options;
-  const secret = withoutSignIn ? null : useUserStore.getState().signInSecret;
+  const signInId = withoutSignIn ? null : storedSignInId();
   const headers: Record<string, string> = { 'X-Requested-With': 'loot-explorer' };
-  if (secret !== null) headers.Authorization = `Bearer ${secret}`;
   if (json !== undefined) headers['Content-Type'] = 'application/json';
 
   const response = await withUnreachableError(() =>
-    // The API shares the page's origin: the backend serves both, and the dev server proxies /api.
+    // The backend serves both the page and the API, and the dev server proxies /api.
     fetch(path, {
       ...init,
       body: json === undefined ? body : JSON.stringify(json),
@@ -66,7 +67,7 @@ const send = async (path: string, options: ApiRequestOptions): Promise<Response>
   if (response.ok) return response;
 
   const errorBody = await withUnreachableError(() => readJson(response));
-  if (response.status === 401 && secret !== null) rejectSignIn(secret);
+  if (response.status === 401 && signInId !== null) rejectSignIn(signInId);
   throw logged(new ApiRequestError(path, response, errorBody));
 };
 
@@ -81,15 +82,6 @@ export const apiRequest = async <T>(path: string, options: ApiRequestOptions = {
   const body = await withUnreachableError(() => readJson(response));
   if (body === undefined) throw logged(new ApiRequestError(path, response, body));
   return body as T;
-};
-
-/** Send a request to the API and return the body as a blob, such as a photo. */
-export const apiRequestBlob = async (
-  path: string,
-  options: ApiRequestOptions = {},
-): Promise<Blob> => {
-  const response = await send(path, options);
-  return withUnreachableError(() => response.blob());
 };
 
 type ApiEventOptions<T extends { type: string }, L extends T['type']> = ApiRequestOptions & {

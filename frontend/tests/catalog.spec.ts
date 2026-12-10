@@ -50,13 +50,16 @@ const notFound: ErrorResponse = {
   usage: null,
 };
 
-/** Serve `items` as the catalog, and each of them with its pictures, a pixel, or a 404 for none. */
+/**
+ * Serve `items` as the catalog, and each of them with its pictures by their version, a pixel, or a
+ * 404 for none.
+ */
 const mockCatalog = async (page: Page, items: ApiItem[]) => {
   const catalog: ItemListResponse = { items };
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
   for (const item of items) {
     await page.route(`**/api/items/${item.id}`, (route) => route.fulfill({ json: item }));
-    await page.route(new RegExp(`/api/items/${item.id}/(thumbnail|photo)$`), (route) =>
+    await page.route(new RegExp(`/api/items/${item.id}/(thumbnail|photo)\\?v=`), (route) =>
       item.photoVersion === null
         ? route.fulfill({ status: 404, json: notFound })
         : route.fulfill({ contentType: 'image/png', body: PIXEL }),
@@ -235,33 +238,42 @@ test('keeps a search typed beside an open thing once it closes', async ({ page }
   await expect(tileNames(page)).toHaveText(['Travel mug']);
 });
 
-test('downloads a thumbnail once per device, and lets it go on Sign out', async ({ page }) => {
-  await mockCatalog(page, [kettle, mug]);
-  // The reads of Settings, which Sign out does not wait for.
-  for (const path of ['accounts/me', 'usage', 'profile', 'passkeys', 'health']) {
-    await page.route(`**/api/${path}`, (route) => route.fulfill({ status: 404, json: notFound }));
-  }
-  await page.route('**/api/sign-ins/current', (route) => route.fulfill({ status: 204 }));
-  const downloads: string[] = [];
-  page.on('request', (request) => {
-    if (/\/(thumbnail|photo)$/.test(request.url())) downloads.push(request.url());
+test('asks for each thumbnail by its photo version, and shows the icon for one that fails', async ({
+  page,
+}) => {
+  const lamp = makeApiItem('Desk lamp', {
+    category: 'home',
+    creationTime: ADDED + 4,
+    photoVersion: '0a1b2c3d4e5f60718293a4b5c6d7e8f9',
   });
-  const picture = tile(page, 'Electric kettle').locator('img');
+  await mockCatalog(page, [kettle, mug, lamp]);
+  // Registered after mockCatalog, so Playwright tries it first.
+  await page.route(`**/api/items/${lamp.id}/thumbnail?v=*`, (route) =>
+    route.fulfill({ status: 404, json: notFound }),
+  );
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    const { pathname, search } = new URL(request.url());
+    if (/\/(thumbnail|photo)$/.test(pathname)) asked.push(`${pathname}${search}`);
+  });
 
   await page.goto('/things');
-  await expect(picture).toHaveAttribute('src', /^data:image\/png;base64,/);
+
+  const kettlePicture = tile(page, 'Electric kettle').locator('img');
+  const kettleThumbnail = `/api/items/${kettle.id}/thumbnail?v=${kettle.photoVersion}`;
+  await expect(kettlePicture).toHaveAttribute('src', kettleThumbnail);
+  await expect(kettlePicture).toHaveAttribute('loading', 'lazy');
+  await expect
+    .poll(() => kettlePicture.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBe(1);
+  // The lamp's thumbnail failed, so its tile shows its category's icon, as the mug's does.
+  await expect(tile(page, 'Desk lamp').locator('img')).toHaveCount(0);
+  await expect(tile(page, 'Desk lamp').locator('svg')).toBeVisible();
+  await expect(tile(page, 'Travel mug').locator('svg')).toBeVisible();
   // The mug has no photo, so nothing asks for its pictures.
-  expect(downloads).toEqual([expect.stringMatching(`/api/items/${kettle.id}/thumbnail$`)]);
-
-  await page.reload();
-  await expect(picture).toHaveAttribute('src', /^data:image\/png;base64,/);
-  expect(downloads).toHaveLength(1);
-
-  await page.goto('/settings');
-  await page.getByTestId('settings-sign-out-button').click();
-
-  await expect(page.getByTestId('account-sign-in-form')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => caches.keys())).toEqual([]);
+  expect(asked.toSorted()).toEqual(
+    [kettleThumbnail, `/api/items/${lamp.id}/thumbnail?v=${lamp.photoVersion}`].toSorted(),
+  );
 });
 
 test('offers to add things to an empty catalog', async ({ page }) => {

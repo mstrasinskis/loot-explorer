@@ -1,7 +1,7 @@
 """Accounts and authentication: creating an account with a name and a password, the sign-in with
-the password and its limit of wrong guesses, the confirmations by the current password, a new
-password, signing out, deleting an account, the sign-in check on every route, and keeping the
-secrets out of the logs (ADR-0034)."""
+the password and its limit of wrong guesses, the sign-in's cookie, the confirmations by the
+current password, a new password, signing out, deleting an account, the sign-in check and the
+client header on every route, and keeping the secrets out of the logs (ADR-0034)."""
 
 import errno
 import hashlib
@@ -64,16 +64,21 @@ from tests.conftest import (
     TEST_PASSWORD,
     TEST_SIGNUP_PASSWORD,
     bearer,
+    cookie,
     create_account,
     db_session,
     new_name,
 )
 from tests.helpers import (
+    CLIENT_HEADERS,
     ITEM_OUTPUT,
     OPENROUTER_URL,
     PNG_BYTES,
     completion,
+    load_by_url,
     model_output,
+    sign_in_cookie,
+    signed_in_secret,
 )
 from tests.items import ITEM, function, new_id, note, put_item
 from tests.passkeys import FakeAuthenticator, add_passkey, sign_in_with
@@ -102,7 +107,14 @@ PUBLIC_ROUTES = {
     ("POST", "/api/sign-ins/options"),
     ("POST", "/api/sign-ins"),
 }
-MISSING_SIGN_IN = "Send the sign-in's secret in an Authorization: Bearer header."
+# The GETs that a browser loads by their URL, an <img> or a download's link, which cannot send the
+# client header. Each changes nothing, and SameSite=Lax keeps the cookie off another site's <img>.
+LOADED_BY_URL = {
+    ("GET", "/api/items/{id}/thumbnail"),
+    ("GET", "/api/items/{id}/photo"),
+    ("GET", "/api/catalog/export"),
+}
+MISSING_SIGN_IN = "Send the sign-in's cookie, or its secret in an Authorization: Bearer header."
 INVALID_SIGN_IN = "The sign-in is not valid. Sign in again."
 WRONG_NAME_OR_PASSWORD = "The name or the password is wrong."
 NEW_PASSWORD = "a new pass phrase"
@@ -287,12 +299,13 @@ async def test_a_new_account_gets_a_sign_in_whose_secret_the_database_holds_only
 
     assert response.status_code == 201, response.text
     body = response.json()
-    assert set(body) == {"secret", "expiresAt"}
-    assert is_well_formed(body["secret"])
+    assert set(body) == {"expiresAt"}
+    secret = signed_in_secret(response)
+    assert is_well_formed(secret)
     expected_expiry = before + SIGN_IN_DAYS * 24 * 3600 * 1000
     assert abs(body["expiresAt"] - expected_expiry) < 60_000
     [sign_in] = (await db_connection.execute(select(SignIn))).all()
-    assert sign_in.secret_hash == hashlib.sha256(body["secret"].encode()).digest()
+    assert sign_in.secret_hash == hashlib.sha256(secret.encode()).digest()
     assert sign_in.signed_in_by == "password"
     [account] = (await db_connection.execute(select(Account))).all()
     assert (account.name, account.name_key) == (name, name)
@@ -372,8 +385,8 @@ async def test_the_password_signs_in_whatever_the_names_case(
     response = await sign_in(api, "ANA LEE")
 
     assert response.status_code == 201
-    secret = response.json()["secret"]
-    assert set(response.json()) == {"secret", "expiresAt"}
+    secret = signed_in_secret(response)
+    assert set(response.json()) == {"expiresAt"}
     assert secret != created
     me = (await api.get("/api/accounts/me", headers=bearer(secret))).json()
     assert (me["name"], me["itemCount"], me["signedInBy"]) == ("Ana Lee", 1, "password")
@@ -566,7 +579,7 @@ async def test_a_new_password_needs_the_current_one_and_ends_every_other_sign_in
     api: httpx.AsyncClient,
 ) -> None:
     here = await create_account(api, "Ana Lee")
-    there = (await sign_in(api, "Ana Lee")).json()["secret"]
+    there = signed_in_secret(await sign_in(api, "Ana Lee"))
     stranger = await create_account(api)
 
     for password, message in [
@@ -581,6 +594,9 @@ async def test_a_new_password_needs_the_current_one_and_ends_every_other_sign_in
     response = await change_password(api, here, TEST_PASSWORD)
 
     assert response.status_code == 204
+    # This device's cookie stays as it is.
+    assert "set-cookie" not in response.headers
+    assert "clear-site-data" not in response.headers
     assert await is_signed_in(api, here)
     assert not await is_signed_in(api, there)
     assert await is_signed_in(api, stranger)
@@ -602,7 +618,7 @@ async def test_a_passkeys_sign_in_confirms_with_the_password_too(api: httpx.Asyn
     created = await create_account(api, "Ana Lee")
     added, authenticator = await add_passkey(api, created)
     assert added.status_code == 201
-    signed_in = (await sign_in_with(api, authenticator)).json()["secret"]
+    signed_in = signed_in_secret(await sign_in_with(api, authenticator))
 
     assert (await change_password(api, signed_in, None)).status_code == 403
     assert (await change_password(api, signed_in, TEST_PASSWORD)).status_code == 204
@@ -612,8 +628,8 @@ async def test_a_passkeys_sign_in_confirms_with_the_password_too(api: httpx.Asyn
 
 async def test_signing_out_ends_this_sign_in_or_every_one(api: httpx.AsyncClient) -> None:
     first = await create_account(api, "Ana Lee")
-    second = (await sign_in(api, "Ana Lee")).json()["secret"]
-    third = (await sign_in(api, "Ana Lee")).json()["secret"]
+    second = signed_in_secret(await sign_in(api, "Ana Lee"))
+    third = signed_in_secret(await sign_in(api, "Ana Lee"))
     stranger = await create_account(api)
 
     response = await api.delete("/api/sign-ins/current", headers=bearer(first))
@@ -632,6 +648,199 @@ async def test_signing_out_ends_this_sign_in_or_every_one(api: httpx.AsyncClient
     assert (await sign_in(api, "Ana Lee")).status_code == 201
 
 
+def cookie_attributes(response: httpx.Response) -> dict[str, object]:
+    """The attributes of the response's sign-in cookie that a browser matches it by or keeps it
+    under, all but its value and its age."""
+    morsel = sign_in_cookie(response)
+    return {name: morsel[name] for name in ("path", "domain", "secure", "httponly", "samesite")}
+
+
+def assert_opens_a_sign_in(response: httpx.Response, *, secure: bool) -> str:
+    """Check that the response sets the sign-in's cookie, with its secret in no body and no other
+    header, and return the secret."""
+    assert response.status_code == 201, response.text
+    secret = signed_in_secret(response)
+    assert is_well_formed(secret)
+    assert set(response.json()) == {"expiresAt"}
+    assert secret not in response.text
+    others = [value for name, value in response.headers.multi_items() if name != "set-cookie"]
+    assert all(secret not in value for value in others)
+    morsel = sign_in_cookie(response)
+    assert cookie_attributes(response) == {
+        "path": "/api",
+        "domain": "",
+        "secure": True if secure else "",
+        "httponly": True,
+        "samesite": "lax",
+    }
+    # Until the sign-in expires
+    assert morsel["max-age"] == str(SIGN_IN_DAYS * 24 * 3600)
+    assert abs(response.json()["expiresAt"] - now_ms() - SIGN_IN_DAYS * 24 * 3600 * 1000) < 60_000
+    return secret
+
+
+def assert_ends_the_cookie(response: httpx.Response, opened: httpx.Response) -> None:
+    """Check that the response expires the cookie that `opened` set, under the same name and
+    attributes, and has the browser clear its cache."""
+    assert response.status_code == 204, response.text
+    morsel = sign_in_cookie(response)
+    assert (morsel.value, morsel["max-age"]) == ("", "0")
+    assert cookie_attributes(response) == cookie_attributes(opened)
+    assert response.headers["clear-site-data"] == '"cache"'
+
+
+async def test_each_sign_in_sets_its_secret_in_a_cookie_that_no_script_reads(
+    api: httpx.AsyncClient,
+) -> None:
+    created = await api.post(
+        "/api/accounts",
+        json={"name": "Ana Lee", "password": TEST_PASSWORD, "signupPassword": TEST_SIGNUP_PASSWORD},
+    )
+    by_password = await sign_in(api, "Ana Lee")
+    added, authenticator = await add_passkey(api, signed_in_secret(created))
+    assert added.status_code == 201
+    by_passkey = await sign_in_with(api, authenticator)
+
+    secrets = [
+        assert_opens_a_sign_in(response, secure=False)
+        for response in (created, by_password, by_passkey)
+    ]
+
+    assert len(set(secrets)) == 3
+    for secret in secrets:
+        assert await is_signed_in(api, secret)
+
+
+async def test_a_request_signs_in_by_the_cookie_alone(api: httpx.AsyncClient) -> None:
+    secret = await create_account(api, "Ana Lee")
+
+    response = await api.get("/api/accounts/me", headers=cookie(secret))
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "Ana Lee"
+    for value, message in [
+        ("", MISSING_SIGN_IN),
+        ("not-a-secret", INVALID_SIGN_IN),
+        (new_token(), INVALID_SIGN_IN),
+    ]:
+        response = await api.get("/api/accounts/me", headers=cookie(value))
+        assert response.status_code == 401, value
+        assert response.json() == error("unauthorized", message), value
+
+
+async def test_the_bearer_wins_over_the_cookie(api: httpx.AsyncClient) -> None:
+    ana, bo = await create_account(api, "Ana Lee"), await create_account(api, "Bo Chen")
+
+    response = await api.get("/api/accounts/me", headers=bearer(ana) | cookie(bo))
+
+    assert response.json()["name"] == "Ana Lee"
+    # A Bearer that opens nothing gets 401, whatever the cookie.
+    response = await api.get("/api/accounts/me", headers=bearer(new_token()) | cookie(bo))
+    assert response.json() == error("unauthorized", INVALID_SIGN_IN)
+
+
+async def test_a_browser_keeps_the_cookie_for_the_api_until_it_signs_out(
+    app: FastAPI, api: httpx.AsyncClient
+) -> None:
+    """Through a client that keeps cookies as a browser does, with no Bearer."""
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test", headers=CLIENT_HEADERS
+    ) as browser:
+        created = await browser.post(
+            "/api/accounts",
+            json={
+                "name": new_name(),
+                "password": TEST_PASSWORD,
+                "signupPassword": TEST_SIGNUP_PASSWORD,
+            },
+        )
+        assert created.status_code == 201
+        assert (await browser.get("/api/accounts/me")).status_code == 200
+
+        assert (await browser.delete("/api/sign-ins/current")).status_code == 204
+
+        assert list(browser.cookies.jar) == []
+        response = await browser.get("/api/accounts/me")
+        assert response.json() == error("unauthorized", MISSING_SIGN_IN)
+
+
+async def end_by(api: httpx.AsyncClient, route: str, secret: str) -> httpx.Response:
+    """End the sign-in of `secret` by `route`, as a browser sends it, with the cookie alone."""
+    if route == "DELETE /api/accounts/me":
+        body: dict[str, str] | None = {"password": TEST_PASSWORD}
+    else:
+        body = None
+    method, path = route.split(" ")
+    return await api.request(method, path, json=body, headers=cookie(secret))
+
+
+@pytest.mark.parametrize(
+    "route", ["DELETE /api/sign-ins/current", "DELETE /api/sign-ins", "DELETE /api/accounts/me"]
+)
+async def test_signing_out_and_deleting_expire_the_cookie_and_clear_the_cache(
+    api: httpx.AsyncClient, route: str
+) -> None:
+    opened = await api.post(
+        "/api/accounts",
+        json={"name": "Ana Lee", "password": TEST_PASSWORD, "signupPassword": TEST_SIGNUP_PASSWORD},
+    )
+    secret = signed_in_secret(opened)
+    there = signed_in_secret(await sign_in(api, "Ana Lee"))
+
+    response = await end_by(api, route, secret)
+
+    assert_ends_the_cookie(response, opened)
+    assert not await is_signed_in(api, secret)
+    assert await is_signed_in(api, there) is (route == "DELETE /api/sign-ins/current")
+
+
+class TestOverHttps:
+    """An instance that people open over HTTPS, whose cookie the browser sends over HTTPS alone."""
+
+    @pytest.fixture
+    def app_settings(self, make_settings: Callable[..., Settings]) -> Settings:
+        return make_settings(base_url="https://loot.example.com")
+
+    async def test_the_cookie_is_secure_from_its_sign_in_to_its_end(
+        self, app: FastAPI, api: httpx.AsyncClient
+    ) -> None:
+        opened = await api.post(
+            "/api/accounts",
+            json={
+                "name": "Ana Lee",
+                "password": TEST_PASSWORD,
+                "signupPassword": TEST_SIGNUP_PASSWORD,
+            },
+        )
+        secret = assert_opens_a_sign_in(opened, secure=True)
+        assert_opens_a_sign_in(await sign_in(api, "Ana Lee"), secure=True)
+
+        assert_ends_the_cookie(await end_by(api, "DELETE /api/sign-ins/current", secret), opened)
+
+    async def test_a_browser_sends_the_cookie_over_https_alone(
+        self, app: FastAPI, api: httpx.AsyncClient
+    ) -> None:
+        signed_in = {}
+        for scheme in ("http", "https"):
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app),
+                base_url=f"{scheme}://test",
+                headers=CLIENT_HEADERS,
+            ) as browser:
+                created = await browser.post(
+                    "/api/accounts",
+                    json={
+                        "name": new_name(),
+                        "password": TEST_PASSWORD,
+                        "signupPassword": TEST_SIGNUP_PASSWORD,
+                    },
+                )
+                assert created.status_code == 201
+                signed_in[scheme] = (await browser.get("/api/accounts/me")).status_code
+
+        assert signed_in == {"http": 401, "https": 200}
+
+
 async def test_deleting_the_account_needs_the_current_password(api: httpx.AsyncClient) -> None:
     secret = await create_account(api)
 
@@ -639,6 +848,9 @@ async def test_deleting_the_account_needs_the_current_password(api: httpx.AsyncC
         response = await delete_account(api, secret, password)
         assert response.status_code == 403
         assert response.json()["error"]["code"] == "invalid_password"
+        # The device stays signed in, its cookie and its cache with it.
+        assert "set-cookie" not in response.headers
+        assert "clear-site-data" not in response.headers
     assert await is_signed_in(api, secret)
 
 
@@ -679,7 +891,7 @@ async def test_deleting_the_account_from_a_passkeys_sign_in_frees_its_name(
     other_secret = await create_account(api)
     added, authenticator = await add_passkey(api, created)
     assert added.status_code == 201
-    secret = (await sign_in_with(api, authenticator)).json()["secret"]
+    secret = signed_in_secret(await sign_in_with(api, authenticator))
     await fill_account(api, db_connection, secret)
     await fill_account(api, db_connection, other_secret)
     other_id = await account_id_of(db_connection, other_secret)
@@ -841,7 +1053,9 @@ def test_contract_shows_which_routes_need_a_sign_in(
         if (method, path) in PUBLIC_ROUTES:
             assert "security" not in operation, f"{method} {path}"
         else:
-            assert operation["security"] == [{"SignIn": []}], f"{method} {path}"
+            assert operation["security"] == [{"SignIn": []}, {"SignInCookie": []}], (
+                f"{method} {path}"
+            )
             assert "401" in operation["responses"], f"{method} {path}"
 
 
@@ -854,10 +1068,12 @@ def test_every_route_is_in_the_contract(make_settings: Callable[..., Settings]) 
     assert paths - documented - FASTAPI_DOCS == set()
 
 
-async def test_every_route_but_health_checks_the_client_header_before_the_sign_in(
+async def test_every_route_but_health_and_those_loaded_by_url_checks_the_client_header_first(
     api: httpx.AsyncClient, make_settings: Callable[..., Settings]
 ) -> None:
-    routes = sorted(api_operations(create_app(make_settings())) - {HEALTH})
+    operations = api_operations(create_app(make_settings()))
+    assert operations >= LOADED_BY_URL
+    routes = sorted(operations - {HEALTH} - LOADED_BY_URL)
     assert ("POST", "/api/accounts") in routes
 
     for method, path in routes:
@@ -865,6 +1081,33 @@ async def test_every_route_but_health_checks_the_client_header_before_the_sign_i
 
         assert response.status_code == 403, f"{method} {path}"
         assert response.json()["error"]["code"] == "forbidden", f"{method} {path}"
+    # Those loaded by URL check the sign-in alone.
+    for method, path in sorted(LOADED_BY_URL):
+        response = await send_without_client_header(api, method, path)
+
+        assert response.status_code == 401, f"{method} {path}"
+        assert response.json() == error("unauthorized", MISSING_SIGN_IN), f"{method} {path}"
+
+
+async def test_the_routes_loaded_by_url_answer_the_cookie_without_the_client_header(
+    api: httpx.AsyncClient,
+) -> None:
+    token = await create_account(api)
+    item_id = new_id()
+    assert (await put_item(api, token, item_id, ITEM)).status_code == 201
+    photo = io.BytesIO()
+    Image.new("RGB", (4, 4), "teal").save(photo, "JPEG")
+    files = {"image": ("photo", photo.getvalue(), "image/jpeg")}
+    put = await api.put(f"/api/items/{item_id}/photo", files=files, headers=bearer(token))
+    assert put.status_code == 200
+
+    for method, path in sorted(LOADED_BY_URL):
+        assert method == "GET"
+        response = await load_by_url(api, path.format(id=item_id), token)
+        assert response.status_code == 200, path
+    # Another GET still needs the header, with the same cookie.
+    response = await load_by_url(api, f"/api/items/{item_id}", token)
+    assert response.status_code == 403
 
 
 async def test_a_malformed_secret_is_rejected_without_a_query(
@@ -899,7 +1142,7 @@ async def test_logs_hold_no_secret_no_password_and_no_account_id(
         await recognize(api, token)
         await api.get("/api/accounts/me", headers=bearer(f"{token}0"))
         await api.get("/api/accounts/me", headers=bearer(new_token()))
-        signed_in = (await sign_in(api, "Ana Lee")).json()["secret"]
+        signed_in = signed_in_secret(await sign_in(api, "Ana Lee"))
         await sign_in(api, "Ana Lee", "a wrong password")
         await change_password(api, signed_in, TEST_PASSWORD)
 

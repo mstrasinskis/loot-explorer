@@ -12,7 +12,7 @@ What each release changes for the people who run the app and use it. The format 
 
 - **The data directory holds every catalog in the clear,** and so does each copy of it. Encrypt the disk that holds it, and back it up with a tool that encrypts, such as restic or borg ([docs/install.md](docs/install.md#keep-the-data-safe)).
 
-- **A browser keeps the pictures of 0.1.0 until its site data is cleared.** The app now keeps the items' pictures under `loot-explorer-pictures` in the browser's Cache Storage, and no longer reads or deletes the store of 0.1.0: signing out leaves it. To remove it, clear the stored data of the app's address in the browser's settings.
+- **A browser keeps the pictures of 0.1.0 until its site data is cleared.** The app now leaves the items' pictures to the browser's own cache, and no longer reads or deletes the store in which 0.1.0 kept them: signing out leaves it. To remove it, clear the stored data of the app's address in the browser's settings.
 
 - **`BASE_URL` replaces the address's settings.** `CORS_ALLOWED_ORIGINS` and `PASSKEY_RP_ID` in `backend/.env` are read no more. With the frontend's dev server, set `BASE_URL=http://localhost:5173`, or its HTTPS address under `npm run dev-https`, or no passkey is added or signs in there. A passkey belongs to the host of `BASE_URL`, and the password signs in wherever it does not.
 
@@ -59,6 +59,7 @@ What each release changes for the people who run the app and use it. The format 
 - While the assistant answers, each lookup shows in words, such as "Searched your things for “boots”: 1 item", where it showed the tool call as the model made it; the line *N tool calls* under the answer still lists the calls.
 - While the assistant answers, the message field stays open, keeps its focus and takes the next message, which it sends once the answer has come. Before, the field was disabled and lost its focus with every message. The same holds in a Before you buy session.
 - The browser's tab names the page, such as "Your things · Loot Explorer", and the open thing by its name.
+- The browser keeps the sign-in in a cookie that no script on the page can read, where the page kept its secret in its own storage. The pictures of things load and stay in the browser's cache as ordinary images, which signing out and deleting the catalog clear, and *Export catalog* streams the file to the disk, where the browser held the whole file in memory first. A device signed in before signs in once more. With `BASE_URL` on `https`, a browser keeps the sign-in over HTTPS alone, so open the app at that address. A script reads the sign-in's secret from the `loot_sign_in` cookie of the response that opens it, since no response body holds it, and sends it as the Bearer.
 - The assistant cites the knowledge base's advice and help by short codes, such as C1, in place of long IDs, which a model can copy wrong.
 
 ### Fixed

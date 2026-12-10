@@ -16,7 +16,8 @@ export interface paths {
         /**
          * Create Account
          * @description Create a catalog with a name and a password: the account and a sign-in of this device,
-         *     whose secret the response holds, so the catalog opens. It needs no sign-in.
+         *     whose secret the response's `loot_sign_in` cookie holds, so the catalog opens. It needs no
+         *     sign-in.
          *
          *     Sign-up closes once the instance has a catalog: without a sign-up password, a creation after
          *     the first gets 403 `signup_closed`; with one, every creation sends it, or gets 403
@@ -50,7 +51,9 @@ export interface paths {
          * @description Delete the account with its items, notes, photos, vectors, sessions and usage records, with
          *     the current password in `password`, or 403 `invalid_password`.
          *
-         *     The password, the passkeys and the sign-ins stop working at once. There is no way back.
+         *     The password, the passkeys and the sign-ins stop working at once. There is no way back. The
+         *     response expires the sign-in's cookie, and has the browser clear its cache, which holds the
+         *     pictures.
          */
         delete: operations["delete_account"];
         options?: never;
@@ -93,8 +96,9 @@ export interface paths {
         /**
          * Change Password
          * @description Set a new password, with the current one in `password`, and end every other sign-in of
-         *     the account. This device stays signed in. 403 `invalid_password` without the current
-         *     password or with a wrong one, which counts against the name's limit of wrong passwords.
+         *     the account. This device stays signed in, with its cookie as it is. 403 `invalid_password`
+         *     without the current password or with a wrong one, which counts against the name's limit of
+         *     wrong passwords.
          */
         put: operations["change_password"];
         post?: never;
@@ -320,7 +324,7 @@ export interface paths {
          *
          *     The archive is built as it streams, never on the server's disk, and no cache keeps it. A
          *     photo deleted with its item while the archive streams is left out with its item's link to
-         *     it.
+         *     it. A download's link fetches it, with the sign-in's cookie and no client header.
          */
         get: operations["export_catalog"];
         put?: never;
@@ -505,7 +509,7 @@ export interface paths {
         };
         /**
          * Read Photo
-         * @description An item's photo. The client keeps it under the item's `photoVersion`. An item without a
+         * @description An item's photo, which an `<img>` loads as the thumbnail is loaded. An item without a
          *     photo gets the same 404 as a missing item.
          */
         get: operations["read_photo"];
@@ -532,9 +536,9 @@ export interface paths {
         };
         /**
          * Read Thumbnail
-         * @description The thumbnail of an item's photo, which the list of items leaves out. The client keeps it
-         *     under the item's `photoVersion`. An item without a photo gets the same 404 as a missing
-         *     item.
+         * @description The thumbnail of an item's photo, which the list of items leaves out. An `<img>` loads it
+         *     by its URL, with the sign-in's cookie and no client header, and the browser's cache keeps it.
+         *     An item without a photo gets the same 404 as a missing item.
          */
         get: operations["read_thumbnail"];
         put?: never;
@@ -673,8 +677,8 @@ export interface paths {
         put?: never;
         /**
          * Sign In
-         * @description Sign in with a passkey: open a sign-in of this device, whose secret the response holds and
-         *     every request then carries as the Bearer, until it expires or is ended.
+         * @description Sign in with a passkey: open a sign-in of this device, whose secret the response's
+         *     `loot_sign_in` cookie holds, as the sign-in with the password does.
          *
          *     401 `unauthorized` for a passkey the server does not know or a signature that does not
          *     verify; 400 `invalid_request` for a challenge that is unknown, spent or expired.
@@ -683,7 +687,8 @@ export interface paths {
         /**
          * End Sign Ins
          * @description End every sign-in of the account, this one included: sign out everywhere. The password and
-         *     the passkeys stay.
+         *     the passkeys stay. The response expires this device's cookie, and has the browser clear its
+         *     cache, which holds the pictures; the other devices' cookies open nothing any more.
          */
         delete: operations["end_sign_ins"];
         options?: never;
@@ -703,7 +708,8 @@ export interface paths {
         post?: never;
         /**
          * End Sign In
-         * @description End the sign-in that the request carries: sign out on this device.
+         * @description End the sign-in that the request carries: sign out on this device. The response expires
+         *     the sign-in's cookie, and has the browser clear its cache, which holds the pictures.
          */
         delete: operations["end_sign_in"];
         options?: never;
@@ -744,7 +750,8 @@ export interface paths {
         /**
          * Sign In With Password
          * @description Sign in with the name and the password: open a sign-in of this device, whose secret the
-         *     response holds and every request then carries as the Bearer, until it expires or is ended.
+         *     response's `loot_sign_in` cookie holds, which the browser then sends with every request to
+         *     `/api` until the sign-in expires or is ended. A script sends the secret as the Bearer.
          *
          *     401 `unauthorized` for an unknown name and for a wrong password alike. After five wrong
          *     passwords in a row for a name, the next ones get 429 `rate_limited` for a minute, and twice
@@ -1966,18 +1973,16 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        /** SignInResponse */
+        /**
+         * SignInResponse
+         * @description The response's `loot_sign_in` cookie carries the sign-in's secret, which no body holds.
+         */
         SignInResponse: {
             /**
              * Expiresat
              * @description Unix milliseconds
              */
             expiresAt: number;
-            /**
-             * Secret
-             * @description The sign-in's secret, `loot_` and 32 hex characters: the Bearer of every request from this device until it expires or is ended. No other response holds it.
-             */
-            secret: string;
         };
         /**
          * Source
@@ -3012,10 +3017,7 @@ export interface operations {
     export_catalog: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description Must be `loot-explorer`. Requests without it get 403. */
-                "x-requested-with"?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -3032,15 +3034,6 @@ export interface operations {
             };
             /** @description unauthorized */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description forbidden */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3517,11 +3510,11 @@ export interface operations {
     };
     read_photo: {
         parameters: {
-            query?: never;
-            header?: {
-                /** @description Must be `loot-explorer`. Requests without it get 403. */
-                "x-requested-with"?: string | null;
+            query?: {
+                /** @description The item's `photoVersion`, so that a new photo has a new URL. The server does not read it. */
+                v?: string | null;
             };
+            header?: never;
             path: {
                 /** @description A UUID that the client generates */
                 id: string;
@@ -3550,15 +3543,6 @@ export interface operations {
             };
             /** @description unauthorized */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description forbidden */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3663,11 +3647,11 @@ export interface operations {
     };
     read_thumbnail: {
         parameters: {
-            query?: never;
-            header?: {
-                /** @description Must be `loot-explorer`. Requests without it get 403. */
-                "x-requested-with"?: string | null;
+            query?: {
+                /** @description The item's `photoVersion`, so that a new photo has a new URL. The server does not read it. */
+                v?: string | null;
             };
+            header?: never;
             path: {
                 /** @description A UUID that the client generates */
                 id: string;
@@ -3696,15 +3680,6 @@ export interface operations {
             };
             /** @description unauthorized */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description forbidden */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };

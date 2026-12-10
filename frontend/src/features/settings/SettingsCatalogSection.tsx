@@ -6,9 +6,9 @@ import { formatAiCost } from '../../utils/aiUtils';
 import { things } from '../../utils/formatUtils';
 import { useAccount } from '../auth/accountApi';
 import {
+  CATALOG_EXPORT_URL,
   type CatalogImport,
   type CatalogImportRequest,
-  useExportCatalog,
   useImportCatalog,
 } from './catalogArchiveApi';
 
@@ -36,17 +36,16 @@ const resultLine = (added: ImportResult, showCost: boolean): string => {
 };
 
 /**
- * The export of the catalog, a ZIP file of the things and the notes about the person that the
- * browser saves, and its import, after a confirmation: *Import* adds the things of such a file as
- * new ones, and *Replace catalog* puts them and the file's notes about the person in place of the
- * catalog's, a restore without duplicates. Each shows its running state on its button, the import
- * its result under them, and a failure an alert.
+ * The export of the catalog, a link to a ZIP file of the things and the notes about the person
+ * that the browser downloads, and its import, after a confirmation: *Import* adds the things of
+ * such a file as new ones, and *Replace catalog* puts them and the file's notes about the person in
+ * place of the catalog's, a restore without duplicates. The import shows its running state on its
+ * button, its result under them, and a failure an alert. The browser shows the download's.
  */
 const SettingsCatalogSection: React.FC = () => {
   const { dialogNode, showAlert, showConfirm } = useAppDialog();
   const showAiCosts = useUserStore((state) => state.showAiCosts);
   const { data: account } = useAccount();
-  const { mutateAsync: exportCatalog, isPending: isExporting } = useExportCatalog();
   const {
     mutateAsync: importCatalog,
     isPending: isImporting,
@@ -56,18 +55,6 @@ const SettingsCatalogSection: React.FC = () => {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   // Which button opened the file chooser
   const replaceRef = React.useRef(false);
-
-  const handleExport = async () => {
-    try {
-      await exportCatalog();
-    } catch (error) {
-      void showAlert({
-        title: 'Export failed',
-        message: error instanceof Error ? error.message : 'The catalog could not be exported.',
-        variant: 'danger',
-      });
-    }
-  };
 
   const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -111,16 +98,10 @@ const SettingsCatalogSection: React.FC = () => {
         ZIP file. The file is not encrypted: anyone who has it can read your catalog, so keep it as
         safe as you would the catalog itself.
       </p>
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        className="self-start"
-        disabled={isExporting}
-        onClick={handleExport}
-        data-test-id="settings-export-button"
-      >
-        {isExporting ? 'Exporting…' : 'Export catalog'}
+      <Button asChild variant="secondary" size="sm" className="self-start">
+        <a href={CATALOG_EXPORT_URL} download data-test-id="settings-export-button">
+          Export catalog
+        </a>
       </Button>
       <p className="text-sm text-muted-foreground">
         Import adds the things of such a file to this catalog, each as a new thing, so a file

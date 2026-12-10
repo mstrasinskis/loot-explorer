@@ -19,9 +19,11 @@ from sqlalchemy import delete, event, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from app.catalog.photos import DirectoryPhotoStore, get_photo_store
+from app.catalog.router import PICTURE_CACHE
 from app.config import Settings
 from app.models import Account, Item
 from tests.conftest import bearer, create_account
+from tests.helpers import load_by_url
 from tests.items import ITEM, get_item, list_items, new_id, put_item
 from tests.photos import (
     create_item,
@@ -87,7 +89,7 @@ async def test_put_photo_stores_the_upload_and_a_thumbnail(
     assert re.fullmatch(r"[0-9a-f]{32}", item["photoVersion"])
     response = await get_thumbnail(api, token, item_id)
     assert response.headers["Content-Type"] == "image/jpeg"
-    assert response.headers["Cache-Control"] == "private, no-store"
+    assert response.headers["Cache-Control"] == PICTURE_CACHE["Cache-Control"]
     thumbnail = Image.open(io.BytesIO(response.content))
     assert (thumbnail.format, thumbnail.mode, thumbnail.size) == ("JPEG", "RGB", (256, 128))
     # The quantization tables show the quality.
@@ -99,9 +101,33 @@ async def test_put_photo_stores_the_upload_and_a_thumbnail(
     assert photo.status_code == 200
     assert photo.content == upload
     assert photo.headers["Content-Type"] == "image/jpeg"
-    assert photo.headers["Cache-Control"] == "private, no-store"
+    assert photo.headers["Cache-Control"] == PICTURE_CACHE["Cache-Control"]
     [file] = photo_files(tmp_path)
     assert file.read_bytes() == upload
+
+
+async def test_an_img_loads_the_pictures_by_their_versions_url_and_the_browser_keeps_them(
+    api: httpx.AsyncClient,
+) -> None:
+    token = await create_account(api)
+    item_id, _ = await create_item(api, token)
+    upload = jpeg(1000, 500)
+    version = (await put_photo(api, token, item_id, upload)).json()["photoVersion"]
+
+    # The cookie alone, with no client header, and the server reads no version, a stale one
+    # included.
+    for query in (f"?v={version}", "?v=stale", ""):
+        thumbnail = await load_by_url(api, f"/api/items/{item_id}/thumbnail{query}", token)
+        photo = await load_by_url(api, f"/api/items/{item_id}/photo{query}", token)
+
+        assert (thumbnail.status_code, photo.status_code) == (200, 200), query
+        assert Image.open(io.BytesIO(thumbnail.content)).size == (256, 128)
+        assert photo.content == upload
+        for response in (thumbnail, photo):
+            assert response.headers["Cache-Control"] == "private, max-age=31536000, immutable"
+    # No other account's cookie loads them.
+    other = await create_account(api)
+    assert (await load_by_url(api, f"/api/items/{item_id}/photo", other)).status_code == 404
 
 
 async def test_only_the_thumbnails_route_reads_the_column_of_the_thumbnails(

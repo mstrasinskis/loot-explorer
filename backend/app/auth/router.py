@@ -3,9 +3,10 @@
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, Response
 
 from app.auth import accounts, passkeys
+from app.auth.cookie import end_sign_in_cookie, set_sign_in_cookie
 from app.auth.dependencies import (
     CurrentAccount,
     CurrentCredential,
@@ -33,6 +34,7 @@ from app.auth.sign_ins import delete_sign_in, delete_sign_ins
 from app.catalog.photo_deletions import delete_queued_photos
 from app.catalog.photos import PhotoStoreDep
 from app.catalog.service import count_items
+from app.config import Settings
 from app.db import SessionDep, SessionmakerDep
 from app.dependencies import SettingsDep
 from app.errors import error_responses
@@ -43,8 +45,12 @@ from app.schemas import unix_ms
 router = APIRouter()
 
 
-def sign_in_response(sign_in: SignIn, secret: str) -> SignInResponse:
-    return SignInResponse(secret=secret, expires_at=unix_ms(sign_in.expires_at))
+def sign_in_response(
+    response: Response, settings: Settings, sign_in: SignIn, secret: str, now: datetime
+) -> SignInResponse:
+    """The body of a new sign-in, with its secret in the response's cookie alone."""
+    set_sign_in_cookie(response, settings, secret, sign_in.expires_at, now)
+    return SignInResponse(expires_at=unix_ms(sign_in.expires_at))
 
 
 @router.post(
@@ -56,25 +62,27 @@ def sign_in_response(sign_in: SignIn, secret: str) -> SignInResponse:
     dependencies=[Depends(require_client_header)],
 )
 async def create_account(
-    body: CreateAccountRequest, settings: SettingsDep, session: SessionDep
+    body: CreateAccountRequest, response: Response, settings: SettingsDep, session: SessionDep
 ) -> SignInResponse:
     """Create a catalog with a name and a password: the account and a sign-in of this device,
-    whose secret the response holds, so the catalog opens. It needs no sign-in.
+    whose secret the response's `loot_sign_in` cookie holds, so the catalog opens. It needs no
+    sign-in.
 
     Sign-up closes once the instance has a catalog: without a sign-up password, a creation after
     the first gets 403 `signup_closed`; with one, every creation sends it, or gets 403
     `invalid_signup_password`. 409 `name_taken` for a name that the instance has, whatever its
     case.
     """
+    now = datetime.now(UTC)
     sign_in, secret = await accounts.create_account(
         session,
         settings,
         body.name,
         body.password,
         body.signup_password,
-        datetime.now(UTC),
+        now,
     )
-    return sign_in_response(sign_in, secret)
+    return sign_in_response(response, settings, sign_in, secret, now)
 
 
 @router.get(
@@ -130,8 +138,9 @@ async def change_password(
     session: SessionDep,
 ) -> None:
     """Set a new password, with the current one in `password`, and end every other sign-in of
-    the account. This device stays signed in. 403 `invalid_password` without the current
-    password or with a wrong one, which counts against the name's limit of wrong passwords.
+    the account. This device stays signed in, with its cookie as it is. 403 `invalid_password`
+    without the current password or with a wrong one, which counts against the name's limit of
+    wrong passwords.
     """
     await accounts.confirm_password(guesses, credential.account, body.password)
     password_hash = await hash_password(body.new_password)
@@ -155,15 +164,20 @@ async def delete_account(
     photos: PhotoStoreDep,
     background_tasks: BackgroundTasks,
     open_session: SessionmakerDep,
+    response: Response,
+    settings: SettingsDep,
     body: ConfirmedRequest | None = None,
 ) -> None:
     """Delete the account with its items, notes, photos, vectors, sessions and usage records, with
     the current password in `password`, or 403 `invalid_password`.
 
-    The password, the passkeys and the sign-ins stop working at once. There is no way back.
+    The password, the passkeys and the sign-ins stop working at once. There is no way back. The
+    response expires the sign-in's cookie, and has the browser clear its cache, which holds the
+    pictures.
     """
     await accounts.confirm_password(guesses, account, body.password if body else None)
     await accounts.delete_account(session, account.id)
+    end_sign_in_cookie(response, settings)
     background_tasks.add_task(delete_queued_photos, open_session, photos, account.id)
 
 
@@ -262,12 +276,15 @@ async def delete_passkey(
 )
 async def sign_in_with_password(
     body: PasswordSignInRequest,
+    response: Response,
     guesses: PasswordGuessesDep,
     checks: SignInChecksDep,
+    settings: SettingsDep,
     session: SessionDep,
 ) -> SignInResponse:
     """Sign in with the name and the password: open a sign-in of this device, whose secret the
-    response holds and every request then carries as the Bearer, until it expires or is ended.
+    response's `loot_sign_in` cookie holds, which the browser then sends with every request to
+    `/api` until the sign-in expires or is ended. A script sends the secret as the Bearer.
 
     401 `unauthorized` for an unknown name and for a wrong password alike. After five wrong
     passwords in a row for a name, the next ones get 429 `rate_limited` for a minute, and twice
@@ -275,10 +292,11 @@ async def sign_in_with_password(
     server checks four other sign-ins with a password, the next get 429 `rate_limited` too, with
     `Retry-After: 1`, and count as no wrong password.
     """
+    now = datetime.now(UTC)
     sign_in, secret = await accounts.sign_in_with_password(
-        session, guesses, checks, body.name, body.password, datetime.now(UTC)
+        session, guesses, checks, body.name, body.password, now
     )
-    return sign_in_response(sign_in, secret)
+    return sign_in_response(response, settings, sign_in, secret, now)
 
 
 @router.post(
@@ -300,16 +318,17 @@ async def sign_in_options(settings: SettingsDep, session: SessionDep) -> SignInO
     dependencies=[Depends(require_client_header)],
 )
 async def sign_in(
-    body: SignInRequest, settings: SettingsDep, session: SessionDep
+    body: SignInRequest, response: Response, settings: SettingsDep, session: SessionDep
 ) -> SignInResponse:
-    """Sign in with a passkey: open a sign-in of this device, whose secret the response holds and
-    every request then carries as the Bearer, until it expires or is ended.
+    """Sign in with a passkey: open a sign-in of this device, whose secret the response's
+    `loot_sign_in` cookie holds, as the sign-in with the password does.
 
     401 `unauthorized` for a passkey the server does not know or a signature that does not
     verify; 400 `invalid_request` for a challenge that is unknown, spent or expired.
     """
-    opened, secret = await passkeys.sign_in(session, settings, body, datetime.now(UTC))
-    return sign_in_response(opened, secret)
+    now = datetime.now(UTC)
+    opened, secret = await passkeys.sign_in(session, settings, body, now)
+    return sign_in_response(response, settings, opened, secret, now)
 
 
 @router.delete(
@@ -318,10 +337,14 @@ async def sign_in(
     responses=error_responses("unauthorized", "forbidden"),
     dependencies=[Depends(require_client_header)],
 )
-async def end_sign_in(credential: CurrentCredential, session: SessionDep) -> None:
-    """End the sign-in that the request carries: sign out on this device."""
+async def end_sign_in(
+    credential: CurrentCredential, response: Response, settings: SettingsDep, session: SessionDep
+) -> None:
+    """End the sign-in that the request carries: sign out on this device. The response expires
+    the sign-in's cookie, and has the browser clear its cache, which holds the pictures."""
     await delete_sign_in(session, credential.sign_in.id)
     await session.commit()
+    end_sign_in_cookie(response, settings)
 
 
 @router.delete(
@@ -330,8 +353,12 @@ async def end_sign_in(credential: CurrentCredential, session: SessionDep) -> Non
     responses=error_responses("unauthorized", "forbidden"),
     dependencies=[Depends(require_client_header)],
 )
-async def end_sign_ins(account: CurrentAccount, session: SessionDep) -> None:
+async def end_sign_ins(
+    account: CurrentAccount, response: Response, settings: SettingsDep, session: SessionDep
+) -> None:
     """End every sign-in of the account, this one included: sign out everywhere. The password and
-    the passkeys stay."""
+    the passkeys stay. The response expires this device's cookie, and has the browser clear its
+    cache, which holds the pictures; the other devices' cookies open nothing any more."""
     await delete_sign_ins(session, account.id)
     await session.commit()
+    end_sign_in_cookie(response, settings)

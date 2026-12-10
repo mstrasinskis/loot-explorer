@@ -6,21 +6,22 @@ import type { components } from '../../api/schema.gen';
 export type AccountResponse = components['schemas']['AccountResponse'];
 type CreateAccountRequest = components['schemas']['CreateAccountRequest'];
 type PasswordSignInRequest = components['schemas']['PasswordSignInRequest'];
-type SignInResponse = components['schemas']['SignInResponse'];
+export type SignInResponse = components['schemas']['SignInResponse'];
 export type ChatMode = components['schemas']['ChatModeRequest']['chatMode'];
 
 /**
- * Create a catalog with a name and a password, and this device's sign-in to it. A server with a
- * sign-up password answers `invalid_signup_password` unless `signupPassword` is that password, a
- * server without one `signup_closed` once it has its catalog, and a name that another catalog
- * has gets `name_taken`.
+ * Create a catalog with a name and a password, and this device's sign-in to it, whose secret the
+ * answer's cookie carries. A server with a sign-up password answers `invalid_signup_password`
+ * unless `signupPassword` is that password, a server without one `signup_closed` once it has its
+ * catalog, and a name that another catalog has gets `name_taken`.
  */
 export const createAccount = (body: CreateAccountRequest): Promise<SignInResponse> =>
   apiRequest<SignInResponse>('/api/accounts', { method: 'POST', json: body, withoutSignIn: true });
 
 /**
- * Open a sign-in of this device with the catalog's name and password. A wrong name or password
- * gets `unauthorized`, and too many wrong guesses in a row `rate_limited`.
+ * Open a sign-in of this device with the catalog's name and password, whose secret the answer's
+ * cookie carries. A wrong name or password gets `unauthorized`, and too many wrong guesses in a
+ * row `rate_limited`.
  */
 export const signInWithPassword = (body: PasswordSignInRequest): Promise<SignInResponse> =>
   apiRequest<SignInResponse>('/api/sign-ins/password', {
@@ -85,8 +86,9 @@ export const deleteAccount = (password: string): Promise<void> =>
   apiRequest<void>('/api/accounts/me', { method: 'DELETE', json: { password } });
 
 /**
- * Sign out on this device: the sign-in is ended on the server first, as far as it can be. One
- * that cannot be ended now expires on its own, and the device forgets it either way.
+ * Sign out on this device: the sign-in is ended on the server first, as far as it can be, and the
+ * answer has the browser drop its cookie and the cached pictures. One that cannot be ended now
+ * expires on its own, and the device forgets it either way.
  */
 export const signOut = async (): Promise<void> => {
   await apiRequest<void>('/api/sign-ins/current', { method: 'DELETE' }).catch(() => undefined);

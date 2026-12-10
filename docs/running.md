@@ -140,6 +140,8 @@ A browser gives passkeys, the location and the microphone only to `localhost` an
 
 HTTPS in front fixes all three ([install.md](install.md#other-devices-and-https)). A passkey made under one address works under that one alone: after a change of `BASE_URL`, sign in with the password and add the passkey again.
 
+Once `BASE_URL` is an `https` address, the plain address keeps no sign-in: the sign-in's cookie is then secure, and a browser keeps it over HTTPS alone, so a sign-in there returns to the start screen at once. Open the HTTPS address ([settings.md](settings.md#the-address-and-sign-up)).
+
 ### The page does not open
 
 - **"Can't reach the Loot Explorer server. Check your connection and try again."** The app loaded once, and the server does not answer now: it is stopped or starting again. `docker compose ps` shows its state.

@@ -72,6 +72,22 @@ What it cost:
 
 That is about 1,250 lines with the tests. The filters of the catalog and the searches still run in Python and numpy, and could move into SQL now. A database with accounts from before is refused by the new migration, and its catalogs come over by the export.
 
+### The sign-in moves into a cookie
+
+Done: the browser carries the sign-in in an `HttpOnly` cookie and caches the pictures itself, and [ADR-0040](adr/0040-the-sign-in-in-a-cookie.md) supersedes [ADR-0029](adr/0029-pictures-on-the-device.md) and revises the sign-in of [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md).
+
+The frontend kept the sign-in's secret in Zustand's persisted store and sent it as `Authorization: Bearer`. An `<img>` cannot send that header, so every picture took a long path: fetch, blob and data URL, kept in TanStack Query and in a Cache Storage layer of the app's own. The export loaded the whole ZIP into memory before saving it. ADR-0029 rejected the HTTP cache because of the cross-origin preflight and the cloud's egress, and both left with the one origin. ADR-0034 rejected a cookie because "the loading of the pictures would change". That change is the gain.
+
+What took its place:
+
+- **The cookie:** `loot_sign_in`, `HttpOnly; SameSite=Lax; Path=/api`, and `Secure` when `BASE_URL` is HTTPS. Bearer stays accepted for scripts, the tests and the smoke checks.
+- **The pictures:** `<img loading="lazy" src="/api/items/{id}/thumbnail?v={photoVersion}">`, served `private, max-age=31536000, immutable`.
+- **Sign-out and deletion:** they answer with `Clear-Site-Data: "cache"`. Safari's support of this is *unverified*.
+- **The export:** a plain `<a href download>`, which streams to the disk.
+- **CSRF:** `SameSite=Lax` and the existing `X-Requested-With` requirement, which every route keeps but the two picture routes and the export, GETs that change nothing.
+
+That is about 250 lines of the frontend, and a script on the page can no longer read the 30-day credential. A device signed in before signs in once more. The draft of ADR-0032 in the author's checkout was written for the token model, so it still needs a decision.
+
 ## Simplifications, ranked
 
 ### 1. The documents
@@ -87,31 +103,7 @@ The simpler shape:
 - Delete `product-direction.md` and `excess-review-proposal.md`. Both describe a design that [ADR-0036](adr/0036-decluttering-in-the-chat.md) replaced, and git keeps them.
 - For a public repository, these documents are also the first thing a reader opens.
 
-### 2. The sign-in secret in `localStorage`, and the picture pipeline it forces
-
-The frontend keeps the sign-in's secret in Zustand's persisted store and sends it as `Authorization: Bearer`. An `<img>` cannot send that header, so every picture takes a long path:
-
-- **The path:** fetch → blob → data URL, kept in TanStack Query and in a Cache Storage layer of the app's own ([ADR-0029](adr/0029-pictures-on-the-device.md)). The code is in `frontend/src/item/itemApi.ts:59-73`, `itemPictures.ts`, `itemQueries.ts`, `hooks/useInView.ts` and the tiles' loading code.
-- **The export:** it loads the whole ZIP into memory before saving it.
-- **The ADRs' reasons:** ADR-0029 rejected the HTTP cache because of the cross-origin preflight and the cloud's egress. Both left with the one origin. ADR-0034 rejected a cookie because "the loading of the pictures would change". That change is the gain.
-
-The simpler setup:
-
-- **The cookie:** an `HttpOnly; SameSite=Lax` session cookie, `Secure` when `BASE_URL` is HTTPS. Bearer stays accepted for scripts and the smoke checks.
-- **The pictures:** `<img loading="lazy" src="/api/items/{id}/thumbnail?v={photoVersion}">`, served `private, max-age=31536000, immutable`.
-- **Sign-out and deletion:** they answer with `Clear-Site-Data: "cache"`. Safari's support of this is *unverified*.
-- **The export:** a plain `<a href download>`, which streams to the disk.
-- **CSRF:** the existing `X-Requested-With` requirement becomes the CSRF guard that a cookie needs.
-
-Size and side effects:
-
-- **Frontend:** about 250 lines go.
-- **Backend:** about five routes change, and the picture routes drop `no-store`.
-- **Security:** a script on the page can no longer read the 30-day credential.
-- **ADR-0032:** the draft in the author's checkout was written for the token model, so it needs a decision first.
-- **Option B, without the cookie:** drop only the Cache Storage layer, about 110 lines. Pictures then download again on each page load.
-
-### 3. The photo deletion queue and the periodic jobs
+### 2. The photo deletion queue and the periodic jobs
 
 [ADR-0027](adr/0027-periodic-jobs.md) was written for photos in Supabase storage. Today the photos are files in the same container, and the queue is the only periodic job left.
 
@@ -123,7 +115,7 @@ Size and side effects:
 - **Size:** `photo_deletions.py`, `periodic.py`, the table `photo_deletions` with a migration, four background tasks and most of their tests go, about 300 lines net. ADR-0027 is superseded.
 - **Lost:** orphan files, photos that no item names, wait on the disk until the next restart.
 
-### 4. Smaller mechanisms
+### 3. Smaller mechanisms
 
 | Mechanism | Simpler | Lines |
 |-----------|---------|-------|
@@ -136,7 +128,7 @@ Size and side effects:
 
 The tunings also have a trap for whoever runs the app. A `CHAT_MODEL` without a tuning silently runs on Luna's reasoning efforts, the assistant's being `none`. Whether every model accepts that is *unverified*.
 
-### 5. Duplication in the frontend
+### 4. Duplication in the frontend
 
 - **The recognition flow:** a photo, one billed recognition, then the result, the refusal or the retry. It is built twice.
   - The capture review keeps about ten `useState`s, refs and the history state by hand (`features/capture/CapturePreview.tsx`).
@@ -147,7 +139,7 @@ The tunings also have a trap for whoever runs the app. A `CHAT_MODEL` without a 
 - **Errors:** they follow two conventions. Some API functions turn a failure into `new Error(userMessage(...))`, and some pages pass the raw `ApiRequestError` on. One convention would drop the `cause` plumbing.
 - **WebAuthn:** `webauthn.ts` (142 lines) can shrink to about 40 with `PublicKeyCredential.parseCreationOptionsFromJSON()` and `toJSON()`, once the app sets a browser floor. The exact Safari version is *unverified*.
 
-### 6. LangChain: not now
+### 5. LangChain: not now
 
 LangChain and LangGraph cost a lot:
 
@@ -201,8 +193,8 @@ Two cheap steps exist:
 
 | Area | Lines that could go |
 |------|---------------------|
-| Backend, sections 3, 4 and 6's cheap steps, with the privacy check's ~1,400, which are gone | ~2,800 |
+| Backend, sections 2, 3 and 5's cheap steps, with the privacy check's ~1,400, which are gone | ~2,800 |
 | Backend, the seal, which is gone | ~1,250 more |
-| Frontend, sections 2 and 5 | ~450 |
+| Frontend, section 4, with the picture pipeline's ~250, which are gone | ~450 |
 | Release tooling | ~600 |
 | Documents | the largest share, by splitting and trimming |

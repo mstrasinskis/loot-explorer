@@ -11,7 +11,7 @@ const SECRET = makeSignInSecret();
 const QUICK_TEXT = 'Answers come sooner and cost less.';
 const THOROUGH_TEXT = 'Answers are fuller, but take longer and cost more.';
 
-type Sent = { method: string; authorization: string | undefined; body: ChatModeRequest };
+type Sent = { method: string; body: ChatModeRequest };
 
 /** The account's mode as the server holds it, and the saves sent to it. */
 type Server = {
@@ -53,11 +53,7 @@ const mockServer = async (
   await page.route('**/api/accounts/me/chat-mode', async (route) => {
     const request = route.request();
     const body = request.postDataJSON() as ChatModeRequest;
-    server.sent.push({
-      method: request.method(),
-      authorization: request.headers().authorization,
-      body,
-    });
+    server.sent.push({ method: request.method(), body });
     await server.held;
     if (server.failing) return route.fulfill({ status: 500 });
     server.chatMode = body.chatMode;
@@ -113,9 +109,7 @@ test('starts quick, shows the mode chosen at once, and keeps it on a reload', as
   await expectMode(page, 'thorough');
   answer.resolve();
   await saved;
-  expect(server.sent).toEqual([
-    { method: 'PUT', authorization: `Bearer ${SECRET}`, body: { chatMode: 'thorough' } },
-  ]);
+  expect(server.sent).toEqual([{ method: 'PUT', body: { chatMode: 'thorough' } }]);
   await expect(page.getByTestId('settings-chat-error')).toHaveCount(0);
 
   await page.reload();
