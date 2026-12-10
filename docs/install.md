@@ -141,9 +141,15 @@ Any host that runs an image with a persistent disk runs the app, once a release 
 
 - **The image** `ghcr.io/mstrasinskis/loot-explorer`, at the tag of a line, such as `0.2`. It is public, so a host needs no credential for it, and [its page](https://github.com/mstrasinskis/loot-explorer/pkgs/container/loot-explorer) lists the tags that the releases published. The page's address is not the image's: a host takes the image's.
 - **A volume mounted at `/data`,** which keeps the data across deploys. A disk attaches to one instance, so the app runs as exactly one, and each deploy stops the old one before the new one starts: the app is away for that moment.
-- **One port,** which the host sets in `PORT` and the image listens on, 8000 unless the host sets another.
+- **One port,** which the image listens on: 8000, or the value of `PORT`, which some hosts set. The host's HTTPS forwards to it.
 - **HTTPS in front,** which each host below gives under a name of its own.
-- **The settings as the host's environment variables:** `OPENROUTER_API_KEY`, `BASE_URL` set to the host's HTTPS address, and `SIGNUP_PASSWORD`, set before the first start, because the address is public from the first minute. Whoever controls the host's account can read every catalog on the volume and in its snapshots.
+- **The settings as the host's environment variables:**
+  - `OPENROUTER_API_KEY`, the one that the start requires. A key of its own, with a credit limit at OpenRouter, keeps the host's spending apart and capped.
+  - `SIGNUP_PASSWORD`, set before the first start, because the address is public from the first minute: without it, whoever opens the address first creates the first catalog. You enter it when you create yours.
+  - `BASE_URL`, the host's HTTPS address, such as `https://loot-explorer-production.up.railway.app`, without a slash at the end. The passkeys belong to its host, and the sign-in's cookie is secure under it.
+  - Not `DATA_DIR` or `STATIC_DIR`: the image sets both, and a variable of either, even an empty one, replaces its value, so that the catalogs would land outside the volume ([settings.md](settings.md#set-by-the-image)). The other settings are optional, and [settings.md](settings.md) lists them.
+
+  Whoever controls the host's account can read every catalog on the volume and in its snapshots.
 
 The steps below follow each host's documentation; nobody has run the app on any of them yet ([testing.md](testing.md#what-nothing-checks)).
 
@@ -164,8 +170,9 @@ Render takes a snapshot of the disk every day and keeps it seven days. It does n
 On [Railway](https://docs.railway.com/), create a service from a *Docker Image*, `ghcr.io/mstrasinskis/loot-explorer:0.2`, then:
 
 1. Attach a [volume](https://docs.railway.com/volumes) to it with the mount path `/data`.
-2. Add the settings as the service's variables. Railway sets `PORT`, and the image listens on it.
-3. Under *Settings*, *Networking*, *Public Networking*, choose *Generate Domain*. The address ends in `.up.railway.app` and has HTTPS; set `BASE_URL` to it.
+2. Add the settings above as the service's *Variables*, and `PORT=8000`, so that the port the image listens on is the one you give the domain.
+3. Under *Settings*, *Networking*, *Public Networking*, choose *Generate Domain*, and give it `8000` as the port the app listens on. The address ends in `.up.railway.app` and has HTTPS; set `BASE_URL` to it.
+4. *Deploy*. The deploy's log lists the settings in effect, without a secret, and ends with `Uvicorn running on http://0.0.0.0:8000`.
 
 Railway can back up a volume by hand and on a schedule, and its [image auto updates](https://docs.railway.com/deployments/image-auto-updates) can take a newer image of the tag.
 
