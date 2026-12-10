@@ -333,6 +333,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
         docs_url=None if serves_frontend else "/docs",
         redoc_url=None if serves_frontend else "/redoc",
+        # FastAPI's own OpenTelemetry spans, metrics and logs, the exceptions' messages among
+        # them, all off: LangSmith alone traces, and only the runs (ADR-0015).
+        telemetry={
+            "tracing": False,
+            "metrics": False,
+            "logs": False,
+            "operation_spans": False,
+            "auto_configure": False,
+        },
     )
     app.state.settings = settings
     app.state.request_limit = RequestLimit(settings.model_requests_per_minute)
