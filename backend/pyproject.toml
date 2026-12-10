@@ -57,4 +57,6 @@ pythonpath = ["."]
 filterwarnings = [
     # Starlette's TestClient prefers httpx2. The app uses httpx, which respx mocks.
     "ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning",
+    # FastAPI imports a module of OpenTelemetry's that it deprecated, even with its telemetry off.
+    "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning",
 ]

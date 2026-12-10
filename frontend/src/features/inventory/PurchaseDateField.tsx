@@ -87,7 +87,7 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({ value, onChange, 
       {mode === 'unknown' ? null : mode === 'owned-for' ? (
         <OptionSlider
           options={OWNED_FOR_LABELS}
-          index={selectedOwnedForPresetIndex < 0 ? 0 : selectedOwnedForPresetIndex}
+          index={Math.max(selectedOwnedForPresetIndex, 0)}
           onChange={updateOwnedForPreset}
           label={selectedFriendlyLabel}
           ariaLabel="Owned for presets"

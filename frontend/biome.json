@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.4.15/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -12,7 +12,14 @@
     "lineWidth": 100
   },
   "files": {
-    "includes": ["**", "!src/assets/fonts", "!src/components/ui", "!src/api/schema.gen.ts"]
+    "includes": [
+      "**",
+      "!src/assets/fonts",
+      "!src/components/ui",
+      "!src/api/schema.gen.ts",
+      "!**/*.md",
+      "!public/*.svg"
+    ]
   },
   "css": {
     "parser": {
@@ -29,7 +36,7 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "correctness": {
         "useExhaustiveDependencies": "warn",
         "useHookAtTopLevel": "error"

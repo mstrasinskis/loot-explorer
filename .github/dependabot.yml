@@ -31,6 +31,10 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: typescript
         update-types: [version-update:semver-major]
+      # Playwright 1.65's WebKit clicks no element on macOS 26: the page itself takes the click.
+      # 1.64 works. Its next minor is offered again.
+      - dependency-name: "@playwright/test"
+        versions: [">=1.65.0 <1.66.0"]
     groups:
       frontend:
         update-types: [minor, patch]
