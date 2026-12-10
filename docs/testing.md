@@ -9,7 +9,7 @@ Loot Explorer is checked in three layers. The tests, free and offline, run on ev
 | Backend tests | 1,353 tests in `backend/tests/`, with pytest, one file per feature, each on a SQLite database of its own in a temporary directory, every outbound request mocked, the models played by scripts and the passkeys by a fake authenticator | the API and its errors, the isolation of the accounts, the passwords and their guess limit, the passkeys, the sign-ins and the password's confirmations, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the archive of a catalog and the refusals of a broken one, the migrations against the models, the seed, the built frontend on the API's origin with its headers, the image's start, and that no request calls out while it holds a transaction | free |
 | Frontend checks | the type check, the lint, the build, the generated API types against `backend/openapi.json`, and 110 Playwright tests in 12 specs in `frontend/tests/`, in Chromium, with the API mocked | the screens and their flows: the start screen and Settings with its version, the export and import of a catalog, the chat, the capture review, the catalog page, the item dialog, dictation, the theme and a device without a network | free |
 | Release script | 25 tests in `scripts/test_release.py`, with the standard library's unittest, on temporary copies of the repository's files | that `scripts/release.py` writes a version into every file that holds it and nothing else, moves the changelog's lines, refuses what it must without writing, checks a tag and gives the notes and the image's tags of a release or a candidate, and tells a started image's right version from a wrong one, a stopped container and a silent one | free |
-| [Checks workflow](#the-checks-workflow) | the backend tests, Ruff, the frontend checks, the secret scan of [AGENTS.md](../AGENTS.md#secrets), `release.py --check` and the release script's tests, on GitHub Actions on every push and pull request, and before every release | that a change passes on a clean Linux machine, with nothing of the author's | free |
+| [Checks workflow](#the-checks-workflow) | the backend tests, Ruff, ty, the frontend checks, the secret scan of [AGENTS.md](../AGENTS.md#secrets), `release.py --check` and the release script's tests, on GitHub Actions on every push and pull request, and before every release | that a change passes on a clean Linux machine, with nothing of the author's | free |
 | [Smoke checks](#smoke-checks) | 14 checks through the app's API on the real models, over the seed catalog, judged by loose rules | that each feature that calls a model still works after a change to a prompt, a model or the code, and nothing about quality | about $0.03 a run on `openai/gpt-5.6-luna`, the quick model that it runs on, and $0.06 to $0.08 on `openai/gpt-6.1-terra` |
 | [Recognition eval](#recognition-eval) | a candidate model beside the configured one on two synthetic photos, two rounds each, with an HTML report | whether a candidate is worse than the configured model, judged by eye | about $0.08, plus the candidate's |
 | [Vectors eval](#vectors-eval) | the app's searches over nine formats of the stored vectors, on the seed, with labelled queries, recognitions and replaceable pairs | what each format changes against the full vectors, its recall and precision, and the thresholds it would need | $0.00027 a run |
@@ -75,6 +75,7 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 uv run pytest
 uv run ruff check
 uv run ruff format --check
+uv run ty check
 ```
 
 The replaceable eval without `--judge` makes no request either, and reads the vectors that a run of the vectors eval saved, a file that git ignores:
@@ -114,7 +115,7 @@ python3 scripts/release.py --check
 
 [`.github/workflows/checks.yml`](../.github/workflows/checks.yml) runs the free checks on GitHub Actions on every push to a branch and every pull request, and the release workflow runs it before it builds the image ([ADR-0035](adr/0035-releases-and-versions.md)). Three jobs run side by side on Ubuntu 24.04:
 
-- **Backend:** `uv lock --check`, then `uv sync --locked`, Ruff, Ruff's format check and pytest, with uv 0.12.7 as in the image.
+- **Backend:** `uv lock --check`, then `uv sync --locked`, Ruff, Ruff's format check, ty and pytest, with uv 0.12.7 as in the image.
 - **Frontend:** `npm ci` on Node 24, as in the image, Biome, `npm run build` with its type check, `npm run api:types` with no difference to `src/api/schema.gen.ts`, and the Playwright specs in Chromium with a line for each.
 - **Secrets and versions:** the secret scan of [AGENTS.md](../AGENTS.md#secrets) over the checked-out tree, listing only the files it matches so that the log never shows a secret, then `release.py --check` and the release script's tests.
 

@@ -165,7 +165,7 @@ Two cheap steps were taken, as the Decided section records: the embeddings left 
 
 ## Standards
 
-- **Python type checking:** none. CI runs Ruff and pytest only. The code is annotated, so pyright, mypy or ty is cheap to add.
+- **Python type checking:** done. ty checks the backend, its tests included, at its default rules, in CI and in under a second; of the three checkers tried, it gave the fewest false positives on this stack.
 - **The built app is never tested in a browser.** Playwright runs against `npm run dev` (`frontend/playwright.config.ts`), so a change that breaks the Content Security Policy passes CI. One smoke spec against the backend serving `vite build` would close this.
 - **No unit tests in the frontend.** Pure logic is covered only through e2e: the purchase-date math, the cost per use, the catalog view, the note and function drafts, the SSE parsing and `userMessage()`. Vitest suits it.
 - **One browser:** only Desktop Chrome runs, while the app is built for phones first. There is no phone viewport and no WebKit.
