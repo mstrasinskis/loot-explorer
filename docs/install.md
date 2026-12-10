@@ -59,7 +59,7 @@ and open <http://localhost:8000>. The first start creates the database, embeds t
 What `compose.yaml` does:
 
 - **It runs one container,** `loot-explorer`, on port 8000 of the machine itself, restarted unless you stop it, with its settings from `.env` and its data in `data/` beside the file: the database, `loot-explorer.db`, and the photos. It holds every catalog in the clear ([Keep the data safe](#keep-the-data-safe)). The start gives `data/` to the user with the ID 1000, the first user of most Linux systems; where you are another user, copy or delete it with `sudo`.
-- **It names the published image,** `ghcr.io/mstrasinskis/loot-explorer`, with the tag of its version's line, such as `0.2`, and pulls it when the machine has no image of that tag.
+- **It names the published image,** `ghcr.io/mstrasinskis/loot-explorer`, with the tag of its version's line, such as `0.2`, and pulls it when the machine has no image of that tag. The release signs where the image comes from, which [GitHub's command line](https://cli.github.com/) checks: `gh attestation verify oci://ghcr.io/mstrasinskis/loot-explorer:0.2 --repo mstrasinskis/loot-explorer` says whether this repository's release workflow built it.
 - **It builds the image from the source beside it** when the registry has none. Until the first release publishes the image, GitHub's registry answers the pull with `denied`, and Compose builds it from the clone instead, which takes some minutes the first time. With the two files alone, there is nothing to build from, so they work only once a release has published the image. No release has yet: the first, `v0.2.0`, is the author's to publish.
 - **It starts the image it has.** `docker compose pull` takes the newer image of the line, and `docker compose up -d` then starts it ([running.md](running.md#upgrading)). `docker compose up -d --build` builds the clone's source in its place.
 
@@ -224,7 +224,7 @@ A host whose disk does not persist, or does not lock files, cannot: Cloudflare's
 The data directory holds every catalog in the clear: the things with their notes, prices and photos, the notes about each person, the conversations with the assistant and the Before you buy sessions. The app seals none of it, so whoever reads the directory, or a copy of it, reads every catalog on the instance ([ADR-0039](adr/0039-no-encryption-at-rest.md)). Only the passwords and the sign-ins' secrets are kept as hashes.
 
 - **Encrypt the disk** that holds `data/`: FileVault on a Mac, BitLocker on Windows, LUKS on Linux. A disk that is lost, stolen or sold then reads as noise.
-- **Encrypt the backups** with a tool that does it, such as [restic](https://restic.net/) or [borg](https://www.borgbackup.org/), under a password of the backup's own that you keep apart from it ([running.md](running.md#backup-and-restore)). A plain copy of `data/` in a cloud drive is every catalog in that drive.
+- **Encrypt the backups** with a tool that does it, such as [restic](https://restic.net/) or [borg](https://www.borgbackup.org/), under a password of the backup's own that you keep apart from it ([running.md](running.md#backup-and-restore)). A plain copy of `data/`, or of the backup that the app writes into `data/backup/`, in a cloud drive is every catalog in that drive.
 - **Keep the machine to yourself.** Whoever has a shell on it, or the account of a host in the cloud, reads the directory. On a host in the cloud, the volume and its snapshots are as safe as the host keeps them.
 
 ## What leaves an instance

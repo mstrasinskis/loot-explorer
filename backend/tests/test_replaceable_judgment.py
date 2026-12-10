@@ -256,10 +256,10 @@ async def test_a_model_with_a_tuning_of_its_own_is_asked_with_its_prompt_at_its_
     assert own["model"] == "another/model"
     assert own["messages"][0]["content"] == "Another prompt."
     assert own["reasoning"] == {"effort": "high"}
-    # A model without a tuning is asked under the default model's.
+    # A model without a tuning is asked with the default model's prompt, at its own effort.
     assert of_the_default["model"] == "a-third/model"
     assert of_the_default["messages"][0]["content"] == JUDGMENT_PROMPT
-    assert of_the_default["reasoning"] == {"effort": "medium"}
+    assert "reasoning" not in of_the_default
 
 
 @pytest.mark.parametrize("content", ["", "not JSON", '{"verdicts": "none"}'])

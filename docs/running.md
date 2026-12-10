@@ -32,30 +32,40 @@ An upgrade may skip releases, because the migrations run in order. There is no w
 
 The data directory, `data/` beside `compose.yaml`, holds everything of every catalog: the database, `loot-explorer.db`, with the files beside it that SQLite writes while it runs, and the photos, in `photos/`. A copy of it is a backup, and it holds every catalog in the clear: whoever has the copy reads them all ([install.md](install.md#keep-the-data-safe)).
 
-**To take a backup,** stop the app for the moment of the copy, so that the database is not written halfway through it:
+**To take a backup,** run this while the app serves:
 
 ```bash
-docker compose stop
-tar -czf loot-explorer-$(date +%F).tar.gz data
-docker compose start
+docker compose exec loot-explorer python -m app.backup
 ```
 
-The start gives `data/` to the user with the ID 1000. On Linux, where your user has another ID, run `tar` with `sudo`. The app is away for the seconds of the copy; a backup while it runs waits in the [backlog](backlog.md#a-backup-while-the-instance-runs).
+It writes a copy of the database and the photos into `data/backup/`, in place of the copy there, and prints where it wrote. The copy is laid out as a data directory, so a restore puts it in place of `data/`. The app keeps serving: the command holds back the database's writes for a few milliseconds, then copies the database as it stood at that moment. It builds the copy in `data/backup.tmp/` and puts it in place at the end, so a tool that reads `data/backup/` never takes half of one, and a failed run leaves the copy before it as it was and says why.
 
-**Encrypt the copies.** A backup tool that encrypts, such as [restic](https://restic.net/) or [borg](https://www.borgbackup.org/), keeps them closed wherever they go, under a password of the backup's own that you keep apart from them, in a password manager. Give it `data/` between `docker compose stop` and `docker compose start`, in place of `tar`. A plain `tar` archive holds every catalog as it is: keep it on an encrypted disk, and encrypt it before it leaves the machine.
+The photos in the copy are hard links to those in `data/photos/`: they take no space until the app deletes the originals, when a thing or its photo is deleted or replaced, and the copy keeps them then. The database is a second file, as large as `loot-explorer.db`. Where a link cannot be made, the command copies the photo.
+
+**Encrypt the copies.** A backup tool that encrypts, such as [restic](https://restic.net/) or [borg](https://www.borgbackup.org/), keeps them closed wherever they go, under a password of the backup's own that you keep apart from them, in a password manager. Give it `data/backup`. A plain archive of it holds every catalog as it is: keep it on an encrypted disk, and encrypt it before it leaves the machine.
+
+**On a schedule,** the command and the tool run one after the other. With cron, in root's crontab, `sudo crontab -e`, for an instance in `/srv/loot-explorer` and a restic repository on another disk, made once with `restic init`:
+
+```
+15 3 * * * cd /srv/loot-explorer && docker compose exec -T loot-explorer python -m app.backup && RESTIC_PASSWORD_FILE=/root/.loot-restic restic -r /mnt/backup/loot backup data/backup
+```
+
+`-T` runs the command without a terminal, which cron has not. A systemd timer runs the same line. The tool backs up nothing when the command fails, and the command's error goes to cron's mail or the timer's journal.
 
 **Keep backups off the machine,** on another disk or another computer, a few of them, the one before each upgrade among them: a backup on the same disk goes with the disk. The data directory itself belongs on a local disk, never a network share, whose file locks SQLite cannot rely on ([install.md](install.md#hosts-that-cannot-run-it)).
 
-**To restore one,** remove the container, put the copy in place of `data/`, and start:
+**To restore one,** take the `backup` folder back from the tool, such as with `restic -r /mnt/backup/loot restore latest --target restored`, which puts it under `restored/` at its full path. Then remove the container, put the folder in place of `data/`, and start:
 
 ```bash
 docker compose down
-rm -rf data
-tar -xzf loot-explorer-2026-11-21.tar.gz
+mv data data.before-restore
+mv restored/srv/loot-explorer/data/backup data
 docker compose up -d
 ```
 
-with `sudo` before `rm` and `tar` where `data/` is not yours. The instance comes back exactly as the backup was: a catalog created after it is gone, and every device whose sign-in the backup does not hold signs in again.
+with `sudo` where `data/` is not yours, and remove `data.before-restore` once the app works. The instance comes back exactly as the backup was: a catalog created after it is gone, and every device whose sign-in the backup does not hold signs in again. The start deletes the photos that no thing of the copy names, which saves made while the copy was taken leave.
+
+**With the app stopped,** as when it does not start, a copy of `data/` itself is a backup too, such as `tar -czf loot-explorer-$(date +%F).tar.gz data`, with `sudo` on Linux where your user's ID is not 1000, the one that the start gives `data/` to.
 
 **A host's snapshots** of its disk, Render's daily ones kept for a week and Fly.io's kept for five days, take the whole disk at one moment, which SQLite reads as it reads a disk after a power cut. Nobody has restored the app from one yet ([testing.md](testing.md#what-nothing-checks)).
 

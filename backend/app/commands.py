@@ -1,11 +1,12 @@
 """What the commands share. `uv run python -m app.seed`, `app.search.backfill` and
 `app.knowledge.ingest` open the same resources, count their embedding requests the same way and
-report a failure in the same words, and the commands that take a name or a password read them
-the same way. In the image, every command runs as the image's user."""
+report a failure in the same words, as `app.backup` does, and the commands that take a name or a
+password read them the same way. In the image, every command runs as the image's user."""
 
 import getpass
 import os
 import pwd
+import sqlite3
 import sys
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -40,9 +41,13 @@ def run_as_image_user(data_dir: Path) -> None:
         return
     data_dir.mkdir(parents=True, exist_ok=True)
     for path in (data_dir, *data_dir.rglob("*")):
-        owner = path.lstat()
-        if (owner.st_uid, owner.st_gid) != (user.pw_uid, user.pw_gid):
-            os.lchown(path, user.pw_uid, user.pw_gid)
+        try:
+            owner = path.lstat()
+            if (owner.st_uid, owner.st_gid) != (user.pw_uid, user.pw_gid):
+                os.lchown(path, user.pw_uid, user.pw_gid)
+        except FileNotFoundError:
+            # Deleted or renamed by the server meanwhile, such as a photo's temporary file
+            continue
     os.setgroups([])
     os.setgid(user.pw_gid)
     os.setuid(user.pw_uid)
@@ -63,12 +68,19 @@ class Command:
         return AsyncSession(self.engine, expire_on_commit=False)
 
 
+def open_settings() -> Settings:
+    """A command's settings, from the environment and `backend/.env`, with the rest of the
+    process run as the image's user."""
+    settings = Settings()
+    run_as_image_user(settings.data_dir)
+    return settings
+
+
 @asynccontextmanager
 async def open_command() -> AsyncGenerator[Command]:
     """Open a command's resources from the environment and `backend/.env`, and dispose of the
     engine at the end."""
-    settings = Settings()
-    run_as_image_user(settings.data_dir)
+    settings = open_settings()
     engine = create_engine(settings)
     try:
         async with httpx.AsyncClient() as http_client:
@@ -99,16 +111,22 @@ class RequestCounts:
         ]
 
 
-def report_failure(error: ApiError | SQLAlchemyError, command: str) -> int:
+def report_failure(
+    error: ApiError | SQLAlchemyError | sqlite3.Error | OSError, command: str
+) -> int:
     """Say on stderr why the command stopped, and return its exit status. A database error gives
-    only its type, because its message can hold an account ID."""
+    only its type, or SQLite's name of its code, and a file's error only its reason, because a
+    message can hold an account ID, as a photo's path does."""
     if isinstance(error, ApiError):
-        print(f"Embedding failed, so the {command} stopped: {error.message}", file=sys.stderr)
-    else:
-        print(
-            f"The database failed, so the {command} stopped: {type(error).__name__}",
-            file=sys.stderr,
+        reason = f"Embedding failed, so the {command} stopped: {error.message}"
+    elif isinstance(error, OSError):
+        reason = (
+            f"A file failed, so the {command} stopped: {error.strerror or type(error).__name__}"
         )
+    else:
+        name = getattr(error, "sqlite_errorname", None) or type(error).__name__
+        reason = f"The database failed, so the {command} stopped: {name}"
+    print(reason, file=sys.stderr)
     return 1
 
 

@@ -638,7 +638,7 @@ flowchart LR
     uvicorn --> openmeteo(["Open-Meteo<br/>no key"])
 ```
 
-The migrations and the ingestion run by hand in development and in the image's start, and the commands over the same directory ([backend/AGENTS.md](../backend/AGENTS.md#commands)). A photo that no row names is deleted after the commit, and the start deletes what a failure left ([ADR-0041](adr/0041-photos-deleted-after-the-commit.md)). A backup is a copy of the directory, taken while the server is stopped ([running.md](running.md#backup-and-restore)). The secrets live in a `.env` outside it.
+The migrations and the ingestion run by hand in development and in the image's start, and the commands over the same directory ([backend/AGENTS.md](../backend/AGENTS.md#commands)). A photo that no row names is deleted after the commit, and the start deletes what a failure left ([ADR-0041](adr/0041-photos-deleted-after-the-commit.md)). A backup is a copy of the directory, which `python -m app.backup` writes into its `backup/` while the server runs ([running.md](running.md#backup-and-restore)). It links the photos, which are never changed in place, then holds the write lock for milliseconds while it links those written since and begins a read, whose snapshot it copies with SQLite's online backup once the app writes again. The start's sweep deletes a photo of the copy that no row of it names. The secrets live in a `.env` outside it.
 
 ### The image
 
@@ -658,7 +658,7 @@ flowchart LR
 
 ### Releases
 
-A version, `MAJOR.MINOR.PATCH`, names the whole app, and `GET /api/health` and Settings show it ([ADR-0035](adr/0035-releases-and-versions.md)). `scripts/release.py X.Y.Z` writes it into the files that hold it and the changelog. A tag `vX.Y.Z` on `main` starts the workflow that checks, builds and tries the image, pushes it to `ghcr.io` and opens the GitHub release. No tag has published one yet.
+A version, `MAJOR.MINOR.PATCH`, names the whole app, and `GET /api/health` and Settings show it ([ADR-0035](adr/0035-releases-and-versions.md)). `scripts/release.py X.Y.Z` writes it into the files that hold it and the changelog. A tag `vX.Y.Z` on `main` starts the workflow that checks, builds and tries the image, pushes it to `ghcr.io` with its provenance and SBOM, signs the provenance and opens the GitHub release. No tag has published one yet.
 
 ### One origin
 

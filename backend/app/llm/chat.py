@@ -62,11 +62,12 @@ def build_chat_model(
     settings: Settings,
     model: str,
     *,
-    reasoning_effort: str,
+    reasoning_effort: str | None,
     timeout_seconds: float = MODEL_CALL_TIMEOUT_SECONDS,
 ) -> ChatOpenRouter:
     """`model`, an OpenRouter ID, at `reasoning_effort`, which the caller takes from its tuning
-    for the model (app/llm/tuning.py), sending through the app's HTTP client.
+    for the model (app/llm/tuning.py), or at the model's own effort for None, sending through the
+    app's HTTP client.
 
     `timeout_seconds` bounds each phase of a request, as in httpx, so the caller bounds the
     whole call with `asyncio.timeout()`. Raises ApiError without a key.
@@ -89,7 +90,7 @@ def build_chat_model(
         # Checked even with a client of our own, and read from the environment if left out.
         api_key=key,
         model=model,
-        reasoning={"effort": reasoning_effort},
+        reasoning=None if reasoning_effort is None else {"effort": reasoning_effort},
         max_tokens=MAX_OUTPUT_TOKENS,
         # OpenRouter then skips any provider that would ignore a parameter, such as the
         # structured output.

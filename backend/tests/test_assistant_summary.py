@@ -68,7 +68,7 @@ async def test_the_call_reads_the_summary_so_far_and_the_exchanges_with_the_item
     ]
 
 
-async def test_a_model_without_a_tuning_runs_on_the_default_models(
+async def test_a_model_without_a_tuning_runs_on_the_default_models_prompt_at_its_own_effort(
     outbound: respx.MockRouter, make_settings: Callable[..., Settings]
 ) -> None:
     route = outbound.post(OPENROUTER_URL).respond(json=completion("A summary."))
@@ -77,7 +77,8 @@ async def test_a_model_without_a_tuning_runs_on_the_default_models(
         await summarize(client, make_settings(chat_model="another/model"), None, [], {})
 
     body = json.loads(route.calls.last.request.content)
-    assert (body["model"], body["reasoning"]) == ("another/model", {"effort": "low"})
+    assert body["model"] == "another/model"
+    assert "reasoning" not in body
     assert body["messages"][0]["content"] == SUMMARY_PROMPT
     assert body["messages"][1]["content"].startswith("# The summary so far\n\nNone yet.\n\n")
 

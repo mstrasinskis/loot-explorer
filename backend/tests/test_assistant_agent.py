@@ -594,14 +594,15 @@ async def test_a_model_with_a_tuning_of_its_own_gets_its_prompt_and_its_effort(
     assert sent["reasoning"] == {"effort": "low"}
 
 
-async def test_a_model_without_a_tuning_runs_on_the_default_models(
+async def test_a_model_without_a_tuning_runs_on_the_default_models_prompt_at_its_own_effort(
     make_settings: Callable[..., Settings], context: ToolContext
 ) -> None:
     sent = await first_request(make_settings(chat_model="another/model"), context)
 
     assert sent["model"] == "another/model"
     assert sent["messages"][0] == {"role": "system", "content": SYSTEM_PROMPT}
-    assert sent["reasoning"] == {"effort": "none"}
+    # The default's `none` would fail on a model whose reasoning cannot be turned off.
+    assert "reasoning" not in sent
 
 
 async def test_a_failed_response_of_the_real_client_is_a_provider_error(

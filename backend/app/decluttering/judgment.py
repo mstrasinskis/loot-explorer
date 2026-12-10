@@ -34,7 +34,7 @@ from app.decluttering.rendering import (
 )
 from app.errors import ApiError
 from app.llm.openrouter import completion_text, json_text, post, read_usage
-from app.llm.tuning import Tuning, tuned_for
+from app.llm.tuning import Tuning, reasoning_field, tuned_for
 from app.schemas import Usage
 from app.search.replacements import Pair
 
@@ -379,7 +379,7 @@ def build_request_body(model: str, content: str) -> dict[str, object]:
             {"role": "system", "content": tuning.prompt},
             {"role": "user", "content": content},
         ],
-        "reasoning": {"effort": tuning.reasoning_effort},
+        **reasoning_field(tuning),
         "max_tokens": JUDGMENT_MAX_TOKENS,
         # OpenRouter then skips any provider that would ignore the structured output.
         "provider": {"require_parameters": True},

@@ -16,7 +16,7 @@ from app.config import Settings
 from app.errors import ApiError
 from app.functions.prompt import FUNCTION_FORM, MAX_FUNCTIONS
 from app.llm.openrouter import completion_text, json_text, post, read_usage
-from app.llm.tuning import Tuning, tuned_for
+from app.llm.tuning import Tuning, reasoning_field, tuned_for
 from app.schemas import Usage
 
 OUTPUT_SCHEMA_NAME = "item_functions"
@@ -39,6 +39,8 @@ Answer with one JSON object that matches the schema: the functions, as an array 
 EXTRACTION_TUNINGS: dict[str, Tuning] = {
     # `low`: the record is short, and the answer a few phrases.
     "openai/gpt-5.6-luna": Tuning(prompt=EXTRACTION_PROMPT, reasoning_effort="low"),
+    # Terra was measured on the same prompt and effort as Luna (docs/adr/0037-tunings-by-model.md).
+    "openai/gpt-6.1-terra": Tuning(prompt=EXTRACTION_PROMPT, reasoning_effort="low"),
 }
 
 EXTRACTION_OUTPUT_SCHEMA: dict[str, Any] = {
@@ -80,7 +82,7 @@ def build_request_body(model: str, text: str) -> dict[str, object]:
             {"role": "system", "content": tuning.prompt},
             {"role": "user", "content": text},
         ],
-        "reasoning": {"effort": tuning.reasoning_effort},
+        **reasoning_field(tuning),
         "max_tokens": EXTRACTION_MAX_TOKENS,
         # OpenRouter then skips any provider that would ignore the structured output.
         "provider": {"require_parameters": True},

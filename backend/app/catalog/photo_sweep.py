@@ -44,7 +44,7 @@ async def sweep_photos(open_session: SessionFactory, photo_dir: Path) -> None:
     error by its type alone, because a message can hold a path, and a path an account ID."""
     swept = Swept()
     try:
-        folders = await to_thread.run_sync(_account_folders, photo_dir)
+        folders = await to_thread.run_sync(account_folders, photo_dir)
         if folders:
             async with open_session() as session:
                 rows = await session.execute(
@@ -63,7 +63,7 @@ async def sweep_photos(open_session: SessionFactory, photo_dir: Path) -> None:
     _log(swept)
 
 
-def _account_folders(photo_dir: Path) -> dict[uuid.UUID, Path]:
+def account_folders(photo_dir: Path) -> dict[uuid.UUID, Path]:
     """The folders of `photo_dir` named by an account ID as the store writes it. Anything else
     there is left as it is."""
     if not photo_dir.is_dir():

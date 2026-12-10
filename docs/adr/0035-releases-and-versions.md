@@ -1,6 +1,6 @@
 # ADR-0035: A release is a semantic version, a changelog entry and a tag that publishes the image
 
-**Status:** Accepted · 2026-11-20
+**Status:** Accepted · 2026-11-20 · Updated 2026-12-10
 
 Most of this ADR is built ([architecture.md](../architecture.md#releases)): both packages say 0.1.0, [CHANGELOG.md](../../CHANGELOG.md) has its entry, and the tag `v0.1.0` names it; `/api/health` and Settings show the version with the link to the source, the image's labels say what it is, `scripts/release.py` prepares and checks a release, `.github/workflows/` holds the two workflows, and [SECURITY.md](../../SECURITY.md) says which releases get fixes. The Checks workflow runs on every push and passes on `main`; the Release workflow has not run. The first release that publishes the image, `v0.2.0`, is the author's to tag, and [install.md](../install.md) and [running.md](../running.md#upgrading) are the guides to installing and upgrading it. It builds on [ADR-0033](0033-one-image-with-sqlite.md), whose image a release publishes, says what that ADR's upgrades promise, and is the ADR that the build's two external services need, GitHub Actions and GitHub's container registry.
 
@@ -35,11 +35,12 @@ Most of this ADR is built ([architecture.md](../architecture.md#releases)): both
   - refuses a tag that is not on `main`, that differs from the version in either package, or that has no entry in the changelog
   - runs the checks below
   - builds the image for amd64 and arm64, starts it and reads the version from `/api/health`
-  - pushes it to `ghcr.io/mstrasinskis/loot-explorer` as `X.Y.Z`, `X.Y` and `latest`, and from 1.0.0 as `X` too
+  - pushes it to `ghcr.io/mstrasinskis/loot-explorer` as `X.Y.Z`, `X.Y` and `latest`, and from 1.0.0 as `X` too, with BuildKit's provenance of its build and the list of its packages, an SBOM, beside it in the registry
+  - signs its provenance through GitHub's attestations, which `gh attestation verify` checks, while the repository is public: a private one has them only on GitHub Enterprise Cloud
   - opens a GitHub release with the changelog's entry as its notes
 - **A tag `vX.Y.Z-rc.N` publishes a candidate:** the image under that one tag, and a release marked as a pre-release. `latest` and `X.Y` stay where they were.
 - **A second workflow runs the checks on every push and pull request:** the backend's tests and Ruff, the frontend's type check, Biome, build and Playwright tests, the secret scan of [AGENTS.md](../../AGENTS.md#secrets) over the tree, and that the two packages name one version. Neither workflow holds a provider's key: the tests mock every outbound request, and the evals and the smoke checks stay the author's runs ([testing.md](../testing.md)).
-- **GitHub Actions and GitHub's container registry are the build's two external services.** They get the public source and no instance's data. The only secret is the token that GitHub gives each run, with the right to write packages and releases, and each action is pinned by its commit, as the Dockerfile pins its images by digest.
+- **GitHub Actions and GitHub's container registry are the build's two external services.** They get the public source and no instance's data. The only secret is the token that GitHub gives each run, with the right to write packages and releases, and, to the job that pushes the image, an identity token that Sigstore certifies for the signature. Each action is pinned by its commit, as the Dockerfile pins its images by digest, and so is the SBOM's scanner image.
 - **The image says what it is.** Its labels hold the version, the commit, the source's address and the license, under the names of the OCI annotations. `/api/health` answers with the version beside the status, and Settings shows it, with a link to the source.
 - **`SOURCE_URL` is where that link leads,** by default the repository at the version's tag. Whoever runs a changed version sets it to their own source, which is what the license's section 13 asks of them.
 - **The install guide's `compose.yaml` pins the minor version,** `X.Y`, so that pulling the image again takes the fixes and nothing that needs a step by hand. From 1.0.0 it pins `X`.
