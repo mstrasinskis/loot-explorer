@@ -61,11 +61,6 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
   - **Badges of the release and the license,** beside that of the Checks workflow, now that a release gives them something to show ([ADR-0035](adr/0035-releases-and-versions.md)).
   - **The repository on GitHub:** its social preview. Its description and its topics are set.
 
-### Releases and versions
-
-- **Why:** [ADR-0035](adr/0035-releases-and-versions.md) is built, and the release 0.2.0 published the first image, public and linked to the repository. [SECURITY.md](../SECURITY.md) sends reports of a vulnerability to GitHub's private reporting, which the repository has not switched on.
-- **Where to start:** switch on private vulnerability reporting in the repository's settings, *Code security*.
-
 ### Another provider, or local models
 
 - **Why:** people who host for their privacy expect to point an app at models of their own, through an OpenAI-compatible address such as Ollama's. The app speaks to OpenRouter alone: its model IDs, its transcription, its embeddings, and the prices that the app shows come from its `cost` field.
