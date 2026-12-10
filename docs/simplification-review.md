@@ -45,6 +45,8 @@ That is about 1,400 backend lines with the tests and the eval, plus the frontend
 
 ### The agent instructions split into many files
 
+Done: the code map lives in 28 `AGENTS.md` files beside the code, and the 31 files together came down from about 29,100 words to about 17,500.
+
 The three `AGENTS.md` files hold about 28,600 words, about 38,000 tokens, and every session of an agent loads them. One bullet of `backend/AGENTS.md` alone is a paragraph of 1,797 words.
 
 [ADR-0004](adr/0004-agents-md.md) already allows as many `AGENTS.md` files as the code needs. Claude Code loads a nested `CLAUDE.md` only when it reads files in that directory. So the split works like this:

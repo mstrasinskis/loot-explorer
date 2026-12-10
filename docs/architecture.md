@@ -2,7 +2,7 @@
 
 This document describes how Loot Explorer works, with the diagrams: its components and their modules, the API, how a request flows between them, the search and RAG pipeline, the two agents, the assistant and its tools, decluttering, the data directory and the image, the error scenarios and the known limits. The root [README.md](../README.md) is the short account, and [install.md](install.md), [settings.md](settings.md) and [running.md](running.md) are the guides for whoever runs an instance. [testing.md](testing.md) describes the smoke checks and the evals, and [demo.md](demo.md) shows the system from the outside, step by step.
 
-The [ADRs](adr/) record why the system is built this way. [frontend/AGENTS.md](../frontend/AGENTS.md) and [backend/AGENTS.md](../backend/AGENTS.md) map the code file by file.
+The [ADRs](adr/) record why the system is built this way. The `AGENTS.md` beside each part of the code, which [frontend/AGENTS.md](../frontend/AGENTS.md) and [backend/AGENTS.md](../backend/AGENTS.md) list, map it file by file.
 
 ## Components
 

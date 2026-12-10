@@ -236,7 +236,7 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 | [CHANGELOG.md](CHANGELOG.md) | What each release changes |
 | [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) | How to offer a change or report a bug, and how to report a vulnerability |
 
-[AGENTS.md](AGENTS.md), [backend/AGENTS.md](backend/AGENTS.md) and [frontend/AGENTS.md](frontend/AGENTS.md) are the rules and the file-by-file code maps, written for coding agents and useful to a reader.
+[AGENTS.md](AGENTS.md), [backend/AGENTS.md](backend/AGENTS.md) and [frontend/AGENTS.md](frontend/AGENTS.md) are the rules, written for coding agents and useful to a reader, and the `AGENTS.md` beside each part of the code maps it file by file.
 
 ### Known limits
 

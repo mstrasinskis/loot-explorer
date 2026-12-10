@@ -1,0 +1,30 @@
+# AGENTS.md — backend/app/assistant
+
+The code map of `app/assistant/`. [backend/AGENTS.md](../../AGENTS.md) holds the backend's commands and rules, and this file never repeats them.
+
+## Code map
+
+- `tools.py`: the eight tools, made by `build_tools()` over a `ToolContext`. Their docstrings are what the model reads. `run_tool()` records each call in the request's `Trace`.
+  - The `Trace` maps the models' handles back to items: `numbers` holds the items that a tool returned in the request, and `replayed` those that the conversation named before it. The reply may cite either, through `citable()`, but a tool acts only on `numbers`. A knowledge-base chunk gets a handle of the request, such as `C1`, from `add_chunk()`.
+  - The catalog readers are `search_items()`, `list_items()` and `summarize_items()`. `search_knowledge_base` searches the advice alone, and `search_help` the help alone.
+  - `get_weather` reads the request's location from the context, never from its arguments, and its result never repeats it. A place goes to Open-Meteo as written, so `MAX_PLACE_LENGTH` caps it. Without a place or a location, it fails and sets `Trace.needs_location`.
+  - `find_replaceable` runs `find_replaceable()` of `app/decluttering/search.py` ([ADR-0036](../../../docs/adr/0036-decluttering-in-the-chat.md)) once per request, over the catalog or over items that a tool returned. It writes the progress to the run's stream, bills the judge's calls as `decluttering`, and keeps what it found in `Trace.replaceable`.
+  - `update_item`, the one tool that writes, takes an item only by a handle in `Trace.numbers`. It reads the row under the write lock, validates it as `ItemInput`, saves it through `save_item()` and embeds it at once when its text changed. A failed call writes nothing.
+  - `_rivals()` refuses `update_item` when the user's words fit another item of the request as well, such as one of two kettles for "the kettle", so that the model asks which one. Words match up to a short ending (`_same_word()`), for inflected languages. The check stands aside when the message names the item by no word of its name, or by its whole name, or when the conversation named the item and not the other.
+  - `record_billed()` and `sum_usage()` give the usage of everything a run billed. The Before you buy sessions share them.
+- `weather.py`: the Open-Meteo client ([ADR-0018](../../../docs/adr/0018-open-meteo-weather.md)), `WeatherClient`, and `summarize()`, one window of a day in local hours. A `WeatherError` holds nothing from upstream.
+- `prompt.py`: `ASSISTANT_TUNINGS` and `SYSTEM_PROMPT`, which has questions about the app answered from `search_help` alone. `system_prompt()` adds the notes about the person, the summary of the conversation and today's date. A note names its linked item by name, never by handle, so that the model cannot cite or change an item that no tool returned.
+- `agent.py`: `stream_assistant()` builds the agent per request, with the call limits, `UsageMiddleware` and `ToolStrategy(AssistantReply)`, and yields the tool calls, the progress of a search, then the grounded answer. `run_assistant()`, for the tests, returns only the answer. `build_assistant_model()` makes a `ChatModel` for each ID of `chat_model_ids()`.
+  - A task of its own reads the chunks of `astream()`, so that a response whose client left cancels the call that was running. A left client cancels at every wait, which LangGraph's stream cleanup does not survive, and without the task the call would go on, unbilled.
+  - One deadline covers the run. A search for replaceable things adds `SEARCH_TIMEOUT_SECONDS` to it until its call ends.
+  - `ground()` keeps only the cited handles that the trace knows, and the item to open only when it is one of them. `purchase_thing()` repairs the thing of a purchase as the recognition output is repaired.
+- `schemas.py`: the request, with a `Location` that nothing stores or logs, the stored conversation, `Replaceable` and the route's events. `Replaceable` carries no marks: the app reads them from the catalog.
+- `history.py`: the conversation in the database ([ADR-0024](../../../docs/adr/0024-assistant-conversation-on-the-server.md)). `replayed()`, `past_window()` and `to_fold()` apply the window. `history_messages()` replays the exchanges as text, each answer with a last line, *Items named*, of its items' handles. `append_message()` seals an exchange through `storable_json()`, which replaces a NUL or a lone surrogate with U+FFFD, and keeps the last `MAX_STORED_EXCHANGES`, a bound for when folds fail. `fold_into_summary()` writes a summary only if its revision is unchanged, so a fold that another fold or a clear overtook writes nothing.
+- `summary.py`: the fold. `SUMMARY_TUNINGS` has the summary keep the items' handles. `fold_history()` runs after the response of a request whose exchange passed the window: it reads and commits, has `CHAT_MODEL` write the summary, billed as `summary`, and writes it under the write lock. It never raises, because the response has gone out.
+- `router.py`: `POST /api/assistant/messages`, server-sent events: a `step` per tool call, a `progress` while a search compares, then the `answer` or an `error`.
+  - It reads the history, the summary, the items they name and the notes about the person, and commits before the run.
+  - A message whose ID is stored gets its stored answer as the one event, and no run.
+  - The answer is stored as an exchange before it goes out, and a failed store only adds `store_error` to the log line. An `error` stores nothing. An exchange past the window starts `fold_history()` after the response.
+  - The dependency `assistant_run` records what the run billed once the response has ended, a cancelled run's too. The route's generator cannot: FastAPI cancels it when the client leaves, and its session is gone by then.
+  - `needsLocation` and `replaceable` come from the trace, never from the model's text.
+  - `GET /api/assistant/messages` returns the stored exchanges, without the summary. `DELETE /api/assistant/messages`, 204, clears both.
