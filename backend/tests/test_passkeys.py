@@ -59,7 +59,7 @@ async def test_a_passkey_added_to_the_account_signs_in_and_opens_the_catalog(
     assert passkey["label"] == "This Mac"
     assert passkey["lastUsedAt"] is None
     assert before <= passkey["createdAt"] <= now_ms()
-    # The row holds the passkey's ID and public key, and nothing sealed.
+    # The row holds the passkey's ID and public key.
     [row] = (await db_connection.execute(select(Passkey))).all()
     assert row.credential_id == authenticator.credential_id
     assert row.sign_count == 0
@@ -72,7 +72,7 @@ async def test_a_passkey_added_to_the_account_signs_in_and_opens_the_catalog(
     assert is_well_formed(body["secret"])
     expected_expiry = now_ms() + SIGN_IN_DAYS * 24 * 3600 * 1000
     assert abs(body["expiresAt"] - expected_expiry) < 60_000
-    # The sign-in opens the sealed catalog, as the password's does.
+    # The sign-in opens the catalog, as the password's does.
     assert await item_names(api, body["secret"]) == [ITEM["name"]]
     me = await api.get("/api/accounts/me", headers=bearer(body["secret"]))
     assert me.json()["signedInBy"] == "passkey"
@@ -319,7 +319,7 @@ async def test_the_options_name_the_account_and_leave_its_passkeys_out(
     assert creation["authenticatorSelection"]["userVerification"] == "required"
     excluded = [base64url_to_bytes(entry["id"]) for entry in creation["excludeCredentials"]]
     assert excluded == [authenticator.credential_id]
-    # No extension: a passkey seals nothing.
+    # No extension: a passkey is only a way in.
     assert "prf" not in creation.get("extensions", {})
 
 

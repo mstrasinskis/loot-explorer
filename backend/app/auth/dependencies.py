@@ -1,6 +1,5 @@
 """The dependencies that guard every route: the client header, the sign-in that the request's
-Bearer secret opens, its account and the key that seals the account's data, and the limit of the
-wrong passwords (ADR-0028, ADR-0034)."""
+Bearer secret opens, its account, and the limit of the wrong passwords (ADR-0034)."""
 
 from datetime import UTC, datetime
 from typing import Annotated
@@ -9,9 +8,7 @@ from fastapi import Depends, Header, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.auth.accounts import Credential, find_credential
-from app.auth.keys import instance_wrapping_key, unwrap_account_key
 from app.auth.passwords import PasswordGuesses, SignInChecks
-from app.crypto import Key, SealError
 from app.db import SessionDep
 from app.errors import ApiError
 from app.models import Account
@@ -69,21 +66,6 @@ async def current_account(credential: CurrentCredential) -> Account:
 
 
 CurrentAccount = Annotated[Account, Depends(current_account)]
-
-
-async def account_key(request: Request, account: CurrentAccount) -> Key:
-    """The key that seals the account's data, which the instance's key unwraps from
-    `accounts.wrapped_key` (ADR-0028, ADR-0034). It lives in the request's memory, and in the
-    closures of its background tasks, and nowhere else."""
-    wrapping = instance_wrapping_key(request.app.state.settings)
-    try:
-        return unwrap_account_key(wrapping, account.id, account.wrapped_key)
-    except SealError:
-        # Only a changed row can get here, since a start checks the key.
-        raise ApiError("unauthorized", "The sign-in is not valid. Sign in again.") from None
-
-
-AccountKey = Annotated[Key, Depends(account_key)]
 
 
 def get_password_guesses(request: Request) -> PasswordGuesses:

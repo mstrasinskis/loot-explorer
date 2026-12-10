@@ -12,7 +12,7 @@ Each entry says what it blocks. Going live is an instance that people other than
 - **Why it is open:**
   - The PRD kept all data in the browser "to avoid legal issues".
   - From Stage 3a the server stores catalogs and their photos ([ADR-0008](adr/0008-server-catalog.md)).
-  - An account holds a name that the person picks and no email, so the data is pseudonymous rather than anonymous, and whoever runs an instance holds its key and can read every catalog on it ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)).
+  - An account holds a name that the person picks and no email, so the data is pseudonymous rather than anonymous, and the data directory holds every catalog in the clear, so whoever runs an instance can read every catalog on it ([ADR-0039](adr/0039-no-encryption-at-rest.md)).
 - **To resolve:** write an ADR that covers:
   - what is stored, and for how long, the logs included. uvicorn's access log records client IPs next to the request paths, and from Stage 3a the paths hold item IDs. The assistant's conversation is stored too, the account's latest exchanges with the names of the items the answers cite, and a summary of the older ones, until the person clears it; the exchanges that a fold takes live on only in the summary ([ADR-0024](adr/0024-assistant-conversation-on-the-server.md)).
   - how deletion works in backups. Since Stage 3b, `DELETE /api/accounts/me` deletes an account with everything it owns, but a copy of the data directory taken before still holds it ([architecture.md](architecture.md#accounts-and-backups)).
@@ -117,7 +117,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 - **Decision for now:** `voyageai/voyage-4-lite` through OpenRouter, chosen on 2026-09-24 without an evaluation.
   - OpenRouter listed it at $0.02 per million input tokens. It was released in July 2026.
   - It supports 2048, 1024, 512 and 256 dimensions. OpenRouter lists no request parameters for it, so the model's default dimension applies.
-  - The Stage 4 spike confirmed a default of 1024 dimensions on 2026-09-25, so the knowledge base's vectors and the items' sealed vectors hold 1,024 values each ([ADR-0028](adr/0028-encryption-at-rest.md)).
+  - The Stage 4 spike confirmed a default of 1024 dimensions on 2026-09-25, so the knowledge base's vectors and the items' vectors hold 1,024 values each.
 - **Why it is debt:**
   - The choice was not measured.
   - It is not the most common default either. That default is `openai/text-embedding-3-small`, which costs the same, has 1536 dimensions and is older.
@@ -252,7 +252,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 ### Per-note vectors
 
 - **Why:** a note is found through its item's embedding ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)): the item's text renders the name, the category, the colors and one line per note, and the notes about the person are not embedded at all, because the prompts hold them whole. Two triggers would change that: notes about the person that no longer fit in a prompt, and items with so many notes that one note's signal drowns in the item's vector. Neither has fired: the seed's owner has a few dozen notes, and an item has 30 at most.
-- **Where to start:** the notes' vectors sealed in the item's row beside its own and its functions', as `function_embeddings` holds those, written by the same background task, and a search of the notes for the prompts that hold them whole. Nothing is planned until a trigger fires. The functions of an item have vectors of their own ([ADR-0022](adr/0022-item-functions.md)), on the pattern this entry describes.
+- **Where to start:** the notes' vectors in the item's row beside its own and its functions', as `function_embeddings` holds those, written by the same background task, and a search of the notes for the prompts that hold them whole. Nothing is planned until a trigger fires. The functions of an item have vectors of their own ([ADR-0022](adr/0022-item-functions.md)), on the pattern this entry describes.
 
 ### A reminder of the things to rethink
 
@@ -344,17 +344,17 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ## Operations
 
-### The pictures opened in the browser
+### The pictures sealed on the device
 
-- **Why:** the pictures that a device keeps are unsealed there, and whoever has the device and its browser profile reads them while the catalog is open ([ADR-0029](adr/0029-pictures-on-the-device.md)).
+- **Why:** the pictures that a device keeps are in the clear there, and whoever has the device and its browser profile reads them while the catalog is open ([ADR-0029](adr/0029-pictures-on-the-device.md)).
 - **Trigger:** a device that others share.
-- **Where to start:** the store's files are sealed in WebCrypto's format ([ADR-0028](adr/0028-encryption-at-rest.md)), so the browser could keep the ciphertext and open it with the account key, which the server unwraps with the instance key and would give the device at a sign-in. The device would then hold no image. It needs the account key in the browser, the thumbnails as files in the store beside the photos, and a revision of ADR-0028 and ADR-0029.
+- **Where to start:** the server keeps the pictures in the clear ([ADR-0039](adr/0039-no-encryption-at-rest.md)), so the device would seal the ones it keeps under a key of its own, which WebCrypto makes not extractable, IndexedDB keeps and *Sign out* deletes. It needs a revision of ADR-0029.
 
 ### The searches' vectors, cached in the process
 
-- **Why:** the vectors are sealed, so no index in the database can serve them, and every search reads all of the account's vectors from the database and opens them: about 1 KB per item, so 1 MB at 1,000 items for a search by the item, and 3 MB for the search for replaceable things at three functions an item ([architecture.md](architecture.md#scalability-one-process-and-what-sqlite-allows)). Opening and comparing them takes milliseconds; the volume is the cost, in the reads of every search. A personal catalog of a few hundred items is far from it.
+- **Why:** no index in the database serves the vectors, so every search reads all of the account's vectors from the database: about 1 KB per item, so 1 MB at 1,000 items for a search by the item, and 3 MB for the search for replaceable things at three functions an item ([architecture.md](architecture.md#scalability-one-process-and-what-sqlite-allows)). Comparing them takes milliseconds; the volume is the cost, in the reads of every search. A personal catalog of a few hundred items is far from it.
 - **Trigger:** catalogs of thousands of items.
-- **Where to start:** a cache in the process of the account's vectors by item, still sealed, so that a dump of the process's memory holds no more than the database does, checked by a version of the account's vectors that every write of a vector bumps in the same transaction, so that a search reads the version and only the vectors that changed. A second process keeps a cache of its own, and the version keeps them right.
+- **Where to start:** a cache in the process of the account's vectors by item, checked by a version of the account's vectors that every write of a vector bumps in the same transaction, so that a search reads the version and only the vectors that changed. A second process keeps a cache of its own, and the version keeps them right. Since the vectors are stored in the clear ([ADR-0039](adr/0039-no-encryption-at-rest.md)), a vector index in SQLite could serve them instead, at the cost of a new dependency.
 
 ### Data that no longer fits the model
 

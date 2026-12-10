@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.catalog.content import OpenItem
 from app.catalog.notes import read_notes
 from app.catalog.service import list_items
-from app.crypto import Key
 from app.decluttering.rendering import CatalogItem, CatalogNote
 
 
@@ -32,13 +31,13 @@ def catalog_item(item: OpenItem) -> CatalogItem:
 
 
 async def read_catalog(
-    session: AsyncSession, key: Key, account_id: uuid.UUID
+    session: AsyncSession, account_id: uuid.UUID
 ) -> tuple[list[CatalogItem], list[CatalogNote]]:
-    """The account's items with their notes, opened, in the order of their IDs, and the notes
-    about the person."""
-    items = [catalog_item(item) for item in await list_items(session, key, account_id)]
+    """The account's items with their notes, in the order of their IDs, and the notes about the
+    person."""
+    items = [catalog_item(item) for item in await list_items(session, account_id)]
     person = [
         CatalogNote(note.text, note.related_item_id)
-        for note in await read_notes(session, key, account_id, None)
+        for note in await read_notes(session, account_id, None)
     ]
     return items, person

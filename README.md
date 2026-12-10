@@ -2,7 +2,7 @@
 
 [![Checks](https://github.com/mstrasinskis/loot-explorer/actions/workflows/checks.yml/badge.svg)](https://github.com/mstrasinskis/loot-explorer/actions/workflows/checks.yml)
 
-A personal inventory that you run yourself: photograph your belongings, let AI list them, and see what each one costs you per use, with an assistant that knows your things, decluttering that finds what you could live without, and a second thought before you buy.
+A personal inventory that you run yourself: photograph your belongings, let AI list them, and see what each one costs you per use, with an assistant that knows your things, decluttering that finds what you could live without, and a second thought before you buy. Loot Explorer is for personal use: an instance holds your own catalog and those of the people you live with, and is not a service for other people.
 
 <img src="docs/screenshots/assistant-desktop.png" width="800" alt="The assistant on a desktop: asked what to wear tomorrow, a short answer with six cited things as photo cards, the sources, the credit to Open-Meteo, and the line of tool calls and cost">
 
@@ -18,13 +18,13 @@ cd loot-explorer
 cp .env.example .env
 ```
 
-In `.env`, set `OPENROUTER_API_KEY` to the key and `ENCRYPTION_KEY` to what `openssl rand -hex 32` prints, and keep a copy of that key apart from the data: it seals every catalog, and none opens without it. Then:
+In `.env`, set `OPENROUTER_API_KEY` to the key. Then:
 
 ```bash
 docker compose up -d
 ```
 
-and open <http://localhost:8000>, where *Create a new catalog* makes yours. Compose pulls the image that a release publishes, or builds it from the clone while none has. [docs/install.md](docs/install.md) is the whole guide, with HTTPS for other devices and hosts in the cloud; [docs/settings.md](docs/settings.md) lists every setting, and [docs/running.md](docs/running.md) covers upgrades, backups and the first errors.
+and open <http://localhost:8000>, where *Create a new catalog* makes yours. Compose pulls the image that a release publishes, or builds it from the clone while none has. The catalogs live in `data/` beside it, in the clear, so encrypt the disk and the backups ([Keep the data safe](docs/install.md#keep-the-data-safe)). [docs/install.md](docs/install.md) is the whole guide, with HTTPS for other devices and hosts in the cloud; [docs/settings.md](docs/settings.md) lists every setting, and [docs/running.md](docs/running.md) covers upgrades, backups and the first errors.
 
 ## What it does
 
@@ -93,7 +93,7 @@ The server calls three services, only for what someone is doing at that moment: 
 
 ## For readers of the code
 
-It is a React SPA over a FastAPI backend, with SQLite, with accounts that sign in with a name and a password or a passkey, each account's data sealed at rest under a key of its own that the instance's key wraps, two LangChain agents on a quick or a thorough chat model through OpenRouter, and a RAG knowledge base searched by vector and by full text, all its data in one directory on the machine that runs it. Each section below links to the document with the details.
+It is a React SPA over a FastAPI backend, with SQLite, with accounts that sign in with a name and a password or a passkey, two LangChain agents on a quick or a thorough chat model through OpenRouter, and a RAG knowledge base searched by vector and by full text, all its data in one directory on the machine that runs it. Each section below links to the document with the details.
 
 ### Architecture at a glance
 
@@ -101,8 +101,8 @@ It is a React SPA over a FastAPI backend, with SQLite, with accounts that sign i
 flowchart LR
     person(["The person"]) --> spa["React SPA<br/>frontend/"]
     spa -- "our API only,<br/>a sign-in as the Bearer" --> api["FastAPI backend<br/>backend/<br/>the two agents, every model call"]
-    api --> db[("SQLite<br/>the catalog, the sessions,<br/>the conversation, sealed")]
-    api --> photos[("Photo store, sealed<br/>files in the data directory")]
+    api --> db[("SQLite<br/>the catalog, the sessions,<br/>the conversation")]
+    api --> photos[("Photo store<br/>files in the data directory")]
     api -- "one key" --> openrouter["OpenRouter<br/>five models"]
     api -- "a place or a rounded location" --> meteo["Open-Meteo"]
 ```
@@ -110,7 +110,7 @@ flowchart LR
 Three rules hold the design together:
 
 - **The keys stay on the backend.** Every model call, every query and every photo goes through it, and the browser never contacts OpenRouter, the database or the photo store ([ADR-0002](docs/adr/0002-recognition-on-backend.md), [ADR-0033](docs/adr/0033-one-image-with-sqlite.md)).
-- **The browser calls only our API** and keeps only the device's sign-in, the settings and the pictures it has shown, until they change or the catalog closes there ([ADR-0029](docs/adr/0029-pictures-on-the-device.md)). The catalog, the sessions and the assistant's conversation live in SQLite, sealed, and the backend's process keeps no content between requests, only the counts of an account's model requests and of a name's wrong passwords, which a restart forgets.
+- **The browser calls only our API** and keeps only the device's sign-in, the settings and the pictures it has shown, until they change or the catalog closes there ([ADR-0029](docs/adr/0029-pictures-on-the-device.md)). The catalog, the sessions and the assistant's conversation live in SQLite, and the backend's process keeps no content between requests, only the counts of an account's model requests and of a name's wrong passwords, which a restart forgets.
 - **Every query is scoped to the request's account,** and the agents' tools are bound to it, so no model can name another account.
 
 The app runs on the machine of whoever runs it, with its data in one directory, the SQLite database and the photos ([The data directory](docs/architecture.md#the-data-directory)). Nothing deploys it: one image runs the whole app, which each release publishes to GitHub's container registry and `docker compose up -d` pulls, or builds from a clone while no release has published it ([The image](docs/architecture.md#the-image), [Releases](docs/architecture.md#releases)). [docs/architecture.md](docs/architecture.md) is the full account: the components and their modules, the data, the API, the request flows, the search and RAG, the two agents, the data directory, the error scenarios and the known limits.
@@ -172,12 +172,12 @@ flowchart LR
     routes --> agents["Two agents,<br/>tools bound to the account"]
     agents --> models
     models -. "untrusted output:<br/>strict schemas, grounding" .-> agents
-    routes & agents --> db[("SQLite,<br/>every row by account,<br/>its content sealed")]
+    routes & agents --> db[("SQLite,<br/>every row by account")]
 ```
 
-- **The secrets live only in the backend's environment:** the OpenRouter and LangSmith keys, the instance key and the sign-up password. The frontend's bundle holds none, and a scan before every commit looks for them.
+- **The secrets live only in the backend's environment:** the OpenRouter and LangSmith keys and the sign-up password. The frontend's bundle holds none, and a scan before every commit looks for them.
 - **A password is stored as an Argon2id hash** and a sign-in as its SHA-256, a sign-in's secret is redacted from the logs and never put in a URL, and after five wrong passwords in a row a name waits before the next guess. Every query filters by the account, and composite foreign keys keep a row from pointing into another account.
-- **An account's content is sealed at rest** with AES-256-GCM under a key of its own, which the database holds only wrapped by a key derived from the instance's key, `ENCRYPTION_KEY`: the items, the notes, the sessions, the conversation, the verdicts of the searches, the vectors and the photos. A copy of the data directory reads as noise without that key, so a backup, a snapshot or a disk that changes hands opens nothing; whoever holds the key and the data, the person who runs the instance included, can read every catalog ([ADR-0028](docs/adr/0028-encryption-at-rest.md), [ADR-0034](docs/adr/0034-password-accounts-and-an-instance-key.md)).
+- **The data directory holds the catalogs in the clear:** whoever reads it, or a copy of it, reads every catalog, the person who runs the instance included. The disk's encryption and an encrypting backup tool, such as restic or borg, protect it and its copies, not a key of the app ([ADR-0039](docs/adr/0039-no-encryption-at-rest.md)).
 - **Sign-up closes** once the instance has a catalog, unless a sign-up password lets other people in ([ADR-0014](docs/adr/0014-signup-password.md)).
 - **The browser re-encodes each photo** before it leaves the device, which drops EXIF and GPS.
 - **Model output is untrusted:** strict JSON schemas, replies as tool calls, a grounding check against what the tools returned, tool arguments validated by the server, call limits per run, and a cap on the tokens of every answer.
@@ -190,7 +190,7 @@ flowchart LR
 
 | Layer | What runs | Cost |
 |-------|-----------|------|
-| Backend tests | 1,379 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
+| Backend tests | 1,338 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
 | Frontend checks | the type check, the lint, the build, and 109 Playwright tests in 12 specs, with the API mocked | free |
 | Checks workflow | the two rows above, the secret scan and the release script's 25 tests, on GitHub Actions on every push and pull request and before every release | free |
 | Smoke checks | 14 checks through the app's API on the real models, to tell a working app from a broken one | about $0.03 a run on `openai/gpt-5.6-luna`, the quick model that it runs on, and $0.06 to $0.08 on `openai/gpt-6.1-terra` |
@@ -209,7 +209,7 @@ uv sync
 cp -n .env.example .env
 ```
 
-Set `OPENROUTER_API_KEY` in `.env`, `ENCRYPTION_KEY` to what `openssl rand -hex 32` prints, and `BASE_URL` to `http://localhost:5173`, the frontend's dev server, for the passkeys, then create the database in `data/`, embed the knowledge base for under a tenth of a cent, and run the server, bound to `127.0.0.1` only, since anyone who reaches it can spend the key's credits:
+Set `OPENROUTER_API_KEY` in `.env`, and `BASE_URL` to `http://localhost:5173`, the frontend's dev server, for the passkeys, then create the database in `data/`, embed the knowledge base for under a tenth of a cent, and run the server, bound to `127.0.0.1` only, since anyone who reaches it can spend the key's credits:
 
 ```bash
 uv run alembic upgrade head
@@ -242,7 +242,7 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 
 - **A long chat keeps its gist, not its words:** past 30 exchanges, the older ones live on only in a summary that the chat model writes, which the assistant reads with the latest exchanges.
 - **The catalog page reads the whole catalog in one response,** with no pages, and searches it by words in the browser; a search by meaning is the assistant's.
-- **A lost instance key loses every catalog on the instance,** and no real device has checked the passkeys yet ([backlog](docs/backlog.md#passkeys-on-real-devices)).
+- **The catalogs lie in the clear in the data directory,** so its disk and its backups need encryption of their own, and no real device has checked the passkeys yet ([backlog](docs/backlog.md#passkeys-on-real-devices)).
 - **Nothing measures the agents' judgment.** The smoke checks show that each feature works, not that an answer, the groups of a search or a purchase talk is good, the judge of a search matched three of the four pairs that the replaceable eval's answer key lets go, not the same three in its two runs on its current prompt, and the chat and embedding models are provisional ([D6](docs/backlog.md#provisional-chat-model-d6), [D4](docs/backlog.md#provisional-embedding-model-d4)).
 - **Nothing checks what a photo shows.** Every photo reaches Google through OpenRouter for its recognition, and the catalog keeps whatever its crops show: the person decides what goes in.
 - **Spending is bounded by pace, not by amount:** 20 model requests a minute per account, and only the key's credit limit caps the total ([backlog](docs/backlog.md#abuse-and-spending-limits)).

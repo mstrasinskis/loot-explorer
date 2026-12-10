@@ -14,7 +14,7 @@ from pathlib import Path
 
 import httpx
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.auth.passwords import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 from app.config import Settings
@@ -61,9 +61,6 @@ class Command:
     def session(self) -> AsyncSession:
         # As the app's sessions, because the service functions read objects after a commit.
         return AsyncSession(self.engine, expire_on_commit=False)
-
-    def sessionmaker(self) -> async_sessionmaker[AsyncSession]:
-        return async_sessionmaker(self.engine, expire_on_commit=False)
 
 
 @asynccontextmanager

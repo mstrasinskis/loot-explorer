@@ -31,7 +31,7 @@ from tests.helpers import (
     embeddings_body,
 )
 from tests.items import ITEM, new_id, put_item
-from tests.vectors import KEPT_SIMILARITY, keyed_account
+from tests.vectors import KEPT_SIMILARITY, account_of
 
 pytestmark = pytest.mark.anyio
 
@@ -182,9 +182,9 @@ async def test_the_candidates_carry_their_similarities(
     beach = await add_item(api, token, "Beach tote")
     await add_item(api, token, "Desk lamp")
 
-    account = await keyed_account(db_connection, token)
+    account = await account_of(db_connection, token)
     async with db_session(db_connection) as session:
-        stored = await read_item_embeddings(session, account.key, account.id, EMBEDDING_MODEL)
+        stored = await read_item_embeddings(session, account.id, EMBEDDING_MODEL)
     found = find_candidates(stored, TOTE, 0.5)
 
     assert found == [

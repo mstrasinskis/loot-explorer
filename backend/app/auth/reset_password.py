@@ -3,8 +3,7 @@
 Run `uv run python -m app.auth.reset_password NAME` on the instance's database. It asks for the
 new password twice at the terminal, without an echo, or reads it from the first line of stdin,
 stores its hash and ends every sign-in of the account, so that each device signs in again with
-the new password (ADR-0034). The account key stays as it is: the instance's key wraps it, not
-the password.
+the new password (ADR-0034).
 """
 
 import argparse

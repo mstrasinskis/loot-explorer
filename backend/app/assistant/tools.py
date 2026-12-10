@@ -41,7 +41,6 @@ from app.catalog.schemas import ItemInput
 from app.catalog.service import find_item_by_number, save_item
 from app.catalog.service import list_items as read_items
 from app.config import Settings
-from app.crypto import Key
 from app.db import SessionFactory, lock_database
 from app.decluttering.groups import GroupItem
 from app.decluttering.search import Found, Progress
@@ -213,12 +212,11 @@ def sum_usage(trace: Trace, model: str) -> Usage | None:
 
 @dataclass
 class CatalogContext:
-    """What the readers of the catalog are bound to: the request's account, its key and its
-    trace, and the embeddings client."""
+    """What the readers of the catalog are bound to: the request's account and its trace, and the
+    embeddings client."""
 
     sessionmaker: SessionFactory
     account_id: uuid.UUID
-    key: Key
     embeddings: OpenRouterEmbeddings
     trace: Trace
 
@@ -471,10 +469,10 @@ def _brief(trace: Trace, item: OpenItem) -> dict[str, Any]:
 
 
 async def load_items(
-    session: AsyncSession, key: Key, account_id: uuid.UUID, ids: list[uuid.UUID]
+    session: AsyncSession, account_id: uuid.UUID, ids: list[uuid.UUID]
 ) -> list[OpenItem]:
-    """The account's items with `ids`, opened, in that order, without those it has not."""
-    by_id = {item.id: item for item in await read_items(session, key, account_id, ids)}
+    """The account's items with `ids`, in that order, without those it has not."""
+    by_id = {item.id: item for item in await read_items(session, account_id, ids)}
     return [by_id[item_id] for item_id in ids if item_id in by_id]
 
 
@@ -488,14 +486,12 @@ async def search_items(context: CatalogContext, query: str) -> tuple[dict[str, A
     and its container, with the summary of the call."""
     vector = await context.embed_query(query)
     async with context.sessionmaker() as session:
-        ids = await nearest_items(
-            session, context.key, context.account_id, vector, context.embeddings.model
-        )
-        items = await load_items(session, context.key, context.account_id, ids)
+        ids = await nearest_items(session, context.account_id, vector, context.embeddings.model)
+        items = await load_items(session, context.account_id, ids)
         holder_ids = [uuid.UUID(item.stored_in) for item in items if item.stored_in]
         holders = {
             str(holder.id): holder
-            for holder in await load_items(session, context.key, context.account_id, holder_ids)
+            for holder in await load_items(session, context.account_id, holder_ids)
         }
     trace = context.trace
     results = []
@@ -517,13 +513,11 @@ async def search_items(context: CatalogContext, query: str) -> tuple[dict[str, A
     return {"items": results}, _count(len(items), "item")
 
 
-async def _find_container(
-    session: AsyncSession, key: Key, account_id: uuid.UUID, container: str
-) -> OpenItem:
+async def _find_container(session: AsyncSession, account_id: uuid.UUID, container: str) -> OpenItem:
     number = parse_handle(container)
     if number is None:
         raise ToolError("container must be an item ID, such as 23K, as the tools return it.")
-    holder = await find_item_by_number(session, key, account_id, number)
+    holder = await find_item_by_number(session, account_id, number)
     if holder is None:
         raise ToolError("No item has this ID. Find the container with a search first.")
     return holder
@@ -553,9 +547,9 @@ async def list_items(
     async with context.sessionmaker() as session:
         holder = None
         if container:
-            holder = await _find_container(session, context.key, context.account_id, container)
+            holder = await _find_container(session, context.account_id, container)
             context.trace.add_item(holder.id, holder.number, holder.name)
-        items = await read_items(session, context.key, context.account_id)
+        items = await read_items(session, context.account_id)
     matching = [
         item
         for item in items
@@ -594,7 +588,7 @@ async def summarize_items(context: CatalogContext) -> tuple[dict[str, Any], str]
     """The catalog summed up: the counts, the totals and the items never used, with the summary
     of the call."""
     async with context.sessionmaker() as session:
-        items = await read_items(session, context.key, context.account_id)
+        items = await read_items(session, context.account_id)
     categories = Counter(item.category for item in items)
     contents = Counter(item.stored_in for item in items if item.stored_in)
     trace = context.trace
@@ -739,7 +733,7 @@ async def _update(
         current = await session.get(Item, (context.account_id, item_id))
         if current is None:
             raise ToolError("This item is no longer in the catalog: it was deleted.")
-        before = ItemInput.model_validate(open_item(context.key, current), from_attributes=True)
+        before = ItemInput.model_validate(open_item(current), from_attributes=True)
         try:
             after = ItemInput.model_validate(before.model_dump(by_alias=False) | fields)
         except ValidationError as error:
@@ -755,7 +749,7 @@ async def _update(
             # current.
             session.expunge(current)
             _, _, text = await save_item(
-                session, context.key, context.account_id, item_id, after, context.embeddings.model
+                session, context.account_id, item_id, after, context.embeddings.model
             )
         else:
             await session.commit()
@@ -764,7 +758,6 @@ async def _update(
         await embed_item(
             context.embeddings,
             context.sessionmaker,
-            context.key,
             context.account_id,
             item_id,
             text,
@@ -803,7 +796,6 @@ async def _find_replaceable(
     try:
         found = await search_replaceable(
             context.sessionmaker,
-            context.key,
             context.account_id,
             context.client,
             context.settings,

@@ -1,5 +1,5 @@
-"""Dependencies that the API's routers share. Those that guard the routes, the client header,
-the credential and the account key, are in `app/auth/dependencies.py`."""
+"""Dependencies that the API's routers share. Those that guard the routes, the client header and
+the credential, are in `app/auth/dependencies.py`."""
 
 from collections.abc import Awaitable, Callable
 from typing import Annotated

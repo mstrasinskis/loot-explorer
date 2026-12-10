@@ -20,7 +20,6 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from app.catalog.photos import DirectoryPhotoStore, get_photo_store
 from app.config import Settings
-from app.crypto import Key, SealError
 from app.models import Account, Item
 from tests.conftest import bearer, create_account
 from tests.items import ITEM, get_item, list_items, new_id, put_item
@@ -30,11 +29,8 @@ from tests.photos import (
     get_photo,
     get_thumbnail,
     jpeg,
-    open_photo,
-    open_photo_file,
     put_photo,
 )
-from tests.vectors import KeyedAccount, keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -75,10 +71,9 @@ async def thumbnail_image(api: httpx.AsyncClient, token: str, item_id: str) -> I
 
 
 async def test_put_photo_stores_the_upload_and_a_thumbnail(
-    api: httpx.AsyncClient, db_connection: AsyncConnection, tmp_path: Path
+    api: httpx.AsyncClient, tmp_path: Path
 ) -> None:
     token = await create_account(api)
-    account = await keyed_account(db_connection, token)
     item_id, created = await create_item(api, token)
     upload = jpeg(1000, 500)
 
@@ -106,8 +101,7 @@ async def test_put_photo_stores_the_upload_and_a_thumbnail(
     assert photo.headers["Content-Type"] == "image/jpeg"
     assert photo.headers["Cache-Control"] == "private, no-store"
     [file] = photo_files(tmp_path)
-    assert upload not in file.read_bytes()
-    assert open_photo_file(account, file) == upload
+    assert file.read_bytes() == upload
 
 
 async def test_only_the_thumbnails_route_reads_the_column_of_the_thumbnails(
@@ -134,24 +128,6 @@ async def test_only_the_thumbnails_route_reads_the_column_of_the_thumbnails(
     assert thumbnail.status_code == 200
     assert not any("thumbnail" in statement for statement in statements_of_the_items)
     assert any("items.thumbnail" in statement for statement in statements)
-
-
-async def test_a_stored_photo_opens_only_with_its_accounts_key_under_its_name(
-    api: httpx.AsyncClient, db_connection: AsyncConnection, tmp_path: Path
-) -> None:
-    token, other_token = await create_account(api), await create_account(api)
-    account = await keyed_account(db_connection, token)
-    other = await keyed_account(db_connection, other_token)
-    item_id, _ = await create_item(api, token)
-    assert (await put_photo(api, token, item_id, jpeg(40, 30))).status_code == 200
-    [file] = photo_files(tmp_path)
-    sealed = file.read_bytes()
-
-    assert open_photo(account, file.name, sealed) == jpeg(40, 30)
-    with pytest.raises(SealError):
-        open_photo(KeyedAccount(account.id, other.key), file.name, sealed)
-    with pytest.raises(SealError):
-        open_photo(account, "0" * 32 + ".jpg", sealed)
 
 
 async def test_photos_live_in_their_accounts_directory_under_random_names(
@@ -287,10 +263,9 @@ async def test_a_rejected_upload_keeps_the_photo_as_it_was(
 
 
 async def test_replacing_a_photo_leaves_only_the_new_file(
-    api: httpx.AsyncClient, db_connection: AsyncConnection, tmp_path: Path
+    api: httpx.AsyncClient, tmp_path: Path
 ) -> None:
     token = await create_account(api)
-    account = await keyed_account(db_connection, token)
     item_id, _ = await create_item(api, token)
     first = await put_photo(api, token, item_id, encode(Image.new("RGB", (40, 30)), "PNG"))
     assert first.is_success
@@ -301,7 +276,7 @@ async def test_replacing_a_photo_leaves_only_the_new_file(
     assert response.json()["photoVersion"] not in {None, first.json()["photoVersion"]}
     assert (await thumbnail_image(api, token, item_id)).size == (85, 256)
     [file] = photo_files(tmp_path)
-    assert (file.suffix, open_photo_file(account, file)) == (".jpg", upload)
+    assert (file.suffix, file.read_bytes()) == (".jpg", upload)
     photo = await get_photo(api, token, item_id)
     assert (photo.content, photo.headers["Content-Type"]) == (upload, "image/jpeg")
 
@@ -324,10 +299,9 @@ async def test_saving_an_item_again_keeps_its_photo(api: httpx.AsyncClient, tmp_
 
 
 async def test_deleting_an_item_deletes_only_its_photo(
-    api: httpx.AsyncClient, db_connection: AsyncConnection, tmp_path: Path
+    api: httpx.AsyncClient, tmp_path: Path
 ) -> None:
     token = await create_account(api)
-    account = await keyed_account(db_connection, token)
     item_id, _ = await create_item(api, token)
     other_id, _ = await create_item(api, token)
     await put_photo(api, token, item_id, jpeg(40, 30))
@@ -336,7 +310,7 @@ async def test_deleting_an_item_deletes_only_its_photo(
     response = await api.delete(f"/api/items/{item_id}", headers=bearer(token))
 
     assert response.status_code == 204
-    assert [open_photo_file(account, file) for file in photo_files(tmp_path)] == [jpeg(30, 40)]
+    assert [file.read_bytes() for file in photo_files(tmp_path)] == [jpeg(30, 40)]
     assert (await get_photo(api, token, item_id)).status_code == 404
     assert (await get_thumbnail(api, token, item_id)).status_code == 404
 
@@ -412,8 +386,8 @@ async def test_an_item_deleted_while_its_photo_is_written_gets_404_and_keeps_no_
     item_id, _ = await create_item(api, token)
 
     class DeletingStore(DirectoryPhotoStore):
-        async def write(self, key: Key, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
-            name = await super().write(key, account_id, data, mime_type)
+        async def write(self, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
+            name = await super().write(account_id, data, mime_type)
             # A write of another connection, which would wait on a write lock that the upload held
             await db_connection.execute(delete(Item).where(Item.id == uuid.UUID(item_id)))
             return name

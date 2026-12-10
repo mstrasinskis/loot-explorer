@@ -2,8 +2,8 @@
 
 A passkey signs challenges, which py_webauthn verifies against the public key that the server
 keeps. Adding one verifies the creation's response alone, and a sign-in verifies the passkey's
-signature and opens a sign-in of the device. A passkey seals nothing: it is a quicker way in
-beside the password.
+signature and opens a sign-in of the device. A passkey is a quicker way in beside the
+password.
 """
 
 import uuid

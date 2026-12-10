@@ -43,10 +43,6 @@ def default_source_url() -> str:
 MIN_SIGNUP_PASSWORD_LENGTH = 16
 MAX_SIGNUP_PASSWORD_LENGTH = 128
 
-# How to make an ENCRYPTION_KEY, which the errors about it give
-MAKE_ENCRYPTION_KEY = "openssl rand -hex 32"
-_ENCRYPTION_KEY = re.compile(r"[0-9a-fA-F]{64}")
-
 # A host name in ASCII: labels of letters, digits and hyphens, 1 to 63 characters, that neither
 # begin nor end with a hyphen, with no empty label and so no dot at the end
 _HOST_NAME = re.compile(r"(?!-)[a-z0-9-]{1,63}(?<!-)(?:\.(?!-)[a-z0-9-]{1,63}(?<!-))*")
@@ -143,14 +139,6 @@ class Settings(BaseSettings):
     # repository at this version's tag. Whoever runs a changed version sets it to that version's
     # source, as the license's section 13 asks of them (docs/adr/0035-releases-and-versions.md).
     source_url: str = Field(default_factory=default_source_url)
-    # The key of the instance, 32 random bytes as 64 hex characters, which wraps each account's
-    # key (docs/adr/0034-password-accounts-and-an-instance-key.md). Required: the server does not
-    # start without it (app/auth/keys.py). A command that opens no account's content, such as
-    # the migrations, needs none.
-    encryption_key: SecretStr | None = None
-    # The key before a change of ENCRYPTION_KEY: a start wraps the account keys again under the
-    # new one, after which the setting is removed.
-    encryption_key_previous: SecretStr | None = None
     # The password that POST /api/accounts asks for. Unset, the instance takes its first catalog
     # from anyone who reaches it, and no other (docs/adr/0033-one-image-with-sqlite.md).
     signup_password: SecretStr | None = None
@@ -235,13 +223,6 @@ class Settings(BaseSettings):
         ):
             raise ValueError(problem)
         return address
-
-    @field_validator("encryption_key", "encryption_key_previous")
-    @classmethod
-    def check_encryption_key(cls, value: SecretStr | None) -> SecretStr | None:
-        if value is not None and not _ENCRYPTION_KEY.fullmatch(value.get_secret_value()):
-            raise ValueError(f"must be 64 hex characters, which `{MAKE_ENCRYPTION_KEY}` makes")
-        return value
 
     @field_validator("signup_password")
     @classmethod

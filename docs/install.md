@@ -1,12 +1,11 @@
 # Installing Loot Explorer
 
-This guide is for whoever runs an instance of Loot Explorer: on their own computer, on a server at home or on a rented machine, for themselves and a few people they trust. One image runs the whole app, its data lives in one directory, and it needs two settings. [settings.md](settings.md) lists every setting, and [running.md](running.md) covers what comes after the start: upgrades, backups, a forgotten password, a new key, the logs and the first errors.
+Loot Explorer is for personal use: an instance holds your own catalog and those of the people you live with, and is not a service for other people. This guide is for whoever runs an instance of it: on their own computer, on a server at home or on a rented machine. One image runs the whole app, its data lives in one directory, and it needs one setting. [settings.md](settings.md) lists every setting, and [running.md](running.md) covers what comes after the start: upgrades, backups, a forgotten password, the logs and the first errors.
 
 ## What you need
 
 - **Docker with Compose:** Docker Desktop on a Mac or on Windows, or Docker Engine with its Compose plugin on Linux ([Docker's install guide](https://docs.docker.com/get-docker/)). The image is built for amd64 and arm64. It has run under Docker Desktop on a Mac; no Linux machine or Windows has run it yet ([testing.md](testing.md#what-nothing-checks)).
 - **An OpenRouter key with a little credit.** Every model of the app runs on [OpenRouter](https://openrouter.ai/), at the cost of whoever runs the instance: the recognition of photos, the two chats with the assistant's comparison of things that could replace each other, the search and the dictation. The first start embeds the app's library of advice and help for under $0.001, a recognition of a photo cost $0.026 in the demonstration, and a question to the assistant under $0.002; the [demo's table](demo.md#what-spends-credits) has the rest. The key's credit, and a limit on it if you set one at OpenRouter, are the only cap on what the instance spends: the app limits the pace of the requests, not their sum.
-- **A way to make the instance key,** 32 random bytes as 64 hex characters. `openssl rand -hex 32` makes one on macOS and Linux.
 
 ## Start it
 
@@ -34,10 +33,7 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-Open `.env` in a text editor and fill in the two required settings:
-
-- `OPENROUTER_API_KEY=`, followed by your OpenRouter key.
-- `ENCRYPTION_KEY=`, followed by what `openssl rand -hex 32` prints. This is the instance key: it seals every catalog on the instance, and without it no catalog opens again. Keep a copy in a password manager, apart from the data and from its backups ([running.md](running.md#backup-and-restore)).
+Open `.env` in a text editor and fill in the one required setting: `OPENROUTER_API_KEY=`, followed by your OpenRouter key.
 
 Then start it:
 
@@ -49,7 +45,7 @@ and open <http://localhost:8000>. The first start creates the database, embeds t
 
 What `compose.yaml` does:
 
-- **It runs one container,** `loot-explorer`, on port 8000, restarted unless you stop it, with its settings from `.env` and its data in `data/` beside the file: the database, `loot-explorer.db`, and the photos. Everything of a catalog in it is sealed by the instance key. The start gives `data/` to the user with the ID 1000, the first user of most Linux systems; where you are another user, copy or delete it with `sudo`.
+- **It runs one container,** `loot-explorer`, on port 8000, restarted unless you stop it, with its settings from `.env` and its data in `data/` beside the file: the database, `loot-explorer.db`, and the photos. It holds every catalog in the clear ([Keep the data safe](#keep-the-data-safe)). The start gives `data/` to the user with the ID 1000, the first user of most Linux systems; where you are another user, copy or delete it with `sudo`.
 - **It names the published image,** `ghcr.io/mstrasinskis/loot-explorer`, with the tag of its version's line, such as `0.2`, and pulls it when the machine has no image of that tag.
 - **It builds the image from the source beside it** when the registry has none. Until the first release publishes the image, GitHub's registry answers the pull with `denied`, and Compose builds it from the clone instead, which takes some minutes the first time. With the two files alone, there is nothing to build from, so they work only once a release has published the image. No release has yet: the first, `v0.2.0`, is the author's to publish.
 - **It starts the image it has.** `docker compose pull` takes the newer image of the line, and `docker compose up -d` then starts it ([running.md](running.md#upgrading)). `docker compose up -d --build` builds the clone's source in its place.
@@ -134,7 +130,7 @@ Any host that runs an image with a persistent disk runs the app, once a release 
 - **A volume mounted at `/data`,** which keeps the data across deploys. A disk attaches to one instance, so the app runs as exactly one, and each deploy stops the old one before the new one starts: the app is away for that moment.
 - **One port,** which the host sets in `PORT` and the image listens on, 8000 unless the host sets another.
 - **HTTPS in front,** which each host below gives under a name of its own.
-- **The settings as the host's environment variables:** `OPENROUTER_API_KEY`, `ENCRYPTION_KEY`, `BASE_URL` set to the host's HTTPS address, and `SIGNUP_PASSWORD`, set before the first start, because the address is public from the first minute. The host then holds the instance key beside the data, so whoever controls the host's account can read every catalog; keep a copy of the key in your password manager too.
+- **The settings as the host's environment variables:** `OPENROUTER_API_KEY`, `BASE_URL` set to the host's HTTPS address, and `SIGNUP_PASSWORD`, set before the first start, because the address is public from the first minute. Whoever controls the host's account can read every catalog on the volume and in its snapshots.
 
 The steps below follow each host's documentation; nobody has run the app on any of them yet ([testing.md](testing.md#what-nothing-checks)).
 
@@ -191,7 +187,7 @@ Then create the app and its volume, in the same region, set the secrets, and dep
 ```bash
 fly apps create my-loot-explorer
 fly volumes create loot_data --region ams -s 1
-fly secrets set OPENROUTER_API_KEY=... ENCRYPTION_KEY=... SIGNUP_PASSWORD=...
+fly secrets set OPENROUTER_API_KEY=... SIGNUP_PASSWORD=...
 fly deploy
 ```
 
@@ -204,11 +200,19 @@ A small Linux machine from any provider runs the app as your own computer does, 
 1. Install Docker Engine with its Compose plugin, then follow [Start it](#start-it) with `SIGNUP_PASSWORD` set before the first start.
 2. Point a domain's DNS record at the machine, open the ports 80 and 443 in the provider's firewall, and add Caddy as in [Caddy with a domain](#caddy-with-a-domain).
 3. Keep port 8000 to the machine itself with `"127.0.0.1:8000:8000"` in `compose.yaml`. Docker opens a published port past a firewall on the machine, such as `ufw`, so a firewall rule alone does not close it.
-4. Copy the backups off the machine ([running.md](running.md#backup-and-restore)).
+4. Copy the backups off the machine, encrypted ([running.md](running.md#backup-and-restore)).
 
 ### Hosts that cannot run it
 
 A host whose disk does not persist, or does not lock files, cannot: Cloudflare's containers, whose disk is new at each start, and Google Cloud Run, whose network volumes keep no file locks ([ADR-0033](adr/0033-one-image-with-sqlite.md)). The data directory belongs on a local disk for the same reason: SQLite's locks do not hold on a network share, such as a NAS's folder mounted over the network.
+
+## Keep the data safe
+
+The data directory holds every catalog in the clear: the things with their notes, prices and photos, the notes about each person, the conversations with the assistant and the Before you buy sessions. The app seals none of it, so whoever reads the directory, or a copy of it, reads every catalog on the instance ([ADR-0039](adr/0039-no-encryption-at-rest.md)). Only the passwords and the sign-ins' secrets are kept as hashes.
+
+- **Encrypt the disk** that holds `data/`: FileVault on a Mac, BitLocker on Windows, LUKS on Linux. A disk that is lost, stolen or sold then reads as noise.
+- **Encrypt the backups** with a tool that does it, such as [restic](https://restic.net/) or [borg](https://www.borgbackup.org/), under a password of the backup's own that you keep apart from it ([running.md](running.md#backup-and-restore)). A plain copy of `data/` in a cloud drive is every catalog in that drive.
+- **Keep the machine to yourself.** Whoever has a shell on it, or the account of a host in the cloud, reads the directory. On a host in the cloud, the volume and its snapshots are as safe as the host keeps them.
 
 ## What leaves an instance
 

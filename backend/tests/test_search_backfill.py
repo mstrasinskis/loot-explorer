@@ -10,15 +10,12 @@ from typing import Any
 import httpx
 import pytest
 import respx
-from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.auth.keys import wrapping_key
 from app.catalog.schemas import ItemInput
 from app.config import Settings
-from app.crypto import Key
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.models import UsageRecord
 from app.search import backfill, index
@@ -34,12 +31,11 @@ from tests.helpers import (
 )
 from tests.items import ITEM, new_id, put_item
 from tests.vectors import (
+    account_of,
     change_vectors,
     drop_embedding,
     function_vectors,
-    keyed_account,
     stored_vectors,
-    wrapping_key_of_tests,
 )
 
 pytestmark = pytest.mark.anyio
@@ -71,7 +67,7 @@ async def save_all(api: httpx.AsyncClient, secret: str, items: dict[str, dict[st
 
 async def entries(db_connection: AsyncConnection, secret: str) -> dict[str, bytes | None]:
     """The text hash of each embedding of the account's items, by item ID."""
-    account = await keyed_account(db_connection, secret)
+    account = await account_of(db_connection, secret)
     return {
         str(item_id): stored.vectors.text_hash
         for item_id, stored in (await stored_vectors(db_connection, account)).items()
@@ -81,7 +77,7 @@ async def entries(db_connection: AsyncConnection, secret: str) -> dict[str, byte
 
 async def drop_embeddings(db_connection: AsyncConnection, secret: str) -> None:
     """Drop the embeddings of the account's items, as failed embeddings leave them."""
-    account = await keyed_account(db_connection, secret)
+    account = await account_of(db_connection, secret)
     for item_id in await stored_vectors(db_connection, account):
         await change_vectors(db_connection, account, item_id, drop_embedding)
 
@@ -98,13 +94,10 @@ async def run_backfill(
     name: str | None,
     *,
     everything: bool = False,
-    wrapping: Key | None = None,
 ) -> int:
     async with db_session(db_connection) as session, httpx.AsyncClient() as http_client:
         embeddings = OpenRouterEmbeddings(http_client, settings)
-        return await backfill.backfill(
-            session, embeddings, wrapping or wrapping_key_of_tests(), name, everything=everything
-        )
+        return await backfill.backfill(session, embeddings, name, everything=everything)
 
 
 def summary(**counts: object) -> list[str]:
@@ -160,7 +153,7 @@ async def test_the_backfill_embeds_the_missing_and_stale_embeddings(
     # The embedding of the first save fails.
     embeddings_route.mock(side_effect=[UPSTREAM_DOWN, WITH_USAGE, WITH_USAGE])
     await save_all(api, secret, items)
-    account = await keyed_account(db_connection, secret)
+    account = await account_of(db_connection, secret)
     await change_vectors(db_connection, account, uuid.UUID(stale), change, model=model)
     embeddings_route.reset()
     embeddings_route.mock(side_effect=WITH_USAGE)
@@ -261,28 +254,6 @@ async def test_an_unknown_name_stops_the_backfill_before_any_request(
     assert not embeddings_route.calls
     out, err = capsys.readouterr()
     assert (out, err) == ("", "No account has this name, so the backfill did nothing.\n")
-
-
-async def test_another_instance_key_stops_the_backfill_before_any_request(
-    api: httpx.AsyncClient,
-    db_connection: AsyncConnection,
-    embeddings_route: respx.Route,
-    make_settings: Callable[..., Settings],
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    name, secret = await named_account(api)
-    await save_all(api, secret, numbered(1))
-    await drop_embeddings(db_connection, secret)
-    embeddings_route.reset()
-    other = wrapping_key(SecretStr(uuid.uuid4().hex + uuid.uuid4().hex))
-
-    status = await run_backfill(db_connection, make_settings(), name, wrapping=other)
-
-    assert status == 1
-    assert not embeddings_route.calls
-    out, err = capsys.readouterr()
-    assert err == "ENCRYPTION_KEY does not open the account keys, so the backfill stopped.\n"
-    assert out.splitlines() == summary(accounts=0, items=0)
 
 
 async def test_the_backfill_splits_an_account_into_requests(
@@ -408,7 +379,7 @@ async def test_the_backfill_embeds_the_functions_without_a_current_vector(
     for item_id, texts in functions.items():
         item = ITEM | {"functions": [{"text": text, "source": "user"} for text in texts]}
         assert (await put_item(api, secret, item_id, item)).status_code == 201
-    account = await keyed_account(db_connection, secret)
+    account = await account_of(db_connection, secret)
     await change_vectors(
         db_connection, account, uuid.UUID(missing), lambda vectors: vectors.functions.clear()
     )

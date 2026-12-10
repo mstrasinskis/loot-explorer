@@ -18,7 +18,7 @@ from app.decluttering.search import Found, find_replaceable
 from tests.conftest import db_session
 from tests.helpers import EMBEDDING_MODEL, chat_completion, direction, embeddings_body, vector
 from tests.items import ITEM, function, new_id, put_item
-from tests.vectors import keyed_account
+from tests.vectors import account_of
 
 # Unit vectors, so that the cosine similarity of two of them is their dot product. Three jobs,
 # each on an axis of its own: "heats water on a hob" lies 0.9 from "boils water" and "keeps water
@@ -138,11 +138,10 @@ async def search(
     db_connection: AsyncConnection, token: str, settings: Settings, **options: Any
 ) -> Found:
     """Search the catalog of the sign-in's account as the assistant's tool does."""
-    account = await keyed_account(db_connection, token)
+    account = await account_of(db_connection, token)
     async with httpx.AsyncClient() as client:
         return await find_replaceable(
             partial(db_session, db_connection),
-            account.key,
             account.id,
             client,
             settings,

@@ -245,7 +245,7 @@ async def test_a_change_goes_through_update_item_and_opens_the_item(
         ("update_item", "ok"),
     ]
     async with db_session(db_connection) as session:
-        item = await find_item(session, context.key, context.account_id, uuid.UUID(SHOES[0]))
+        item = await find_item(session, context.account_id, uuid.UUID(SHOES[0]))
     assert item is not None
     assert item.purchase_price == 95
 
@@ -357,7 +357,7 @@ async def test_a_how_to_question_gets_the_help_and_changes_nothing(
         reply("Open the boots, then press the bin at the foot of the card.", chunk_ids=["C1"]),
     )
     async with db_session(db_connection) as session:
-        boots = await find_item(session, account.key, account.id, uuid.UUID(SHOES[0]))
+        boots = await find_item(session, account.id, uuid.UUID(SHOES[0]))
         assert boots is not None
         before = (boots.name, boots.purchase_price, boots.days_between_uses)
 
@@ -374,7 +374,7 @@ async def test_a_how_to_question_gets_the_help_and_changes_nothing(
     assert context.trace.chunks[deleting].kind == "help"
     assert (answer.item_ids, answer.open_item) == ([], None)
     async with db_session(db_connection) as session:
-        boots = await find_item(session, account.key, account.id, uuid.UUID(SHOES[0]))
+        boots = await find_item(session, account.id, uuid.UUID(SHOES[0]))
         assert boots is not None
         assert (boots.name, boots.purchase_price, boots.days_between_uses) == before
 

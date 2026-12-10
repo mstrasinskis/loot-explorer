@@ -5,7 +5,6 @@ from collections.abc import Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.crypto import Key
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.schemas import Usage
 from app.search.schemas import UnsavedItem
@@ -23,7 +22,6 @@ THRESHOLD_TEMPLATE_VERSION = 3
 
 async def find_duplicates(
     session: AsyncSession,
-    key: Key,
     account_id: uuid.UUID,
     items: Sequence[UnsavedItem],
     embeddings: OpenRouterEmbeddings,
@@ -40,7 +38,7 @@ async def find_duplicates(
     vectors, usage = await embeddings.embed(
         [render(item, item.notes) for item in items], input_type="document"
     )
-    stored = await read_item_embeddings(session, key, account_id, embeddings.model)
+    stored = await read_item_embeddings(session, account_id, embeddings.model)
     threshold = DUPLICATE_THRESHOLD
     candidates = [
         [item_id for item_id, _ in find_candidates(stored, vector, threshold)] for vector in vectors

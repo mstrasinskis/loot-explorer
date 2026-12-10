@@ -3,10 +3,7 @@
 A photo is stored under `<account id>/<random name>.<ext>`, and no part of the path comes from
 the client. `PhotoStore` is the interface, and `DirectoryPhotoStore` keeps the photos as files in
 `photos/` of the data directory. Pillow and the file access run in a worker thread, so they
-never block the event loop.
-
-The store seals each photo with the account's key under its path, and opens it as it reads it
-(ADR-0028), so the files hold no image. The name keeps the extension of the photo's type.
+never block the event loop. The name keeps the extension of the photo's type.
 """
 
 import io
@@ -22,7 +19,6 @@ from anyio import to_thread
 from fastapi import Depends, Request
 from PIL import Image, ImageOps
 
-from app.crypto import Key, place, seal, unseal
 from app.errors import ApiError
 
 # Image.open() reads only the header, so the limit applies before any pixel is decoded. It also
@@ -75,11 +71,11 @@ class PhotoStore(Protocol):
     """Where the photos live. Every operation is on one account's photos, and a store never
     reaches another account's."""
 
-    async def write(self, key: Key, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
-        """Store a photo, sealed with `key`, under a new random name, and return the name."""
+    async def write(self, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
+        """Store a photo under a new random name, and return the name."""
 
-    async def read(self, key: Key, account_id: uuid.UUID, name: str) -> bytes:
-        """The photo's bytes, opened with `key`. Raises SealError."""
+    async def read(self, account_id: uuid.UUID, name: str) -> bytes:
+        """The photo's bytes."""
 
     async def delete(self, account_id: uuid.UUID, name: str) -> None:
         """Delete a photo. A missing one is no error."""
@@ -93,27 +89,21 @@ def new_name(mime_type: str) -> str:
     return f"{secrets.token_hex(16)}.{_EXTENSIONS[mime_type]}"
 
 
-def photo_place(account_id: uuid.UUID, name: str) -> bytes:
-    """Where a photo is sealed: its path in the store."""
-    return place("photos", "photo", f"{account_id}/{name}")
-
-
 class DirectoryPhotoStore:
     """The photos as files in `photo_dir/<account id>/`."""
 
     def __init__(self, photo_dir: Path) -> None:
         self._photo_dir = photo_dir
 
-    async def write(self, key: Key, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
+    async def write(self, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
         directory = self._account_dir(account_id)
         name = new_name(mime_type)
-        sealed = seal(key, data, photo_place(account_id, name))
-        await _in_thread(lambda: _write(directory, name, sealed))
+        await _in_thread(lambda: _write(directory, name, data))
         return name
 
-    async def read(self, key: Key, account_id: uuid.UUID, name: str) -> bytes:
+    async def read(self, account_id: uuid.UUID, name: str) -> bytes:
         path = self._account_dir(account_id) / name
-        return unseal(key, await _in_thread(path.read_bytes), photo_place(account_id, name))
+        return await _in_thread(path.read_bytes)
 
     async def delete(self, account_id: uuid.UUID, name: str) -> None:
         path = self._account_dir(account_id) / name

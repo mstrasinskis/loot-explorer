@@ -58,6 +58,20 @@ A session then loads the part it works in, not all of it.
 
 Splitting alone does not lower the cost of keeping the text true. Each part also gets short sentences, and it stops retelling what the code already says: which function calls which, and every constant.
 
+### The seal of the data at rest goes
+
+Done: the content is stored in the clear, and [ADR-0039](adr/0039-no-encryption-at-rest.md) supersedes [ADR-0028](adr/0028-encryption-at-rest.md) and the instance key of [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md).
+
+The seal protected only a copy of `data/` taken without `.env`, and `compose.yaml` keeps the two side by side. Whoever runs the instance reads every catalog anyway, and the disk's encryption or an encrypting backup tool such as restic or borg protects the same copies. Once a release is public, removing the seal would be a data migration, and the project makes none, so it went before the tag `v0.2.0`.
+
+What it cost:
+
+- 25 backend modules imported `app.crypto`, and a key parameter ran through the catalog, the search and the agents.
+- The vectors needed a sealed format, and the start a check of the key and the rewrap under a new one.
+- `ENCRYPTION_KEY` was a required setting, and its loss lost every catalog.
+
+That is about 1,250 lines with the tests. The filters of the catalog and the searches still run in Python and numpy, and could move into SQL now. A database with accounts from before is refused by the new migration, and its catalogs come over by the export.
+
 ## Simplifications, ranked
 
 ### 1. The documents
@@ -97,21 +111,7 @@ Size and side effects:
 - **ADR-0032:** the draft in the author's checkout was written for the token model, so it needs a decision first.
 - **Option B, without the cookie:** drop only the Cache Storage layer, about 110 lines. Pictures then download again on each page load.
 
-### 3. The seal of the data at rest: decide before the first public release
-
-**What it costs ([ADR-0028](adr/0028-encryption-at-rest.md), [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)):**
-- 25 backend modules import `app.crypto`, and a key parameter runs through the catalog, the search and the agents.
-- The filters of the catalog run in Python.
-- The vectors need a sealed, quantized format (`backend/app/search/vectors.py`, 357 lines).
-- It brings deferred columns, `OpenItem`, the rewrap of the keys at start, and about 600 lines of tests.
-
-**What it protects:** a copy of `data/` taken without `.env`, and `compose.yaml` keeps the two side by side. An encrypted backup tool such as restic or borg gives most of the same protection.
-
-**Why the date matters:** once a release is public, removing the seal is a data migration, and the project makes none. So this decision is due before the tag `v0.2.0`.
-
-**Size if removed:** about 650 app lines and 600 test lines.
-
-### 4. The photo deletion queue and the periodic jobs
+### 3. The photo deletion queue and the periodic jobs
 
 [ADR-0027](adr/0027-periodic-jobs.md) was written for photos in Supabase storage. Today the photos are files in the same container, and the queue is the only periodic job left.
 
@@ -121,9 +121,9 @@ Size and side effects:
   - leftover `*.tmp` files
 - **Gained:** the sweep also covers the gap that ADR-0027 admits, a replacement whose commit fails.
 - **Size:** `photo_deletions.py`, `periodic.py`, the table `photo_deletions` with a migration, four background tasks and most of their tests go, about 300 lines net. ADR-0027 is superseded.
-- **Lost:** orphan files wait for the next restart. They are sealed, so they cost only space.
+- **Lost:** orphan files, photos that no item names, wait on the disk until the next restart.
 
-### 5. Smaller mechanisms
+### 4. Smaller mechanisms
 
 | Mechanism | Simpler | Lines |
 |-----------|---------|-------|
@@ -136,7 +136,7 @@ Size and side effects:
 
 The tunings also have a trap for whoever runs the app. A `CHAT_MODEL` without a tuning silently runs on Luna's reasoning efforts, the assistant's being `none`. Whether every model accepts that is *unverified*.
 
-### 6. Duplication in the frontend
+### 5. Duplication in the frontend
 
 - **The recognition flow:** a photo, one billed recognition, then the result, the refusal or the retry. It is built twice.
   - The capture review keeps about ten `useState`s, refs and the history state by hand (`features/capture/CapturePreview.tsx`).
@@ -147,7 +147,7 @@ The tunings also have a trap for whoever runs the app. A `CHAT_MODEL` without a 
 - **Errors:** they follow two conventions. Some API functions turn a failure into `new Error(userMessage(...))`, and some pages pass the raw `ApiRequestError` on. One convention would drop the `cause` plumbing.
 - **WebAuthn:** `webauthn.ts` (142 lines) can shrink to about 40 with `PublicKeyCredential.parseCreationOptionsFromJSON()` and `toJSON()`, once the app sets a browser floor. The exact Safari version is *unverified*.
 
-### 7. LangChain: not now
+### 6. LangChain: not now
 
 LangChain and LangGraph cost a lot:
 
@@ -201,8 +201,8 @@ Two cheap steps exist:
 
 | Area | Lines that could go |
 |------|---------------------|
-| Backend, sections 4, 5 and 7's cheap steps, with the privacy check's ~1,400, which are gone | ~2,800 |
-| Backend, the seal of section 3 if it goes | ~1,250 more |
-| Frontend, sections 2 and 6 | ~450 |
+| Backend, sections 3, 4 and 6's cheap steps, with the privacy check's ~1,400, which are gone | ~2,800 |
+| Backend, the seal, which is gone | ~1,250 more |
+| Frontend, sections 2 and 5 | ~450 |
 | Release tooling | ~600 |
 | Documents | the largest share, by splitting and trimming |

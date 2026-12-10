@@ -13,7 +13,7 @@ from fastapi.responses import StreamingResponse
 from app.archive.export import archive_chunks, read_catalog
 from app.archive.imports import import_catalog
 from app.archive.schemas import CatalogImport
-from app.auth.dependencies import AccountKey, CurrentAccount, current_account, require_client_header
+from app.auth.dependencies import CurrentAccount, current_account, require_client_header
 from app.catalog.photo_deletions import delete_queued_photos
 from app.catalog.photos import PhotoStoreDep
 from app.db import SessionDep, SessionmakerDep
@@ -36,8 +36,7 @@ ARCHIVE_TYPE = "application/zip"
     response_class=StreamingResponse,
     responses={
         200: {
-            "description": "The archive of the catalog, a ZIP of `catalog.json` and the photos, "
-            "unsealed",
+            "description": "The archive of the catalog, a ZIP of `catalog.json` and the photos",
             "content": {ARCHIVE_TYPE: {"schema": {"type": "string", "format": "binary"}}},
         },
         **error_responses("unauthorized", "forbidden"),
@@ -47,25 +46,23 @@ ARCHIVE_TYPE = "application/zip"
 async def export_catalog(
     request: Request,
     account: CurrentAccount,
-    key: AccountKey,
     session: SessionDep,
     photos: PhotoStoreDep,
 ) -> StreamingResponse:
     """The account's catalog as an archive to download: the items with their fields, notes,
-    functions and photos, and the notes about the person, unsealed and without a key. The Before
-    you buy sessions, the verdicts of the search for replaceable things, the conversation and the
-    usage stay out.
+    functions and photos, and the notes about the person. The Before you buy sessions, the
+    verdicts of the search for replaceable things, the conversation and the usage stay out.
 
     The archive is built as it streams, never on the server's disk, and no cache keeps it. A
     photo deleted with its item while the archive streams is left out with its item's link to
     it."""
-    catalog = await read_catalog(session, key, account.id)
+    catalog = await read_catalog(session, account.id)
     log = request.state.log_fields
     log["export_items"] = len(catalog.items)
     log["export_photos"] = 0
     name = f"loot-explorer-catalog-{datetime.now(UTC).date().isoformat()}.zip"
     return StreamingResponse(
-        archive_chunks(catalog, photos, key, account.id, log),
+        archive_chunks(catalog, photos, account.id, log),
         media_type=ARCHIVE_TYPE,
         headers={
             "Cache-Control": "private, no-store",
@@ -119,7 +116,6 @@ def _billed_in_all(usages: Sequence[Usage], model: str) -> Usage | None:
 async def import_archive(
     request: Request,
     account: CurrentAccount,
-    key: AccountKey,
     session: SessionDep,
     photos: PhotoStoreDep,
     embeddings: EmbeddingsDep,
@@ -162,7 +158,6 @@ async def import_archive(
         imported = await import_catalog(
             file,
             session,
-            key,
             account.id,
             photos,
             embeddings,

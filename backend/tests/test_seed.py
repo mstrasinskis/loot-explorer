@@ -2,7 +2,6 @@
 
 import json
 import logging
-import uuid
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -23,7 +22,7 @@ from tests.commands import run_on
 from tests.conftest import TEST_PASSWORD, bearer, create_account, db_session, new_name
 from tests.helpers import EMBEDDING_USAGE, embed_each_text
 from tests.items import list_items
-from tests.vectors import function_vectors, item_embeddings, keyed_account, wrapping_key_of_tests
+from tests.vectors import account_of, function_vectors, item_embeddings
 
 pytestmark = pytest.mark.anyio
 
@@ -55,7 +54,6 @@ async def load_seed(
             session,
             DirectoryPhotoStore(settings.photo_dir),
             embeddings,
-            wrapping_key_of_tests(),
             name,
             await hash_password(TEST_PASSWORD),
         )
@@ -64,12 +62,12 @@ async def load_seed(
 
 async def embedded_count(db_connection: AsyncConnection, secret: str) -> int:
     """How many of the account's items have an embedding."""
-    return len(await item_embeddings(db_connection, await keyed_account(db_connection, secret)))
+    return len(await item_embeddings(db_connection, await account_of(db_connection, secret)))
 
 
 async def embedded_function_count(db_connection: AsyncConnection, secret: str) -> int:
     """How many of the account's functions have an embedding."""
-    account = await keyed_account(db_connection, secret)
+    account = await account_of(db_connection, secret)
     return sum(
         row["embedding"] is not None for row in await function_vectors(db_connection, account)
     )
@@ -218,22 +216,6 @@ async def test_the_command_refuses_a_name_that_an_account_has_whatever_its_case(
 
     assert capsys.readouterr().err == "An account has this name already.\n"
     assert await list_items(api, secret) == []
-
-
-async def test_the_command_stops_on_another_instance_key(
-    api: httpx.AsyncClient,
-    db_engine: AsyncEngine,
-    make_settings: Callable[..., Settings],
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    await create_account(api)
-    other = make_settings(encryption_key=uuid.uuid4().hex + uuid.uuid4().hex)
-    run_on(monkeypatch, seed, other, db_engine, [], f"{new_name()}\n{TEST_PASSWORD}\n")
-
-    assert await seed.main() == 1
-
-    assert "not the key of this data" in capsys.readouterr().err
 
 
 def test_seed_items_are_checked_as_the_api_checks_a_request_body(

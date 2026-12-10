@@ -67,7 +67,7 @@ from tests.helpers import (
 from tests.items import ITEM, new_id, note, put_item
 from tests.knowledge import FAKE_EMBEDDINGS
 from tests.tracing import RecordingClient
-from tests.vectors import keyed_account
+from tests.vectors import account_of
 from tests.weather import forecast_body
 
 pytestmark = pytest.mark.anyio
@@ -437,7 +437,7 @@ async def test_a_reply_may_cite_an_item_that_the_summary_names(
     use_model: Callable[[BaseChatModel], None],
 ) -> None:
     token = await create_account(api)
-    account = await keyed_account(db_connection, token)
+    account = await account_of(db_connection, token)
     kettle = await add_item(api, token, "Electric kettle")
     model = scripted(
         reply("Hello."),
@@ -448,9 +448,7 @@ async def test_a_reply_may_cite_an_item_that_the_summary_names(
     await api.post(PATH, json=first, headers=bearer(token))
     summary = f"The person asked about their Electric kettle ({handle(1)}) and a pan ({handle(2)})."
     async with db_session(db_connection) as session:
-        assert await fold_into_summary(
-            session, account.key, account.id, summary, None, [uuid.UUID(first["id"])]
-        )
+        assert await fold_into_summary(session, account.id, summary, None, [uuid.UUID(first["id"])])
         await session.commit()
 
     response = await post_message(api, token, "Which kettle was it?")

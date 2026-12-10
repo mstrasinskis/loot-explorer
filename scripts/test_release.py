@@ -348,7 +348,6 @@ class TryImage(unittest.TestCase):
         environment = release.try_environment({"PATH": "/bin"})
         command = release.run_command("app:try", "step-try", 8879, "linux/arm64")
 
-        self.assertRegex(environment["ENCRYPTION_KEY"], r"^[0-9a-f]{64}$")
         self.assertTrue(environment["OPENROUTER_API_KEY"].startswith("made-up-"))
         self.assertEqual(environment["OPENROUTER_BASE_URL"], "http://127.0.0.1:9/api/v1")
         self.assertEqual(environment["PATH"], "/bin")

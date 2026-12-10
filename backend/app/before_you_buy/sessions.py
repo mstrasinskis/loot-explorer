@@ -1,13 +1,10 @@
 """The Before you buy sessions: a session's row with its turns, as the API returns them, the
 search for the account's items nearest to the thing, and a turn's run: the agent on the thing,
-with those items as the catalog holds them now. The thing, its thumbnail and the turns are
-sealed by the account's key in the session's row (ADR-0028). Every query filters by the
-account."""
+with those items as the catalog holds them now. Every query filters by the account."""
 
 import uuid
 from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import Any
 
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import BaseMessage, HumanMessage
@@ -29,7 +26,6 @@ from app.catalog.notes import read_notes
 from app.catalog.schemas import thumbnail_data_url
 from app.catalog.service import list_items
 from app.config import Settings
-from app.crypto import Key, place, seal, seal_json, unseal, unseal_json
 from app.decluttering.rendering import CatalogNote
 from app.errors import ErrorCode
 from app.llm.chat import ChatModel
@@ -45,7 +41,6 @@ MAX_REPLAYED_TURNS = 10
 
 async def find_similar(
     session: AsyncSession,
-    key: Key,
     account_id: uuid.UUID,
     thing: BeforeYouBuyThing,
     embeddings: OpenRouterEmbeddings,
@@ -62,30 +57,19 @@ async def find_similar(
     vectors = await with_usage(
         embeddings.embed([render(thing, thing.notes)], input_type="document"), note
     )
-    return await nearest_items(session, key, account_id, vectors[0], embeddings.model)
+    return await nearest_items(session, account_id, vectors[0], embeddings.model)
 
 
-def _place(column: str, session_id: uuid.UUID) -> bytes:
-    return place("before_you_buy_sessions", column, session_id)
+def session_thing(stored: models.BeforeYouBuySession) -> BeforeYouBuyThing:
+    return BeforeYouBuyThing.model_validate(stored.thing)
 
 
-def open_thing(key: Key, stored: models.BeforeYouBuySession) -> BeforeYouBuyThing:
-    """Raises SealError."""
-    thing = unseal_json(key, stored.thing, _place("thing", stored.id))
-    return BeforeYouBuyThing.model_validate(thing)
-
-
-def _messages(key: Key, stored: models.BeforeYouBuySession) -> list[dict[str, Any]]:
-    return unseal_json(key, stored.messages, _place("messages", stored.id))
-
-
-def open_messages(key: Key, stored: models.BeforeYouBuySession) -> list[BeforeYouBuyMessage]:
-    """The session's turns, in their order. Raises SealError."""
-    return [BeforeYouBuyMessage.model_validate(message) for message in _messages(key, stored)]
+def session_messages(stored: models.BeforeYouBuySession) -> list[BeforeYouBuyMessage]:
+    """The session's turns, in their order."""
+    return [BeforeYouBuyMessage.model_validate(message) for message in stored.messages]
 
 
 def new_session(
-    key: Key,
     account_id: uuid.UUID,
     thing: BeforeYouBuyThing,
     thumbnail: bytes | None,
@@ -94,20 +78,17 @@ def new_session(
 ) -> models.BeforeYouBuySession:
     """A new open session on the thing, without turns. It is not in the database yet: the
     caller adds it with its opening turn, so that a failed opening turn leaves nothing."""
-    session_id = uuid.uuid4()
     return models.BeforeYouBuySession(
-        id=session_id,
+        id=uuid.uuid4(),
         account_id=account_id,
         created_at=now,
         updated_at=now,
         status="open",
         outcome=None,
-        thing=seal_json(key, thing.model_dump(mode="json"), _place("thing", session_id)),
-        thumbnail=None
-        if thumbnail is None
-        else seal(key, thumbnail, _place("thumbnail", session_id)),
+        thing=thing.model_dump(mode="json"),
+        thumbnail=thumbnail,
         similar_ids=[str(item_id) for item_id in similar_ids],
-        messages=seal_json(key, [], _place("messages", session_id)),
+        messages=[],
     )
 
 
@@ -119,7 +100,6 @@ async def find_session(
 
 
 def append_turn(
-    key: Key,
     stored: models.BeforeYouBuySession,
     text: str,
     turn: BeforeYouBuyTurn,
@@ -128,8 +108,8 @@ def append_turn(
 ) -> None:
     """Add the exchange to the session, with what its request billed. The caller commits."""
     message = BeforeYouBuyMessage(text=text, turn=turn, usage=usage)
-    messages = [*_messages(key, stored), message.model_dump(mode="json")]
-    stored.messages = seal_json(key, messages, _place("messages", stored.id))
+    # A new list, because the session notices only a column that is set
+    stored.messages = [*stored.messages, message.model_dump(mode="json")]
     stored.updated_at = now
 
 
@@ -142,21 +122,16 @@ def close_session(stored: models.BeforeYouBuySession, outcome: Outcome, now: dat
         stored.updated_at = now
 
 
-def session_response(key: Key, stored: models.BeforeYouBuySession) -> BeforeYouBuySession:
-    thumbnail = (
-        None
-        if stored.thumbnail is None
-        else unseal(key, stored.thumbnail, _place("thumbnail", stored.id))
-    )
+def session_response(stored: models.BeforeYouBuySession) -> BeforeYouBuySession:
     return BeforeYouBuySession(
         id=stored.id,
         status=stored.status,  # type: ignore[arg-type]  # the column holds the Literal's values
         outcome=stored.outcome,  # type: ignore[arg-type]  # the column holds the Literal's values
         created_at=unix_ms(stored.created_at),
         updated_at=unix_ms(stored.updated_at),
-        thing=open_thing(key, stored),
-        thumbnail=None if thumbnail is None else thumbnail_data_url(thumbnail),
-        messages=open_messages(key, stored),
+        thing=session_thing(stored),
+        thumbnail=None if stored.thumbnail is None else thumbnail_data_url(stored.thumbnail),
+        messages=session_messages(stored),
     )
 
 
@@ -178,10 +153,10 @@ def owned_item(item: OpenItem) -> OwnedItem:
 
 
 async def _read_items(
-    session: AsyncSession, key: Key, account_id: uuid.UUID, ids: Sequence[uuid.UUID]
+    session: AsyncSession, account_id: uuid.UUID, ids: Sequence[uuid.UUID]
 ) -> dict[uuid.UUID, OpenItem]:
     """The account's items with `ids` that the catalog still holds, by ID."""
-    return {item.id: item for item in await list_items(session, key, account_id, ids)}
+    return {item.id: item for item in await list_items(session, account_id, ids)}
 
 
 def history(
@@ -217,14 +192,14 @@ async def run_session_turn(
     The read's transaction ends before the model call (ADR-0033). Raises ApiError as
     `run_turn()` does.
     """
-    thing = open_thing(context.key, stored)
+    thing = session_thing(stored)
     similar_ids = [uuid.UUID(item_id) for item_id in stored.similar_ids]
-    replayed = open_messages(context.key, stored)[-MAX_REPLAYED_TURNS:]
+    replayed = session_messages(stored)[-MAX_REPLAYED_TURNS:]
     cited_ids = [item_id for message in replayed for item_id in message.turn.item_ids]
-    items = await _read_items(session, context.key, stored.account_id, [*similar_ids, *cited_ids])
+    items = await _read_items(session, stored.account_id, [*similar_ids, *cited_ids])
     profile_notes = [
         CatalogNote(note.text, note.related_item_id)
-        for note in await read_notes(session, context.key, stored.account_id, None)
+        for note in await read_notes(session, stored.account_id, None)
     ]
     await session.commit()
     handles = {

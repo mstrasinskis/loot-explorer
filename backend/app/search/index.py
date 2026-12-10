@@ -1,4 +1,4 @@
-"""The items' embeddings, kept current with the items' text, inside their sealed vectors
+"""The items' embeddings, kept current with the items' text, inside their vectors
 (app/search/vectors.py).
 
 A save drops a stale embedding and embeds the item in a background task. The backfill and the seed
@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.commands import RequestCounts
-from app.crypto import Key
 from app.db import SessionFactory
 from app.errors import ApiError, ErrorCode
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST, OpenRouterEmbeddings
@@ -40,7 +39,7 @@ class EmbedCounts(RequestCounts):
 
 
 async def drop_stale_vectors(
-    session: AsyncSession, key: Key, account_id: uuid.UUID, item_id: uuid.UUID, model: str
+    session: AsyncSession, account_id: uuid.UUID, item_id: uuid.UUID, model: str
 ) -> str | None:
     """Drop the item's embedding unless it is current, and the embeddings of the functions it no
     longer has, and return the text to embed, or None for a current embedding.
@@ -49,17 +48,16 @@ async def drop_stale_vectors(
     between the comparison and the write. The caller has written the item's notes and functions,
     and commits.
     """
-    [state] = await read_states(session, key, account_id, [item_id], model, lock=True)
+    [state] = await read_states(session, account_id, [item_id], model, lock=True)
     dropped = state.vectors.fit_embedding(state.text)
     dropped = state.vectors.fit_functions(state.functions) or dropped
     if dropped or state.other_model:
-        await write_vectors(session, key, account_id, state, model)
+        await write_vectors(session, account_id, state, model)
     return None if state.vectors.is_current(state.text) else state.text
 
 
 async def store_embeddings(
     session: AsyncSession,
-    key: Key,
     account_id: uuid.UUID,
     model: str,
     embedded: Sequence[tuple[uuid.UUID, str, list[float]]],
@@ -71,7 +69,7 @@ async def store_embeddings(
     comparison and the write.
     """
     states = await read_states(
-        session, key, account_id, [item_id for item_id, _, _ in embedded], model, lock=True
+        session, account_id, [item_id for item_id, _, _ in embedded], model, lock=True
     )
     by_id = {state.id: state for state in states}
     stored = 0
@@ -80,7 +78,7 @@ async def store_embeddings(
         if state is not None and state.text == text:
             state.vectors.set_embedding(vector, text)
             state.vectors.fit_functions(state.functions)
-            await write_vectors(session, key, account_id, state, model)
+            await write_vectors(session, account_id, state, model)
             stored += 1
     return stored
 
@@ -88,7 +86,6 @@ async def store_embeddings(
 async def embed_item(
     embeddings: OpenRouterEmbeddings,
     open_session: SessionFactory,
-    key: Key,
     account_id: uuid.UUID,
     item_id: uuid.UUID,
     text: str,
@@ -109,7 +106,7 @@ async def embed_item(
             async with open_session() as session:
                 if vectors:
                     await store_embeddings(
-                        session, key, account_id, embeddings.model, [(item_id, text, vectors[0])]
+                        session, account_id, embeddings.model, [(item_id, text, vectors[0])]
                     )
                 if usage is not None:
                     await record_usage(session, account_id, "embedding", usage, error_code)
@@ -124,7 +121,6 @@ async def embed_item(
 async def embed_account(
     session: AsyncSession,
     embeddings: OpenRouterEmbeddings,
-    key: Key,
     account_id: uuid.UUID,
     counts: EmbedCounts,
     *,
@@ -136,7 +132,7 @@ async def embed_account(
     A failed request raises its ApiError, after recording what it billed. The embeddings of the
     earlier requests stay.
     """
-    states = await read_states(session, key, account_id, None, embeddings.model, lock=False)
+    states = await read_states(session, account_id, None, embeddings.model, lock=False)
     pending: list[tuple[uuid.UUID, str]] = []
     for state in states:
         counts.items += 1
@@ -159,7 +155,7 @@ async def embed_account(
         embedded = [
             (item_id, text, vector) for (item_id, text), vector in zip(batch, vectors, strict=True)
         ]
-        stored = await store_embeddings(session, key, account_id, embeddings.model, embedded)
+        stored = await store_embeddings(session, account_id, embeddings.model, embedded)
         await session.commit()
         counts.embedded += stored
         counts.changed += len(batch) - stored

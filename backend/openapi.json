@@ -2791,7 +2791,7 @@
   "paths": {
     "/api/accounts": {
       "post": {
-        "description": "Create a catalog with a name and a password: the account, its account key and a sign-in\nof this device, whose secret the response holds, so the catalog opens. It needs no sign-in.\n\nSign-up closes once the instance has a catalog: without a sign-up password, a creation after\nthe first gets 403 `signup_closed`; with one, every creation sends it, or gets 403\n`invalid_signup_password`. 409 `name_taken` for a name that the instance has, whatever its\ncase.",
+        "description": "Create a catalog with a name and a password: the account and a sign-in of this device,\nwhose secret the response holds, so the catalog opens. It needs no sign-in.\n\nSign-up closes once the instance has a catalog: without a sign-up password, a creation after\nthe first gets 403 `signup_closed`; with one, every creation sends it, or gets 403\n`invalid_signup_password`. 409 `name_taken` for a name that the instance has, whatever its\ncase.",
         "operationId": "create_account",
         "parameters": [
           {
@@ -2870,7 +2870,7 @@
     },
     "/api/accounts/me": {
       "delete": {
-        "description": "Delete the account with its key, items, notes, photos, vectors, sessions and usage records,\nwith the current password in `password`, or 403 `invalid_password`.\n\nThe password, the passkeys and the sign-ins stop working at once. There is no way back.",
+        "description": "Delete the account with its items, notes, photos, vectors, sessions and usage records, with\nthe current password in `password`, or 403 `invalid_password`.\n\nThe password, the passkeys and the sign-ins stop working at once. There is no way back.",
         "operationId": "delete_account",
         "parameters": [
           {
@@ -4085,7 +4085,7 @@
     },
     "/api/catalog/export": {
       "get": {
-        "description": "The account's catalog as an archive to download: the items with their fields, notes,\nfunctions and photos, and the notes about the person, unsealed and without a key. The Before\nyou buy sessions, the verdicts of the search for replaceable things, the conversation and the\nusage stay out.\n\nThe archive is built as it streams, never on the server's disk, and no cache keeps it. A\nphoto deleted with its item while the archive streams is left out with its item's link to\nit.",
+        "description": "The account's catalog as an archive to download: the items with their fields, notes,\nfunctions and photos, and the notes about the person. The Before you buy sessions, the\nverdicts of the search for replaceable things, the conversation and the usage stay out.\n\nThe archive is built as it streams, never on the server's disk, and no cache keeps it. A\nphoto deleted with its item while the archive streams is left out with its item's link to\nit.",
         "operationId": "export_catalog",
         "parameters": [
           {
@@ -4117,7 +4117,7 @@
                 }
               }
             },
-            "description": "The archive of the catalog, a ZIP of `catalog.json` and the photos, unsealed"
+            "description": "The archive of the catalog, a ZIP of `catalog.json` and the photos"
           },
           "401": {
             "content": {

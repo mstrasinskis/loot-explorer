@@ -1,7 +1,6 @@
 """The archive of a catalog (app/archive/): the export, the import into another catalog, the round
 trip between them, every refusal of an archive, and what a failure halfway leaves."""
 
-import base64
 import io
 import json
 import logging
@@ -26,7 +25,6 @@ from app.archive import imports, reading
 from app.catalog.fields import MAX_NAME_LENGTH
 from app.catalog.photos import DirectoryPhotoStore, get_photo_store
 from app.config import Settings
-from app.crypto import Key
 from app.models import Account, Item
 from tests.conftest import TEST_PASSWORD, bearer, create_account
 from tests.helpers import EMBEDDING_MODEL, EMBEDDING_USAGE, embed_each_text
@@ -34,7 +32,7 @@ from tests.items import ITEM, function, list_items, new_id, note, put_item
 from tests.photos import encode, get_photo, get_thumbnail, jpeg, put_photo
 from tests.test_items import now_ms
 from tests.test_photos import photo_files
-from tests.vectors import keyed_account, stored_vectors
+from tests.vectors import account_of, stored_vectors
 
 pytestmark = pytest.mark.anyio
 
@@ -197,7 +195,7 @@ async def ids_by_name(api: httpx.AsyncClient, token: str) -> dict[str, str]:
 
 async def numbers(db: AsyncConnection, token: str) -> dict[str, int]:
     """The items' numbers by their IDs."""
-    account = await keyed_account(db, token)
+    account = await account_of(db, token)
     rows = await db.execute(
         select(Item.id, Item.number).where(Item.account_id == account.id).order_by(Item.number)
     )
@@ -251,18 +249,16 @@ async def test_the_export_is_a_zip_of_the_document_and_the_photos_that_no_cache_
     }
 
 
-async def test_the_export_holds_no_key_no_password_no_sign_in_and_no_vector(
+async def test_the_export_holds_no_password_no_sign_in_and_no_vector(
     api: httpx.AsyncClient, db_connection: AsyncConnection
 ) -> None:
     token = await create_account(api, "Ana Lee")
     await build_catalog(api, token)
-    account = await keyed_account(db_connection, token)
-    row = (
-        await db_connection.execute(
-            select(Account.password_hash, Account.wrapped_key).where(Account.id == account.id)
-        )
-    ).one()
-    raw_key = account.key._raw
+    account = await account_of(db_connection, token)
+    password_hash = await db_connection.scalar(
+        select(Account.password_hash).where(Account.id == account.id)
+    )
+    assert password_hash is not None
 
     response = await export(api, token)
 
@@ -270,12 +266,7 @@ async def test_the_export_holds_no_key_no_password_no_sign_in_and_no_vector(
         contents = response.content + b"".join(archive.read(name) for name in archive.namelist())
         document = json.loads(archive.read("catalog.json"))
     secrets = [
-        raw_key,
-        raw_key.hex().encode(),
-        base64.b64encode(raw_key),
-        base64.urlsafe_b64encode(raw_key).rstrip(b"="),
-        row.wrapped_key,
-        row.password_hash.encode(),
+        password_hash.encode(),
         TEST_PASSWORD.encode(),
         token.encode(),
         b"Ana Lee",
@@ -351,7 +342,7 @@ async def test_an_exported_catalog_imports_into_another_as_the_person_saw_it(
         ids["Desk lamp"]: 2,
         ids["Canvas tote"]: 3,
     }
-    account = await keyed_account(db_connection, target)
+    account = await account_of(db_connection, target)
     vectors = await stored_vectors(db_connection, account)
     assert all(stored.vectors.embedding is not None for stored in vectors.values())
     tote = vectors[uuid.UUID(ids["Canvas tote"])].vectors
@@ -584,7 +575,7 @@ async def test_a_failed_embedding_keeps_the_items_without_their_vectors(
     assert response.status_code == 200
     assert response.json() == {"items": 2, "personNotes": 0, "embedded": False, "usage": None}
     assert len(await list_items(api, token)) == 2
-    account = await keyed_account(db_connection, token)
+    account = await account_of(db_connection, token)
     vectors = await stored_vectors(db_connection, account)
     assert all(stored.vectors.embedding is None for stored in vectors.values())
     assert '"embedding_error": "provider_error"' in caplog.text
@@ -941,11 +932,11 @@ class FailingStore(DirectoryPhotoStore):
 
     writes = 0
 
-    async def write(self, key: Key, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
+    async def write(self, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
         FailingStore.writes += 1
         if FailingStore.writes == 2:
             raise OSError(28, "No space left on device")
-        return await super().write(key, account_id, data, mime_type)
+        return await super().write(account_id, data, mime_type)
 
 
 async def test_a_failed_photo_write_adds_nothing_and_deletes_the_photos_written(

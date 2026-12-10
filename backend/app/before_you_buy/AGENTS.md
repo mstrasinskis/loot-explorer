@@ -9,7 +9,7 @@ The code map of `app/before_you_buy/`. [backend/AGENTS.md](../../AGENTS.md) hold
 - `schemas.py`: the API's turns, sessions and bodies, with `decode_photo()` for the thing's crop.
 - `prompt.py`: `BEFORE_YOU_BUY_TUNINGS` and `build_session_prompt()`, with the items near the thing by their handles. `cost_per_use()` reckons as the frontend does.
 - `agent.py`: `run_turn()`, one turn with three of the assistant's tools, `search_catalog`, `list_catalog` and `search_knowledge_base`, billed as `before_you_buy`. `ground()` keeps only the handles that the trace knows, and drops the question of a turn whose reply already ends in one, which the session would show twice. `BeforeYouBuyModelDep` gives the model of the account's mode.
-- `sessions.py`: the sessions, with their thing, thumbnail and turns sealed.
+- `sessions.py`: the sessions, with their thing, thumbnail and turns.
   - `find_similar()` embeds the thing as the duplicate check embeds an unsaved item, and takes its nearest items with no threshold.
   - `new_session()` makes a session that is not in the database until its opening turn adds it.
   - `run_session_turn()` reads what the prompt needs, commits, gives the trace the items' handles, and runs the turn.

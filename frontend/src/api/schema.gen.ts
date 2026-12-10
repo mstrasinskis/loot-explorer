@@ -15,8 +15,8 @@ export interface paths {
         put?: never;
         /**
          * Create Account
-         * @description Create a catalog with a name and a password: the account, its account key and a sign-in
-         *     of this device, whose secret the response holds, so the catalog opens. It needs no sign-in.
+         * @description Create a catalog with a name and a password: the account and a sign-in of this device,
+         *     whose secret the response holds, so the catalog opens. It needs no sign-in.
          *
          *     Sign-up closes once the instance has a catalog: without a sign-up password, a creation after
          *     the first gets 403 `signup_closed`; with one, every creation sends it, or gets 403
@@ -47,8 +47,8 @@ export interface paths {
         post?: never;
         /**
          * Delete Account
-         * @description Delete the account with its key, items, notes, photos, vectors, sessions and usage records,
-         *     with the current password in `password`, or 403 `invalid_password`.
+         * @description Delete the account with its items, notes, photos, vectors, sessions and usage records, with
+         *     the current password in `password`, or 403 `invalid_password`.
          *
          *     The password, the passkeys and the sign-ins stop working at once. There is no way back.
          */
@@ -315,9 +315,8 @@ export interface paths {
         /**
          * Export Catalog
          * @description The account's catalog as an archive to download: the items with their fields, notes,
-         *     functions and photos, and the notes about the person, unsealed and without a key. The Before
-         *     you buy sessions, the verdicts of the search for replaceable things, the conversation and the
-         *     usage stay out.
+         *     functions and photos, and the notes about the person. The Before you buy sessions, the
+         *     verdicts of the search for replaceable things, the conversation and the usage stay out.
          *
          *     The archive is built as it streams, never on the server's disk, and no cache keeps it. A
          *     photo deleted with its item while the archive streams is left out with its item's link to
@@ -3022,7 +3021,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The archive of the catalog, a ZIP of `catalog.json` and the photos, unsealed */
+            /** @description The archive of the catalog, a ZIP of `catalog.json` and the photos */
             200: {
                 headers: {
                     [name: string]: unknown;

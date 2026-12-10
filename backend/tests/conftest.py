@@ -15,9 +15,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Connection
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 
-from app.auth.dependencies import account_key, current_account
+from app.auth.dependencies import current_account
 from app.config import BACKEND_DIR, Settings
-from app.crypto import Key
 from app.db import create_engine
 from app.dependencies import usage_recorder
 from app.errors import ErrorCode
@@ -30,8 +29,7 @@ from tests.transactions import transactions
 
 # A dummy. Tests never call the real provider.
 TEST_API_KEY = "test-openrouter-key"
-# The instance key and the sign-up password of the tests' settings, which create_account() sends
-TEST_ENCRYPTION_KEY = "0123456789abcdef" * 4
+# The sign-up password of the tests' settings, which create_account() sends
 TEST_SIGNUP_PASSWORD = "test-signup-password"
 # The password of the accounts that create_account() makes
 TEST_PASSWORD = "correct horse battery"
@@ -56,7 +54,6 @@ def make_settings(tmp_path: Path) -> Callable[..., Settings]:
     def build(**overrides: object) -> Settings:
         values: dict[str, object] = {
             "openrouter_api_key": TEST_API_KEY,
-            "encryption_key": TEST_ENCRYPTION_KEY,
             # Sign-up stays open to every account that a test creates (ADR-0033).
             "signup_password": TEST_SIGNUP_PASSWORD,
             "data_dir": tmp_path / "data",
@@ -74,18 +71,16 @@ async def record_no_usage(kind: UsageKind, usage: Usage, error_code: ErrorCode |
 
 
 def without_accounts(app: FastAPI) -> FastAPI:
-    """Let requests in without a sign-in, with a key of zeros, and record no usage, so that tests
-    of the routes that store nothing else need no database. tests/test_accounts.py tests the
-    authentication itself, and tests/test_usage.py the usage records."""
+    """Let requests in without a sign-in, and record no usage, so that tests of the routes that
+    store nothing else need no database. tests/test_accounts.py tests the authentication itself,
+    and tests/test_usage.py the usage records."""
     app.dependency_overrides[current_account] = lambda: Account(
         id=uuid.UUID(int=1),
         name="test",
         name_key="test",
         password_hash="",
-        wrapped_key=b"",
         created_at=datetime(2026, 9, 23, tzinfo=UTC),
     )
-    app.dependency_overrides[account_key] = lambda: Key(bytes(32))
     app.dependency_overrides[usage_recorder] = lambda: record_no_usage
     return app
 

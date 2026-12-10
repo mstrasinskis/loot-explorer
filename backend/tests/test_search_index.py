@@ -19,7 +19,7 @@ from app.search.template import TEMPLATE_VERSION, render, text_hash
 from tests.conftest import bearer, create_account
 from tests.helpers import EMBEDDING_USAGE, embed_each_text, embeddings_body, vector
 from tests.items import ITEM, new_id, note, put_item
-from tests.vectors import item_embeddings, kept, keyed_account
+from tests.vectors import account_of, item_embeddings, kept
 
 pytestmark = pytest.mark.anyio
 
@@ -41,7 +41,7 @@ def sent_texts(route: respx.Route) -> list[list[str]]:
 
 
 async def entries(db_connection: AsyncConnection, token: str) -> list[dict[str, Any]]:
-    return await item_embeddings(db_connection, await keyed_account(db_connection, token))
+    return await item_embeddings(db_connection, await account_of(db_connection, token))
 
 
 async def embedding_records(db_connection: AsyncConnection) -> list[tuple[Any, ...]]:
@@ -259,6 +259,9 @@ async def test_the_log_holds_no_item_text(
     }
     embeddings_route.mock(side_effect=[answer(1, usage=EMBEDDING_USAGE), UPSTREAM_DOWN])
 
+    # The database driver writes each statement with its values at DEBUG, the item's text among
+    # them, but no log of the server shows its logger's DEBUG.
+    caplog.set_level(logging.INFO, logger="aiosqlite")
     with caplog.at_level(logging.DEBUG):
         await put_item(api, token, item_id, item)
         await put_item(api, token, item_id, item | {"name": "Zanzibar lantern"})

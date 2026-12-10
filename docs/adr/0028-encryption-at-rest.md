@@ -1,6 +1,6 @@
 # ADR-0028: The account's data is sealed at rest under a key of its own
 
-**Status:** Accepted · 2026-10-25 · Updated 2026-12-10
+**Status:** Superseded by [ADR-0039](0039-no-encryption-at-rest.md) · 2026-12-10
 
 ## Context
 

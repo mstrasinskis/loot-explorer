@@ -1,5 +1,5 @@
-"""Reading and writing an account's items, opened and sealed with the account's key
-(app/catalog/content.py). Every query filters by the account."""
+"""Reading and writing an account's items (app/catalog/content.py). Every query filters by the
+account."""
 
 import uuid
 from collections.abc import Sequence
@@ -13,18 +13,15 @@ from app.catalog.content import (
     ItemContent,
     OpenItem,
     StoredFunction,
-    open_content,
+    dump_content,
+    load_content,
     open_item,
-    open_thumbnail,
-    seal_content,
-    seal_thumbnail,
 )
 from app.catalog.functions import merge_functions
 from app.catalog.notes import replace_notes
 from app.catalog.photo_deletions import queue_photo_deletion
 from app.catalog.photos import PhotoStore, make_thumbnail
 from app.catalog.schemas import ItemInput
-from app.crypto import Key
 from app.db import lock_database
 from app.models import Account, Item
 from app.schemas import unix_ms
@@ -33,32 +30,31 @@ from app.search.index import drop_stale_vectors
 
 async def list_items(
     session: AsyncSession,
-    key: Key,
     account_id: uuid.UUID,
     item_ids: Sequence[uuid.UUID] | None = None,
 ) -> list[OpenItem]:
-    """The account's items, or those of them with `item_ids`, opened, ordered by ID. A filter or
+    """The account's items, or those of them with `item_ids`, ordered by ID. A filter or
     an order by a field of the payload is the caller's, in Python."""
     query = select(Item).where(Item.account_id == account_id).order_by(Item.id)
     if item_ids is not None:
         query = query.where(Item.id.in_(item_ids))
-    return [open_item(key, item) for item in await session.scalars(query)]
+    return [open_item(item) for item in await session.scalars(query)]
 
 
 async def find_item(
-    session: AsyncSession, key: Key, account_id: uuid.UUID, item_id: uuid.UUID
+    session: AsyncSession, account_id: uuid.UUID, item_id: uuid.UUID
 ) -> OpenItem | None:
     item = await session.get(Item, (account_id, item_id))
-    return None if item is None else open_item(key, item)
+    return None if item is None else open_item(item)
 
 
 async def find_item_by_number(
-    session: AsyncSession, key: Key, account_id: uuid.UUID, number: int
+    session: AsyncSession, account_id: uuid.UUID, number: int
 ) -> OpenItem | None:
     item = await session.scalar(
         select(Item).where(Item.account_id == account_id, Item.number == number)
     )
-    return None if item is None else open_item(key, item)
+    return None if item is None else open_item(item)
 
 
 async def count_items(session: AsyncSession, account_id: uuid.UUID) -> int:
@@ -87,14 +83,13 @@ def item_content(item: ItemInput, stored: Sequence[StoredFunction], now: int) ->
 
 async def save_item(
     session: AsyncSession,
-    key: Key,
     account_id: uuid.UUID,
     item_id: uuid.UUID,
     item: ItemInput,
     embedding_model: str,
 ) -> tuple[OpenItem, bool, str | None]:
-    """Create or replace an item with its notes and its functions, sealed with `key`. Return it,
-    whether it was created, and the text to embed, or None when its embedding is current.
+    """Create or replace an item with its notes and its functions. Return it, whether it was
+    created, and the text to embed, or None when its embedding is current.
 
     The server sets the times and, on creation, the item's number. A replace keeps the creation
     time and the number, keeps the notes and the functions that the request repeats, and drops
@@ -112,9 +107,9 @@ async def save_item(
             )
         )
     ).one_or_none()
-    stored = [] if existing is None else open_content(key, item_id, existing.payload).functions
+    stored = [] if existing is None else load_content(existing.payload).functions
     content = item_content(item, stored, unix_ms(now))
-    columns = {"payload": seal_content(key, item_id, content), "stored_in": item.stored_in}
+    columns = {"payload": dump_content(content), "stored_in": item.stored_in}
 
     if existing is not None:
         number = existing.number
@@ -141,12 +136,12 @@ async def save_item(
         ).returning(Item)
     )
     saved = result.scalar_one()
-    await replace_notes(session, key, account_id, item_id, item.notes, now)
+    await replace_notes(session, account_id, item_id, item.notes, now)
     await session.refresh(saved, ["notes"])
-    text = await drop_stale_vectors(session, key, account_id, item_id, embedding_model)
-    opened = open_item(key, saved)
+    text = await drop_stale_vectors(session, account_id, item_id, embedding_model)
+    saved_item = open_item(saved)
     await session.commit()
-    return opened, existing is None, text
+    return saved_item, existing is None, text
 
 
 async def delete_item(session: AsyncSession, account_id: uuid.UUID, item_id: uuid.UUID) -> None:
@@ -173,14 +168,12 @@ async def delete_item(session: AsyncSession, account_id: uuid.UUID, item_id: uui
 async def save_photo(
     session: AsyncSession,
     photos: PhotoStore,
-    key: Key,
     account_id: uuid.UUID,
     item_id: uuid.UUID,
     data: bytes,
     mime_type: str,
 ) -> OpenItem | None:
-    """Replace an item's photo and its thumbnail, sealed with `key`, or return None when the item
-    is missing.
+    """Replace an item's photo and its thumbnail, or return None when the item is missing.
 
     The new photo is stored before the row names it, and the old one is queued in the same
     commit (app/catalog/photo_deletions.py), so a row never names a missing photo. A failed
@@ -191,7 +184,7 @@ async def save_photo(
     # The thumbnail and the file come before the write lock, which every other write would wait
     # on while the image is decoded and written.
     thumbnail = await make_thumbnail(data)
-    new_file = await photos.write(key, account_id, data, mime_type)
+    new_file = await photos.write(account_id, data, mime_type)
     try:
         # The lock keeps a concurrent upload or delete from orphaning a photo.
         await lock_database(session)
@@ -204,38 +197,35 @@ async def save_photo(
         await photos.delete(account_id, new_file)
         return None
     old_file = item.photo_file
-    item.thumbnail = seal_thumbnail(key, item_id, thumbnail)
+    item.thumbnail = thumbnail
     item.photo_file, item.photo_type = new_file, mime_type
     if old_file is not None:
         queue_photo_deletion(session, account_id, old_file)
-    opened = open_item(key, item)
+    saved = open_item(item)
     try:
         await session.commit()
     except Exception:
         await photos.delete(account_id, new_file)
         raise
-    return opened
+    return saved
 
 
 async def read_thumbnail(
-    session: AsyncSession, key: Key, account_id: uuid.UUID, item_id: uuid.UUID
+    session: AsyncSession, account_id: uuid.UUID, item_id: uuid.UUID
 ) -> bytes | None:
-    """An item's thumbnail, opened with `key`, or None when the item or its photo is missing."""
-    sealed = await session.scalar(
+    """An item's thumbnail, or None when the item or its photo is missing."""
+    return await session.scalar(
         select(Item.thumbnail).where(Item.account_id == account_id, Item.id == item_id)
     )
-    return open_thumbnail(key, item_id, sealed)
 
 
 async def read_photo(
     session: AsyncSession,
     photos: PhotoStore,
-    key: Key,
     account_id: uuid.UUID,
     item_id: uuid.UUID,
 ) -> tuple[bytes, str] | None:
-    """An item's photo, opened with `key`, and its MIME type, or None when the item or its photo
-    is missing."""
+    """An item's photo and its MIME type, or None when the item or its photo is missing."""
     result = await session.execute(
         select(Item.photo_file, Item.photo_type).where(
             Item.account_id == account_id, Item.id == item_id
@@ -244,4 +234,4 @@ async def read_photo(
     row = result.one_or_none()
     if row is None or row.photo_file is None:
         return None
-    return await photos.read(key, account_id, row.photo_file), row.photo_type
+    return await photos.read(account_id, row.photo_file), row.photo_type

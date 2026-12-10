@@ -29,7 +29,6 @@ from app.uploads import detect_image_type
 from evals.smoke import checks
 from evals.smoke import run as smoke_run
 from evals.smoke.checks import CHECKS, KINDLE, Outcome, Smoke
-from tests.conftest import TEST_ENCRYPTION_KEY
 
 pytestmark = pytest.mark.anyio
 
@@ -287,23 +286,18 @@ def test_the_checks_need_the_key(make_settings: Callable[..., Settings]) -> None
     assert smoke_run.main([], settings=make_settings(openrouter_api_key=None)) == 1
 
 
-def test_the_instance_of_a_run_gets_a_key_and_a_sign_up_password_of_its_own(
+def test_the_instance_of_a_run_gets_a_sign_up_password_of_its_own(
     make_settings: Callable[..., Settings], tmp_path: Path
 ) -> None:
-    configured = make_settings(encryption_key_previous=TEST_ENCRYPTION_KEY)
+    configured = make_settings()
 
     first, second = (smoke_run.smoke_settings(configured, tmp_path) for _ in range(2))
 
     for settings in (first, second):
-        # As the settings would check them from the environment
-        Settings(
-            _env_file=None,
-            encryption_key=settings.encryption_key,
-            signup_password=settings.signup_password,
-        )
-        assert settings.encryption_key_previous is None
-    assert first.encryption_key != configured.encryption_key
-    assert first.encryption_key != second.encryption_key
+        # As the settings would check it from the environment
+        Settings(_env_file=None, signup_password=settings.signup_password)
+        assert settings.data_dir == tmp_path
+    assert first.signup_password != configured.signup_password
     assert first.signup_password != second.signup_password
 
 

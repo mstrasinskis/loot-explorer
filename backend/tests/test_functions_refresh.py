@@ -37,7 +37,7 @@ from tests.helpers import (
     completion,
 )
 from tests.items import ITEM, function, get_item, new_id, note, put_item
-from tests.vectors import change_vectors, function_vectors, keyed_account
+from tests.vectors import account_of, change_vectors, function_vectors
 
 pytestmark = pytest.mark.anyio
 
@@ -142,7 +142,7 @@ async def stored_functions(
 ) -> list[tuple[str, bytes | None, bool, str | None]]:
     """The item's functions: the text, the hash, whether a vector is there, and the vector's
     model."""
-    account = await keyed_account(db_connection, token)
+    account = await account_of(db_connection, token)
     return [
         (row["text"], row["source_hash"], row["embedding"] is not None, row["embedding_model"])
         for row in await function_vectors(db_connection, account, uuid.UUID(item_id))
@@ -350,7 +350,7 @@ async def test_a_current_item_whose_functions_lack_a_vector_gets_them(
     token = await create_account(api)
     _, kettle_id = await fill_catalog(api, token)
     await run(api, token)
-    account = await keyed_account(db_connection, token)
+    account = await account_of(db_connection, token)
     await change_vectors(
         db_connection, account, uuid.UUID(kettle_id), lambda vectors: vectors.functions.clear()
     )

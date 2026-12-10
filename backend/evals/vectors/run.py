@@ -501,7 +501,7 @@ def render_report(
         "## Size and drift",
         "",
         f"The size of 1000 items with {functions:.1f} functions each, as the seed has, without "
-        "the header and the seal. The catalog search, the duplicate check and Before you buy read "
+        "the header. The catalog search, the duplicate check and Before you buy read "
         "the items' embeddings; the search for replaceable things reads the functions too. The "
         "drift is how far the cosine similarities moved from the full vectors', mean and largest.",
         "",

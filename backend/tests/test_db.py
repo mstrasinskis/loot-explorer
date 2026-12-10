@@ -11,6 +11,7 @@ import httpx
 import pytest
 import respx
 from alembic import command
+from alembic.util import CommandError
 from fastapi import FastAPI, Request
 from sqlalchemy import select, text, update
 from sqlalchemy.exc import DBAPIError, OperationalError, StatementError
@@ -80,7 +81,6 @@ def new_account(created_at: datetime) -> Account:
         name=str(account_id),
         name_key=str(account_id),
         password_hash="",
-        wrapped_key=b"",
         created_at=created_at,
     )
 
@@ -183,31 +183,78 @@ async def test_the_migrations_keep_the_rows_that_refer_to_a_rebuilt_table(
         assert {"accounts", "items", "knowledge_chunks", "knowledge_chunks_fts"} <= set(tables)
 
 
+async def insert_sealed_account(connection: AsyncConnection) -> None:
+    """An account as the versions with an instance key made it, with its wrapped key."""
+    number = uuid.uuid4()
+    await connection.execute(
+        text(
+            "insert into accounts (id, name, name_key, password_hash, wrapped_key, created_at)"
+            " values (:id, :name, :name, 'hash', x'00', '2026-11-22 12:00:00')"
+        ),
+        {"id": number.hex, "name": number.hex[:12]},
+    )
+
+
 async def test_an_account_made_before_thorough_became_the_default_keeps_its_mode(
     db_connection: AsyncConnection,
 ) -> None:
-    async def insert_account(connection: AsyncConnection) -> None:
-        number = uuid.uuid4()
-        await connection.execute(
-            text(
-                "insert into accounts (id, name, name_key, password_hash, wrapped_key, created_at)"
-                " values (:id, :name, :name, 'hash', x'00', '2026-11-22 12:00:00')"
-            ),
-            {"id": number.hex, "name": number.hex[:12]},
-        )
-
     async with db_connection.engine.connect() as connection:
         await connection.run_sync(
             lambda sync: command.downgrade(alembic_config(sync), "31037ac19fec")
         )
-        await insert_account(connection)
+        await insert_sealed_account(connection)
         await connection.commit()
-        await connection.run_sync(lambda sync: command.upgrade(alembic_config(sync), "head"))
-        await insert_account(connection)
+        await connection.run_sync(
+            lambda sync: command.upgrade(alembic_config(sync), "c7f3a91d2b64")
+        )
+        await insert_sealed_account(connection)
         await connection.commit()
         modes = await connection.scalars(text("select chat_mode from accounts order by rowid"))
 
         assert list(modes) == ["quick", "thorough"]
+
+
+async def test_a_database_with_a_sealed_catalog_is_refused_and_left_as_it_was(
+    db_connection: AsyncConnection,
+) -> None:
+    async with db_connection.engine.connect() as connection:
+        await connection.run_sync(
+            lambda sync: command.downgrade(alembic_config(sync), "31037ac19fec")
+        )
+        await insert_sealed_account(connection)
+        await connection.commit()
+
+        # The two migrations before the refusal are undone with it.
+        with pytest.raises(CommandError, match="Export each catalog with the version before"):
+            await connection.run_sync(lambda sync: command.upgrade(alembic_config(sync), "head"))
+
+        assert await connection.scalar(text("select version_num from alembic_version")) == (
+            "31037ac19fec"
+        )
+        columns = await connection.scalars(text("select name from pragma_table_info('accounts')"))
+        assert "wrapped_key" in set(columns)
+        assert await connection.scalar(text("select count(*) from accounts")) == 1
+        assert await connection.scalar(text("PRAGMA foreign_keys")) == 1
+        # Without the account, the same run goes through.
+        await connection.execute(text("delete from accounts"))
+        await connection.commit()
+        await connection.run_sync(lambda sync: command.upgrade(alembic_config(sync), "head"))
+        columns = await connection.scalars(text("select name from pragma_table_info('accounts')"))
+        assert "wrapped_key" not in set(columns)
+        # Nor does a catalog in the clear go back to the version before.
+        await connection.execute(
+            text(
+                "insert into accounts (id, name, name_key, password_hash, created_at)"
+                " values (:id, 'ana', 'ana', 'hash', '2026-12-10 12:00:00')"
+            ),
+            {"id": uuid.uuid4().hex},
+        )
+        await connection.commit()
+        with pytest.raises(CommandError, match="the version before cannot read"):
+            await connection.run_sync(
+                lambda sync: command.downgrade(alembic_config(sync), "c7f3a91d2b64")
+            )
+        assert await connection.scalar(text("select count(*) from accounts")) == 1
 
 
 def test_every_foreign_key_has_an_index_that_starts_with_its_columns() -> None:
