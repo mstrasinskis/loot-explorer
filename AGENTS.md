@@ -30,8 +30,8 @@ Loot Explorer is a personal inventory. The user photographs their belongings, AI
 
 ## Layout
 
-- `frontend/`: the React app. [frontend/AGENTS.md](frontend/AGENTS.md) has its commands, code map and rules.
-- `backend/`: the FastAPI app. [backend/AGENTS.md](backend/AGENTS.md) has its commands, code map and rules.
+- `frontend/`: the React app. [frontend/AGENTS.md](frontend/AGENTS.md) has its commands and rules, and points to the `AGENTS.md` beside each of its parts, which holds that part's code map.
+- `backend/`: the FastAPI app. [backend/AGENTS.md](backend/AGENTS.md) has its commands and rules, and points to the `AGENTS.md` beside each of its parts, which holds that part's code map.
 - `docs/`: the guides of an instance, its install, its settings and its running, the roadmap, the architecture overview, the tests, the smoke checks and the evals, the ADRs, the backlog, the product brief and the proposal of the decluttering that ADR-0036 replaced, the security review, the simplification review, the style guide with the renders of its screens in `docs/style-guide/`, and the README's pictures of the app in `docs/screenshots/`: the real frontend over hand-written sample API responses, not a model's output, which `npm run screenshots` in `frontend/` takes again.
 - `demo-stuff/`: AI-generated photos for trying recognition in a demonstration, each a scene of many belongings, next to the prompt that generated it. The recognition eval has two photos of its own, in `backend/evals/recognition/images/`.
 - `scripts/loc.py`: counts the lines of the repository's code by package and language, with the tests, the generated files and JSON apart. It needs only Python 3 and git: `python3 scripts/loc.py`.
@@ -45,7 +45,7 @@ Loot Explorer is a personal inventory. The user photographs their belongings, AI
 - `SECURITY.md`: which release gets fixes, the latest alone, and how to report a vulnerability, privately through GitHub.
 - `CONTRIBUTING.md`: for a person outside the project, the setup and the checks, the rules of a change from this file, the license of a contribution and what a report of a bug holds.
 
-Each application can be installed, run and tested from a copy of its own directory ([ADR-0001](docs/adr/0001-monorepo-layout.md)). Paths in a nested `AGENTS.md` are relative to its directory.
+Each application can be installed, run and tested from a copy of its own directory ([ADR-0001](docs/adr/0001-monorepo-layout.md)). Links in a nested `AGENTS.md` are relative to its directory. A file named in its text, such as `app/catalog/notes.py` or `src/item/itemApi.ts`, is named from its application's directory, `backend/` or `frontend/`, and a file of the part itself by its name alone. Each `AGENTS.md` has a `CLAUDE.md` beside it that only imports it.
 
 ## Architecture
 

@@ -19,4 +19,6 @@ frontend/playwright-report/
 frontend/.cert/
 frontend/.env*
 **/__pycache__/
+**/AGENTS.md
+**/CLAUDE.md
 **/.DS_Store

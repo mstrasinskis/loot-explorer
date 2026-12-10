@@ -1,6 +1,6 @@
 # ADR-0020: Heather and Mist is the app's style
 
-**Status:** Accepted · 2026-10-12 · Updated 2026-11-21
+**Status:** Accepted · 2026-10-12 · Updated 2026-12-10
 
 ## Context
 
@@ -35,7 +35,7 @@
 ## Consequences
 
 - **One npm dependency in, `@fontsource/onest`, and one out, `@heroicons/react`.** No new external service.
-- **Every component changes,** the shadcn primitives in `src/components/ui/` among them, which `frontend/AGENTS.md` no longer forbids editing: it allows the guide's classes there, and the guide's checks cover `ui/` too.
+- **Every component changes,** the shadcn primitives in `src/components/ui/` among them, which `frontend/src/components/AGENTS.md` no longer forbids editing: it allows the guide's classes there, and the guide's checks cover `ui/` too.
 - **The old look is gone:** no palette class, `dark:` variant or `theme-*` class is left, and the guide's checks keep them out.
 - **Every screen is checked in both themes,** and so is every change to one.
 - **The renders are a snapshot.** A screen or a state that the canvas lacks, such as the item's editor, is built from the guide's components alone, and the canvas then draws it ([backlog.md](../backlog.md#the-boards-that-the-canvas-lacks)).

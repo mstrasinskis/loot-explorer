@@ -1,6 +1,6 @@
 # ADR-0004: Agent instructions live in `AGENTS.md` files
 
-**Status:** Accepted · 2026-09-23 · Updated 2026-10-03
+**Status:** Accepted · 2026-09-23 · Updated 2026-12-10
 
 ## Context
 
@@ -20,10 +20,12 @@ Nested files keep the context small, because a tool applies the file nearest to 
   - Each `AGENTS.md` has a `CLAUDE.md` next to it that contains only `@AGENTS.md`. Claude-specific additions, if any are ever needed, go below the import. There are no other `CLAUDE.md` files.
 - **Number:** not fixed. Add an `AGENTS.md` to a directory when that directory has rules that apply only there and are worth their own context.
   - Examples are an application, such as `frontend/` or `backend/`, or a subsystem with conventions of its own.
+  - A part of the code whose map is worth its own context gets one too, such as `backend/app/assistant/` or `frontend/src/features/capture/`: the code map lives beside the code it describes, and the application's file lists those parts and keeps the commands, the rules and the pitfalls.
   - A single rule that fits in the parent file does not need a new file.
 - **Scope:**
   - The root file holds the rules for the whole repository and the layout.
   - A nested file holds only what is specific to its directory. It never repeats its parents' rules.
+  - Links in a nested file are relative to its directory. A file named in its text is named from its application's directory, or by its name alone within its own part.
 - **Content:** rules, commands and pointers. Plans, rationale and history live in `docs/`, so that the instructions stay short and accurate.
 
 ## Consequences

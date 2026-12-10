@@ -1,0 +1,7 @@
+# AGENTS.md — frontend/src/features/dictation
+
+The code map of `src/features/dictation/`. [frontend/AGENTS.md](../../../AGENTS.md) holds the frontend's commands and rules, and this file never repeats them.
+
+## Code map
+
+- `dictation/`: the dictation of the two chats, the assistant's and a Before you buy session's, which `Composer` renders. `useDictation()` records the microphone with `MediaRecorder`, in the first of WebM, Ogg and MP4 that the browser records, at 64 kbps, for up to `MAX_RECORDING_SECONDS`, a minute, when it stops on its own; it drops a recording shorter than a second without a call, sends the recording once through `transcribe()` in `transcriptionApi.ts`, `POST /api/transcribe` as multipart with a deadline of 75 seconds, and hands the text to the composer, which puts it after the draft as it is then with `appendDictated()`. Each start and each cancel begins a new run, and a callback of an older run, such as a late answer, changes nothing; stopping, cancelling, a failure and unmounting stop the microphone's tracks. `DictationControls.tsx` holds `DictationButton`, *Dictate*, which turns into *Stop recording* while it records, and `DictationStatus`, the line above the composer: the recording's time out of a minute, or *Transcribing…*, with *Cancel*, or the last failure's text, which the next keystroke dismisses. The hook holds the texts of the microphone's failures, and `transcriptionApi.ts` gives those of the error codes through `userMessage()`.
