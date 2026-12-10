@@ -88,6 +88,20 @@ What took its place:
 
 That is about 250 lines of the frontend, and a script on the page can no longer read the 30-day credential. A device signed in before signs in once more. The draft of ADR-0032 in the author's checkout was written for the token model, so it still needs a decision.
 
+### The photo deletion queue and the periodic jobs go
+
+Done: a photo is deleted after the commit that lets go of it, one sweep at the start deletes what a failure left, and [ADR-0041](adr/0041-photos-deleted-after-the-commit.md) supersedes [ADR-0027](adr/0027-periodic-jobs.md).
+
+ADR-0027 was written for photos in Supabase storage. Today the photos are files in the same container, and the queue was the only periodic job left.
+
+- **What took its place:** the file of a deleted item, a replaced photo or an item that a replacing import replaced, and the folder of a deleted account, go after the commit, on a best-effort basis. Before serving, one sweep at start deletes:
+  - the files that no `items.photo_file` names
+  - the folders of deleted accounts
+  - leftover `*.tmp` files
+- **Gained:** the sweep also covers the gap that ADR-0027 admitted, a replacement whose commit fails.
+- **Size:** `photo_deletions.py`, `periodic.py`, the table `photo_deletions` with a migration, four background tasks, `PERIODIC_JOBS` and most of their tests went. The sweep and its tests took about as many lines, so the count stayed level: what went is a table, a loop of jobs and four background tasks.
+- **Lost:** orphan files, photos that no item names, wait on the disk until the next restart.
+
 ## Simplifications, ranked
 
 ### 1. The documents
@@ -103,19 +117,7 @@ The simpler shape:
 - Delete `product-direction.md` and `excess-review-proposal.md`. Both describe a design that [ADR-0036](adr/0036-decluttering-in-the-chat.md) replaced, and git keeps them.
 - For a public repository, these documents are also the first thing a reader opens.
 
-### 2. The photo deletion queue and the periodic jobs
-
-[ADR-0027](adr/0027-periodic-jobs.md) was written for photos in Supabase storage. Today the photos are files in the same container, and the queue is the only periodic job left.
-
-- **Simpler:** unlink the file, or remove the account's folder, after the commit, on a best-effort basis. Then, before serving, one sweep at start deletes:
-  - the files that no `items.photo_file` names
-  - the folders of deleted accounts
-  - leftover `*.tmp` files
-- **Gained:** the sweep also covers the gap that ADR-0027 admits, a replacement whose commit fails.
-- **Size:** `photo_deletions.py`, `periodic.py`, the table `photo_deletions` with a migration, four background tasks and most of their tests go, about 300 lines net. ADR-0027 is superseded.
-- **Lost:** orphan files, photos that no item names, wait on the disk until the next restart.
-
-### 3. Smaller mechanisms
+### 2. Smaller mechanisms
 
 | Mechanism | Simpler | Lines |
 |-----------|---------|-------|
@@ -128,7 +130,7 @@ The simpler shape:
 
 The tunings also have a trap for whoever runs the app. A `CHAT_MODEL` without a tuning silently runs on Luna's reasoning efforts, the assistant's being `none`. Whether every model accepts that is *unverified*.
 
-### 4. Duplication in the frontend
+### 3. Duplication in the frontend
 
 - **The recognition flow:** a photo, one billed recognition, then the result, the refusal or the retry. It is built twice.
   - The capture review keeps about ten `useState`s, refs and the history state by hand (`features/capture/CapturePreview.tsx`).
@@ -139,7 +141,7 @@ The tunings also have a trap for whoever runs the app. A `CHAT_MODEL` without a 
 - **Errors:** they follow two conventions. Some API functions turn a failure into `new Error(userMessage(...))`, and some pages pass the raw `ApiRequestError` on. One convention would drop the `cause` plumbing.
 - **WebAuthn:** `webauthn.ts` (142 lines) can shrink to about 40 with `PublicKeyCredential.parseCreationOptionsFromJSON()` and `toJSON()`, once the app sets a browser floor. The exact Safari version is *unverified*.
 
-### 5. LangChain: not now
+### 4. LangChain: not now
 
 LangChain and LangGraph cost a lot:
 
@@ -193,8 +195,8 @@ Two cheap steps exist:
 
 | Area | Lines that could go |
 |------|---------------------|
-| Backend, sections 2, 3 and 5's cheap steps, with the privacy check's ~1,400, which are gone | ~2,800 |
+| Backend, sections 2 and 4's cheap steps, with the privacy check's ~1,400, which is gone | ~2,500 |
 | Backend, the seal, which is gone | ~1,250 more |
-| Frontend, section 4, with the picture pipeline's ~250, which are gone | ~450 |
+| Frontend, section 3, with the picture pipeline's ~250, which are gone | ~450 |
 | Release tooling | ~600 |
 | Documents | the largest share, by splitting and trimming |

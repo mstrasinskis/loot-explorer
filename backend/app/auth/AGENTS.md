@@ -15,7 +15,7 @@ The code map of `app/auth/`. [backend/AGENTS.md](../../AGENTS.md) holds the back
     - `create_account()` checks the rules of sign-up and the name again under the write lock, so no two requests both become the first catalog.
     - `sign_in_with_password()` gives an unknown name and a wrong password the same 401, after the same hash. It refuses with 429 while `SignInChecks` is full or the name waits. It replaces a hash with older parameters only over the hash it checked, so a password changed meanwhile stays.
     - `confirm_password()` comes first in the routes that change what outlives a sign-in. A wrong password counts against the name's limit, so a leaked sign-in cannot guess it either.
-    - `set_password()` ends the account's sign-ins but the one it keeps. `delete_account()` deletes the account through the cascades and queues its photo folder, in one commit. `signup_password_matches()` compares in constant time.
+    - `set_password()` ends the account's sign-ins but the one it keeps. `delete_account()` deletes the account through the cascades in one commit, then its photo folder. `signup_password_matches()` compares in constant time.
     - `uv run python -m app.auth.accounts` lists the accounts.
   - `reset_password.py`: `uv run python -m app.auth.reset_password NAME`, which ends every sign-in of the account.
   - `passkeys.py`: the passkeys, over py_webauthn. Each challenge carries its `ChallengePurpose`, and a registration's its account, so no response spends another ceremony's. A response spends its challenge whatever the verification then finds. Both ceremonies require user verification, and `sign_in()` checks the sign count and the user handle too. Nothing asks for the PRF.

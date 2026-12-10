@@ -11,6 +11,6 @@ The code map of `app/archive/`. [backend/AGENTS.md](../../AGENTS.md) holds the b
   - `imports.py`: `import_catalog()`, which logs the counts, never the content or a photo's name.
     - `parse_document()` and `link_problems()` check the whole archive before any write, as a save checks its items.
     - `store_photos()` checks each photo as `PUT /api/items/{id}/photo` does and writes it to the store before the write lock, and `delete_photos()` deletes them again when the import fails or is cancelled.
-    - `write_catalog()` writes the items under new IDs, with their notes, in one transaction. With `replace`, `delete_items()` deletes the catalog's items in that transaction.
+    - `write_catalog()` writes the items under new IDs, with their notes, in one transaction. With `replace`, `delete_items()` deletes the catalog's items in that transaction, and `import_catalog()` deletes their photos after the commit.
     - `embed_imported()` embeds the items, then their functions, after the commit.
   - `router.py`: `GET /api/catalog/export`, a streamed ZIP answered `private, no-store`, which a download's link fetches with the cookie and no client header, and `POST /api/catalog/import`, with `replace=true` in place of the catalog. The import's body is the archive itself, read only after the client header, the sign-in and the request limit, into a `TemporaryFile`, which has no name on the disk.

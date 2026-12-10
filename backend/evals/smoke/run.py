@@ -200,13 +200,12 @@ async def run_smoke(
 def smoke_settings(settings: Settings, data_dir: Path) -> Settings:
     """The app's settings for the checks: the database and the photos in a temporary data
     directory, a sign-up password of the run's own for the account of the functions' check, no
-    periodic jobs, no limit on the requests a minute, and the traces, with a LangSmith key, in the
-    checks' project, apart from the app's runs."""
+    limit on the requests a minute, and the traces, with a LangSmith key, in the checks' project,
+    apart from the app's runs."""
     return settings.model_copy(
         update={
             "data_dir": data_dir,
             "signup_password": SecretStr(secrets.token_urlsafe(24)),
-            "periodic_jobs": False,
             "model_requests_per_minute": 1000,
             "langsmith_project": f"{settings.langsmith_project}-evals",
         }

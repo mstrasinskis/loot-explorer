@@ -282,6 +282,19 @@ def test_the_instance_keys_of_an_older_version_are_ignored(
     assert "encryption_key" not in settings.model_dump()
 
 
+def test_the_periodic_jobs_of_an_older_version_are_ignored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # An instance set up while the photos to delete went through a queue starts with its settings.
+    env_file = tmp_path / ".env"
+    env_file.write_text("PERIODIC_JOBS=false\n")
+    monkeypatch.setenv("PERIODIC_JOBS", "not-a-bool")
+
+    settings = Settings(_env_file=env_file)
+
+    assert "periodic_jobs" not in settings.model_dump()
+
+
 def test_relative_data_dir_is_resolved_from_the_backend_directory(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

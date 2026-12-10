@@ -4,14 +4,19 @@ A photo is stored under `<account id>/<random name>.<ext>`, and no part of the p
 the client. `PhotoStore` is the interface, and `DirectoryPhotoStore` keeps the photos as files in
 `photos/` of the data directory. Pillow and the file access run in a worker thread, so they
 never block the event loop. The name keeps the extension of the photo's type.
+
+A photo that no row names any more is deleted after the commit that let go of it, on a best
+effort: what a failure leaves waits for the sweep at the next start (app/catalog/photo_sweep.py).
 """
 
 import io
+import json
+import logging
 import os
 import secrets
 import shutil
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Annotated, Protocol
 
@@ -31,6 +36,10 @@ THUMBNAIL_QUALITY = 80
 # The extension for each type that read_image() accepts
 _EXTENSIONS = {"image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp"}
 _TOO_MANY_PIXELS = f"The image has more than {MAX_PHOTO_PIXELS} pixels."
+# The suffix of a photo while it is written, which a write that stopped halfway leaves
+TEMPORARY_SUFFIX = ".tmp"
+
+logger = logging.getLogger(__name__)
 
 
 async def make_thumbnail(data: bytes) -> bytes:
@@ -118,12 +127,41 @@ class DirectoryPhotoStore:
         return self._photo_dir / str(account_id)
 
 
+async def discard_photos(photos: PhotoStore, account_id: uuid.UUID, names: Iterable[str]) -> None:
+    """Delete the account's photos that a committed transaction let go of. It never raises, so
+    the request that committed still answers: a failure is logged by its type alone, because a
+    message can hold the path, and the path the account ID, and the file waits for the sweep."""
+    errors: list[str] = []
+    for name in names:
+        try:
+            await photos.delete(account_id, name)
+        except Exception as error:
+            errors.append(type(error).__name__)
+    _log_failures(errors)
+
+
+async def discard_account_photos(photos: PhotoStore, account_id: uuid.UUID) -> None:
+    """Delete the folder of an account whose deletion was committed, as `discard_photos()`
+    deletes photos."""
+    try:
+        await photos.delete_account(account_id)
+    except Exception as error:
+        _log_failures([type(error).__name__])
+
+
+def _log_failures(errors: list[str]) -> None:
+    if errors:
+        logger.warning(
+            "photo deletion %s", json.dumps({"failed": len(errors), "errors": sorted(set(errors))})
+        )
+
+
 def _write(directory: Path, name: str, data: bytes) -> None:
     """Write a photo so that it outlives a power cut: the row that names it is committed after
     this returns, and the database syncs its commits, so the file and its name are synced first."""
     is_new = not directory.is_dir()
     directory.mkdir(parents=True, exist_ok=True)
-    temporary = directory / f"{name}.tmp"
+    temporary = directory / f"{name}{TEMPORARY_SUFFIX}"
     final = directory / name
     try:
         with temporary.open("wb") as file:

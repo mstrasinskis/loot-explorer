@@ -99,10 +99,6 @@ Where *Source code*, under *Version* in Settings, leads. Whoever runs a changed 
 
 How alike, from 0 to 1, a function of one thing must be to a function of another for the search for things that could replace each other to compare the two things. The chat model then decides about every such pair, so a higher value means fewer pairs: a quicker and cheaper search, which misses more. The default is provisional: no run has calibrated it ([backlog](backlog.md#the-search-for-replaceable-things-not-calibrated)).
 
-**`PERIODIC_JOBS`** · default `true` · example: `PERIODIC_JOBS=false`
-
-Whether the server runs its periodic jobs: today one, which deletes the photos that nothing names any more, at the start and every five minutes. Off, such a photo waits until a request of its catalog clears the queue. Leave it on.
-
 ## Set by the image
 
 The image sets two more, and `.env.example` leaves them out on purpose:

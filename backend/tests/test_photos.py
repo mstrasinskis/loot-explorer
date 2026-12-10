@@ -1,5 +1,5 @@
 """The photo routes: the stored photo and its thumbnail, the files on disk, the upload checks,
-failures, and isolation between accounts."""
+failures, the deletions after the commit, and isolation between accounts."""
 
 import errno
 import io
@@ -339,6 +339,66 @@ async def test_deleting_an_item_deletes_only_its_photo(
     assert [file.read_bytes() for file in photo_files(tmp_path)] == [jpeg(30, 40)]
     assert (await get_photo(api, token, item_id)).status_code == 404
     assert (await get_thumbnail(api, token, item_id)).status_code == 404
+
+
+def fail_to_unlink(self: Path, missing_ok: bool = False) -> None:
+    """A file's deletion that fails, with the path in its error, as the operating system's does."""
+    raise OSError(errno.EACCES, os.strerror(errno.EACCES), str(self))
+
+
+# What a failed deletion after the commit logs: the error's type, and neither the path nor the
+# account ID that it holds
+FAILED_DELETION = 'photo deletion {"failed": 1, "errors": ["PermissionError"]}'
+
+
+def deletion_logs(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """What the deletions after the commit logged."""
+    return [record.getMessage() for record in caplog.records if record.name == "app.catalog.photos"]
+
+
+async def test_an_item_whose_photo_cannot_be_deleted_is_deleted_and_the_log_holds_no_path(
+    api: httpx.AsyncClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = await create_account(api)
+    item_id, _ = await create_item(api, token)
+    await put_photo(api, token, item_id, jpeg(40, 30))
+    files = photo_files(tmp_path)
+
+    monkeypatch.setattr(Path, "unlink", fail_to_unlink)
+    response = await api.delete(f"/api/items/{item_id}", headers=bearer(token))
+    monkeypatch.undo()
+
+    # The deletion stands, and the file waits for the sweep at the next start.
+    assert response.status_code == 204
+    assert (await get_photo(api, token, item_id)).status_code == 404
+    assert photo_files(tmp_path) == files
+    assert deletion_logs(caplog) == [FAILED_DELETION]
+
+
+async def test_a_replaced_photo_that_cannot_be_deleted_leaves_the_new_one_in_place(
+    api: httpx.AsyncClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = await create_account(api)
+    item_id, _ = await create_item(api, token)
+    await put_photo(api, token, item_id, jpeg(40, 30))
+    [old_file] = photo_files(tmp_path)
+    upload = jpeg(30, 40)
+
+    monkeypatch.setattr(Path, "unlink", fail_to_unlink)
+    response = await put_photo(api, token, item_id, upload)
+    monkeypatch.undo()
+
+    assert response.status_code == 200
+    assert (await get_photo(api, token, item_id)).content == upload
+    assert old_file in photo_files(tmp_path)
+    assert len(photo_files(tmp_path)) == 2
+    assert deletion_logs(caplog) == [FAILED_DELETION]
 
 
 async def test_a_missing_item_or_photo_gets_404(api: httpx.AsyncClient, tmp_path: Path) -> None:

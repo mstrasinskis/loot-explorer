@@ -318,19 +318,3 @@ class UsageRecord(Base):
     cost_cents: Mapped[float]
     # Set when the billed request failed
     error_code: Mapped[str | None]
-
-
-class PhotoDeletion(Base):
-    """A photo that the store still holds although no row names it any more, or, without a file,
-    every photo of an account. The deletion of an item or an account, or the replacement of a
-    photo, writes it in its own transaction, and app/catalog/photo_deletions.py deletes the photos,
-    then the row. It has no foreign key, because it outlives its account."""
-
-    __tablename__ = "photo_deletions"
-    # An ID is never reused, so the run that deletes a row by its ID never deletes a newer one.
-    __table_args__ = ({"sqlite_autoincrement": True},)
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    account_id: Mapped[uuid.UUID]
-    # The photo's name in the store, or None for the account's whole folder
-    photo_file: Mapped[str | None]

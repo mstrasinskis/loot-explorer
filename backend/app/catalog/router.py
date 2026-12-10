@@ -7,7 +7,6 @@ from app.auth.dependencies import CurrentAccount, require_client_header
 from app.catalog import service
 from app.catalog.content import OpenItem
 from app.catalog.notes import related_item_problems
-from app.catalog.photo_deletions import delete_queued_photos
 from app.catalog.photos import PhotoStoreDep
 from app.catalog.schemas import Item, ItemInput, ItemListResponse
 from app.db import SessionDep, SessionmakerDep
@@ -115,15 +114,12 @@ async def delete_item(
     account: CurrentAccount,
     session: SessionDep,
     photos: PhotoStoreDep,
-    background_tasks: BackgroundTasks,
-    open_session: SessionmakerDep,
 ) -> None:
     """Delete an item with its photo, and empty the `storedIn` of the items it held.
 
     A missing item also gets 204.
     """
-    await service.delete_item(session, account.id, id)
-    background_tasks.add_task(delete_queued_photos, open_session, photos, account.id)
+    await service.delete_item(session, photos, account.id, id)
 
 
 @router.put(
@@ -146,8 +142,6 @@ async def save_photo(
     session: SessionDep,
     settings: SettingsDep,
     photos: PhotoStoreDep,
-    background_tasks: BackgroundTasks,
-    open_session: SessionmakerDep,
 ) -> Item:
     """Replace an item's photo, stored as uploaded, and make its thumbnail.
 
@@ -157,8 +151,6 @@ async def save_photo(
     stored = await service.save_photo(session, photos, account.id, id, data, mime_type)
     if stored is None:
         raise ApiError("not_found", "No item has this ID.")
-    # The photo it replaced
-    background_tasks.add_task(delete_queued_photos, open_session, photos, account.id)
     return _item(stored)
 
 

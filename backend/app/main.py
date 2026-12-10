@@ -5,7 +5,6 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from functools import partial
 from typing import Any, Literal
 
 import httpx
@@ -27,7 +26,7 @@ from app.auth.router import router as auth_router
 from app.auth.tokens import REDACT_TOKENS
 from app.before_you_buy.agent import build_before_you_buy_model
 from app.before_you_buy.router import router as before_you_buy_router
-from app.catalog import photo_deletions
+from app.catalog.photo_sweep import sweep_photos
 from app.catalog.photos import DirectoryPhotoStore
 from app.catalog.router import router as catalog_router
 from app.config import Settings, app_version, get_settings
@@ -40,7 +39,6 @@ from app.knowledge.store import KnowledgeStore
 from app.llm.chat import chat_model_ids
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import build_tracing
-from app.periodic import PeriodicJob, running
 from app.profile.router import router as profile_router
 from app.recognition.router import router as recognition_router
 from app.request_limit import RequestLimit
@@ -312,19 +310,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     # not_configured, as recognition does.
                     app.state.assistant_models = None
                     app.state.before_you_buy_models = None
-                jobs = [
-                    PeriodicJob(
-                        "photo deletions",
-                        photo_deletions.INTERVAL_SECONDS,
-                        partial(
-                            photo_deletions.delete_queued_photos,
-                            app.state.sessionmaker,
-                            app.state.photos,
-                        ),
-                    )
-                ]
-                async with running(jobs if settings.periodic_jobs else []):
-                    yield
+                # Once, before the first request, so that no request writes a photo meanwhile
+                await sweep_photos(app.state.sessionmaker, settings.photo_dir)
+                yield
         finally:
             await engine.dispose()
             if tracing is not None:
