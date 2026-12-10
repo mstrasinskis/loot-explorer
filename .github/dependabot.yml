@@ -17,7 +17,9 @@ updates:
       backend:
         update-types: [minor, patch]
 
-  # Node's types follow the image's Node, 24, which moves by hand.
+  # Node's types follow the image's Node, 24, which moves by hand. TypeScript stays on 6:
+  # openapi-typescript, which writes src/api/schema.gen.ts, builds its output with TypeScript's
+  # JavaScript API, which TypeScript 7 does not have.
   - package-ecosystem: npm
     directory: /frontend
     schedule:
@@ -26,6 +28,8 @@ updates:
       default-days: 7
     ignore:
       - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+      - dependency-name: typescript
         update-types: [version-update:semver-major]
     groups:
       frontend:
