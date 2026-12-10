@@ -8,7 +8,6 @@ Each records its call in the request's trace, and returns an explicit error resu
 fails, so that the model can never mistake a failure for data."""
 
 import json
-import os
 import re
 import time
 import uuid
@@ -632,7 +631,11 @@ def _same_word(first: str, second: str) -> bool:
     "kettles", or "чайник" and "чайнику", which a language that inflects its nouns needs."""
     if first == second:
         return True
-    common = len(os.path.commonprefix([first, second]))
+    common = 0
+    for first_letter, second_letter in zip(first, second, strict=False):
+        if first_letter != second_letter:
+            break
+        common += 1
     return common >= max(4, max(len(first), len(second)) - 3)
 
 
