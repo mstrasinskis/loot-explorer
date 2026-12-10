@@ -333,7 +333,7 @@ Fixed by SR-11: a photo that a failed deletion or a failed replacement leaves go
 
 ### O-9 · Fixed · The demo credentials in the history
 
-The README once gave its readers a demo token and the cloud's sign-up password, so that they could try the cloud, and the history kept both after the README dropped them. The history was rewritten without them: `***REMOVED***` stands in their place in every commit ([backlog](backlog.md#a-history-without-secrets)). Whoever read the README then still has the two, so what they opened ends by the author's hand: the cloud's sign-up password and the demo account. The code since [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md) takes no token. The number stays, because the backlog refers to it.
+The README once gave its readers a demo token and the cloud's sign-up password, so that they could try the cloud, and the history kept both after the README dropped them. The history was rewritten without them: `***REMOVED***` stands in their place in every commit ([backlog](backlog.md#a-history-without-secrets)). Whoever read the README then still has the two, and neither opens anything: the cloud of the release 0.1.0 is taken down, with its services on Render, its Supabase project, which held the demo account, and its OpenRouter key deleted, and the code since [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md) takes no token. The number stays, because the backlog refers to it.
 
 ### O-10 · Medium · Anyone who reaches the API can hold the password sign-in busy
 
