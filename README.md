@@ -24,7 +24,16 @@ In `.env`, set `OPENROUTER_API_KEY` to the key. Then:
 docker compose up -d
 ```
 
-and open <http://localhost:8000>, where *Create a new catalog* makes yours. Compose pulls the image that a release publishes, or builds it from the clone while none has. The catalogs live in `data/` beside it, in the clear, so encrypt the disk and the backups ([Keep the data safe](docs/install.md#keep-the-data-safe)). To have it on your phone too, [the quickest way](docs/install.md#the-quickest-way) adds Tailscale on your computer, or runs it on Railway. [docs/install.md](docs/install.md) is the whole guide, with HTTPS for other devices and hosts in the cloud; [docs/settings.md](docs/settings.md) lists every setting, and [docs/running.md](docs/running.md) covers upgrades, backups and the first errors.
+and open <http://localhost:8000>, where *Create a new catalog* makes yours. Compose pulls the image that a release publishes, or builds it from the clone while none has. The catalogs live in `data/` beside it, in the clear, so encrypt the disk and the backups ([Keep the data safe](docs/install.md#keep-the-data-safe)).
+
+### Deploy it for your phones
+
+The app is made for the phone, which photographs your things. Another device reaches it through HTTPS in front, which the passkeys, the location and the microphone need too. Two ways take the fewest steps ([The quickest way](docs/install.md#the-quickest-way)):
+
+- **On your computer, with Tailscale.** Install [Tailscale](https://tailscale.com/download) on the computer and on each phone, run `tailscale serve --bg 8000`, put the `https://…ts.net` address that it prints in `.env` as `BASE_URL`, and run `docker compose up -d` again. Each phone opens that address wherever it is, while the computer is on, and the data stays on the computer ([Tailscale Serve](docs/install.md#tailscale-serve)).
+- **On Railway, in the cloud.** A service from the published image, a volume at `/data`, your key, a sign-up password and `BASE_URL` as its variables, and a domain that Railway makes: no command line, for a monthly bill ([Railway](docs/install.md#railway)). It needs the image of the first release, `v0.2.0`, which is not published yet.
+
+[docs/install.md](docs/install.md) is the whole guide: Caddy with a domain on a server of your own, [the other hosts in the cloud](docs/install.md#a-host-in-the-cloud), Render, Fly.io and a rented machine, and what leaves an instance. [docs/settings.md](docs/settings.md) lists every setting, and [docs/running.md](docs/running.md) covers upgrades, backups and the first errors.
 
 ## What it does
 
@@ -113,7 +122,7 @@ Three rules hold the design together:
 - **The browser calls only our API** and keeps only the device's sign-in, in a cookie that no script reads, the settings, and the pictures it has shown, in its own cache until a sign-out there clears it ([ADR-0040](docs/adr/0040-the-sign-in-in-a-cookie.md)). The catalog, the sessions and the assistant's conversation live in SQLite, and the backend's process keeps no content between requests, only the counts of an account's model requests and of a name's wrong passwords, which a restart forgets.
 - **Every query is scoped to the request's account,** and the agents' tools are bound to it, so no model can name another account.
 
-The app runs on the machine of whoever runs it, with its data in one directory, the SQLite database and the photos ([The data directory](docs/architecture.md#the-data-directory)). Nothing deploys it: one image runs the whole app, which each release publishes to GitHub's container registry and `docker compose up -d` pulls, or builds from a clone while no release has published it ([The image](docs/architecture.md#the-image), [Releases](docs/architecture.md#releases)). [docs/architecture.md](docs/architecture.md) is the full account: the components and their modules, the data, the API, the request flows, the search and RAG, the two agents, the data directory, the error scenarios and the known limits.
+The app runs on the machine of whoever runs it, with its data in one directory, the SQLite database and the photos ([The data directory](docs/architecture.md#the-data-directory)). No service hosts it for you: one image runs the whole app, which each release publishes to GitHub's container registry and `docker compose up -d` pulls, or builds from a clone while no release has published it ([The image](docs/architecture.md#the-image), [Releases](docs/architecture.md#releases)). [docs/architecture.md](docs/architecture.md) is the full account: the components and their modules, the data, the API, the request flows, the search and RAG, the two agents, the data directory, the error scenarios and the known limits.
 
 ### Two agents
 
