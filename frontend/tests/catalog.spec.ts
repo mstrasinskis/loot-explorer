@@ -76,7 +76,11 @@ test.beforeEach(async ({ page }) => {
   await mockEmptyConversation(page);
 });
 
-test('opens from the menu with every thing, newest first, named on hover', async ({ page }) => {
+test('opens from the menu with every thing, newest first, named on hover', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'A phone names every tile, and has no hover.');
   await mockCatalog(page, [mug, kettle, jacket]);
   await page.goto('/');
 
@@ -221,7 +225,8 @@ test('filters by category and sorts', async ({ page }) => {
   await expect(page).toHaveURL('/things');
 });
 
-test('keeps a search typed beside an open thing once it closes', async ({ page }) => {
+test('keeps a search typed beside an open thing once it closes', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'A phone opens the thing as a modal sheet, with nothing beside it.');
   await mockCatalog(page, [mug, kettle, jacket]);
   await page.goto('/things');
   await tile(page, 'Electric kettle').click();

@@ -4,6 +4,7 @@ It lives in a module of its own, which is imported under one name: pytest import
 apart from the `tests.conftest` that the tests import, and each of the two would have a watch.
 """
 
+from sqlalchemy import QueuePool
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 
@@ -19,8 +20,12 @@ class TransactionWatch:
         self.open: list[str] = []
 
     def check(self, call: str) -> None:
+        if self.engine is None:
+            return
+        pool = self.engine.pool
+        assert isinstance(pool, QueuePool)
         # A session gives its connection back to the pool as its transaction ends.
-        if self.engine is not None and self.engine.pool.checkedout() > 0:
+        if pool.checkedout() > 0:
             self.open.append(call)
 
 

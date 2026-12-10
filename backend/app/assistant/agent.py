@@ -4,10 +4,10 @@ call limits, and the grounding check of its structured reply."""
 import asyncio
 import math
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
-from typing import Any
+from typing import Any, cast
 
 import httpx
 from anyio import CancelScope
@@ -163,7 +163,7 @@ async def stream_assistant(
     today: date | None = None,
     person: Sequence[PersonNote] = (),
     summary: str | None = None,
-) -> AsyncIterator[ToolCall | Progress | Answer]:
+) -> AsyncGenerator[ToolCall | Progress | Answer]:
     """Run the agent on the conversation, whose last message is the user's, and yield each tool
     call once it has ended, in the order of `context.trace.calls`, the progress of the search for
     replaceable things while it compares, then the grounded answer, last. The tools write
@@ -183,16 +183,19 @@ async def stream_assistant(
     when the model answered without the reply tool, `provider_timeout` on the run's deadline or
     a model call's, and `provider_error` when a model call failed.
     """
+    # Any states: create_agent() types every middleware with one state, and each limit has its
+    # own.
+    middleware: list[AgentMiddleware[Any, Any, Any]] = [
+        # Both end the run instead of raising, so that the run's trace stays readable.
+        ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="end"),
+        ToolCallLimitMiddleware(run_limit=TOOL_CALL_LIMIT, exit_behavior="end"),
+        UsageMiddleware(context.trace, model.id),
+    ]
     agent = create_agent(
         model.llm,
         tools=build_tools(context),
         system_prompt=system_prompt(model.id, today, person, summary),
-        middleware=[
-            # Both end the run instead of raising, so that the run's trace stays readable.
-            ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="end"),
-            ToolCallLimitMiddleware(run_limit=TOOL_CALL_LIMIT, exit_behavior="end"),
-            UsageMiddleware(context.trace, model.id),
-        ],
+        middleware=middleware,
         # Explicit, so that the scripted model of the tests answers the way the real one does.
         # LangChain would otherwise ask this model's provider for JSON output on the last turn.
         response_format=ToolStrategy(AssistantReply),
@@ -202,9 +205,11 @@ async def stream_assistant(
         config["run_id"] = run_id
     # "updates" streams each task of the graph as it ends, a tool call among them, "values" the
     # state after each step, of which the last is the run's result, and "custom" what a tool
-    # writes while it runs, the progress of the search for replaceable things.
-    chunks = agent.astream(
-        {"messages": messages}, config, stream_mode=["updates", "values", "custom"]
+    # writes while it runs, the progress of the search for replaceable things. With a list of
+    # modes, each chunk is a (mode, chunk) pair, which LangGraph's type of the stream does not say.
+    chunks = cast(
+        AsyncIterator[tuple[str, Any]],
+        agent.astream({"messages": messages}, config, stream_mode=["updates", "values", "custom"]),
     )
     # A task of its own reads the chunks. With "custom", LangGraph runs each model call and each
     # tool in a task that only the stream's cleanup cancels, and that cleanup does not survive a

@@ -3,7 +3,7 @@ import json
 import logging
 import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any, Literal
 
@@ -269,7 +269,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging()
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         # The engine opens the database file only when a query needs it.
         engine = create_engine(settings)
         app.state.engine = engine
@@ -298,11 +298,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     # The models of each use for the two modes, which a request picks by its
                     # account's mode (ADR-0038)
                     model_ids = chat_model_ids(settings)
+                    # ty narrows `settings` in this closure, but not in a comprehension in it.
                     app.state.assistant_models = {
-                        model: build_assistant_model(client, settings, model) for model in model_ids
+                        model: build_assistant_model(client, settings, model)  # ty: ignore[invalid-argument-type]
+                        for model in model_ids
                     }
                     app.state.before_you_buy_models = {
-                        model: build_before_you_buy_model(client, settings, model)
+                        model: build_before_you_buy_model(client, settings, model)  # ty: ignore[invalid-argument-type]
                         for model in model_ids
                     }
                 except ApiError:

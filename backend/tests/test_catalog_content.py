@@ -4,6 +4,7 @@ import copy
 import io
 import json
 import uuid
+from typing import Any
 
 import httpx
 import pytest
@@ -48,7 +49,7 @@ def test_the_content_loads_as_it_was_dumped_as_json() -> None:
 
 
 def test_a_payload_stored_before_the_mark_loads_without_one() -> None:
-    value = {
+    value: dict[str, Any] = {
         "name": "Electric kettle",
         "colors": ["white"],
         "category": "kitchen",

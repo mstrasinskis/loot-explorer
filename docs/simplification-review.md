@@ -165,15 +165,15 @@ Two cheap steps were taken, as the Decided section records: the embeddings left 
 
 ## Standards
 
-- **Python type checking:** none. CI runs Ruff and pytest only. The code is annotated, so pyright, mypy or ty is cheap to add.
-- **The built app is never tested in a browser.** Playwright runs against `npm run dev` (`frontend/playwright.config.ts`), so a change that breaks the Content Security Policy passes CI. One smoke spec against the backend serving `vite build` would close this.
+- **Python type checking:** done. ty checks the backend, its tests included, at its default rules, in CI and in under a second; of the three checkers tried, it gave the fewest false positives on this stack.
+- **The built app is never tested in a browser:** done. `npm run test:built` runs one test of the build on the real backend, under its Content Security Policy, with the sign-in's cookie, in Chromium and WebKit, and the Checks workflow runs it.
 - **No unit tests in the frontend.** Pure logic is covered only through e2e: the purchase-date math, the cost per use, the catalog view, the note and function drafts, the SSE parsing and `userMessage()`. Vitest suits it.
-- **One browser:** only Desktop Chrome runs, while the app is built for phones first. There is no phone viewport and no WebKit.
-- **Dependency updates:** no Dependabot or Renovate.
+- **One browser:** done. The specs run in Desktop Chrome and in WebKit as an iPhone 15. Dictation and the passkeys stay Chromium's, whose fake microphone and virtual authenticator WebKit lacks, and Firefox runs nothing.
+- **Dependency updates:** done. Dependabot opens a weekly pull request for each ecosystem, uv, npm, the Actions and the images, of versions a week old at least.
 - **Image attestations:** the release builds with `provenance: false` (`.github/workflows/release.yml:79`, `:93`, `:114`), and no SBOM is attached.
-- **The access log is written twice:** once by uvicorn, which keeps its access log on (`backend/app/start.py:187`), and once by `RequestLog`. A JSON formatter would also replace the text lines that embed JSON.
+- **The access log is written twice:** done. uvicorn's access log is off, in the image's start and in the development commands, and `RequestLog` writes each request's line. A JSON formatter, which would replace the text lines that embed JSON, stays open.
 - **Backups:** they need the server stopped ([running.md](running.md)). `VACUUM INTO` takes a consistent copy while it runs.
-- **The default port:** `compose.yaml` publishes port 8000 on every interface, over HTTP. Binding to `127.0.0.1` would be the safer default, with LAN access as the person's choice.
+- **The default port:** done. `compose.yaml` publishes port 8000 to the machine alone, and the install guide says how to open it to a network you trust.
 - **Backend tests run serially.** pytest-xdist, with a seeded database copied per test as `migrated_database` is, would cut the two minutes.
 - **The router:** `frontend/src/pages/ItemPage.tsx` reads React Router's internal `history.state.idx`. `BrowserRouter` stands where `createBrowserRouter` would allow `useBlocker`, which the capture review needs to ask before the person leaves.
 - **Hygiene:**

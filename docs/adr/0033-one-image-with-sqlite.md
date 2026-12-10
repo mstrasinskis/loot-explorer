@@ -38,7 +38,7 @@
       image: <image>
       restart: unless-stopped
       ports:
-        - "8000:8000"
+        - "127.0.0.1:8000:8000"
       volumes:
         - ./data:/data
       env_file: .env

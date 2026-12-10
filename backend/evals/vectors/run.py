@@ -40,6 +40,7 @@ from typing import Literal
 import httpx
 import numpy as np
 
+from app.catalog.fields import Category
 from app.catalog.schemas import ItemInput
 from app.config import Settings
 from app.errors import ApiError
@@ -112,7 +113,7 @@ class Recognition:
 
     label: str
     name: str
-    category: str
+    category: Category
     colors: list[str]
     notes: list[str]
     item: uuid.UUID | None
@@ -210,7 +211,8 @@ def save_vectors(
         path,
         model=np.array(model),
         spent_usd=np.array(spent_usd),
-        **{f"{group}_texts": np.array(texts[group]) for group in texts},
+        # No name below is allow_pickle, which ty cannot tell from the unpacked dicts.
+        **{f"{group}_texts": np.array(texts[group]) for group in texts},  # ty: ignore[invalid-argument-type]
         **{f"{group}_vectors": vectors[group] for group in texts},
     )
 

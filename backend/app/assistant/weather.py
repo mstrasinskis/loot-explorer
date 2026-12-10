@@ -254,7 +254,7 @@ def summarize(forecast: Forecast, day: date, part: str | None, now: datetime) ->
             f"{forecast.last_day}."
         )
     first, last = PARTS[part] if part else WHOLE_DAY
-    midnight = datetime.combine(day, datetime.min.time())
+    midnight = datetime(day.year, day.month, day.day)
     begin, end = midnight + timedelta(hours=first), midnight + timedelta(hours=last)
     local_now = now.astimezone(UTC).replace(tzinfo=None) + forecast.utc_offset
     current_hour = local_now.replace(minute=0, second=0, microsecond=0)

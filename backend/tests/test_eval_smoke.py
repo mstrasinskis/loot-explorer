@@ -332,5 +332,6 @@ async def test_the_setup_signs_in_to_the_seed_account(
     assert listed[0].status_code == 200
     assert len(listed[0].json()["items"]) == len(SEED_ITEMS)
     assert accounts[0].json()["chatMode"] == "quick"
+    assert settings.signup_password is not None
     assert smoke.signup_password == settings.signup_password.get_secret_value()
     assert len(smoke.secrets) == 1

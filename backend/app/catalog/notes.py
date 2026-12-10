@@ -5,7 +5,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.content import OpenNote, open_note
@@ -14,7 +14,7 @@ from app.errors import FieldError
 from app.models import Item, Note
 
 
-def _owned_by(account_id: uuid.UUID, item_id: uuid.UUID | None) -> tuple[object, ...]:
+def _owned_by(account_id: uuid.UUID, item_id: uuid.UUID | None) -> tuple[ColumnElement[bool], ...]:
     """The filter of an item's notes, or of the person's for no item."""
     of_item = Note.item_id.is_(None) if item_id is None else Note.item_id == item_id
     return (Note.account_id == account_id, of_item)

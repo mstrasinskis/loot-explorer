@@ -9,11 +9,12 @@ Run these in `backend/`.
 ```bash
 uv sync                  # install dependencies into .venv
 uv run alembic upgrade head           # create the database in data/, or apply the new migrations
-uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
+uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log --reload
 uv run pytest            # all tests, offline
 uv run pytest tests/test_config.py -k base_url   # one file or test
 uv run ruff check        # lint
 uv run ruff format       # format; add --check to verify only
+uv run ty check          # type check app/, evals/, migrations/ and tests/
 uv run python -m app.openapi_export   # rewrite openapi.json after an API change
 uv run python -m app.seed             # a new account with the seed catalog, embedded, under the name and password it asks for
 uv run python -m app.search.backfill  # embed the items and functions without a current vector, of one account by its name or of every account; spends credits
@@ -36,6 +37,7 @@ uv run python -m app.start            # the image's start: the migrations, the i
 - **LangSmith** through `langsmith`, which the app declares because it imports it ([ADR-0015](../docs/adr/0015-langsmith-tracing.md)). Its client sends from a thread of its own.
 - **Tests:** pytest, with respx mocking httpx, over a database file of each test's own. anyio's plugin runs the async tests.
 - **Lint and format:** Ruff, configured in `pyproject.toml`.
+- **Type checking:** ty, Astral's, at its default rules, configured in `pyproject.toml`, where a warning fails it too. An ignore names ty's rule, `# ty: ignore[rule]`, and says why, only where a library's types are wrong, a test double stands in for a real class, or ty cannot follow the code; ty does not honour a `# type: ignore` that names mypy's codes.
 
 ## Code map
 
@@ -64,6 +66,7 @@ Each part of `app/`, the evals and the tests have an `AGENTS.md` beside them wit
 ## Rules
 
 - **Configuration:** read settings only through `Settings`. Never read `os.environ` directly.
+  - `npm run test:built` in `../frontend/` runs this backend on port 8011 over a temporary data directory, and `Settings` still reads `backend/.env` there, where an empty value unsets nothing. A new setting that a developer's `.env` could hold and that would change that run gets a value of its own in `frontend/playwright.built.config.ts`.
 - **Local only:** bind the server to `127.0.0.1` in development. `app.start` listens on every interface, as a container needs, so run it on the host only on a trusted network. Anyone who reaches the API can create the first catalog of an instance that has none, or another with `SIGNUP_PASSWORD`, guess at the passwords at the limit's pace, and once signed in spend the OpenRouter credits. Nothing plans the other limits of a public service.
 - **Dependencies:** what the app puts on `app.state` reaches a route through a `get_*()` dependency with a `*Dep` annotation, declared next to its type, such as `SessionDep`, `SettingsDep` or `PhotoStoreDep`. A route takes what it needs as parameters and never reads `request.app.state` itself, so that its signature says what it needs and a test can override it.
 - **Authentication:** every route but the five public ones, the creation, the health check and the three sign-in routes, depends on `current_account` or `current_credential`, through a `CurrentAccount` or `CurrentCredential` parameter or in `dependencies`. Both take only a sign-in that has not expired, from the `Authorization: Bearer` header when the request has one, else from the `loot_sign_in` cookie ([ADR-0040](../docs/adr/0040-the-sign-in-in-a-cookie.md)).

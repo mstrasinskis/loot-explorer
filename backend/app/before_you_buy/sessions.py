@@ -125,8 +125,8 @@ def close_session(stored: models.BeforeYouBuySession, outcome: Outcome, now: dat
 def session_response(stored: models.BeforeYouBuySession) -> BeforeYouBuySession:
     return BeforeYouBuySession(
         id=stored.id,
-        status=stored.status,  # type: ignore[arg-type]  # the column holds the Literal's values
-        outcome=stored.outcome,  # type: ignore[arg-type]  # the column holds the Literal's values
+        status=stored.status,
+        outcome=stored.outcome,
         created_at=unix_ms(stored.created_at),
         updated_at=unix_ms(stored.updated_at),
         thing=session_thing(stored),

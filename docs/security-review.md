@@ -327,7 +327,7 @@ Fixed by SR-11: a photo that a failed deletion or a failed replacement leaves go
   - Without `SIGNUP_PASSWORD`, sign-up opens again when the instance's only catalog is deleted. Where it is set, nothing limits the guesses at it.
   - On an address over plain HTTP, beyond `localhost`, the password crosses the network in the clear at each creation, sign-in and confirmation, and a sign-in's secret, in its cookie, with every request. The browsers offer no passkey there. The cookie is `Secure` only when `BASE_URL` is `https`, and then a browser keeps no sign-in on the plain address.
   - `/openapi.json` is public. The pages of the docs, `/docs` and `/redoc`, are off while the backend serves the frontend, because their scripts come from a CDN that the policy refuses.
-  - `compose.yaml` maps the port on every interface of the host, and the backend checks no Host, so a page that rebinds its DNS to the instance's address reaches the API as its own origin, the client header included. A check of the Host against `BASE_URL` would close it, and would refuse an instance opened by any other name.
+  - `compose.yaml` publishes the port to the host alone, and the backend checks no Host, so a page that rebinds its DNS to `127.0.0.1`, or to the instance's address where the port is published wider, reaches the API as its own origin, the client header included. A check of the Host against `BASE_URL` would close it, and would refuse an instance opened by any other name.
   - The API sends no HSTS, no Permissions-Policy, and no `Cache-Control: no-store` on JSON that holds the catalog.
 - **Evidence:** code reading of `vite.config.ts`, `main.py`, `frontend.py`, `compose.yaml` and `backend/app/auth/accounts.py`
 
@@ -443,10 +443,10 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 ## Unverified assumptions
 
 - **The providers:** that OpenRouter and the providers behind it honour strict structured output, and keep what their policies say. Neither was tested here.
-- **The browsers:** that every supported browser drops EXIF when it re-encodes through a canvas, as the canvas API specifies. The specs run in Chromium, and none of them checks EXIF.
+- **The browsers:** that every supported browser drops EXIF when it re-encodes through a canvas, as the canvas API specifies. The specs run in Chromium and in Playwright's WebKit, and none of them checks EXIF.
 - **The models' resistance to injection:** see O-3. Only the server's bounds were tested, not the models' behavior.
 - **Passkeys on real devices:** that a real authenticator and password manager make and use a passkey as the tests' fake authenticator and Chromium's virtual one do. No real device has run the ceremonies.
-- **The browsers and the cookie:** that every supported browser honours `SameSite=Lax`, keeps an `HttpOnly` cookie from the page's scripts, and drops its cached pictures on `Clear-Site-Data: "cache"`. Safari's support of the last is not verified, and the specs mock the API, so no spec sends the cookie or sees the cache cleared.
+- **The browsers and the cookie:** that every supported browser honours `SameSite=Lax`, keeps an `HttpOnly` cookie from the page's scripts, and drops its cached pictures on `Clear-Site-Data: "cache"`. Safari's support of the last is not verified. The built app's test, `frontend/tests-built/`, signs in by the cookie in Chromium and in Playwright's WebKit and finds it out of the page's reach, but no test sees the cache cleared.
 - **Argon2id on the host that runs the image:** that a hash at 19 MiB, two passes and one lane costs there about what it costs on the author's machine: 16 to 25 ms in two measurements in the project's environment, 13 ms in the arm64 image under Docker Desktop and 25 ms in the amd64 image under emulation, and about 128 checks a second through the two hash threads. O-10's figures rest on these measurements; a slower core makes each check longer.
 - **The data directory kept safe:** that whoever runs the instance encrypts the disk that holds it and its backups, and keeps both to themselves. Every catalog in a copy rests on it, and nothing in the code can check it.
 - **The workflows on GitHub:** that the run's token has the permissions that the files declare and no more, that a pushed tag's checkout with the whole history sees `origin/main`, that the registry takes the first push of the image with that token, and that the package it makes is public. The Checks workflow passes on GitHub, which shows none of these, and the Release workflow has not run.
@@ -520,7 +520,7 @@ cd backend && export DATA_DIR=$(mktemp -d) SIGNUP_PASSWORD=$(openssl rand -hex 1
 ```
 
 ```bash
-uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 &
+uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log &
 ```
 
 Then create two catalogs, A and B, whose sign-ins' secrets, read from the cookie that each creation sets, stay in shell variables:

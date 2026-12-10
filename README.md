@@ -191,7 +191,8 @@ flowchart LR
 | Layer | What runs | Cost |
 |-------|-----------|------|
 | Backend tests | 1,353 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
-| Frontend checks | the type check, the lint, the build, and 110 Playwright tests in 12 specs, with the API mocked | free |
+| Frontend checks | the type check, the lint, the build, and 110 Playwright tests in 12 specs, with the API mocked, in Desktop Chrome and in WebKit on a phone | free |
+| Built app | one Playwright test of the build on the real backend, with no provider reachable, in Desktop Chrome and in WebKit on a phone: the Content Security Policy, the sign-in's cookie, the pictures and the routes | free |
 | Checks workflow | the two rows above, the secret scan and the release script's 25 tests, on GitHub Actions on every push and pull request and before every release | free |
 | Smoke checks | 14 checks through the app's API on the real models, to tell a working app from a broken one | about $0.03 a run on `openai/gpt-5.6-luna`, the quick model that it runs on, and $0.06 to $0.08 on `openai/gpt-6.1-terra` |
 | Recognition eval | a candidate model beside the configured one on two synthetic photos, with an HTML report | about $0.08, plus the candidate's |
@@ -214,7 +215,7 @@ Set `OPENROUTER_API_KEY` in `.env`, and `BASE_URL` to `http://localhost:5173`, t
 ```bash
 uv run alembic upgrade head
 uv run python -m app.knowledge.ingest
-uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
+uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log --reload
 ```
 
 In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>. [docs/demo.md](docs/demo.md) loads the seed catalog and walks through the app step by step. [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md) hold the settings, the scripts and the commands in full.

@@ -96,10 +96,10 @@ def make_context(
         account.id,
         embeddings,
         Trace(),
-        store,  # type: ignore[arg-type]  # only the knowledge-base search needs it
+        store,  # ty: ignore[invalid-argument-type]  # only the knowledge-base search needs it
         weather or WeatherClient(httpx.AsyncClient()),
         httpx.AsyncClient(),
-        settings,  # type: ignore[arg-type]  # only the search for replaceable things needs them
+        settings,  # ty: ignore[invalid-argument-type]  # only the search for replaceable things needs them
         location=location,
     )
 
@@ -130,7 +130,8 @@ class ScriptedChatModel(GenericFakeChatModel):
     tool_names: list[str] = Field(default_factory=list)
     tool_choice: Any = None
 
-    def bind_tools(
+    # Narrower than BaseChatModel's: the agent binds only BaseTools, whose names it keeps.
+    def bind_tools(  # ty: ignore[incompatible-method-override]
         self, tools: list[BaseTool], *, tool_choice: Any = None, **kwargs: Any
     ) -> "ScriptedChatModel":
         self.tool_names = [tool.name for tool in tools]

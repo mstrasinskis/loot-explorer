@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from app.catalog.content import open_note
+from app.catalog.fields import NoteSource
 from app.catalog.notes import replace_notes
 from app.catalog.schemas import ItemInput, NoteInput
 from app.catalog.service import save_item
@@ -34,9 +35,9 @@ async def session(db_connection: AsyncConnection) -> AsyncIterator[AsyncSession]
 
 
 def note(
-    text: str, source: str = "recognition", related_item_id: uuid.UUID | None = None
+    text: str, source: NoteSource = "recognition", related_item_id: uuid.UUID | None = None
 ) -> NoteInput:
-    return NoteInput(text=text, source=source, related_item_id=related_item_id)  # type: ignore[arg-type]
+    return NoteInput(text=text, source=source, related_item_id=related_item_id)
 
 
 async def add_item(session: AsyncSession, account: AccountRef, name: str) -> uuid.UUID:

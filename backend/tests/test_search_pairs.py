@@ -2,6 +2,7 @@
 things has the judge decide: find_pairs() in app/search/replacements.py."""
 
 import uuid
+from typing import Any
 
 import httpx
 import pytest
@@ -21,12 +22,12 @@ THRESHOLD = 0.75
 
 
 async def pairs_of(
-    db_connection: AsyncConnection, token: str, threshold: float = THRESHOLD, **options: object
+    db_connection: AsyncConnection, token: str, threshold: float = THRESHOLD, **options: Any
 ) -> list[Pair]:
     account = await account_of(db_connection, token)
     async with db_session(db_connection) as session:
         vectors = await read_function_embeddings(session, account.id, EMBEDDING_MODEL)
-    return find_pairs(vectors, threshold=threshold, **options)  # type: ignore[arg-type]
+    return find_pairs(vectors, threshold=threshold, **options)
 
 
 def described(pairs: list[Pair], names: dict[uuid.UUID, str]) -> list[tuple[frozenset[str], float]]:

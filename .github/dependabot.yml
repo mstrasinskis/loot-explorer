@@ -1,0 +1,54 @@
+# The dependencies' updates, as pull requests that the Checks workflow runs on. Nothing merges by
+# itself. Each ecosystem's minor and patch updates come together in one pull request a week, a
+# major update in one of its own. A version waits a week after its release before Dependabot
+# offers it, so that a broken or malicious release has time to be found and pulled.
+#
+# The Dockerfile's uv and the uv version in .github/workflows/checks.yml move together: an
+# update of one changes the other by hand.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /backend
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      backend:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      frontend:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        update-types: [minor, patch]
+
+  # The base images of the Dockerfile, which the Checks workflow does not build: the release's
+  # build is their first test. Python's minor version is the backend's, in pyproject.toml, so it
+  # moves by hand; the digest of 3.13 updates here.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: python
+        update-types: [version-update:semver-major, version-update:semver-minor]
+    groups:
+      images:
+        update-types: [minor, patch]

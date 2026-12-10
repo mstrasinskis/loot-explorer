@@ -28,7 +28,8 @@ The app calls the API by its path alone, on the page's own origin: the dev serve
 | `npm run lint` | Biome lint and format check |
 | `npm run format` | Apply Biome formatting |
 | `npm run api:types` | Regenerate `src/api/schema.gen.ts` from `../backend/openapi.json`. It needs the whole repository. |
-| `npm run test:e2e` | Playwright tests in Chromium |
+| `npm run test:e2e` | Playwright tests with the API mocked, in Desktop Chrome and in WebKit on a phone |
+| `npm run test:built` | The built app on the real backend, after `npm run build`, in the same two browsers. It starts the backend from `../backend/` on port 8011, so it needs the whole repository and uv. |
 | `npm run screenshots` | The pictures of the repository's README, into `../docs/screenshots/`. [README pictures](#readme-pictures) has the details. |
 | `npm run preview` | Serve the production build |
 

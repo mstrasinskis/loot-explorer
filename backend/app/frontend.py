@@ -19,7 +19,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 # scripts run, and the page connects to its own origin alone. Radix injects <style> elements, so
 # inline styles are allowed. The thumbnails and the photos come from the API, on the same origin,
 # and the icons of index.css are data URLs.
-CONTENT_SECURITY_POLICY = "; ".join(
+CONTENT_SECURITY_POLICY: str = "; ".join(
     [
         "default-src 'self'",
         "script-src 'self'",

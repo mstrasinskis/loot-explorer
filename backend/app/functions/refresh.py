@@ -4,7 +4,7 @@ functions without a vector. The functions the person wrote stay, and an item edi
 call keeps what it had, for the next refresh (ADR-0022)."""
 
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from functools import partial
@@ -73,7 +73,7 @@ async def refresh_functions(
     settings: Settings,
     embeddings: OpenRouterEmbeddings,
     record: RecordUsage,
-) -> AsyncIterator[RefreshedItem]:
+) -> AsyncGenerator[RefreshedItem]:
     """Refresh the functions of the account's items, one at a time in the order of their IDs,
     and yield each item's step once it is done.
 

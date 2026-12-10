@@ -40,7 +40,6 @@ from app.knowledge.chunking import chunk_library
 from app.knowledge.ingest import chunk_id
 from app.llm.chat import ChatModel
 from app.llm.embeddings import OpenRouterEmbeddings
-from app.llm.tracing import Tracing
 from app.llm.tuning import Tuning
 from tests.assistant import (
     CHAT_USAGE,
@@ -60,7 +59,7 @@ from tests.assistant import (
 from tests.conftest import TEST_API_KEY, db_session
 from tests.helpers import EMBEDDING_MODEL, OPENROUTER_URL
 from tests.knowledge import LIBRARY, SETTING
-from tests.tracing import RecordingClient
+from tests.tracing import RecordingClient, tracing_through
 
 pytestmark = pytest.mark.anyio
 
@@ -642,7 +641,7 @@ async def test_a_tracer_gets_the_run_as_a_tree_under_the_given_id(
         make_settings(),
         context,
         [HumanMessage("Show me all my shoes")],
-        tracer=Tracing(client, "loot-explorer").tracer({"case": "shoes"}),
+        tracer=tracing_through(client).tracer({"case": "shoes"}),
         run_id=run_id,
     )
 
@@ -698,7 +697,7 @@ async def test_a_trace_of_the_real_client_holds_no_key_and_no_account(
                 settings,
                 context,
                 [HumanMessage("Show me all my shoes")],
-                tracer=Tracing(client, "loot-explorer").tracer(),
+                tracer=tracing_through(client).tracer(),
             )
 
     sent = json.dumps([*client.created, *client.updated], default=str)

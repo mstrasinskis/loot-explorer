@@ -164,8 +164,9 @@ class Item(ItemInput):
     """A saved item."""
 
     id: uuid.UUID
-    notes: list[Note]  # type: ignore[assignment]  # the saved notes, with their times
-    functions: list[Function]  # type: ignore[assignment]  # the saved functions, with their times
+    # Each narrows its field, which pydantic allows and the list's invariance does not.
+    notes: list[Note]  # ty: ignore[incompatible-attribute-override]  # the saved notes, with their times
+    functions: list[Function]  # ty: ignore[incompatible-attribute-override]  # the saved functions, with their times
     mark: Mark | None = Field(description="`loved`, `in_question`, or null for no mark")
     creation_time: int = Field(description="Unix milliseconds, set by the server")
     last_edited_time: int = Field(description="Unix milliseconds, set by the server")

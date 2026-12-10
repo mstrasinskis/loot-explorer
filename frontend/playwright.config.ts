@@ -17,6 +17,11 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
     },
+    {
+      // WebKit at a phone's size, with touch
+      name: 'phone',
+      use: { ...devices['iPhone 15'] },
+    },
   ],
   webServer: {
     command: 'npm run dev',

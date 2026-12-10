@@ -3,11 +3,13 @@ the chat model, the embeddings of search and the transcriptions of recorded mess
 sign-in's cookie of a response; and a request over ASGI itself, for the routes that stream."""
 
 import json
+from collections.abc import MutableMapping
 from http.cookies import Morsel, SimpleCookie
 from typing import Any
 
 import anyio
 import httpx
+import httpx2
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -88,7 +90,7 @@ def post_image(
     content_type: str = "image/png",
     headers: dict[str, str] = CLIENT_HEADERS,
     path: str = "/api/recognize",
-) -> httpx.Response:
+) -> httpx2.Response:
     return client.post(
         path,
         files={"image": ("photo", content, content_type)},
@@ -102,7 +104,7 @@ def post_audio(
     *,
     content_type: str = "audio/webm",
     headers: dict[str, str] = CLIENT_HEADERS,
-) -> httpx.Response:
+) -> httpx2.Response:
     return client.post(
         "/api/transcribe",
         files={"audio": ("recording", content, content_type)},
@@ -165,7 +167,7 @@ def chat_completion(content: str, *, usage: object = USAGE) -> dict[str, Any]:
     return body
 
 
-def model_output(*items: dict[str, Any], safety_block: object = None) -> dict[str, Any]:
+def model_output(*items: object, safety_block: object = None) -> dict[str, Any]:
     return {"items": list(items), "safetyBlock": safety_block}
 
 
@@ -244,7 +246,7 @@ async def stream_over_asgi(
         await (leave or anyio.Event()).wait()
         return {"type": "http.disconnect"}
 
-    async def send(message: dict[str, Any]) -> None:
+    async def send(message: MutableMapping[str, Any]) -> None:
         if message["type"] == "http.response.start":
             assert message["status"] == 200
             return

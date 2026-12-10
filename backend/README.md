@@ -52,7 +52,7 @@ Settings come from environment variables and from `backend/.env`. Environment va
 ## Running
 
 ```bash
-uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
+uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log --reload
 ```
 
 `http://127.0.0.1:8000/api/health` returns the status with the version and the address of the source, and `http://127.0.0.1:8000/docs` shows the API. In development, the frontend's Vite server proxies `/api` to this address. uvicorn never migrates the database, so run `uv run alembic upgrade head` after pulling new migrations. Each start, before it serves, deletes the photos that no item names, the folders of deleted accounts and the files of a photo's write that stopped halfway ([ADR-0041](../docs/adr/0041-photos-deleted-after-the-commit.md)). SQLite has one writer at a time: a write waits for the one before it for up to five seconds, and then fails.
@@ -278,6 +278,7 @@ uv run python -m evals.replaceable.run --from evals/vectors/results/<date>-<mode
 uv run pytest
 uv run ruff check
 uv run ruff format --check
+uv run ty check
 ```
 
 The tests need no Docker. They migrate one database file in a temporary directory, and each test works on a copy of it in a data directory of its own. They never reach the network, and they never read `.env`. No test sends a trace: their settings hold no LangSmith key, and LangSmith's own variables are removed from their environment.

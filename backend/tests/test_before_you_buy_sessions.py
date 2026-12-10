@@ -42,7 +42,6 @@ from app.config import Settings
 from app.knowledge.search import KnowledgeResult, search_by_vector
 from app.knowledge.store import get_knowledge_store
 from app.llm.embeddings import OpenRouterEmbeddings
-from app.llm.tracing import Tracing
 from app.main import create_app
 from app.models import BeforeYouBuySession, UsageRecord
 from tests.assistant import (
@@ -63,7 +62,7 @@ from tests.helpers import (
 from tests.items import ITEM, new_id, note, put_item
 from tests.knowledge import FAKE_EMBEDDINGS
 from tests.photos import jpeg
-from tests.tracing import RecordingClient
+from tests.tracing import RecordingClient, tracing_through
 
 pytestmark = pytest.mark.anyio
 
@@ -739,7 +738,7 @@ async def test_the_turn_is_traced_under_the_request_id(
     token = await create_account(api)
     client = RecordingClient()
     assert app.state.tracing is None
-    app.state.tracing = Tracing(client, "loot-explorer")
+    app.state.tracing = tracing_through(client)
     use_model(scripted(turn()))
 
     response = await start(api, token)

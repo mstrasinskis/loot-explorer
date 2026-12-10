@@ -7,7 +7,7 @@ import getpass
 import os
 import pwd
 import sys
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -64,7 +64,7 @@ class Command:
 
 
 @asynccontextmanager
-async def open_command() -> AsyncIterator[Command]:
+async def open_command() -> AsyncGenerator[Command]:
     """Open a command's resources from the environment and `backend/.env`, and dispose of the
     engine at the end."""
     settings = Settings()

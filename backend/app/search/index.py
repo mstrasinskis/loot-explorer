@@ -100,7 +100,7 @@ async def embed_item(
         vectors, usage = await embeddings.embed([text], input_type="document")
     except ApiError as error:
         vectors, usage, error_code = [], error.usage, error.code
-    fields = {} if error_code is None else {"embedding_error": error_code}
+    fields: dict[str, str] = {} if error_code is None else {"embedding_error": error_code}
     if vectors or usage is not None:
         try:
             async with open_session() as session:

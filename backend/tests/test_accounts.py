@@ -516,7 +516,9 @@ def api_checking(api: httpx.AsyncClient) -> int:
     """The sign-ins that the app of `api` is checking."""
     transport = api._transport
     assert isinstance(transport, httpx.ASGITransport)
-    return transport.app.state.sign_in_checks._checking  # type: ignore[attr-defined]
+    app = transport.app
+    assert isinstance(app, FastAPI)
+    return app.state.sign_in_checks._checking
 
 
 async def test_wrong_confirmations_count_against_the_names_limit(
@@ -1170,12 +1172,9 @@ def test_log_filter_redacts_tokens_in_the_output_of_the_app_and_uvicorn(
     [app_handler] = logging.getLogger("app").handlers
     # By their names in uvicorn's config, because pytest adds its own handlers to loggers
     # that do not propagate, as uvicorn's do not.
-    handlers = [
-        app_handler,
-        logging.getHandlerByName("default"),
-        logging.getHandlerByName("access"),
-    ]
-    assert all(isinstance(handler, logging.StreamHandler) for handler in handlers)
+    found = [app_handler, logging.getHandlerByName("default"), logging.getHandlerByName("access")]
+    handlers = [handler for handler in found if isinstance(handler, logging.StreamHandler)]
+    assert len(handlers) == len(found)
     output = io.StringIO()
     streams = [handler.setStream(output) for handler in handlers]
     token = new_token()

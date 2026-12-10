@@ -8,12 +8,16 @@ import re
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Any
 
 import httpx
 from fastapi import Depends, Request
 from langchain.agents import create_agent
-from langchain.agents.middleware import ModelCallLimitMiddleware, ToolCallLimitMiddleware
+from langchain.agents.middleware import (
+    AgentMiddleware,
+    ModelCallLimitMiddleware,
+    ToolCallLimitMiddleware,
+)
 from langchain.agents.structured_output import ToolStrategy
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage, BaseMessage
@@ -161,16 +165,19 @@ async def _run_agent(
 ) -> Turn:
     """The agent's run, with the limits and the usage middleware, which ends in a turn or an
     ApiError."""
+    # Any states: create_agent() types every middleware with one state, and each limit has its
+    # own.
+    middleware: list[AgentMiddleware[Any, Any, Any]] = [
+        # Both end the run instead of raising, so that the run's trace stays readable.
+        ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="end"),
+        ToolCallLimitMiddleware(run_limit=TOOL_CALL_LIMIT, exit_behavior="end"),
+        UsageMiddleware(trace, model.id, "before_you_buy"),
+    ]
     agent = create_agent(
         model.llm,
         tools=tools,
         system_prompt=prompt,
-        middleware=[
-            # Both end the run instead of raising, so that the run's trace stays readable.
-            ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="end"),
-            ToolCallLimitMiddleware(run_limit=TOOL_CALL_LIMIT, exit_behavior="end"),
-            UsageMiddleware(trace, model.id, "before_you_buy"),
-        ],
+        middleware=middleware,
         # Explicit, so that the scripted model of the tests answers the way the real one does.
         response_format=ToolStrategy(Turn),
     )

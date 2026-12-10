@@ -14,8 +14,17 @@ export const signInCookieHeader = (secret: string): Record<string, string> => ({
   'set-cookie': `${SIGN_IN_COOKIE}=${secret}; HttpOnly; SameSite=Lax; Path=/api; Max-Age=${THIRTY_DAYS / 1000}`,
 });
 
-/** The secret in the sign-in's cookie that `request` carries, or null for none. */
+/**
+ * The secret in the sign-in's cookie that `request` carries, or null for none. WebKit's routes do
+ * not see a request's Cookie header, so there it is the cookie that the browser holds for the
+ * request's address, which it sends with it: `tests-built/` sees it reach the real server.
+ */
 export const sentSignIn = async (request: Request): Promise<string | null> => {
+  const context = request.frame().page().context();
+  if (context.browser()?.browserType().name() === 'webkit') {
+    const held = await context.cookies(request.url());
+    return held.find((cookie) => cookie.name === SIGN_IN_COOKIE)?.value ?? null;
+  }
   const cookies = (await request.headerValue('cookie')) ?? '';
   const cookie = cookies.split('; ').find((part) => part.startsWith(`${SIGN_IN_COOKIE}=`));
   return cookie === undefined ? null : cookie.slice(SIGN_IN_COOKIE.length + 1);
