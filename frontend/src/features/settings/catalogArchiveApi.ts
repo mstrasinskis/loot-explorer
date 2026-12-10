@@ -32,7 +32,7 @@ const IMPORT_MESSAGES: Partial<Record<ErrorCode, string>> = {
 
 /**
  * Download the catalog as a ZIP file: the things with their notes, functions and photos, and the
- * notes about the person, unsealed. The browser saves it under the day's date.
+ * notes about the person. The browser saves it under the day's date.
  */
 export const exportCatalog = async (): Promise<void> => {
   let archive: Blob;

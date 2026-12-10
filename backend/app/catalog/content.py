@@ -1,11 +1,10 @@
-"""The content of an item, sealed by its account's key in its rows (ADR-0028): the payload, which
-holds the fields that a client sets, but the container, with the item's functions; the
-thumbnail; and the text of each note, in the note's row. The IDs, the number, the times, the
-container and the photo's file stay open.
+"""The content of an item: the payload, a JSON column which holds the fields that a client sets,
+but the container, with the item's functions. The IDs, the number, the times, the container, the
+thumbnail and the photo's file have columns of their own, and each note a row.
 
-Every reader of the catalog opens an item once per row, with `open_item()`, and reads it as an
-`OpenItem`. A new field of the item goes into the payload, under its name, with a default for the
-payloads sealed before it.
+Every reader of the catalog reads an item once per row, with `open_item()`, as an `OpenItem`. A
+new field of the item goes into the payload, under its name, with a default for the payloads
+stored before it.
 """
 
 import uuid
@@ -14,7 +13,6 @@ from datetime import datetime
 from typing import Any
 
 from app import models
-from app.crypto import Key, place, seal, seal_json, unseal, unseal_json
 
 
 @dataclass
@@ -36,7 +34,7 @@ class StoredFunction:
 
 @dataclass
 class ItemContent:
-    """The fields of an item that its payload seals."""
+    """The fields of an item that its payload holds."""
 
     name: str
     colors: list[str]
@@ -53,40 +51,28 @@ class ItemContent:
     functions: list[StoredFunction]
 
 
-def _payload_place(item_id: uuid.UUID) -> bytes:
-    return place("items", "payload", item_id)
-
-
-def seal_content(key: Key, item_id: uuid.UUID, content: ItemContent) -> bytes:
-    """The item's payload."""
+def dump_content(content: ItemContent) -> dict[str, Any]:
+    """The item's payload, with each function's `source_hash` in hex."""
     value: dict[str, Any] = asdict(content)
     for function in value["functions"]:
         digest = function["source_hash"]
         function["source_hash"] = None if digest is None else digest.hex()
-    return seal_json(key, value, _payload_place(item_id))
+    return value
 
 
-def open_content(key: Key, item_id: uuid.UUID, payload: bytes) -> ItemContent:
-    """The fields that `seal_content()` sealed. Raises SealError."""
-    value = unseal_json(key, payload, _payload_place(item_id))
-    # The payloads sealed before the mark have none
+def load_content(payload: dict[str, Any]) -> ItemContent:
+    """The fields that `dump_content()` wrote, without changing `payload`."""
+    value = {**payload, "functions": [_function(function) for function in payload["functions"]]}
+    # The payloads stored before the mark have none
     value.setdefault("mark", None)
-    functions = [_function(function) for function in value.pop("functions")]
-    return ItemContent(**value, functions=functions)
+    return ItemContent(**value)
 
 
 def _function(value: dict[str, Any]) -> StoredFunction:
-    digest = value.pop("source_hash")
-    return StoredFunction(**value, source_hash=None if digest is None else bytes.fromhex(digest))
-
-
-def seal_thumbnail(key: Key, item_id: uuid.UUID, jpeg: bytes) -> bytes:
-    return seal(key, jpeg, place("items", "thumbnail", item_id))
-
-
-def open_thumbnail(key: Key, item_id: uuid.UUID, sealed: bytes | None) -> bytes | None:
-    """The JPEG that `seal_thumbnail()` sealed, or None for an item without a photo."""
-    return None if sealed is None else unseal(key, sealed, place("items", "thumbnail", item_id))
+    digest = value["source_hash"]
+    return StoredFunction(
+        **{**value, "source_hash": None if digest is None else bytes.fromhex(digest)}
+    )
 
 
 def photo_version(photo_file: str | None) -> str | None:
@@ -95,17 +81,9 @@ def photo_version(photo_file: str | None) -> str | None:
     return None if photo_file is None else photo_file.partition(".")[0]
 
 
-def seal_note_text(key: Key, note_id: uuid.UUID, text: str) -> bytes:
-    return seal(key, text.encode(), place("notes", "text", note_id))
-
-
-def open_note_text(key: Key, note_id: uuid.UUID, sealed: bytes) -> str:
-    return unseal(key, sealed, place("notes", "text", note_id)).decode()
-
-
 @dataclass
 class OpenNote:
-    """A note with its text opened."""
+    """A note as the catalog's readers take it."""
 
     id: uuid.UUID
     item_id: uuid.UUID | None
@@ -116,12 +94,12 @@ class OpenNote:
     created_at: datetime
 
 
-def open_note(key: Key, note: models.Note) -> OpenNote:
+def open_note(note: models.Note) -> OpenNote:
     return OpenNote(
         id=note.id,
         item_id=note.item_id,
         related_item_id=note.related_item_id,
-        text=open_note_text(key, note.id, note.text),
+        text=note.text,
         source=note.source,
         created_at=note.created_at,
     )
@@ -129,8 +107,8 @@ def open_note(key: Key, note: models.Note) -> OpenNote:
 
 @dataclass
 class OpenItem(ItemContent):
-    """An item opened: the fields of its payload, its open columns and its notes in their
-    order. The thumbnail has a route of its own."""
+    """An item as the catalog's readers take it: the fields of its payload, its other columns and
+    its notes in their order. The thumbnail has a route of its own."""
 
     account_id: uuid.UUID
     id: uuid.UUID
@@ -153,9 +131,9 @@ def content_of(item: OpenItem) -> ItemContent:
     return ItemContent(**{field.name: getattr(item, field.name) for field in fields(ItemContent)})
 
 
-def open_item(key: Key, item: models.Item) -> OpenItem:
-    """The item with its notes, which its row loads with it. Raises SealError."""
-    content = open_content(key, item.id, item.payload)
+def open_item(item: models.Item) -> OpenItem:
+    """The item with its notes, which its row loads with it."""
+    content = load_content(item.payload)
     return OpenItem(
         **{field.name: getattr(content, field.name) for field in fields(ItemContent)},
         account_id=item.account_id,
@@ -166,5 +144,5 @@ def open_item(key: Key, item: models.Item) -> OpenItem:
         stored_in=item.stored_in,
         photo_file=item.photo_file,
         photo_type=item.photo_type,
-        notes=[open_note(key, note) for note in item.notes],
+        notes=[open_note(note) for note in item.notes],
     )

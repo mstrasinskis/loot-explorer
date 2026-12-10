@@ -32,7 +32,7 @@ from app.archive.document import (
     DocumentVersion,
 )
 from app.archive.reading import Archive, open_archive, read_document, read_entry
-from app.catalog.content import OpenNote, seal_content, seal_thumbnail
+from app.catalog.content import OpenNote, dump_content
 from app.catalog.fields import MAX_NOTES_PER_PERSON
 from app.catalog.notes import new_note, read_notes, replace_notes
 from app.catalog.photo_deletions import queue_photo_deletion
@@ -40,7 +40,6 @@ from app.catalog.photos import PhotoStore, make_thumbnail
 from app.catalog.schemas import NoteInput
 from app.catalog.service import item_content
 from app.config import Settings
-from app.crypto import Key
 from app.db import lock_database
 from app.errors import ApiError, FieldError
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST, OpenRouterEmbeddings
@@ -204,13 +203,12 @@ async def store_photos(
     archive: Archive,
     document: CatalogDocument,
     photos: PhotoStore,
-    key: Key,
     account_id: uuid.UUID,
 ) -> dict[int, StoredPhoto]:
-    """Write each item's photo to the store, sealed, with its thumbnail, by the item's index, as
-    `PUT /api/items/{id}/photo` stores one: by its magic bytes. One photo
-    at a time is in memory. A photo that is no image refuses the import with 400
-    `invalid_catalog`, and any failure deletes the photos written before it."""
+    """Write each item's photo to the store, with its thumbnail, by the item's index, as
+    `PUT /api/items/{id}/photo` stores one: by its magic bytes. One photo at a time is in memory.
+    A photo that is no image refuses the import with 400 `invalid_catalog`, and any failure
+    deletes the photos written before it."""
     stored: dict[int, StoredPhoto] = {}
     try:
         for index, item in enumerate(document.items):
@@ -231,7 +229,7 @@ async def store_photos(
                     field=f"items.{index}.photo", code=error.code, message=error.message
                 )
                 raise invalid_catalog([problem]) from None
-            name = await photos.write(key, account_id, data, mime_type)
+            name = await photos.write(account_id, data, mime_type)
             stored[index] = StoredPhoto(name, mime_type, thumbnail)
     except BaseException:
         await delete_photos(photos, account_id, stored.values())
@@ -250,7 +248,6 @@ async def delete_photos(
 
 
 def _item_row(
-    key: Key,
     account_id: uuid.UUID,
     item: ArchiveItem,
     item_id: uuid.UUID,
@@ -264,9 +261,9 @@ def _item_row(
         "id": item_id,
         "creation_time": min(item.creation_time, now),
         "last_edited_time": now,
-        "payload": seal_content(key, item_id, item_content(item, [], now)),
+        "payload": dump_content(item_content(item, [], now)),
         "stored_in": str(new_ids[uuid.UUID(item.stored_in)]) if item.stored_in else "",
-        "thumbnail": None if photo is None else seal_thumbnail(key, item_id, photo.thumbnail),
+        "thumbnail": None if photo is None else photo.thumbnail,
         "photo_file": None if photo is None else photo.name,
         "photo_type": None if photo is None else photo.mime_type,
     }
@@ -289,7 +286,6 @@ async def delete_items(session: AsyncSession, account_id: uuid.UUID) -> int:
 
 async def write_catalog(
     session: AsyncSession,
-    key: Key,
     account_id: uuid.UUID,
     document: CatalogDocument,
     new_ids: dict[uuid.UUID, uuid.UUID],
@@ -302,16 +298,16 @@ async def write_catalog(
     return how many of those, with how many items went. With `replace`, the transaction deletes
     the catalog's items first, and the archive's notes about the person take the place of the
     catalog's, all of them counted. The numbers go on after the deleted items', as after a
-    deletion. The rows are sealed before the write lock, which every other write waits on."""
+    deletion. The rows are made before the write lock, which every other write waits on."""
     now = datetime.now(UTC)
     now_ms = unix_ms(now)
     rows = []
     notes = []
     for index, item in enumerate(document.items):
         item_id = new_ids[item.id]
-        rows.append(_item_row(key, account_id, item, item_id, new_ids, photos.get(index), now_ms))
+        rows.append(_item_row(account_id, item, item_id, new_ids, photos.get(index), now_ms))
         notes += [
-            new_note(key, account_id, item_id, _relinked(note, new_ids), position, now)
+            new_note(account_id, item_id, _relinked(note, new_ids), position, now)
             for position, note in enumerate(item.notes)
         ]
     person_notes = [_relinked(note, new_ids) for note in document.profile.notes]
@@ -322,7 +318,7 @@ async def write_catalog(
         merged, added = person_notes, len(person_notes)
     else:
         removed = 0
-        stored = await read_notes(session, key, account_id, None)
+        stored = await read_notes(session, account_id, None)
         merged, added = _with_person_notes(stored, person_notes)
     if rows:
         # The account's next numbers, in the archive's order, as a save takes one
@@ -339,7 +335,7 @@ async def write_catalog(
     session.add_all(notes)
     await session.flush()
     if added or replace:
-        await replace_notes(session, key, account_id, None, merged, now)
+        await replace_notes(session, account_id, None, merged, now)
     await session.commit()
     return added, removed
 
@@ -347,7 +343,6 @@ async def write_catalog(
 async def embed_imported(
     session: AsyncSession,
     embeddings: OpenRouterEmbeddings,
-    key: Key,
     account_id: uuid.UUID,
     item_ids: Sequence[uuid.UUID],
     record: RecordEmbedding,
@@ -359,7 +354,7 @@ async def embed_imported(
     Raises ApiError, after recording what the failed request billed. The vectors of the earlier
     requests stay, and the rest wait for the item's next save or the backfill.
     """
-    states = await read_states(session, key, account_id, item_ids, embeddings.model, lock=False)
+    states = await read_states(session, account_id, item_ids, embeddings.model, lock=False)
     await session.commit()
     for batch in batched(states, MAX_TEXTS_PER_REQUEST, strict=False):
         texts = [state.text for state in batch]
@@ -367,7 +362,7 @@ async def embed_imported(
         embedded = [
             (state.id, state.text, vector) for state, vector in zip(batch, vectors, strict=True)
         ]
-        await store_embeddings(session, key, account_id, embeddings.model, embedded)
+        await store_embeddings(session, account_id, embeddings.model, embedded)
         await session.commit()
     functions = [(state.id, text) for state in states for text in state.functions]
     for batch in batched(functions, MAX_TEXTS_PER_REQUEST, strict=False):
@@ -378,9 +373,7 @@ async def embed_imported(
         for (item_id, text), vector in zip(batch, vectors, strict=True):
             by_item[item_id].append((text, vector))
         for item_id, pairs in by_item.items():
-            await store_function_embeddings(
-                session, key, account_id, item_id, embeddings.model, pairs
-            )
+            await store_function_embeddings(session, account_id, item_id, embeddings.model, pairs)
         await session.commit()
 
 
@@ -404,7 +397,6 @@ def read_import(file: BinaryIO, max_import_bytes: int) -> tuple[Archive, Catalog
 async def import_catalog(
     file: BinaryIO,
     session: AsyncSession,
-    key: Key,
     account_id: uuid.UUID,
     photos: PhotoStore,
     embeddings: OpenRouterEmbeddings,
@@ -428,15 +420,15 @@ async def import_catalog(
         if not replace:
             # Refused before a photo is written: the write checks again under the lock
             _with_person_notes(
-                await read_notes(session, key, account_id, None),
+                await read_notes(session, account_id, None),
                 [_relinked(note, new_ids) for note in document.profile.notes],
             )
             await session.commit()
-        stored = await store_photos(archive, document, photos, key, account_id)
+        stored = await store_photos(archive, document, photos, account_id)
     log["import_photos"] = len(stored)
     try:
         person_notes, removed = await write_catalog(
-            session, key, account_id, document, new_ids, stored, replace=replace
+            session, account_id, document, new_ids, stored, replace=replace
         )
     except BaseException:
         await delete_photos(photos, account_id, stored.values())
@@ -446,7 +438,7 @@ async def import_catalog(
         log["import_removed_items"] = removed
     embedded = True
     try:
-        await embed_imported(session, embeddings, key, account_id, list(new_ids.values()), record)
+        await embed_imported(session, embeddings, account_id, list(new_ids.values()), record)
     except ApiError as error:
         embedded = False
         log["embedding_error"] = error.code

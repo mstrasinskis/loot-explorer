@@ -24,7 +24,6 @@ from app.catalog.notes import read_notes
 from app.catalog.photos import PhotoStore
 from app.catalog.schemas import FunctionInput, NoteInput
 from app.catalog.service import list_items
-from app.crypto import Key
 from app.profile.schemas import ProfileInput
 
 
@@ -37,10 +36,10 @@ class Catalog:
     person_notes: list[OpenNote]
 
 
-async def read_catalog(session: AsyncSession, key: Key, account_id: uuid.UUID) -> Catalog:
-    """The account's catalog, opened, in a transaction that ends before the archive streams."""
-    items = sorted(await list_items(session, key, account_id), key=lambda item: item.number)
-    person_notes = await read_notes(session, key, account_id, None)
+async def read_catalog(session: AsyncSession, account_id: uuid.UUID) -> Catalog:
+    """The account's catalog, in a transaction that ends before the archive streams."""
+    items = sorted(await list_items(session, account_id), key=lambda item: item.number)
+    person_notes = await read_notes(session, account_id, None)
     await session.commit()
     return Catalog(items, person_notes)
 
@@ -121,7 +120,6 @@ def _entry(name: str, method: int, now: datetime) -> zipfile.ZipInfo:
 async def archive_chunks(
     catalog: Catalog,
     photos: PhotoStore,
-    key: Key,
     account_id: uuid.UUID,
     log: dict[str, object],
 ) -> AsyncIterator[bytes]:
@@ -139,7 +137,7 @@ async def archive_chunks(
             if item.photo_file is None:
                 continue
             try:
-                data = await photos.read(key, account_id, item.photo_file)
+                data = await photos.read(account_id, item.photo_file)
             except FileNotFoundError:
                 continue
             name = f"{PHOTO_FOLDER}/{item.id}{PurePosixPath(item.photo_file).suffix}"

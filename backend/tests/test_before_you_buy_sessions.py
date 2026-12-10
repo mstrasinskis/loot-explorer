@@ -35,7 +35,7 @@ from app.before_you_buy.agent import (
     ground,
 )
 from app.before_you_buy.prompt import RULES
-from app.before_you_buy.sessions import open_messages
+from app.before_you_buy.sessions import session_messages
 from app.catalog.handles import handle
 from app.catalog.photos import THUMBNAIL_SIZE
 from app.config import Settings
@@ -64,7 +64,6 @@ from tests.items import ITEM, new_id, note, put_item
 from tests.knowledge import FAKE_EMBEDDINGS
 from tests.photos import jpeg
 from tests.tracing import RecordingClient
-from tests.vectors import keyed_account
 
 pytestmark = pytest.mark.anyio
 
@@ -170,14 +169,13 @@ async def billed_calls(db_connection: AsyncConnection) -> list[tuple[Any, ...]]:
     return [tuple(row) for row in result]
 
 
-async def session_rows(db_connection: AsyncConnection, token: str) -> list[tuple[str, int]]:
-    """Each session's status and its number of turns, all in the account of `token`."""
-    account = await keyed_account(db_connection, token)
+async def session_rows(db_connection: AsyncConnection) -> list[tuple[str, int]]:
+    """Each session's status and its number of turns."""
     async with db_session(db_connection) as session:
         rows = await session.scalars(
             select(BeforeYouBuySession).order_by(BeforeYouBuySession.created_at)
         )
-        return [(row.status, len(open_messages(account.key, row))) for row in rows]
+        return [(row.status, len(session_messages(row))) for row in rows]
 
 
 def log_fields(caplog: pytest.LogCaptureFixture, path: str) -> dict[str, Any]:
@@ -271,13 +269,15 @@ async def test_a_start_finds_the_items_near_the_thing_and_runs_the_opening_turn(
     stored = response.json()
     assert "usage" not in stored
     assert stored["messages"] == body["messages"]
-    assert await session_rows(db_connection, token) == [("open", 1)]
-    # The row holds the thing and the turn only sealed.
+    assert await session_rows(db_connection) == [("open", 1)]
+    # The row holds the thing and the turn as JSON.
     row = (
         await db_connection.execute(select(BeforeYouBuySession.thing, BeforeYouBuySession.messages))
     ).one()
-    assert b"rain jacket" not in row.thing
-    assert b"shell jacket" not in row.messages
+    assert row.thing["name"] == "Black rain jacket"
+    assert [message["turn"]["reply"] for message in row.messages] == [
+        "You own a shell jacket already."
+    ]
 
 
 async def test_a_photo_leaves_a_thumbnail_and_a_thing_from_the_chat_needs_none(
@@ -298,11 +298,11 @@ async def test_a_photo_leaves_a_thumbnail_and_a_thing_from_the_chat_needs_none(
         io.BytesIO(base64.b64decode(thumbnail.removeprefix("data:image/jpeg;base64,")))
     )
     assert (image.format, image.size) == ("JPEG", (THUMBNAIL_SIZE, THUMBNAIL_SIZE // 2))
-    # The row holds the thumbnail only sealed.
-    sealed = await db_connection.scalar(
+    # The row holds the thumbnail's JPEG.
+    stored = await db_connection.scalar(
         select(BeforeYouBuySession.thumbnail).where(BeforeYouBuySession.thumbnail.is_not(None))
     )
-    assert sealed is not None and not sealed.startswith(b"\xff\xd8")
+    assert stored is not None and stored.startswith(b"\xff\xd8")
     # A thing from the chat, with only a name and a category
     thing = {"name": "Espresso machine", "category": "kitchen"}
     response = await start(api, token, thing)
@@ -429,7 +429,7 @@ async def test_a_later_turn_replays_the_turns_and_reads_the_items_as_they_are_no
         ),
         (HumanMessage, "Mine is worn out."),
     ]
-    assert await session_rows(db_connection, token) == [("open", 2)]
+    assert await session_rows(db_connection) == [("open", 2)]
     response = await api.get(f"{PATH}/{session_id}", headers=bearer(token))
     assert [message["text"] for message in response.json()["messages"]] == [
         OPENING,
@@ -504,7 +504,7 @@ async def test_a_closed_session_takes_no_message_and_keeps_its_first_decision(
     for body, code in [({}, "missing"), ({"outcome": "maybe"}, "literal_error")]:
         response = await api.post(f"{PATH}/{session_id}/close", json=body, headers=bearer(token))
         assert [problem_code for _, problem_code in problems(response)] == [code], body
-    assert await session_rows(db_connection, token) == [("closed", 1)]
+    assert await session_rows(db_connection) == [("closed", 1)]
 
 
 async def test_a_bad_message_is_rejected_before_any_model_call(
@@ -606,7 +606,7 @@ async def test_a_failed_opening_turn_leaves_no_session_and_records_what_it_bille
         await billed_calls(db_connection)
         == [("before_you_buy", CHAT_MODEL, 120, code)] * billed_count
     )
-    assert await session_rows(db_connection, token) == []
+    assert await session_rows(db_connection) == []
 
 
 async def test_a_failed_embedding_leaves_no_session_and_calls_no_model(
@@ -627,7 +627,7 @@ async def test_a_failed_embedding_leaves_no_session_and_calls_no_model(
     assert response.status_code == 502
     assert response.json()["error"]["code"] == "provider_error"
     assert model.calls == []
-    assert await session_rows(db_connection, token) == []
+    assert await session_rows(db_connection) == []
 
 
 async def test_a_failed_later_turn_leaves_the_session_as_it_was(
@@ -647,7 +647,7 @@ async def test_a_failed_later_turn_leaves_the_session_as_it_was(
     assert response.status_code == 504
     assert response.json()["error"]["code"] == "provider_timeout"
     assert response.json()["usage"] == BILLED
-    assert await session_rows(db_connection, token) == [("open", 1)]
+    assert await session_rows(db_connection) == [("open", 1)]
     assert await billed_calls(db_connection) == [
         ("before_you_buy", CHAT_MODEL, 120, None),
         ("before_you_buy", CHAT_MODEL, 120, "provider_timeout"),

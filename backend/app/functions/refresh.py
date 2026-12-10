@@ -13,12 +13,11 @@ import httpx
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalog.content import OpenItem, content_of, open_item, seal_content
+from app.catalog.content import OpenItem, content_of, dump_content, open_item
 from app.catalog.fields import MAX_FUNCTIONS_PER_ITEM
 from app.catalog.functions import merge_functions
 from app.catalog.schemas import FunctionInput
 from app.config import Settings
-from app.crypto import Key
 from app.db import lock_database
 from app.dependencies import RecordUsage
 from app.functions.extraction import extract_functions
@@ -45,10 +44,10 @@ class RefreshedItem:
 
 
 async def _read_item(
-    session: AsyncSession, key: Key, account_id: uuid.UUID, item_id: uuid.UUID, *, lock: bool
+    session: AsyncSession, account_id: uuid.UUID, item_id: uuid.UUID, *, lock: bool
 ) -> OpenItem | None:
-    """The item as it is now, opened with its notes, past what the session loaded before, and
-    under the write lock until the commit when `lock`."""
+    """The item as it is now, with its notes, past what the session loaded before, and under the
+    write lock until the commit when `lock`."""
     if lock:
         await lock_database(session)
     item = await session.scalar(
@@ -59,7 +58,7 @@ async def _read_item(
     if item is None:
         return None
     await session.refresh(item, ["notes"])
-    return open_item(key, item)
+    return open_item(item)
 
 
 def _text(item: OpenItem) -> str:
@@ -68,7 +67,6 @@ def _text(item: OpenItem) -> str:
 
 async def refresh_functions(
     session: AsyncSession,
-    key: Key,
     account_id: uuid.UUID,
     *,
     client: httpx.AsyncClient,
@@ -98,7 +96,7 @@ async def refresh_functions(
     record_functions = partial(record, "functions")
     record_embedding = partial(record, "embedding")
     for index, item_id in enumerate(item_ids, 1):
-        item = await _read_item(session, key, account_id, item_id, lock=False)
+        item = await _read_item(session, account_id, item_id, lock=False)
         if item is None:
             # Deleted since the run began
             await session.commit()
@@ -113,7 +111,7 @@ async def refresh_functions(
             generated = await with_usage(
                 extract_functions(client, settings, text), record_functions
             )
-            item = await _read_item(session, key, account_id, item_id, lock=True)
+            item = await _read_item(session, account_id, item_id, lock=True)
             if item is None:
                 await session.commit()
                 continue
@@ -144,11 +142,11 @@ async def refresh_functions(
                 await session.execute(
                     update(Item)
                     .where(Item.account_id == account_id, Item.id == item_id)
-                    .values(payload=seal_content(key, item_id, content))
+                    .values(payload=dump_content(content))
                     .execution_options(synchronize_session=False)
                 )
-                await fit_function_vectors(session, key, account_id, item_id, embeddings.model)
+                await fit_function_vectors(session, account_id, item_id, embeddings.model)
                 count = len(functions)
         await session.commit()
-        await embed_item_functions(session, embeddings, key, account_id, item_id, record_embedding)
+        await embed_item_functions(session, embeddings, account_id, item_id, record_embedding)
         yield RefreshedItem(index, len(item_ids), item_id, item.name, outcome, count)

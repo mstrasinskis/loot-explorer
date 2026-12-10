@@ -46,15 +46,15 @@ from app.models import AssistantMessage, AssistantSummary
 from tests.assistant import plain_answer as answer
 from tests.conftest import bearer, create_account, db_session
 from tests.items import ITEM, new_id, put_item
-from tests.vectors import KeyedAccount, keyed_account
+from tests.vectors import AccountRef, account_of
 
 pytestmark = pytest.mark.anyio
 
 NOW = datetime(2026, 10, 19, 12, 0, tzinfo=UTC)
 
 
-async def new_account(api: httpx.AsyncClient, db_connection: AsyncConnection) -> KeyedAccount:
-    return await keyed_account(db_connection, await create_account(api))
+async def new_account(api: httpx.AsyncClient, db_connection: AsyncConnection) -> AccountRef:
+    return await account_of(db_connection, await create_account(api))
 
 
 def exchange(text: str, reply: str = "Fine.") -> Exchange:
@@ -68,7 +68,7 @@ def with_items(reply: str, *items: tuple[uuid.UUID, str]) -> AssistantResponse:
 
 
 async def append_numbered(
-    db_connection: AsyncConnection, account: KeyedAccount, count: int
+    db_connection: AsyncConnection, account: AccountRef, count: int
 ) -> list[uuid.UUID]:
     """Store `count` exchanges, Message 1 to Message `count`, a minute apart, and return their
     IDs."""
@@ -77,7 +77,6 @@ async def append_numbered(
         for number, message_id in enumerate(ids, 1):
             await append_message(
                 session,
-                account.key,
                 account.id,
                 message_id,
                 f"Message {number}",
@@ -95,7 +94,7 @@ async def test_append_keeps_the_last_stored_exchanges_oldest_first(
     count = MAX_STORED_EXCHANGES + 1
     await append_numbered(db_connection, account, count)
     async with db_session(db_connection) as session:
-        stored = await read_history(session, account.key, account.id)
+        stored = await read_history(session, account.id)
 
     assert [row.text for row in stored] == [f"Message {number}" for number in range(2, count + 1)]
     assert [row.answer.reply for row in stored] == [
@@ -118,11 +117,9 @@ async def test_append_replaces_what_the_conversation_cannot_show(
     )
     unstorable = answer(f"Tote {chr(0xD800)} bag").model_copy(update={"tool_calls": [call]})
     async with db_session(db_connection) as session:
-        await append_message(
-            session, account.key, account.id, uuid.uuid4(), "Tote?", unstorable, NOW
-        )
+        await append_message(session, account.id, uuid.uuid4(), "Tote?", unstorable, NOW)
         await session.commit()
-        [row] = await read_history(session, account.key, account.id)
+        [row] = await read_history(session, account.id)
 
     stored = row.answer
     assert stored.reply == "Tote � bag"
@@ -136,7 +133,6 @@ async def test_the_history_replays_the_text_and_the_reply_with_its_question(
     async with db_session(db_connection) as session:
         await append_message(
             session,
-            account.key,
             account.id,
             uuid.uuid4(),
             "Where are my boots?",
@@ -145,7 +141,6 @@ async def test_the_history_replays_the_text_and_the_reply_with_its_question(
         )
         await append_message(
             session,
-            account.key,
             account.id,
             uuid.uuid4(),
             "Yes.",
@@ -153,7 +148,7 @@ async def test_the_history_replays_the_text_and_the_reply_with_its_question(
             NOW + timedelta(minutes=1),
         )
         await session.commit()
-        stored = await read_history(session, account.key, account.id)
+        stored = await read_history(session, account.id)
 
     assert [(type(message).__name__, message.content) for message in history_messages(stored)] == [
         ("HumanMessage", "Where are my boots?"),
@@ -236,7 +231,7 @@ async def test_the_named_items_are_the_accounts_own_that_it_still_holds(
     api: httpx.AsyncClient, db_connection: AsyncConnection, embeddings_route: respx.Route
 ) -> None:
     token = await create_account(api)
-    account = await keyed_account(db_connection, token)
+    account = await account_of(db_connection, token)
     other_token = await create_account(api)
     ids = [new_id() for _ in range(3)]
     for item_id, name in zip(ids, ["Kettle", "Pot", "Pan"], strict=True):
@@ -249,7 +244,6 @@ async def test_the_named_items_are_the_accounts_own_that_it_still_holds(
     async with db_session(db_connection) as session:
         named = await read_named_items(
             session,
-            account.key,
             account.id,
             {uuid.UUID(ids[0]), uuid.UUID(ids[1]), uuid.UUID(theirs)},
             {3},
@@ -267,28 +261,18 @@ async def test_a_fold_writes_the_summary_and_deletes_what_it_holds(
     account = await new_account(api, db_connection)
     ids = await append_numbered(db_connection, account, 3)
     async with db_session(db_connection) as session:
-        assert await read_summary(session, account.key, account.id) is None
+        assert await read_summary(session, account.id) is None
 
-        assert await fold_into_summary(
-            session, account.key, account.id, "Asked about boots.", None, ids[:2]
-        )
+        assert await fold_into_summary(session, account.id, "Asked about boots.", None, ids[:2])
         await session.commit()
 
-        assert await read_summary(session, account.key, account.id) == Summary(
-            "Asked about boots.", 1
-        )
-        assert [row.text for row in await read_history(session, account.key, account.id)] == [
-            "Message 3"
-        ]
-        assert await fold_into_summary(
-            session, account.key, account.id, "Boots, then a kettle.", 1, ids[2:]
-        )
+        assert await read_summary(session, account.id) == Summary("Asked about boots.", 1)
+        assert [row.text for row in await read_history(session, account.id)] == ["Message 3"]
+        assert await fold_into_summary(session, account.id, "Boots, then a kettle.", 1, ids[2:])
         await session.commit()
 
-        assert await read_summary(session, account.key, account.id) == Summary(
-            "Boots, then a kettle.", 2
-        )
-        assert await read_history(session, account.key, account.id) == []
+        assert await read_summary(session, account.id) == Summary("Boots, then a kettle.", 2)
+        assert await read_history(session, account.id) == []
 
 
 async def test_a_fold_that_another_fold_or_clear_chat_overtook_writes_nothing(
@@ -297,21 +281,17 @@ async def test_a_fold_that_another_fold_or_clear_chat_overtook_writes_nothing(
     account = await new_account(api, db_connection)
     ids = await append_numbered(db_connection, account, 2)
     async with db_session(db_connection) as session:
-        assert await fold_into_summary(session, account.key, account.id, "First.", None, ids[:1])
+        assert await fold_into_summary(session, account.id, "First.", None, ids[:1])
         await session.commit()
 
         # A fold that read the conversation before the summary of revision 1
-        assert not await fold_into_summary(
-            session, account.key, account.id, "Stale.", None, ids[1:]
-        )
+        assert not await fold_into_summary(session, account.id, "Stale.", None, ids[1:])
         # A fold of an exchange that is gone
-        assert not await fold_into_summary(
-            session, account.key, account.id, "Stale.", 1, [ids[0], ids[1]]
-        )
+        assert not await fold_into_summary(session, account.id, "Stale.", 1, [ids[0], ids[1]])
         await session.commit()
 
-        assert await read_summary(session, account.key, account.id) == Summary("First.", 1)
-        assert [row.id for row in await read_history(session, account.key, account.id)] == ids[1:]
+        assert await read_summary(session, account.id) == Summary("First.", 1)
+        assert [row.id for row in await read_history(session, account.id)] == ids[1:]
 
 
 async def test_a_message_is_found_within_its_account_only(
@@ -321,25 +301,19 @@ async def test_a_message_is_found_within_its_account_only(
     other = await new_account(api, db_connection)
     message_id = uuid.uuid4()
     async with db_session(db_connection) as session:
-        await append_message(
-            session, account.key, account.id, message_id, "Mine", answer("Yours."), NOW
-        )
+        await append_message(session, account.id, message_id, "Mine", answer("Yours."), NOW)
         await session.commit()
 
-        found = await find_message(session, account.key, account.id, message_id)
+        found = await find_message(session, account.id, message_id)
 
         assert found is not None
         assert found.text == "Mine"
-        assert await find_message(session, other.key, other.id, message_id) is None
+        assert await find_message(session, other.id, message_id) is None
         # The same ID in the other account is an exchange of its own
-        await append_message(
-            session, other.key, other.id, message_id, "Theirs", answer("Theirs."), NOW
-        )
+        await append_message(session, other.id, message_id, "Theirs", answer("Theirs."), NOW)
         await session.commit()
-        assert [row.text for row in await read_history(session, other.key, other.id)] == ["Theirs"]
-        assert [row.text for row in await read_history(session, account.key, account.id)] == [
-            "Mine"
-        ]
+        assert [row.text for row in await read_history(session, other.id)] == ["Theirs"]
+        assert [row.text for row in await read_history(session, account.id)] == ["Mine"]
 
 
 async def test_clearing_deletes_the_accounts_exchanges_and_summary_and_no_others(
@@ -349,47 +323,40 @@ async def test_clearing_deletes_the_accounts_exchanges_and_summary_and_no_others
     other = await new_account(api, db_connection)
     async with db_session(db_connection) as session:
         mine = uuid.uuid4()
-        await append_message(session, account.key, account.id, mine, "Mine", answer("Yours."), NOW)
-        await append_message(
-            session, account.key, account.id, uuid.uuid4(), "Later", answer("Yes."), NOW
-        )
+        await append_message(session, account.id, mine, "Mine", answer("Yours."), NOW)
+        await append_message(session, account.id, uuid.uuid4(), "Later", answer("Yes."), NOW)
         theirs = uuid.uuid4()
-        await append_message(session, other.key, other.id, theirs, "Theirs", answer("No."), NOW)
-        await append_message(
-            session, other.key, other.id, uuid.uuid4(), "Later", answer("Yes."), NOW
-        )
-        await fold_into_summary(session, account.key, account.id, "Mine.", None, [mine])
-        await fold_into_summary(session, other.key, other.id, "Theirs.", None, [theirs])
+        await append_message(session, other.id, theirs, "Theirs", answer("No."), NOW)
+        await append_message(session, other.id, uuid.uuid4(), "Later", answer("Yes."), NOW)
+        await fold_into_summary(session, account.id, "Mine.", None, [mine])
+        await fold_into_summary(session, other.id, "Theirs.", None, [theirs])
         await session.commit()
 
         await clear_history(session, account.id)
         await session.commit()
 
-        assert await read_history(session, account.key, account.id) == []
-        assert await read_summary(session, account.key, account.id) is None
-        assert [row.text for row in await read_history(session, other.key, other.id)] == ["Later"]
-        assert await read_summary(session, other.key, other.id) == Summary("Theirs.", 1)
+        assert await read_history(session, account.id) == []
+        assert await read_summary(session, account.id) is None
+        assert [row.text for row in await read_history(session, other.id)] == ["Later"]
+        assert await read_summary(session, other.id) == Summary("Theirs.", 1)
 
 
-async def test_the_rows_hold_the_exchange_and_the_summary_only_sealed(
+async def test_the_rows_hold_the_exchange_and_the_summary(
     api: httpx.AsyncClient, db_connection: AsyncConnection
 ) -> None:
     account = await new_account(api, db_connection)
     async with db_session(db_connection) as session:
         folded = uuid.uuid4()
-        await append_message(session, account.key, account.id, folded, "Hello", answer("Hi."), NOW)
+        await append_message(session, account.id, folded, "Hello", answer("Hi."), NOW)
         await append_message(
             session,
-            account.key,
             account.id,
             uuid.uuid4(),
             "Where is my kettle?",
             answer("On the shelf."),
             NOW + timedelta(minutes=1),
         )
-        await fold_into_summary(
-            session, account.key, account.id, "Greeted the assistant.", None, [folded]
-        )
+        await fold_into_summary(session, account.id, "Greeted the assistant.", None, [folded])
         await session.commit()
 
     row = (
@@ -397,7 +364,19 @@ async def test_the_rows_hold_the_exchange_and_the_summary_only_sealed(
     ).one()
     summary = await db_connection.scalar(select(AssistantSummary.text))
 
-    assert b"kettle" not in row.text
-    assert b"shelf" not in row.answer
-    assert summary is not None
-    assert b"Greeted" not in summary
+    assert (row.text, row.answer["reply"]) == ("Where is my kettle?", "On the shelf.")
+    assert summary == "Greeted the assistant."
+
+
+async def test_a_fold_replaces_what_the_summary_cannot_hold(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    account = await new_account(api, db_connection)
+    # A model's text can hold a lone surrogate, which SQLite's text cannot, and a NUL character
+    async with db_session(db_connection) as session:
+        text = f"Greeted {chr(0xD800)} the assistant\x00."
+        assert await fold_into_summary(session, account.id, text, None, [])
+        await session.commit()
+        summary = await read_summary(session, account.id)
+
+    assert summary == Summary("Greeted � the assistant�.", 1)

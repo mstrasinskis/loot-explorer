@@ -352,7 +352,7 @@ async def test_the_time_limit_keeps_what_was_judged_by_then(
     assert await stored_count(db_connection) == 3
 
 
-async def test_the_verdicts_are_sealed_and_go_with_their_items(
+async def test_the_verdicts_are_stored_and_go_with_their_items(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
     make_settings: Callable[..., Settings],
@@ -365,9 +365,9 @@ async def test_the_verdicts_are_sealed_and_go_with_their_items(
 
     rows = (await db_connection.execute(select(PairVerdict.verdict))).scalars().all()
     assert len(rows) == 4
-    for sealed in rows:
-        assert b"Heating water" not in sealed
-        assert b"Only the" not in sealed
+    for verdict in rows:
+        assert verdict["job"] == "Heating water"
+        assert verdict["first_only"].startswith("Only the ")
 
     kettle = things["Electric kettle"]
     assert (await api.delete(f"/api/items/{kettle}", headers=bearer(token))).status_code == 204

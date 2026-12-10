@@ -4,8 +4,7 @@ answer as the run returned it, stored once the run has answered, and the summary
 summary in its prompt and the exchanges as its history, each answer with the items it named by
 their handles, and the chat shows the exchanges after a reload. Once the exchanges pass the
 window, the oldest are folded into the summary after the response (app/assistant/summary.py), so
-the server never holds a long conversation. The message, the answer and the summary are sealed by
-the account key in their rows (ADR-0028)."""
+the server never holds a long conversation."""
 
 import re
 import uuid
@@ -20,8 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import models
 from app.assistant.schemas import AssistantResponse, ReplaceableGroup
-from app.catalog.content import open_content
-from app.crypto import Key, place, seal_json, unseal_json
+from app.catalog.content import load_content
 
 # The window of the conversation: once the stored exchanges pass either limit, the oldest are
 # folded into the summary. The length counts the characters of the messages and of the answers as
@@ -36,14 +34,15 @@ KEPT_HISTORY_LENGTH = 25_000
 # The exchanges kept while the folds fail: beyond them the oldest go without a summary
 MAX_STORED_EXCHANGES = 40
 
-# What a model's text can hold and the stored answer does not: a NUL character, and a lone
-# surrogate, which the JSON of the conversation's response could not write (app/responses.py)
+# What a model's text can hold and the stored conversation does not: a NUL character, and a lone
+# surrogate, which neither SQLite's TEXT, in UTF-8, nor the JSON of the conversation's response
+# could write (app/responses.py)
 _UNSTORABLE = re.compile("[\x00\ud800-\udfff]")
 
 
 @dataclass
 class Exchange:
-    """A stored exchange, opened."""
+    """A stored exchange."""
 
     id: uuid.UUID
     text: str
@@ -52,7 +51,7 @@ class Exchange:
 
 @dataclass
 class Summary:
-    """The account's summary, opened, with the revision that its row had."""
+    """The account's summary, with the revision that its row had."""
 
     text: str
     revision: int
@@ -67,29 +66,26 @@ class NamedItem:
     name: str
 
 
-def _open(key: Key, row: models.AssistantMessage) -> Exchange:
-    """Raises SealError."""
-    text = unseal_json(key, row.text, place("assistant_messages", "text", row.id))
-    answer = unseal_json(key, row.answer, place("assistant_messages", "answer", row.id))
-    return Exchange(row.id, text, AssistantResponse.model_validate(answer))
+def _exchange(row: models.AssistantMessage) -> Exchange:
+    return Exchange(row.id, row.text, AssistantResponse.model_validate(row.answer))
 
 
-async def read_history(session: AsyncSession, key: Key, account_id: uuid.UUID) -> list[Exchange]:
+async def read_history(session: AsyncSession, account_id: uuid.UUID) -> list[Exchange]:
     """The account's stored exchanges, oldest first."""
     rows = await session.scalars(
         select(models.AssistantMessage)
         .where(models.AssistantMessage.account_id == account_id)
         .order_by(models.AssistantMessage.created_at, models.AssistantMessage.id)
     )
-    return [_open(key, row) for row in rows]
+    return [_exchange(row) for row in rows]
 
 
 async def find_message(
-    session: AsyncSession, key: Key, account_id: uuid.UUID, message_id: uuid.UUID
+    session: AsyncSession, account_id: uuid.UUID, message_id: uuid.UUID
 ) -> Exchange | None:
     """The account's exchange with the message's ID, or None."""
     row = await session.get(models.AssistantMessage, (account_id, message_id))
-    return None if row is None else _open(key, row)
+    return None if row is None else _exchange(row)
 
 
 def storable_json(value: Any) -> Any:
@@ -188,7 +184,6 @@ def cited_items(answers: Iterable[AssistantResponse]) -> set[uuid.UUID]:
 
 async def read_named_items(
     session: AsyncSession,
-    key: Key,
     account_id: uuid.UUID,
     item_ids: Collection[uuid.UUID],
     numbers: Collection[int] = (),
@@ -204,8 +199,7 @@ async def read_named_items(
         )
     )
     return [
-        NamedItem(item_id, number, open_content(key, item_id, payload).name)
-        for item_id, number, payload in rows
+        NamedItem(item_id, number, load_content(payload).name) for item_id, number, payload in rows
     ]
 
 
@@ -225,7 +219,6 @@ def history_messages(
 
 async def append_message(
     session: AsyncSession,
-    key: Key,
     account_id: uuid.UUID,
     message_id: uuid.UUID,
     text: str,
@@ -234,19 +227,14 @@ async def append_message(
 ) -> None:
     """Store the exchange, and delete the account's exchanges beyond the last
     MAX_STORED_EXCHANGES, which a fold should have taken. The caller commits. A second exchange
-    with the ID fails on the primary key. The message and the answer are stored as their JSON,
-    with the characters of `_UNSTORABLE` replaced by U+FFFD: the stream sent the answer as it
-    was."""
+    with the ID fails on the primary key. The message and the answer are stored with the
+    characters of `_UNSTORABLE` replaced by U+FFFD: the stream sent the answer as it was."""
     row = models.AssistantMessage(
         account_id=account_id,
         id=message_id,
         created_at=now,
-        text=seal_json(key, storable_json(text), place("assistant_messages", "text", message_id)),
-        answer=seal_json(
-            key,
-            storable_json(answer.model_dump(mode="json")),
-            place("assistant_messages", "answer", message_id),
-        ),
+        text=storable_json(text),
+        answer=storable_json(answer.model_dump(mode="json")),
     )
     session.add(row)
     await session.flush()
@@ -264,16 +252,12 @@ async def append_message(
     )
 
 
-def _summary_place(account_id: uuid.UUID) -> bytes:
-    return place("assistant_summaries", "text", account_id)
-
-
-async def read_summary(session: AsyncSession, key: Key, account_id: uuid.UUID) -> Summary | None:
+async def read_summary(session: AsyncSession, account_id: uuid.UUID) -> Summary | None:
     """The account's summary, or None before the first fold."""
     row = await session.get(models.AssistantSummary, account_id)
     if row is None:
         return None
-    return Summary(unseal_json(key, row.text, _summary_place(account_id)), row.revision)
+    return Summary(row.text, row.revision)
 
 
 async def summary_revision(session: AsyncSession, account_id: uuid.UUID) -> int | None:
@@ -287,7 +271,6 @@ async def summary_revision(session: AsyncSession, account_id: uuid.UUID) -> int 
 
 async def fold_into_summary(
     session: AsyncSession,
-    key: Key,
     account_id: uuid.UUID,
     text: str,
     revision: int | None,
@@ -306,13 +289,13 @@ async def fold_into_summary(
     )
     if await summary_revision(session, account_id) != revision or present != len(folded):
         return False
-    sealed = seal_json(key, storable_json(text), _summary_place(account_id))
+    stored = storable_json(text)
     if revision is None:
-        session.add(models.AssistantSummary(account_id=account_id, revision=1, text=sealed))
+        session.add(models.AssistantSummary(account_id=account_id, revision=1, text=stored))
     else:
         row = await session.get_one(models.AssistantSummary, account_id)
         row.revision = revision + 1
-        row.text = sealed
+        row.text = stored
     await session.execute(
         delete(models.AssistantMessage).where(
             models.AssistantMessage.account_id == account_id,

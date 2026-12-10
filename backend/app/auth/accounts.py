@@ -19,7 +19,6 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.keys import new_account_key, wrap_account_key
 from app.auth.passwords import (
     SIGN_IN_RETRY_SECONDS,
     PasswordGuesses,
@@ -39,7 +38,6 @@ from app.auth.sign_ins import (
 from app.auth.tokens import is_well_formed
 from app.catalog.photo_deletions import queue_photo_deletion
 from app.config import Settings
-from app.crypto import Key
 from app.db import lock_database
 from app.errors import ApiError
 from app.models import Account, SignIn
@@ -87,22 +85,18 @@ async def _check_signup(session: AsyncSession, settings: Settings, given: str | 
         raise ApiError("signup_closed", "This instance takes no new catalogs.")
 
 
-def add_account(
-    session: AsyncSession, wrapping: Key, name: str, password_hash: str, now: datetime
-) -> tuple[Account, Key]:
-    """Add an account to the session, with a new account key wrapped by the instance's key, and
-    return it with that key. The caller commits, and a name that is taken fails the commit."""
-    account_id, account_key = uuid.uuid4(), new_account_key()
+def add_account(session: AsyncSession, name: str, password_hash: str, now: datetime) -> Account:
+    """Add an account to the session, and return it. The caller commits, and a name that is
+    taken fails the commit."""
     account = Account(
-        id=account_id,
+        id=uuid.uuid4(),
         name=name,
         name_key=name_key(name),
         password_hash=password_hash,
-        wrapped_key=wrap_account_key(account_key, wrapping, account_id),
         created_at=now,
     )
     session.add(account)
-    return account, account_key
+    return account
 
 
 async def name_is_taken(session: AsyncSession, name: str) -> bool:
@@ -113,14 +107,13 @@ async def name_is_taken(session: AsyncSession, name: str) -> bool:
 async def create_account(
     session: AsyncSession,
     settings: Settings,
-    wrapping: Key,
     name: str,
     password: str,
     signup_password: str | None,
     now: datetime,
 ) -> tuple[SignIn, str]:
-    """Create an account with its key and a sign-in of the device, under the rules of sign-up,
-    and return the sign-in with its secret. A name that is taken is refused with 409."""
+    """Create an account with a sign-in of the device, under the rules of sign-up, and return the
+    sign-in with its secret. A name that is taken is refused with 409."""
     # The rules first, and then the hash, outside the write lock, which the creation then takes
     # to check them again: the count and the creation are one transaction, so that no two
     # requests are both the first catalog.
@@ -135,7 +128,7 @@ async def create_account(
     except ApiError:
         await session.rollback()
         raise
-    account, _ = add_account(session, wrapping, name, password_hash, now)
+    account = add_account(session, name, password_hash, now)
     sign_in, secret = create_sign_in(session, account.id, "password", now)
     try:
         await session.commit()

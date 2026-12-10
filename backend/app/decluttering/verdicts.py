@@ -1,7 +1,7 @@
 """The stored verdicts of the search for replaceable things: what the judge said of a pair of an
-account's items, with the hash of what it read (app/decluttering/judgment.py), sealed by the
-account's key in its row (ADR-0028). A later search judges only the pairs without a verdict under
-today's hash. Every query filters by the account."""
+account's items, with the hash of what it read (app/decluttering/judgment.py), as JSON in its row.
+A later search judges only the pairs without a verdict under today's hash. Every query filters by
+the account."""
 
 import uuid
 from collections.abc import Mapping
@@ -13,7 +13,6 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import models
-from app.crypto import Key, place, seal_json, unseal_json
 from app.db import lock_database
 from app.decluttering.judgment import Verdict
 
@@ -29,7 +28,7 @@ class StoredVerdict:
 
 
 class _Payload(BaseModel):
-    """A row's sealed JSON."""
+    """A row's JSON."""
 
     job: str
     first_only: str
@@ -40,18 +39,17 @@ class _Payload(BaseModel):
 
 
 async def read_verdicts(
-    session: AsyncSession, key: Key, account_id: uuid.UUID
+    session: AsyncSession, account_id: uuid.UUID
 ) -> dict[PairKey, StoredVerdict]:
-    """The account's stored verdicts, opened, by their pairs. A row whose JSON another version of
-    the app wrote in another shape is left out, as a pair not judged yet. Raises SealError."""
+    """The account's stored verdicts, by their pairs. A row whose JSON another version of the app
+    wrote in another shape is left out, as a pair not judged yet."""
     rows = await session.scalars(
         select(models.PairVerdict).where(models.PairVerdict.account_id == account_id)
     )
     verdicts: dict[PairKey, StoredVerdict] = {}
     for row in rows:
-        opened = unseal_json(key, row.verdict, place("pair_verdicts", "verdict", row.id))
         try:
-            payload = _Payload.model_validate(opened).model_dump()
+            payload = _Payload.model_validate(row.verdict).model_dump()
         except ValidationError:
             continue
         input_hash = payload.pop("input_hash")
@@ -63,7 +61,6 @@ async def read_verdicts(
 
 async def store_verdicts(
     session: AsyncSession,
-    key: Key,
     account_id: uuid.UUID,
     verdicts: Mapping[PairKey, StoredVerdict],
     now: datetime,
@@ -91,15 +88,14 @@ async def store_verdicts(
                 models.PairVerdict.second_item_id == second,
             )
         )
-        row_id = uuid.uuid4()
         payload = asdict(verdict.verdict) | {"input_hash": verdict.input_hash}
         session.add(
             models.PairVerdict(
-                id=row_id,
+                id=uuid.uuid4(),
                 account_id=account_id,
                 first_item_id=first,
                 second_item_id=second,
-                verdict=seal_json(key, payload, place("pair_verdicts", "verdict", row_id)),
+                verdict=payload,
                 created_at=now,
             )
         )

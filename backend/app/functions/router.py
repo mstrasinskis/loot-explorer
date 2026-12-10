@@ -8,7 +8,7 @@ from contextlib import aclosing
 from fastapi import APIRouter, Depends, Request
 from fastapi.sse import EventSourceResponse
 
-from app.auth.dependencies import AccountKey, CurrentAccount, current_account, require_client_header
+from app.auth.dependencies import CurrentAccount, current_account, require_client_header
 from app.db import SessionDep
 from app.dependencies import HttpClientDep, SettingsDep, UsageRecorder
 from app.errors import ApiError, ErrorCode, ErrorDetail, error_responses
@@ -65,7 +65,6 @@ def require_key(settings: SettingsDep) -> None:
 async def refresh_item_functions(
     request: Request,
     account: CurrentAccount,
-    key: AccountKey,
     session: SessionDep,
     settings: SettingsDep,
     http_client: HttpClientDep,
@@ -108,7 +107,6 @@ async def refresh_item_functions(
     try:
         steps = refresh_functions(
             session,
-            key,
             account.id,
             client=http_client,
             settings=settings,

@@ -1,13 +1,12 @@
 """The archive of a catalog, which *Export catalog* writes and *Import* reads (ADR-0033): a ZIP of
-one JSON document, `catalog.json`, and the items' photos in `photos/`, unsealed and without a
-key.
+one JSON document, `catalog.json`, and the items' photos in `photos/`.
 
 The document holds the version of its format, the items and the notes about the person, with the
 API's field names: an item is what `PUT /api/items/{id}` takes, with its ID, its creation time and
 the name of its photo's entry, and the notes about the person are what `PUT /api/profile` takes.
 The IDs only link the items within the archive, through `storedIn` and the notes'
-`relatedItemId`, since an import gives every item a new one. No vector, handle, key, password
-hash or sign-in goes into it, and neither do the Before you buy sessions, the verdicts of the
+`relatedItemId`, since an import gives every item a new one. No vector, handle, password hash
+or sign-in goes into it, and neither do the Before you buy sessions, the verdicts of the
 search for replaceable things, the conversation and the usage.
 """
 

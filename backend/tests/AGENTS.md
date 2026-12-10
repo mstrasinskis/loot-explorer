@@ -14,7 +14,7 @@ The code map of `tests/`, and the rules of writing a test. [backend/AGENTS.md](.
 - `transactions.py`: the watch for a transaction left open during a call out. `api` fails the test for any call, to a provider or to a scripted model, made while the app's engine had a connection out of its pool.
 - `helpers.py`, `items.py` and `photos.py`: request builders, bodies and images, and `stream_over_asgi()`.
 - `assistant.py`: the seed in an account, a tool context, `ScriptedChatModel`, and `PacedChatModel`, which holds its calls until the test lets them answer.
-- `knowledge.py`, `replaceable.py`, `passkeys.py`, `tracing.py`, `vectors.py`, `weather.py`, `commands.py` and `recordings.py`: the fixture library, a judge on OpenRouter's mocked route, `FakeAuthenticator`, `RecordingClient`, `KeyedAccount`, Open-Meteo's bodies with `NOW`, the weather tests' clock, `run_on()` for the commands, and recordings in the browsers' containers.
+- `knowledge.py`, `replaceable.py`, `passkeys.py`, `tracing.py`, `vectors.py`, `weather.py`, `commands.py` and `recordings.py`: the fixture library, a judge on OpenRouter's mocked route, `FakeAuthenticator`, `RecordingClient`, `AccountRef`, Open-Meteo's bodies with `NOW`, the weather tests' clock, `run_on()` for the commands, and recordings in the browsers' containers.
 
 ## Rules
 

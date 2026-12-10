@@ -18,7 +18,6 @@ import httpx
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import Settings
-from app.crypto import Key
 from app.db import SessionFactory
 from app.decluttering.catalog import read_catalog
 from app.decluttering.groups import Group, form_groups
@@ -119,7 +118,6 @@ def _ignore_billed(usage: Usage, error_code: ErrorCode | None) -> None:
 
 async def find_replaceable(
     sessionmaker: SessionFactory,
-    key: Key,
     account_id: uuid.UUID,
     client: httpx.AsyncClient,
     settings: Settings,
@@ -143,9 +141,9 @@ async def find_replaceable(
     Raises ApiError, the first call's, when the judge's calls failed and none judged a pair.
     """
     async with sessionmaker() as session:
-        items, person = await read_catalog(session, key, account_id)
-        vectors = await read_function_embeddings(session, key, account_id, embedding_model)
-        stored = await read_verdicts(session, key, account_id)
+        items, person = await read_catalog(session, account_id)
+        vectors = await read_function_embeddings(session, account_id, embedding_model)
+        stored = await read_verdicts(session, account_id)
     catalog = Catalog.of(items, person)
     pairs = candidate_pairs(vectors, items, settings.function_match_threshold, scope)
     hashes = {
@@ -199,7 +197,7 @@ async def find_replaceable(
         finally:
             # Also for a round that the time limit or a cancellation ended: its calls that
             # returned were billed, and their verdicts are kept.
-            await _store(sessionmaker, key, account_id, fresh, hashes)
+            await _store(sessionmaker, account_id, fresh, hashes)
 
     if batches:
         report()
@@ -241,7 +239,6 @@ async def find_replaceable(
 
 async def _store(
     sessionmaker: SessionFactory,
-    key: Key,
     account_id: uuid.UUID,
     verdicts: Mapping[PairKey, Verdict],
     hashes: Mapping[PairKey, str],
@@ -253,7 +250,7 @@ async def _store(
     kept = {pair: StoredVerdict(verdict, hashes[pair]) for pair, verdict in verdicts.items()}
     try:
         async with sessionmaker() as session:
-            await store_verdicts(session, key, account_id, kept, datetime.now(UTC))
+            await store_verdicts(session, account_id, kept, datetime.now(UTC))
             await session.commit()
     except SQLAlchemyError as error:
         fields = {"error": type(error).__name__, "pair_count": len(kept)}

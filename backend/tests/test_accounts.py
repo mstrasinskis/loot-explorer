@@ -17,7 +17,6 @@ from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
-from types import SimpleNamespace
 
 import anyio
 import httpx
@@ -26,7 +25,6 @@ import respx
 import uvicorn.config
 from fastapi import FastAPI
 from PIL import Image
-from pydantic import SecretStr
 from sqlalchemy import Table, event, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from starlette.routing import Route
@@ -34,8 +32,6 @@ from starlette.routing import Route
 from app.assistant.history import append_message, fold_into_summary
 from app.auth import accounts as accounts_service
 from app.auth import passwords
-from app.auth.dependencies import account_key
-from app.auth.keys import unwrap_account_key, wrapping_key
 from app.auth.passwords import (
     FIRST_WAIT_SECONDS,
     SIGN_IN_CHECKS,
@@ -57,17 +53,14 @@ from app.before_you_buy.sessions import new_session
 from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.photo_deletions import delete_queued_photos
 from app.config import Settings
-from app.crypto import SealError, place, seal, unseal
 from app.db import Base
 from app.decluttering.judgment import Verdict
 from app.decluttering.verdicts import StoredVerdict, store_verdicts
-from app.errors import ApiError
 from app.main import create_app
 from app.models import Account, PhotoDeletion, SignIn
 from tests.assistant import plain_answer
 from tests.commands import run_on
 from tests.conftest import (
-    TEST_ENCRYPTION_KEY,
     TEST_PASSWORD,
     TEST_SIGNUP_PASSWORD,
     bearer,
@@ -84,7 +77,7 @@ from tests.helpers import (
 )
 from tests.items import ITEM, function, new_id, note, put_item
 from tests.passkeys import FakeAuthenticator, add_passkey, sign_in_with
-from tests.vectors import keyed_account
+from tests.vectors import account_of
 
 pytestmark = pytest.mark.anyio
 
@@ -250,10 +243,10 @@ async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, t
     # A Before you buy session without its turns, the verdict, the exchange and the summary,
     # through the services
     async with db_session(db_connection) as session:
-        account = await keyed_account(db_connection, token)
+        account = await account_of(db_connection, token)
         account_id = account.id
         now = datetime.now(UTC)
-        session.add(new_session(account.key, account_id, THING, None, [uuid.UUID(item_id)], now))
+        session.add(new_session(account_id, THING, None, [uuid.UUID(item_id)], now))
         verdict = Verdict(
             job="Boiling water",
             first_only="",
@@ -263,10 +256,9 @@ async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, t
         )
         pair = (uuid.UUID(item_id), uuid.UUID(second_id))
         verdicts = {pair: StoredVerdict(verdict, "0" * 64)}
-        assert await store_verdicts(session, account.key, account_id, verdicts, now) == 1
+        assert await store_verdicts(session, account_id, verdicts, now) == 1
         await append_message(
             session,
-            account.key,
             account_id,
             uuid.uuid4(),
             "What do I own?",
@@ -274,7 +266,7 @@ async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, t
             now,
         )
         summary = "They asked what they own."
-        assert await fold_into_summary(session, account.key, account_id, summary, None, [])
+        assert await fold_into_summary(session, account_id, summary, None, [])
         await session.commit()
 
 
@@ -307,44 +299,6 @@ async def test_a_new_account_gets_a_sign_in_whose_secret_the_database_holds_only
     # Argon2id with today's parameters, the password itself nowhere
     assert account.password_hash.startswith("$argon2id$v=19$m=19456,t=2,p=1$")
     assert TEST_PASSWORD not in account.password_hash
-
-
-async def test_a_new_accounts_key_is_wrapped_by_the_instance_key_alone(
-    api: httpx.AsyncClient, db_connection: AsyncConnection, app_settings: Settings
-) -> None:
-    await create_account(api)
-    async with db_session(db_connection) as session:
-        account = (await session.scalars(select(Account))).one()
-    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(settings=app_settings)))
-
-    key = await account_key(request, account)  # type: ignore[arg-type]
-
-    where = place("items", "payload", uuid.UUID(int=1))
-    sealed = seal(key, b"a kettle", where)
-    wrapping = wrapping_key(SecretStr(TEST_ENCRYPTION_KEY))
-    assert unseal(unwrap_account_key(wrapping, account.id, account.wrapped_key), sealed, where) == (
-        b"a kettle"
-    )
-    other = wrapping_key(SecretStr(uuid.uuid4().hex * 2))
-    with pytest.raises(SealError):
-        unwrap_account_key(other, account.id, account.wrapped_key)
-
-
-async def test_a_key_that_does_not_unwrap_is_refused_as_an_invalid_sign_in(
-    api: httpx.AsyncClient, db_connection: AsyncConnection, app_settings: Settings
-) -> None:
-    await create_account(api)
-    async with db_session(db_connection) as session:
-        account = (await session.scalars(select(Account))).one()
-    changed = bytearray(account.wrapped_key)
-    changed[-1] ^= 1
-    account.wrapped_key = bytes(changed)
-    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(settings=app_settings)))
-
-    with pytest.raises(ApiError) as raised:
-        await account_key(request, account)  # type: ignore[arg-type]
-
-    assert raised.value.code == "unauthorized"
 
 
 async def test_a_name_is_the_instances_once_whatever_its_case(api: httpx.AsyncClient) -> None:

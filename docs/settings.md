@@ -1,21 +1,17 @@
 # Settings
 
-The settings of an instance of Loot Explorer, each with its default, an example and what it changes. Two are required; every other one has a default that suits a start. [install.md](install.md) puts them to use, and the root [.env.example](../.env.example) lists them in the same words.
+The settings of an instance of Loot Explorer, each with its default, an example and what it changes. One is required; every other one has a default that suits a start. [install.md](install.md) puts them to use, and the root [.env.example](../.env.example) lists them in the same words.
 
 - **Where they live:** in `.env` beside `compose.yaml`, one `NAME=value` per line, or in the host's environment variables on a host in the cloud. A missing line, or an empty value, takes the default.
 - **When they apply:** at the next start. After a change to `.env`, `docker compose up -d` starts a new container with it; `docker compose restart` keeps the settings that the container started with.
-- **How the start checks them:** it names every problem in the log by the setting's name, never by its value, such as `` ENCRYPTION_KEY must be 64 hex characters, which `openssl rand -hex 32` makes ``, then says "The server did not start: a setting is missing or wrong." and stops ([running.md](running.md#first-errors)). A start that went well logs the settings in effect, without a secret: the data directory, the address, the frontend's directory, the port, the source's address, the five models, and whether a sign-up password is set and tracing is on.
-- **Five are secrets:** `OPENROUTER_API_KEY`, `ENCRYPTION_KEY`, `ENCRYPTION_KEY_PREVIOUS`, `SIGNUP_PASSWORD` and `LANGSMITH_API_KEY`. Keep `.env` to yourself, out of any repository and out of the backups of the data directory.
+- **How the start checks them:** it names every problem in the log by the setting's name, never by its value, such as `OPENROUTER_API_KEY is not set`, then says "The server did not start: a setting is missing or wrong." and stops ([running.md](running.md#first-errors)). A start that went well logs the settings in effect, without a secret: the data directory, the address, the frontend's directory, the port, the source's address, the five models, and whether a sign-up password is set and tracing is on.
+- **Three are secrets:** `OPENROUTER_API_KEY`, `SIGNUP_PASSWORD` and `LANGSMITH_API_KEY`. Keep `.env` to yourself and out of any repository.
 
 ## Required
 
 **`OPENROUTER_API_KEY`** · no default · example: `OPENROUTER_API_KEY=` followed by the key that you make on [openrouter.ai](https://openrouter.ai/)
 
 The key that every model of the app runs on, at the cost of whoever runs the instance: the recognition, the two chats with the assistant's comparison of things that could replace each other, the search, the functions of things and the dictation. The start stops without it, with `OPENROUTER_API_KEY is not set`. A key that OpenRouter refuses, or one without credit, lets the server start, and every request that calls a model then fails ([running.md](running.md#openrouter-refuses)).
-
-**`ENCRYPTION_KEY`** · no default · example: `ENCRYPTION_KEY=` followed by what `openssl rand -hex 32` prints
-
-The instance key, 64 hex characters. It seals the key of every catalog on the instance, so a copy of the data directory opens nothing without it, and whoever holds both reads every catalog. The start stops without it, with a value of another shape, and with a key that does not open the catalogs already in the data directory. A lost key loses every catalog for good, so keep a copy in a password manager, apart from the data and its backups. To change it, put the old one in `ENCRYPTION_KEY_PREVIOUS` ([running.md](running.md#a-new-instance-key)): a new key alone does not open the data.
 
 ## The address and sign-up
 
@@ -95,10 +91,6 @@ LangSmith's API: the EU region by default, and the US region's at the example's 
 
 ## The rest
 
-**`ENCRYPTION_KEY_PREVIOUS`** · no default · example: `ENCRYPTION_KEY_PREVIOUS=` followed by the old instance key
-
-The instance key that a new `ENCRYPTION_KEY` replaces. The next start seals every catalog's key again under the new key, in one step, and logs `Wrapped 1 account keys again under the new ENCRYPTION_KEY: remove ENCRYPTION_KEY_PREVIOUS.` with the number of catalogs. Then remove it ([running.md](running.md#a-new-instance-key)). It has the shape of `ENCRYPTION_KEY`.
-
 **`SOURCE_URL`** · default: the app's repository at the tag of the running version, such as `https://github.com/mstrasinskis/loot-explorer/tree/v0.2.0` · example: `SOURCE_URL=https://git.example.com/me/loot-explorer`
 
 Where *Source code*, under *Version* in Settings, leads. Whoever runs a changed version of the app sets it to the source of that version, as the license asks of them ([ADR-0035](adr/0035-releases-and-versions.md)). The start stops on a value that is not an `http` or `https` address with a host.
@@ -109,7 +101,7 @@ How alike, from 0 to 1, a function of one thing must be to a function of another
 
 **`PERIODIC_JOBS`** · default `true` · example: `PERIODIC_JOBS=false`
 
-Whether the server runs its periodic jobs: today one, which deletes the photos that nothing names any more, at the start and every five minutes. Off, such a photo waits, sealed, until a request of its catalog clears the queue. Leave it on.
+Whether the server runs its periodic jobs: today one, which deletes the photos that nothing names any more, at the start and every five minutes. Off, such a photo waits until a request of its catalog clears the queue. Leave it on.
 
 ## Set by the image
 

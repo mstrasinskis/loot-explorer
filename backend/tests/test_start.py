@@ -22,7 +22,7 @@ from pydantic import ValidationError
 from app import start
 from app.commands import IMAGE_USER, run_as_image_user
 from app.config import Settings
-from tests.conftest import TEST_API_KEY, TEST_ENCRYPTION_KEY, TEST_SIGNUP_PASSWORD
+from tests.conftest import TEST_API_KEY, TEST_SIGNUP_PASSWORD
 
 LANGSMITH_KEY = "dummy-langsmith-key"
 
@@ -79,7 +79,7 @@ def make_start_settings(make_settings: Callable[..., Settings]) -> Callable[...,
 
 
 def secrets_of_the_tests() -> list[str]:
-    return [TEST_API_KEY, TEST_ENCRYPTION_KEY, TEST_SIGNUP_PASSWORD, LANGSMITH_KEY]
+    return [TEST_API_KEY, TEST_SIGNUP_PASSWORD, LANGSMITH_KEY]
 
 
 def test_a_start_migrates_ingests_and_serves_on_its_port(
@@ -165,7 +165,7 @@ def test_the_settings_in_effect_say_only_whether_a_secret_is_set(
     logged = start.settings_in_effect(make_settings(signup_password=None))
 
     assert (logged["signup_password"], logged["tracing"]) == (False, False)
-    assert not {"openrouter_api_key", "encryption_key", "encryption_key_previous"} & set(logged)
+    assert "openrouter_api_key" not in logged
 
 
 def errors_logged(caplog: pytest.LogCaptureFixture) -> list[str]:
@@ -184,39 +184,6 @@ def test_a_start_without_an_openrouter_key_stops(
     assert "OPENROUTER_API_KEY is not set" in caplog.text
 
 
-def test_a_start_without_an_instance_key_stops(
-    make_start_settings: Callable[..., Settings],
-    run_start: Callable[..., tuple[int, Steps]],
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    status, steps = run_start(lambda: make_start_settings(encryption_key=None))
-
-    assert status == 1
-    assert steps.ran == []
-    assert "ENCRYPTION_KEY is not set" in caplog.text
-    assert "openssl rand -hex 32" in caplog.text
-
-
-def test_a_start_names_both_missing_keys_at_once(
-    make_start_settings: Callable[..., Settings],
-    run_start: Callable[..., tuple[int, Steps]],
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    status, steps = run_start(
-        lambda: make_start_settings(openrouter_api_key=None, encryption_key=None)
-    )
-
-    assert status == 1
-    assert steps.ran == []
-    problems = errors_logged(caplog)[:-1]
-    assert [problem.split(" ", 1)[0] for problem in problems] == [
-        "OPENROUTER_API_KEY",
-        "ENCRYPTION_KEY",
-    ]
-    assert all(" is not set. " in problem for problem in problems)
-    assert errors_logged(caplog)[-1].endswith("a setting is missing or wrong.")
-
-
 def test_a_start_names_every_wrong_setting_and_missing_key_without_a_value(
     make_start_settings: Callable[..., Settings],
     run_start: Callable[..., tuple[int, Steps]],
@@ -227,7 +194,6 @@ def test_a_start_names_every_wrong_setting_and_missing_key_without_a_value(
             openrouter_api_key=None,
             base_url="ftp://loot.example.com",
             source_url="javascript:alert(1)",
-            encryption_key="0f" * 31,
         )
     )
 
@@ -239,14 +205,13 @@ def test_a_start_names_every_wrong_setting_and_missing_key_without_a_value(
         "with http or https and a host",
         "SOURCE_URL must be the address of the app's source, with http or https and a host, "
         "such as https://example.com/loot-explorer",
-        "ENCRYPTION_KEY must be 64 hex characters, which `openssl rand -hex 32` makes",
     ]
+    assert errors_logged(caplog)[-1].endswith("a setting is missing or wrong.")
     assert "ftp://" not in caplog.text
     assert "javascript:" not in caplog.text
-    assert "0f0f0f0f" not in caplog.text
 
 
-def test_a_start_reads_its_settings_from_the_environment_with_both_keys_required(
+def test_a_start_reads_its_settings_from_the_environment_with_the_openrouter_key_required(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     # Not backend/.env, which no test reads
@@ -256,12 +221,8 @@ def test_a_start_reads_its_settings_from_the_environment_with_both_keys_required
     with pytest.raises(ValidationError) as error:
         start.load_settings()
 
-    assert [problem["loc"] for problem in error.value.errors()] == [
-        ("openrouter_api_key",),
-        ("encryption_key",),
-    ]
+    assert [problem["loc"] for problem in error.value.errors()] == [("openrouter_api_key",)]
     monkeypatch.setenv("OPENROUTER_API_KEY", TEST_API_KEY)
-    monkeypatch.setenv("ENCRYPTION_KEY", TEST_ENCRYPTION_KEY)
     assert start.load_settings().data_dir == tmp_path
 
 
@@ -355,7 +316,7 @@ def test_a_stop_while_the_start_loads_its_modules_ends_it_at_once(tmp_path: Path
         **os.environ,
         "PYTHONPATH": os.pathsep.join(filter(None, [str(stubs), os.environ.get("PYTHONPATH")])),
         # Should the start get past its imports all the same, it stops at its settings.
-        "ENCRYPTION_KEY": "not-a-key",
+        "BASE_URL": "not-an-address",
         "DATA_DIR": str(tmp_path / "data"),
     }
     with subprocess.Popen(

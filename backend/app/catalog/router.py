@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Path, Request, Response
 
-from app.auth.dependencies import AccountKey, CurrentAccount, require_client_header
+from app.auth.dependencies import CurrentAccount, require_client_header
 from app.catalog import service
 from app.catalog.content import OpenItem
 from app.catalog.notes import related_item_problems
@@ -36,11 +36,9 @@ def _item(stored: OpenItem) -> Item:
     responses=error_responses("unauthorized", "forbidden"),
     dependencies=[Depends(require_client_header)],
 )
-async def list_items(
-    account: CurrentAccount, key: AccountKey, session: SessionDep
-) -> ItemListResponse:
+async def list_items(account: CurrentAccount, session: SessionDep) -> ItemListResponse:
     """The account's items."""
-    stored = await service.list_items(session, key, account.id)
+    stored = await service.list_items(session, account.id)
     return ItemListResponse(items=[_item(item) for item in stored])
 
 
@@ -49,11 +47,9 @@ async def list_items(
     responses=error_responses("invalid_request", "unauthorized", "forbidden", "not_found"),
     dependencies=[Depends(require_client_header)],
 )
-async def read_item(
-    id: ItemId, account: CurrentAccount, key: AccountKey, session: SessionDep
-) -> Item:
+async def read_item(id: ItemId, account: CurrentAccount, session: SessionDep) -> Item:
     """One item. Another account's item gets the same 404 as a missing one."""
-    stored = await service.find_item(session, key, account.id, id)
+    stored = await service.find_item(session, account.id, id)
     if stored is None:
         raise ApiError("not_found", "No item has this ID.")
     return _item(stored)
@@ -74,7 +70,6 @@ async def save_item(
     response: Response,
     background_tasks: BackgroundTasks,
     account: CurrentAccount,
-    key: AccountKey,
     session: SessionDep,
     open_session: SessionmakerDep,
     embeddings: EmbeddingsDep,
@@ -91,14 +86,12 @@ async def save_item(
     problems += await related_item_problems(session, account.id, item.notes, id)
     if problems:
         raise invalid_request(problems)
-    stored, created, text = await service.save_item(
-        session, key, account.id, id, item, embeddings.model
-    )
+    stored, created, text = await service.save_item(session, account.id, id, item, embeddings.model)
     # After the response, so that a slow or failed embedding never holds up the save
     if text is not None:
-        background_tasks.add_task(embed_item, embeddings, open_session, key, account.id, id, text)
+        background_tasks.add_task(embed_item, embeddings, open_session, account.id, id, text)
     if item.functions:
-        background_tasks.add_task(embed_functions, embeddings, open_session, key, account.id, id)
+        background_tasks.add_task(embed_functions, embeddings, open_session, account.id, id)
     if created:
         response.status_code = 201
     return _item(stored)
@@ -143,7 +136,6 @@ async def save_photo(
     image: ImageUpload,
     request: Request,
     account: CurrentAccount,
-    key: AccountKey,
     session: SessionDep,
     settings: SettingsDep,
     photos: PhotoStoreDep,
@@ -155,7 +147,7 @@ async def save_photo(
     The item's other fields, `lastEditedTime` included, stay as they are.
     """
     data, mime_type = await read_image(image, settings.max_upload_bytes, request.state.log_fields)
-    stored = await service.save_photo(session, photos, key, account.id, id, data, mime_type)
+    stored = await service.save_photo(session, photos, account.id, id, data, mime_type)
     if stored is None:
         raise ApiError("not_found", "No item has this ID.")
     # The photo it replaced
@@ -175,13 +167,11 @@ async def save_photo(
     },
     dependencies=[Depends(require_client_header)],
 )
-async def read_thumbnail(
-    id: ItemId, account: CurrentAccount, key: AccountKey, session: SessionDep
-) -> Response:
+async def read_thumbnail(id: ItemId, account: CurrentAccount, session: SessionDep) -> Response:
     """The thumbnail of an item's photo, which the list of items leaves out. The client keeps it
     under the item's `photoVersion`. An item without a photo gets the same 404 as a missing
     item."""
-    thumbnail = await service.read_thumbnail(session, key, account.id, id)
+    thumbnail = await service.read_thumbnail(session, account.id, id)
     if thumbnail is None:
         raise ApiError("not_found", "No item with this ID has a photo.")
     return Response(thumbnail, media_type="image/jpeg", headers=PRIVATE_NO_STORE)
@@ -202,13 +192,12 @@ async def read_thumbnail(
 async def read_photo(
     id: ItemId,
     account: CurrentAccount,
-    key: AccountKey,
     session: SessionDep,
     photos: PhotoStoreDep,
 ) -> Response:
     """An item's photo. The client keeps it under the item's `photoVersion`. An item without a
     photo gets the same 404 as a missing item."""
-    photo = await service.read_photo(session, photos, key, account.id, id)
+    photo = await service.read_photo(session, photos, account.id, id)
     if photo is None:
         raise ApiError("not_found", "No item with this ID has a photo.")
     data, mime_type = photo

@@ -22,7 +22,6 @@ from app.assistant.history import (
 )
 from app.catalog.handles import handle
 from app.config import Settings
-from app.crypto import Key
 from app.db import SessionFactory, lock_database
 from app.dependencies import RecordUsage
 from app.errors import ApiError
@@ -111,7 +110,6 @@ async def summarize(
 
 async def fold_history(
     sessionmaker: SessionFactory,
-    key: Key,
     account_id: uuid.UUID,
     client: httpx.AsyncClient,
     settings: Settings,
@@ -125,12 +123,12 @@ async def fold_history(
     next fold, adds its code or type to `log`, and never raises: the response has gone out."""
     try:
         async with sessionmaker() as session:
-            folded = to_fold(await read_history(session, key, account_id))
+            folded = to_fold(await read_history(session, account_id))
             if not folded:
                 return
-            summary = await read_summary(session, key, account_id)
+            summary = await read_summary(session, account_id)
             named = await read_named_items(
-                session, key, account_id, cited_items(exchange.answer for exchange in folded)
+                session, account_id, cited_items(exchange.answer for exchange in folded)
             )
             await session.commit()
         handles = {item.id: handle(item.number) for item in named}
@@ -142,7 +140,6 @@ async def fold_history(
             await lock_database(session)
             written = await fold_into_summary(
                 session,
-                key,
                 account_id,
                 text,
                 None if summary is None else summary.revision,

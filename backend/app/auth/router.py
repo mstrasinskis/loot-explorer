@@ -13,7 +13,6 @@ from app.auth.dependencies import (
     SignInChecksDep,
     require_client_header,
 )
-from app.auth.keys import instance_wrapping_key
 from app.auth.passwords import hash_password
 from app.auth.schemas import (
     AccountResponse,
@@ -59,8 +58,8 @@ def sign_in_response(sign_in: SignIn, secret: str) -> SignInResponse:
 async def create_account(
     body: CreateAccountRequest, settings: SettingsDep, session: SessionDep
 ) -> SignInResponse:
-    """Create a catalog with a name and a password: the account, its account key and a sign-in
-    of this device, whose secret the response holds, so the catalog opens. It needs no sign-in.
+    """Create a catalog with a name and a password: the account and a sign-in of this device,
+    whose secret the response holds, so the catalog opens. It needs no sign-in.
 
     Sign-up closes once the instance has a catalog: without a sign-up password, a creation after
     the first gets 403 `signup_closed`; with one, every creation sends it, or gets 403
@@ -70,7 +69,6 @@ async def create_account(
     sign_in, secret = await accounts.create_account(
         session,
         settings,
-        instance_wrapping_key(settings),
         body.name,
         body.password,
         body.signup_password,
@@ -159,8 +157,8 @@ async def delete_account(
     open_session: SessionmakerDep,
     body: ConfirmedRequest | None = None,
 ) -> None:
-    """Delete the account with its key, items, notes, photos, vectors, sessions and usage records,
-    with the current password in `password`, or 403 `invalid_password`.
+    """Delete the account with its items, notes, photos, vectors, sessions and usage records, with
+    the current password in `password`, or 403 `invalid_password`.
 
     The password, the passkeys and the sign-ins stop working at once. There is no way back.
     """

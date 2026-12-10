@@ -1,12 +1,12 @@
-"""The vectors of an item, sealed in its row (ADR-0028): the item's embedding, made from its text,
-for the catalog search and the duplicate check, and the embedding of each function, by which the
-items that share a function are found (ADR-0022), each in a column of its own, so that a search
-opens only the vectors it compares. `items.embedding_model` names the model that made them, so
-that the vectors of another model show as stale without opening the row.
+"""The vectors of an item, in its row: the item's embedding, made from its text, for the catalog
+search and the duplicate check, and the embedding of each function, by which the items that share
+a function are found (ADR-0022), each in a column of its own, so that a search reads only the
+vectors it compares. `items.embedding_model` names the model that made them, so that the vectors
+of another model show as stale without reading them.
 
 Every writer locks the item's row and fits its vectors to the item as it is then, so that a vector
 never belongs to a text that the item no longer has. The searches read an account's vectors of one
-model at once, open them, and compare them as matrices.
+model at once, and compare them as matrices in numpy.
 """
 
 import json
@@ -20,8 +20,7 @@ import numpy as np
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalog.content import open_content, open_note_text
-from app.crypto import Key, place, seal, unseal
+from app.catalog.content import load_content
 from app.db import lock_database
 from app.models import Item, Note
 from app.search.template import TEMPLATE_VERSION, render, text_hash
@@ -43,7 +42,7 @@ def quantize(vector: Sequence[float] | np.ndarray) -> np.ndarray:
 
 @dataclass
 class ItemVectors:
-    """An item's vectors, opened."""
+    """An item's vectors."""
 
     # The item's embedding, with the hash of the text it was made from and the template's version,
     # and below the functions', each as `quantize()` keeps it
@@ -88,16 +87,12 @@ Column = Literal["embedding", "function_embeddings"]
 
 
 @dataclass(frozen=True)
-class SealedVectors:
+class StoredVectors:
     """An item's vectors as its row holds them, a column each, None for none: the item's
     embedding, and its functions'."""
 
     embedding: bytes | None = None
     function_embeddings: bytes | None = None
-
-
-def _place(item_id: uuid.UUID, column: Column) -> bytes:
-    return place("items", column, item_id)
 
 
 def _pack(header: object, rows: Sequence[np.ndarray]) -> bytes:
@@ -107,59 +102,56 @@ def _pack(header: object, rows: Sequence[np.ndarray]) -> bytes:
     return len(encoded).to_bytes(4, "big") + encoded + np.asarray(rows, dtype=_STORED).tobytes()
 
 
-def _unpack(plaintext: bytes) -> tuple[Any, np.ndarray]:
+def _unpack(packed: bytes) -> tuple[Any, np.ndarray]:
     """The header and the rows, as one array, of what `_pack()` packed."""
-    size = int.from_bytes(plaintext[:4], "big")
-    return json.loads(plaintext[4 : 4 + size]), np.frombuffer(plaintext[4 + size :], dtype=_STORED)
+    size = int.from_bytes(packed[:4], "big")
+    return json.loads(packed[4 : 4 + size]), np.frombuffer(packed[4 + size :], dtype=_STORED)
 
 
-def seal_vectors(key: Key, item_id: uuid.UUID, vectors: ItemVectors) -> SealedVectors:
+def pack_vectors(vectors: ItemVectors) -> StoredVectors:
     """The vectors as the item's columns hold them: the item's embedding under the hash of its
     text and the template's version, and the functions' in their order under their texts."""
     embedding = function_embeddings = None
     if vectors.embedding is not None:
         assert vectors.text_hash is not None
         header = {"textHash": vectors.text_hash.hex(), "templateVersion": vectors.template_version}
-        plaintext = _pack(header, [vectors.embedding])
-        embedding = seal(key, plaintext, _place(item_id, "embedding"))
+        embedding = _pack(header, [vectors.embedding])
     if vectors.functions:
-        plaintext = _pack({"functions": list(vectors.functions)}, list(vectors.functions.values()))
-        function_embeddings = seal(key, plaintext, _place(item_id, "function_embeddings"))
-    return SealedVectors(embedding, function_embeddings)
+        header = {"functions": list(vectors.functions)}
+        function_embeddings = _pack(header, list(vectors.functions.values()))
+    return StoredVectors(embedding, function_embeddings)
 
 
-def open_vectors(key: Key, item_id: uuid.UUID, sealed: SealedVectors) -> ItemVectors:
-    """The vectors that `seal_vectors()` sealed, of the columns that `sealed` holds. Raises
-    SealError."""
+def unpack_vectors(stored: StoredVectors) -> ItemVectors:
+    """The vectors that `pack_vectors()` packed, of the columns that `stored` holds."""
     vectors = ItemVectors()
-    if sealed.embedding is not None:
-        header, row = _unpack(unseal(key, sealed.embedding, _place(item_id, "embedding")))
+    if stored.embedding is not None:
+        header, row = _unpack(stored.embedding)
         vectors.embedding = row
         vectors.text_hash = bytes.fromhex(header["textHash"])
         vectors.template_version = header["templateVersion"]
-    if sealed.function_embeddings is not None:
-        place = _place(item_id, "function_embeddings")
-        header, rows = _unpack(unseal(key, sealed.function_embeddings, place))
+    if stored.function_embeddings is not None:
+        header, rows = _unpack(stored.function_embeddings)
         texts = header["functions"]
         vectors.functions = dict(zip(texts, rows.reshape(len(texts), -1), strict=True))
     return vectors
 
 
 async def note_texts(
-    session: AsyncSession, key: Key, account_id: uuid.UUID, item_ids: Sequence[uuid.UUID] | None
+    session: AsyncSession, account_id: uuid.UUID, item_ids: Sequence[uuid.UUID] | None
 ) -> dict[uuid.UUID, list[str]]:
-    """The texts of the items' notes in their order, opened, by item: of the items with
-    `item_ids`, or of every item of the account for None."""
+    """The texts of the items' notes in their order, by item: of the items with `item_ids`, or
+    of every item of the account for None."""
     query = (
-        select(Note.id, Note.item_id, Note.text)
+        select(Note.item_id, Note.text)
         .where(Note.account_id == account_id, Note.item_id.is_not(None))
         .order_by(Note.item_id, Note.position)
     )
     if item_ids is not None:
         query = query.where(Note.item_id.in_(item_ids))
     texts: dict[uuid.UUID, list[str]] = {}
-    for note_id, item_id, text in await session.execute(query):
-        texts.setdefault(item_id, []).append(open_note_text(key, note_id, text))
+    for item_id, text in await session.execute(query):
+        texts.setdefault(item_id, []).append(text)
     return texts
 
 
@@ -178,7 +170,6 @@ class ItemState:
 
 async def read_states(
     session: AsyncSession,
-    key: Key,
     account_id: uuid.UUID,
     item_ids: Sequence[uuid.UUID] | None,
     model: str,
@@ -205,19 +196,19 @@ async def read_states(
     if item_ids is not None:
         query = query.where(Item.id.in_(item_ids))
     rows = (await session.execute(query)).all()
-    notes = await note_texts(session, key, account_id, item_ids)
+    notes = await note_texts(session, account_id, item_ids)
     states = []
     for row in rows:
-        content = open_content(key, row.id, row.payload)
-        sealed = SealedVectors(row.embedding, row.function_embeddings)
-        stored = sealed != SealedVectors()
+        content = load_content(row.payload)
+        packed = StoredVectors(row.embedding, row.function_embeddings)
+        stored = packed != StoredVectors()
         of_model = stored and row.embedding_model == model
         states.append(
             ItemState(
                 row.id,
                 render(content, notes.get(row.id, [])),
                 [function.text for function in content.functions],
-                open_vectors(key, row.id, sealed) if of_model else ItemVectors(),
+                unpack_vectors(packed) if of_model else ItemVectors(),
                 stored and not of_model,
             )
         )
@@ -225,18 +216,18 @@ async def read_states(
 
 
 async def write_vectors(
-    session: AsyncSession, key: Key, account_id: uuid.UUID, state: ItemState, model: str
+    session: AsyncSession, account_id: uuid.UUID, state: ItemState, model: str
 ) -> None:
-    """Seal the state's vectors into the item's row as vectors of `model`. The caller holds the
+    """Write the state's vectors into the item's row as vectors of `model`. The caller holds the
     write lock, and commits."""
-    sealed = seal_vectors(key, state.id, state.vectors)
+    packed = pack_vectors(state.vectors)
     await session.execute(
         update(Item)
         .where(Item.account_id == account_id, Item.id == state.id)
         .values(
-            embedding=sealed.embedding,
-            function_embeddings=sealed.function_embeddings,
-            embedding_model=None if sealed == SealedVectors() else model,
+            embedding=packed.embedding,
+            function_embeddings=packed.function_embeddings,
+            embedding_model=None if packed == StoredVectors() else model,
         )
         .execution_options(synchronize_session=False)
     )
@@ -265,7 +256,7 @@ def distance_key(distance: float) -> float:
 
 @dataclass(frozen=True)
 class AccountVectors:
-    """An account's vectors of one model, opened, as matrices whose rows have unit length."""
+    """An account's vectors of one model, as matrices whose rows have unit length."""
 
     # The items with an embedding, with their names, and the embeddings, a row each
     item_ids: list[uuid.UUID]
@@ -320,38 +311,37 @@ class AccountVectors:
 
 
 async def read_item_embeddings(
-    session: AsyncSession, key: Key, account_id: uuid.UUID, model: str
+    session: AsyncSession, account_id: uuid.UUID, model: str
 ) -> AccountVectors:
-    """The account's item embeddings of `model`, opened, for the searches by the item: the catalog
+    """The account's item embeddings of `model`, for the searches by the item: the catalog
     search, the duplicate check and the items near a Before you buy thing."""
-    return await _read_account_vectors(session, key, account_id, model, "embedding")
+    return await _read_account_vectors(session, account_id, model, "embedding")
 
 
 async def read_function_embeddings(
-    session: AsyncSession, key: Key, account_id: uuid.UUID, model: str
+    session: AsyncSession, account_id: uuid.UUID, model: str
 ) -> AccountVectors:
-    """The account's function embeddings of `model`, opened, for the search for replaceable
-    things."""
-    return await _read_account_vectors(session, key, account_id, model, "function_embeddings")
+    """The account's function embeddings of `model`, for the search for replaceable things."""
+    return await _read_account_vectors(session, account_id, model, "function_embeddings")
 
 
 async def _read_account_vectors(
-    session: AsyncSession, key: Key, account_id: uuid.UUID, model: str, column: Column
+    session: AsyncSession, account_id: uuid.UUID, model: str, column: Column
 ) -> AccountVectors:
-    """The account's vectors of `model` in `column`, opened. The vectors of another model are
-    stale, and the search misses their items until the backfill or a save embeds them again."""
-    sealed = getattr(Item, column)
+    """The account's vectors of `model` in `column`. The vectors of another model are stale, and
+    the search misses their items until the backfill or a save embeds them again."""
+    stored = getattr(Item, column)
     rows = await session.execute(
-        select(Item.id, Item.payload, sealed.label("sealed"))
-        .where(Item.account_id == account_id, Item.embedding_model == model, sealed.is_not(None))
+        select(Item.id, Item.payload, stored.label("stored"))
+        .where(Item.account_id == account_id, Item.embedding_model == model, stored.is_not(None))
         .order_by(Item.id)
     )
     return AccountVectors.of(
         (
             row.id,
             # The name breaks the ties of the catalog search.
-            open_content(key, row.id, row.payload).name,
-            open_vectors(key, row.id, SealedVectors(**{column: row.sealed})),
+            load_content(row.payload).name,
+            unpack_vectors(StoredVectors(**{column: row.stored})),
         )
         for row in rows
     )

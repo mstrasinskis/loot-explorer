@@ -1,6 +1,6 @@
 # Running an instance
 
-What comes after [the install](install.md): upgrades, backups, a forgotten password, a new instance key, the logs and the first errors. The commands run in the directory of `compose.yaml`, on the machine that runs the app. [settings.md](settings.md) lists the settings.
+What comes after [the install](install.md): upgrades, backups, a forgotten password, the logs and the first errors. The commands run in the directory of `compose.yaml`, on the machine that runs the app. [settings.md](settings.md) lists the settings.
 
 ## Upgrading
 
@@ -30,9 +30,7 @@ An upgrade may skip releases, because the migrations run in order. There is no w
 
 ## Backup and restore
 
-The data directory, `data/` beside `compose.yaml`, holds everything of every catalog: the database, `loot-explorer.db`, with the files beside it that SQLite writes while it runs, and the photos, in `photos/`. A copy of it is a backup, and nothing in it opens without the instance key.
-
-**The key stays out of the backup.** Keep `ENCRYPTION_KEY` in a password manager, apart from the data and from its copies, and `.env`, which holds it, out of the archives below. A backup without the key restores nothing, and a backup with it opens every catalog for whoever finds it.
+The data directory, `data/` beside `compose.yaml`, holds everything of every catalog: the database, `loot-explorer.db`, with the files beside it that SQLite writes while it runs, and the photos, in `photos/`. A copy of it is a backup, and it holds every catalog in the clear: whoever has the copy reads them all ([install.md](install.md#keep-the-data-safe)).
 
 **To take a backup,** stop the app for the moment of the copy, so that the database is not written halfway through it:
 
@@ -43,6 +41,8 @@ docker compose start
 ```
 
 The start gives `data/` to the user with the ID 1000. On Linux, where your user has another ID, run `tar` with `sudo`. The app is away for the seconds of the copy; a backup while it runs waits in the [backlog](backlog.md#a-backup-while-the-instance-runs).
+
+**Encrypt the copies.** A backup tool that encrypts, such as [restic](https://restic.net/) or [borg](https://www.borgbackup.org/), keeps them closed wherever they go, under a password of the backup's own that you keep apart from them, in a password manager. Give it `data/` between `docker compose stop` and `docker compose start`, in place of `tar`. A plain `tar` archive holds every catalog as it is: keep it on an encrypted disk, and encrypt it before it leaves the machine.
 
 **Keep backups off the machine,** on another disk or another computer, a few of them, the one before each upgrade among them: a backup on the same disk goes with the disk. The data directory itself belongs on a local disk, never a network share, whose file locks SQLite cannot rely on ([install.md](install.md#hosts-that-cannot-run-it)).
 
@@ -55,7 +55,7 @@ tar -xzf loot-explorer-2026-11-21.tar.gz
 docker compose up -d
 ```
 
-with `sudo` before `rm` and `tar` where `data/` is not yours. The instance comes back exactly as the backup was: a catalog created after it is gone, and every device whose sign-in the backup does not hold signs in again. The key must be the one that sealed the backup; if the key changed since, put the backup's key in `ENCRYPTION_KEY_PREVIOUS`, and the start seals it under the new one, as [below](#a-new-instance-key).
+with `sudo` before `rm` and `tar` where `data/` is not yours. The instance comes back exactly as the backup was: a catalog created after it is gone, and every device whose sign-in the backup does not hold signs in again.
 
 **A host's snapshots** of its disk, Render's daily ones kept for a week and Fly.io's kept for five days, take the whole disk at one moment, which SQLite reads as it reads a disk after a power cut. Nobody has restored the app from one yet ([testing.md](testing.md#what-nothing-checks)).
 
@@ -69,7 +69,7 @@ There is no administrator and no mail: whoever runs the instance sets a new pass
 docker compose exec loot-explorer python -m app.auth.reset_password NAME
 ```
 
-It asks for the new password twice, without showing it, and says `Set a new password for NAME. Every device signs in again.` The catalog stays as it was, since the password seals nothing, and so do its passkeys; every device that was signed in signs in again. A password has 12 to 128 characters, and the command says `A password has 12 to 128 characters.` to a shorter one and `No account has this name.` to a name that no catalog has. The name matches whatever its case.
+It asks for the new password twice, without showing it, and says `Set a new password for NAME. Every device signs in again.` The catalog stays as it was, and so do its passkeys; every device that was signed in signs in again. A password has 12 to 128 characters, and the command says `A password has 12 to 128 characters.` to a shorter one and `No account has this name.` to a name that no catalog has. The name matches whatever its case.
 
 The names, each with the day its catalog was created:
 
@@ -80,17 +80,6 @@ docker compose exec loot-explorer python -m app.auth.accounts
 After five wrong passwords in a row, a name waits before it takes the next one, a minute at first and up to fifteen, the new password too. The server keeps that count in memory: the wait ends by itself, and `docker compose restart` ends it at once.
 
 On a host in the cloud, the same two commands run in a shell of the service, which each host's documentation describes. Nobody has run them there yet.
-
-## A new instance key
-
-A new key is for a key that may have been seen, such as a copy of `.env` that went somewhere. It seals the catalogs' own keys again, not their content, which stays sealed by those keys ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)). So it keeps the old key from opening the data directory from now on, but whoever held a copy of the data and the old key together has read it already, and keeps the catalogs' keys.
-
-1. Take a backup, as above.
-2. In `.env`, move the old key to `ENCRYPTION_KEY_PREVIOUS`, and put a new one, from `openssl rand -hex 32`, in `ENCRYPTION_KEY`. Keep the new key in your password manager.
-3. Run `docker compose up -d`. The start seals every catalog's key under the new key in one step, and the log says `Wrapped 1 account keys again under the new ENCRYPTION_KEY: remove ENCRYPTION_KEY_PREVIOUS.`, with the number of catalogs.
-4. Remove the line of `ENCRYPTION_KEY_PREVIOUS`, and run `docker compose up -d` again.
-
-A start with the old key still set says `The account keys open with ENCRYPTION_KEY: remove ENCRYPTION_KEY_PREVIOUS.` and serves. When neither key opens the catalogs, the start says so and stops, and nothing changes. The backups taken before keep the old key: restoring one needs it in `ENCRYPTION_KEY_PREVIOUS` again.
 
 ## Logs
 
@@ -115,9 +104,9 @@ The log is one level, in that format; a setting for its level waits in the [back
 
 `docker compose ps` shows the container restarting, or up for a second at a time, and the log says why:
 
-- **A setting is missing or wrong.** The start names each problem by its setting, all of them at once, then says `The server did not start: a setting is missing or wrong.`, such as `OPENROUTER_API_KEY is not set`, `` ENCRYPTION_KEY must be 64 hex characters, which `openssl rand -hex 32` makes ``, or `BASE_URL must be the address that people open, such as https://loot.example.com, with no path`. Fix `.env` and run `docker compose up -d` ([settings.md](settings.md)).
-- **`ENCRYPTION_KEY is not the key of this data: it opens no account key.`**, at the end of a traceback, then `Application startup failed. Exiting.`: the key is not the one that sealed the data directory, after a typo in `.env`, a new key without the old one in `ENCRYPTION_KEY_PREVIOUS`, or a data directory from another instance. Set the key that sealed it. A lost key has no way back: the catalogs are lost with it.
+- **A setting is missing or wrong.** The start names each problem by its setting, all of them at once, then says `The server did not start: a setting is missing or wrong.`, such as `OPENROUTER_API_KEY is not set` or `BASE_URL must be the address that people open, such as https://loot.example.com, with no path`. Fix `.env` and run `docker compose up -d` ([settings.md](settings.md)).
 - **`The server did not start: the migrations failed.`**: the database could not be brought to the image's version, as when an older image starts on a data directory that a newer one migrated. Start the image you had, or restore the backup taken before the upgrade.
+- **`FAILED: This database holds catalogs sealed by an instance key, which this version no longer reads, so nothing changed.`**, before the line above: the data directory was made by a build before the content was stored in the clear, and the migration refuses to change it while it holds a catalog ([ADR-0039](adr/0039-no-encryption-at-rest.md)). Start the build you had, with its `ENCRYPTION_KEY`, and have each person save their catalog with *Export catalog* in Settings. Then stop it, empty `data/`, start this version, and have each person create their catalog again, with `SIGNUP_PASSWORD` set for more than one, and *Import* the file. The export leaves out the conversation with the assistant, what the search for things that could replace each other compared, the Before you buy sessions, the AI use and the passkeys.
 
 ### The knowledge base is behind
 

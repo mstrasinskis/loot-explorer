@@ -3,7 +3,6 @@ database, the fixture library in the knowledge-base store, a scripted chat model
 which holds its calls, and a chat completion with a tool call for the real client."""
 
 import json
-import os
 import uuid
 from collections.abc import Callable
 from functools import partial
@@ -24,11 +23,9 @@ from app import seed
 from app.assistant.schemas import AssistantResponse, Location
 from app.assistant.tools import ToolContext, Trace
 from app.assistant.weather import WeatherClient
-from app.auth.keys import unwrap_account_key
 from app.catalog.handles import handle
 from app.catalog.photos import DirectoryPhotoStore
 from app.config import Settings
-from app.crypto import KEY_BYTES, Key
 from app.knowledge import ingest
 from app.knowledge.chunking import chunk_library
 from app.knowledge.store import KnowledgeStore
@@ -39,7 +36,7 @@ from tests.conftest import db_session, new_name
 from tests.helpers import CHAT_MODEL, EMBEDDING_MODEL, USAGE
 from tests.knowledge import LIBRARY, SETTING, embed_with_fake_vectors
 from tests.transactions import transactions
-from tests.vectors import KeyedAccount, wrapping_key_of_tests
+from tests.vectors import AccountRef
 
 # Each seed item's number and handle by its ID, in an account that `load_seed()` filled: the
 # items are numbered in the seed's order, and the models name them by their handles.
@@ -61,7 +58,7 @@ EMBEDDING_USAGE_RECORD = Usage(
 )
 
 
-async def load_seed_account(db_connection: AsyncConnection, settings: Settings) -> KeyedAccount:
+async def load_seed_account(db_connection: AsyncConnection, settings: Settings) -> AccountRef:
     """The seed catalog in a new account, embedded by the mocked route of `embeddings_route`."""
     async with db_session(db_connection) as session, httpx.AsyncClient() as http_client:
         embeddings = OpenRouterEmbeddings(http_client, settings)
@@ -69,24 +66,21 @@ async def load_seed_account(db_connection: AsyncConnection, settings: Settings) 
             session,
             DirectoryPhotoStore(settings.photo_dir),
             embeddings,
-            wrapping_key_of_tests(),
             new_name(),
             "",
         )
-        return KeyedAccount(
-            account.id, unwrap_account_key(wrapping_key_of_tests(), account.id, account.wrapped_key)
-        )
+        return AccountRef(account.id)
 
 
-def stranger() -> KeyedAccount:
-    """An account that the database does not hold, with a key of its own, for a context whose
-    tools find nothing of the catalog."""
-    return KeyedAccount(uuid.uuid4(), Key(os.urandom(KEY_BYTES)))
+def stranger() -> AccountRef:
+    """An account that the database does not hold, for a context whose tools find nothing of the
+    catalog."""
+    return AccountRef(uuid.uuid4())
 
 
 def make_context(
     db_connection: AsyncConnection,
-    account: KeyedAccount,
+    account: AccountRef,
     embeddings: OpenRouterEmbeddings,
     store: KnowledgeStore | None = None,
     *,
@@ -100,7 +94,6 @@ def make_context(
     return ToolContext(
         partial(db_session, db_connection),
         account.id,
-        account.key,
         embeddings,
         Trace(),
         store,  # type: ignore[arg-type]  # only the knowledge-base search needs it

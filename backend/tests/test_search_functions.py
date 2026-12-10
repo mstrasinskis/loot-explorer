@@ -16,7 +16,7 @@ from tests.conftest import bearer, create_account
 from tests.helpers import EMBEDDING_USAGE, embed_each_text, embeddings_body, vector
 from tests.items import ITEM, function, new_id, put_item
 from tests.test_search_index import UPSTREAM_DOWN, answer, sent_texts, text_of
-from tests.vectors import function_vectors, kept, keyed_account
+from tests.vectors import account_of, function_vectors, kept
 
 pytestmark = pytest.mark.anyio
 
@@ -29,7 +29,7 @@ KETTLE = ITEM | {
 
 
 async def functions(db_connection: AsyncConnection, token: str) -> list[dict[str, Any]]:
-    return await function_vectors(db_connection, await keyed_account(db_connection, token))
+    return await function_vectors(db_connection, await account_of(db_connection, token))
 
 
 async def embedding_records(db_connection: AsyncConnection) -> list[tuple[Any, ...]]:

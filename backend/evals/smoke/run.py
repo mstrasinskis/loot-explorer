@@ -10,8 +10,8 @@ in backend/:
 The run makes a temporary data directory and migrates a new database in it, loads the seed into
 an account and ingests the library, then serves the app in this process and sends each check of
 evals/smoke/checks.py its requests, signed in to the seed account with its name and password. The
-instance gets an instance key and a sign-up password of its own, made for the run. Once the spend
-reaches the cap, it starts no further check. It writes results/<date>-<commit>.md.
+instance gets a sign-up password of its own, made for the run. Once the spend reaches the cap, it
+starts no further check. It writes results/<date>-<commit>.md.
 """
 
 import argparse
@@ -34,7 +34,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app import seed
 from app.auth.accounts import set_chat_mode
 from app.auth.dependencies import CLIENT_HEADER_VALUE
-from app.auth.keys import instance_wrapping_key
 from app.auth.passwords import hash_password
 from app.catalog.photos import DirectoryPhotoStore
 from app.config import BACKEND_DIR, Settings
@@ -109,7 +108,6 @@ async def prepare(settings: Settings) -> tuple[str, float]:
                     session,
                     DirectoryPhotoStore(settings.photo_dir),
                     embeddings,
-                    instance_wrapping_key(settings),
                     SEED_NAME,
                     await hash_password(password),
                 )
@@ -201,14 +199,12 @@ async def run_smoke(
 
 def smoke_settings(settings: Settings, data_dir: Path) -> Settings:
     """The app's settings for the checks: the database and the photos in a temporary data
-    directory, an instance key of the run's own, a sign-up password of the run's own for the
-    account of the functions' check, no periodic jobs, no limit on the requests a minute, and the
-    traces, with a LangSmith key, in the checks' project, apart from the app's runs."""
+    directory, a sign-up password of the run's own for the account of the functions' check, no
+    periodic jobs, no limit on the requests a minute, and the traces, with a LangSmith key, in the
+    checks' project, apart from the app's runs."""
     return settings.model_copy(
         update={
             "data_dir": data_dir,
-            "encryption_key": SecretStr(secrets.token_hex(32)),
-            "encryption_key_previous": None,
             "signup_password": SecretStr(secrets.token_urlsafe(24)),
             "periodic_jobs": False,
             "model_requests_per_minute": 1000,

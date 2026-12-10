@@ -46,7 +46,6 @@ import subprocess
 import uvicorn
 from pydantic import SecretStr, ValidationError, ValidationInfo, field_validator
 
-from app.auth.keys import INSTANCE_KEY_NOT_SET
 from app.commands import run_as_image_user
 from app.config import BACKEND_DIR, Settings
 from app.main import configure_logging
@@ -71,7 +70,6 @@ REQUIRED_KEYS = {
         "is not set. Every model of the app runs on OpenRouter, at the cost of whoever runs the "
         "instance: make a key on openrouter.ai and set it."
     ),
-    "encryption_key": INSTANCE_KEY_NOT_SET,
 }
 
 # Under "app", whose handler configure_logging() sets, as `python -m` names this module __main__
@@ -79,8 +77,8 @@ logger = logging.getLogger("app.start")
 
 
 class StartSettings(Settings):
-    """The settings of a start, with both keys required, so that a missing key is a problem of
-    the same validation as a wrong value, and one start names them all."""
+    """The settings of a start, with the OpenRouter key required, so that a missing key is a
+    problem of the same validation as a wrong value, and one start names them all."""
 
     @field_validator(*REQUIRED_KEYS)
     @classmethod

@@ -1,8 +1,8 @@
 """Load the seed catalog in seed/ into a new account, with the name and the password it asks for.
 
-Run `uv run python -m app.seed` on a migrated database, with ENCRYPTION_KEY set. It asks for the
-name and the password of the account it makes, at the terminal, the password without an echo,
-or reads them from stdin, one per line. Each run creates another account, outside the rules of
+Run `uv run python -m app.seed` on a migrated database. It asks for the name and the password of
+the account it makes, at the terminal, the password without an echo, or reads them from stdin,
+one per line. Each run creates another account, outside the rules of
 sign-up, since whoever runs it runs the instance, and embeds its items for search and their
 functions, which spends credits.
 """
@@ -17,7 +17,6 @@ from pydantic import TypeAdapter, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.accounts import add_account, name_is_taken
-from app.auth.keys import InstanceKeyError, check_instance_key, instance_wrapping_key
 from app.auth.passwords import hash_password
 from app.auth.schemas import AccountName
 from app.catalog.notes import replace_notes
@@ -26,7 +25,6 @@ from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item, save_photo
 from app.commands import open_command, read_line, read_new_password
 from app.config import BACKEND_DIR
-from app.crypto import Key
 from app.errors import ApiError
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.models import Account
@@ -54,7 +52,6 @@ async def load_seed(
     session: AsyncSession,
     photos: PhotoStore,
     embeddings: OpenRouterEmbeddings,
-    wrapping: Key,
     name: str,
     password_hash: str,
 ) -> Account:
@@ -68,20 +65,20 @@ async def load_seed(
     """
     items = read_seed_items()
     profile = read_seed_profile()
-    account, key = add_account(session, wrapping, name, password_hash, datetime.now(UTC))
+    account = add_account(session, name, password_hash, datetime.now(UTC))
     await session.commit()
     for item_id, item in items:
-        await save_item(session, key, account.id, item_id, item, embeddings.model)
+        await save_item(session, account.id, item_id, item, embeddings.model)
     # After the items, because the notes link to them
-    await replace_notes(session, key, account.id, None, profile.notes, datetime.now(UTC))
+    await replace_notes(session, account.id, None, profile.notes, datetime.now(UTC))
     await session.commit()
     for path in sorted((SEED_DIR / "photos").glob("*.jpg")):
         await save_photo(
-            session, photos, key, account.id, uuid.UUID(path.stem), path.read_bytes(), "image/jpeg"
+            session, photos, account.id, uuid.UUID(path.stem), path.read_bytes(), "image/jpeg"
         )
     try:
-        await embed_account(session, embeddings, key, account.id, EmbedCounts())
-        await embed_account_functions(session, embeddings, key, account.id, EmbedCounts())
+        await embed_account(session, embeddings, account.id, EmbedCounts())
+        await embed_account_functions(session, embeddings, account.id, EmbedCounts())
     except ApiError as error:
         print(f"The seed is not fully embedded: {error.message}", file=sys.stderr)
         print("`uv run python -m app.search.backfill` embeds the rest.", file=sys.stderr)
@@ -99,12 +96,6 @@ def read_name() -> str | None:
 
 async def main() -> int:
     async with open_command() as command, command.session() as session:
-        try:
-            # As a start checks it, so that the seed seals under no second key
-            await check_instance_key(command.sessionmaker(), command.settings)
-        except InstanceKeyError as error:
-            print(error, file=sys.stderr)
-            return 1
         name = read_name()
         password = None if name is None else read_new_password()
         if name is None or password is None:
@@ -117,7 +108,6 @@ async def main() -> int:
             session,
             DirectoryPhotoStore(command.settings.photo_dir),
             command.embeddings,
-            instance_wrapping_key(command.settings),
             name,
             await hash_password(password),
         )

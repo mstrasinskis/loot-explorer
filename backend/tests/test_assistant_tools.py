@@ -47,7 +47,7 @@ from tests.conftest import db_session
 from tests.helpers import EMBEDDING_MODEL, EMBEDDING_USAGE, direction, embeddings_body, vector
 from tests.items import ITEM, function
 from tests.knowledge import LIBRARY, SETTING, embed_with_fake_vectors
-from tests.vectors import KeyedAccount, new_keyed_account, stored_vectors
+from tests.vectors import AccountRef, added_account, stored_vectors
 from tests.weather import NO_PLACE, NOW, forecast_body, geocoding_body
 
 pytestmark = pytest.mark.anyio
@@ -109,7 +109,7 @@ async def seed_account(
     db_connection: AsyncConnection,
     make_settings: Callable[..., Settings],
     embeddings_route: respx.Route,
-) -> KeyedAccount:
+) -> AccountRef:
     """The seed catalog in a new account. Every item gets the same vector, so a search ranks
     them by name."""
     return await load_seed_account(db_connection, make_settings())
@@ -117,7 +117,7 @@ async def seed_account(
 
 @pytest.fixture
 def context(
-    db_connection: AsyncConnection, seed_account: KeyedAccount, embeddings: OpenRouterEmbeddings
+    db_connection: AsyncConnection, seed_account: AccountRef, embeddings: OpenRouterEmbeddings
 ) -> ToolContext:
     return make_context(db_connection, seed_account, embeddings)
 
@@ -144,7 +144,7 @@ def seed_ids_of(result: dict[str, Any]) -> list[str]:
 
 async def add(
     session: AsyncSession,
-    account: KeyedAccount,
+    account: AccountRef,
     name: str,
     embedding: list[float] | None = None,
     **fields: Any,
@@ -152,12 +152,10 @@ async def add(
     """Save ITEM with `name` and `fields`, and its embedding, `embedding`."""
     item_id = uuid.uuid4()
     item = ItemInput.model_validate(ITEM | {"name": name} | fields)
-    _, _, text = await save_item(session, account.key, account.id, item_id, item, EMBEDDING_MODEL)
+    _, _, text = await save_item(session, account.id, item_id, item, EMBEDDING_MODEL)
     if embedding is not None:
         assert text is not None
-        await store_embeddings(
-            session, account.key, account.id, EMBEDDING_MODEL, [(item_id, text, embedding)]
-        )
+        await store_embeddings(session, account.id, EMBEDDING_MODEL, [(item_id, text, embedding)])
         await session.commit()
     return item_id
 
@@ -168,7 +166,7 @@ async def test_search_catalog_returns_the_nearest_items_with_their_containers(
     embeddings: OpenRouterEmbeddings,
     embeddings_route: respx.Route,
 ) -> None:
-    account = await new_keyed_account(session)
+    account = await added_account(session)
     nightstand = await add(session, account, "Nightstand", direction(0, 1), isContainer=True)
     kindle = await add(
         session,
@@ -286,7 +284,7 @@ async def test_list_catalog_combines_values_with_or_and_filters_with_and(
 async def test_list_catalog_matches_any_of_an_items_colors(
     session: AsyncSession, db_connection: AsyncConnection, embeddings: OpenRouterEmbeddings
 ) -> None:
-    account = await new_keyed_account(session)
+    account = await added_account(session)
     scarf = await add(session, account, "Striped scarf", colors=["navy", "white"])
     await add(session, account, "Sun hat")
     context = make_context(db_connection, account, embeddings)
@@ -302,7 +300,7 @@ async def test_list_catalog_matches_any_of_an_items_colors(
 async def test_list_catalog_lists_the_marked_items_with_their_marks(
     session: AsyncSession, db_connection: AsyncConnection, embeddings: OpenRouterEmbeddings
 ) -> None:
-    account = await new_keyed_account(session)
+    account = await added_account(session)
     await add(session, account, "Wool blazer", mark="loved")
     await add(session, account, "Duffel bag", mark="in_question")
     await add(session, account, "Sun hat")
@@ -558,10 +556,10 @@ async def test_search_help_without_help_in_the_library_returns_no_chunks(
 async def test_the_tools_see_only_the_accounts_items(
     session: AsyncSession,
     db_connection: AsyncConnection,
-    seed_account: KeyedAccount,
+    seed_account: AccountRef,
     embeddings: OpenRouterEmbeddings,
 ) -> None:
-    other = await new_keyed_account(session)
+    other = await added_account(session)
     context = make_context(db_connection, other, embeddings)
 
     listed = await call(context, "list_catalog")
@@ -623,7 +621,7 @@ async def kettle(
 ) -> tuple[ToolContext, uuid.UUID]:
     """A new account with one item, a kettle with a note, a function and an entry, listed in
     the context's trace, so that `update_item` accepts its handle, `handle(1)`."""
-    account = await new_keyed_account(session)
+    account = await added_account(session)
     item_id = await add(session, account, "Kettle", direction(0, 1), **KETTLE_FIELDS)
     context = make_context(db_connection, account, embeddings)
     assert handles_of(await call(context, "list_catalog")) == [handle(1)]
@@ -633,7 +631,7 @@ async def kettle(
 async def stored(session: AsyncSession, context: ToolContext, item_id: uuid.UUID) -> OpenItem:
     """The item as the database holds it now."""
     session.expire_all()
-    item = await find_item(session, context.key, context.account_id, item_id)
+    item = await find_item(session, context.account_id, item_id)
     assert item is not None
     return item
 
@@ -701,7 +699,7 @@ async def test_update_item_changes_the_named_fields_and_keeps_the_rest(
     assert [(fn.text, fn.source) for fn in item.functions] == [("boils water", "recognition")]
     # The item was embedded again, from its new text
     assert embeddings_route.call_count == embedding_requests + 1
-    account = KeyedAccount(context.account_id, context.key)
+    account = AccountRef(context.account_id)
     vectors = (await stored_vectors(session, account))[item_id].vectors
     assert vectors.text_hash == text_hash(render(item, [note.text for note in item.notes]))
 
@@ -776,7 +774,7 @@ async def test_update_item_needs_a_handle_that_a_tool_returned_this_turn(
     embeddings: OpenRouterEmbeddings,
 ) -> None:
     listed, item_id = kettle
-    fresh = make_context(db_connection, KeyedAccount(listed.account_id, listed.key), embeddings)
+    fresh = make_context(db_connection, AccountRef(listed.account_id), embeddings)
     digits, letter = handle(1)[:-1], handle(1)[-1]
 
     unlisted = await call(fresh, "update_item", item=handle(1), name="Electric kettle")
@@ -902,7 +900,7 @@ def test_update_items_description_names_every_category_color_and_frequency() -> 
 
 @pytest.fixture
 def weather_context(
-    db_connection: AsyncConnection, seed_account: KeyedAccount, embeddings: OpenRouterEmbeddings
+    db_connection: AsyncConnection, seed_account: AccountRef, embeddings: OpenRouterEmbeddings
 ) -> ToolContext:
     """A context whose weather client's clock stands at NOW, the first day of the mocked
     forecast, and whose request holds no location."""
@@ -968,7 +966,7 @@ async def test_get_weather_at_a_named_place(
 
 async def test_get_weather_at_the_users_location_names_no_coordinate(
     db_connection: AsyncConnection,
-    seed_account: KeyedAccount,
+    seed_account: AccountRef,
     embeddings: OpenRouterEmbeddings,
     outbound: respx.MockRouter,
 ) -> None:

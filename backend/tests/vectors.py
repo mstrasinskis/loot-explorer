@@ -1,7 +1,7 @@
-"""Helpers for the tests of the items' sealed content and vectors, which the account's key seals in
-the item's row (app/catalog/content.py, app/search/vectors.py): the key of an account from a
-sign-in's secret, the account's items and vectors opened, as a test compares them, and an item's vectors
-changed in place, as a test makes one stale."""
+"""Helpers for the tests of the items' content and vectors in the item's row
+(app/catalog/content.py, app/search/vectors.py): the account of a sign-in's secret, the account's
+items and vectors as a test compares them, and an item's vectors changed in place, as a test
+makes one stale."""
 
 import uuid
 from collections.abc import Callable
@@ -9,18 +9,14 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from pydantic import SecretStr
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from app.auth.accounts import add_account
-from app.auth.keys import unwrap_account_key, wrapping_key
 from app.auth.tokens import hash_token
-from app.catalog.content import ItemContent, open_content
-from app.crypto import Key
-from app.models import Account, Item, SignIn
-from app.search.vectors import ItemVectors, SealedVectors, open_vectors, quantize, seal_vectors
-from tests.conftest import TEST_ENCRYPTION_KEY
+from app.catalog.content import ItemContent, load_content
+from app.models import Item, SignIn
+from app.search.vectors import ItemVectors, StoredVectors, pack_vectors, quantize, unpack_vectors
 from tests.helpers import EMBEDDING_MODEL
 
 Database = AsyncConnection | AsyncSession
@@ -36,68 +32,50 @@ def kept(values: list[float]) -> list[int]:
 
 
 @dataclass(frozen=True)
-class KeyedAccount:
-    """An account's ID with its key, as a route has them once the sign-in is checked."""
+class AccountRef:
+    """An account by its ID, as a route has it once the sign-in is checked."""
 
     id: uuid.UUID
-    key: Key
 
 
-def wrapping_key_of_tests() -> Key:
-    """The wrapping key of the tests' instance key, which the app of `api` wraps with."""
-    return wrapping_key(SecretStr(TEST_ENCRYPTION_KEY))
-
-
-async def keyed_account(db: Database, secret: str) -> KeyedAccount:
-    """The account of the sign-in that `secret` opens, with its key."""
-    row = (
-        await db.execute(
-            select(Account.id, Account.wrapped_key)
-            .join(SignIn, SignIn.account_id == Account.id)
-            .where(SignIn.secret_hash == hash_token(secret))
-        )
-    ).one()
-    return KeyedAccount(
-        row.id, unwrap_account_key(wrapping_key_of_tests(), row.id, row.wrapped_key)
+async def account_of(db: Database, secret: str) -> AccountRef:
+    """The account of the sign-in that `secret` opens."""
+    account_id = await db.scalar(
+        select(SignIn.account_id).where(SignIn.secret_hash == hash_token(secret))
     )
+    assert account_id is not None
+    return AccountRef(account_id)
 
 
-async def new_keyed_account(session: AsyncSession) -> KeyedAccount:
-    """A new account, created as the seed creates one, with its key."""
-    account, key = add_account(
-        session,
-        wrapping_key_of_tests(),
-        f"person-{uuid.uuid4().hex[:12]}",
-        "",
-        datetime.now(UTC),
-    )
+async def added_account(session: AsyncSession) -> AccountRef:
+    """A new account, created as the seed creates one."""
+    account = add_account(session, f"person-{uuid.uuid4().hex[:12]}", "", datetime.now(UTC))
     await session.commit()
-    return KeyedAccount(account.id, key)
+    return AccountRef(account.id)
 
 
-async def stored_contents(db: Database, account: KeyedAccount) -> dict[uuid.UUID, ItemContent]:
-    """The opened payload of each of the account's items, by the item's ID, in the order of the
-    IDs."""
+async def stored_contents(db: Database, account: AccountRef) -> dict[uuid.UUID, ItemContent]:
+    """The payload of each of the account's items, by the item's ID, in the order of the IDs."""
     rows = await db.execute(
         select(Item.id, Item.payload).where(Item.account_id == account.id).order_by(Item.id)
     )
-    return {row.id: open_content(account.key, row.id, row.payload) for row in rows}
+    return {row.id: load_content(row.payload) for row in rows}
 
 
-async def function_texts(db: Database, account: KeyedAccount, item_id: uuid.UUID) -> list[str]:
+async def function_texts(db: Database, account: AccountRef, item_id: uuid.UUID) -> list[str]:
     """The texts of the item's functions, in their order."""
     return [function.text for function in (await stored_contents(db, account))[item_id].functions]
 
 
 @dataclass(frozen=True)
-class StoredVectors:
-    """An item's vectors as its row holds them, opened, with the model that made them."""
+class ModelVectors:
+    """An item's vectors as its row holds them, with the model that made them."""
 
     model: str | None
     vectors: ItemVectors
 
 
-async def stored_vectors(db: Database, account: KeyedAccount) -> dict[uuid.UUID, StoredVectors]:
+async def stored_vectors(db: Database, account: AccountRef) -> dict[uuid.UUID, ModelVectors]:
     """The vectors of each of the account's items, by the item's ID, in the order of the IDs."""
     rows = await db.execute(
         select(Item.id, Item.embedding, Item.function_embeddings, Item.embedding_model)
@@ -105,17 +83,15 @@ async def stored_vectors(db: Database, account: KeyedAccount) -> dict[uuid.UUID,
         .order_by(Item.id)
     )
     return {
-        row.id: StoredVectors(
+        row.id: ModelVectors(
             row.embedding_model,
-            open_vectors(
-                account.key, row.id, SealedVectors(row.embedding, row.function_embeddings)
-            ),
+            unpack_vectors(StoredVectors(row.embedding, row.function_embeddings)),
         )
         for row in rows
     }
 
 
-async def item_embeddings(db: Database, account: KeyedAccount) -> list[dict[str, Any]]:
+async def item_embeddings(db: Database, account: AccountRef) -> list[dict[str, Any]]:
     """The items' embeddings, each with its item, its model, its text hash and its template
     version."""
     return [
@@ -132,7 +108,7 @@ async def item_embeddings(db: Database, account: KeyedAccount) -> list[dict[str,
 
 
 async def function_vectors(
-    db: Database, account: KeyedAccount, item_id: uuid.UUID | None = None
+    db: Database, account: AccountRef, item_id: uuid.UUID | None = None
 ) -> list[dict[str, Any]]:
     """The account's functions, or the item's, in the order of their items' IDs and their places,
     each with its embedding and the model that made it, None for a function without one, and its
@@ -157,13 +133,13 @@ async def function_vectors(
 
 async def change_vectors(
     db: Database,
-    account: KeyedAccount,
+    account: AccountRef,
     item_id: uuid.UUID,
     change: Callable[[ItemVectors], object],
     *,
     model: str = EMBEDDING_MODEL,
 ) -> None:
-    """Open the item's vectors, let `change` change them, and seal them back as vectors of
+    """Read the item's vectors, let `change` change them, and write them back as vectors of
     `model`."""
     row = (
         await db.execute(
@@ -172,16 +148,16 @@ async def change_vectors(
             )
         )
     ).one()
-    vectors = open_vectors(account.key, item_id, SealedVectors(*row))
+    vectors = unpack_vectors(StoredVectors(*row))
     change(vectors)
-    sealed = seal_vectors(account.key, item_id, vectors)
+    packed = pack_vectors(vectors)
     await db.execute(
         update(Item)
         .where(Item.account_id == account.id, Item.id == item_id)
         .values(
-            embedding=sealed.embedding,
-            function_embeddings=sealed.function_embeddings,
-            embedding_model=None if sealed == SealedVectors() else model,
+            embedding=packed.embedding,
+            function_embeddings=packed.function_embeddings,
+            embedding_model=None if packed == StoredVectors() else model,
         )
         .execution_options(synchronize_session=False)
     )

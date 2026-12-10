@@ -13,7 +13,7 @@ from app.search.vectors import read_function_embeddings
 from tests.conftest import create_account, db_session
 from tests.helpers import EMBEDDING_MODEL
 from tests.replaceable import embed_by_text, save, save_kitchen
-from tests.vectors import keyed_account
+from tests.vectors import account_of
 
 pytestmark = pytest.mark.anyio
 
@@ -23,9 +23,9 @@ THRESHOLD = 0.75
 async def pairs_of(
     db_connection: AsyncConnection, token: str, threshold: float = THRESHOLD, **options: object
 ) -> list[Pair]:
-    account = await keyed_account(db_connection, token)
+    account = await account_of(db_connection, token)
     async with db_session(db_connection) as session:
-        vectors = await read_function_embeddings(session, account.key, account.id, EMBEDDING_MODEL)
+        vectors = await read_function_embeddings(session, account.id, EMBEDDING_MODEL)
     return find_pairs(vectors, threshold=threshold, **options)  # type: ignore[arg-type]
 
 

@@ -389,12 +389,10 @@ def next_steps(version: str, written: list[str], day: date) -> str:
 
 
 def try_environment(base: dict[str, str]) -> dict[str, str]:
-    """The environment of `docker run`, with the image's required settings made up for one try:
-    an instance key that seals nothing, a key that OpenRouter would refuse, and an OpenRouter
-    address that nothing answers."""
+    """The environment of `docker run`, with the image's required setting made up for one try:
+    a key that OpenRouter would refuse, and an OpenRouter address that nothing answers."""
     return {
         **base,
-        "ENCRYPTION_KEY": secrets.token_hex(32),
         "OPENROUTER_API_KEY": f"made-up-{secrets.token_hex(16)}",
         "OPENROUTER_BASE_URL": DEAD_OPENROUTER,
     }
@@ -406,7 +404,7 @@ def run_command(image: str, name: str, port: int, platform: str | None) -> list[
     command = ["docker", "run", "--detach", "--name", name, "--publish", f"127.0.0.1:{port}:8000"]
     if platform:
         command += ["--platform", platform]
-    for setting in ("ENCRYPTION_KEY", "OPENROUTER_API_KEY", "OPENROUTER_BASE_URL"):
+    for setting in ("OPENROUTER_API_KEY", "OPENROUTER_BASE_URL"):
         command += ["--env", setting]
     return [*command, image]
 

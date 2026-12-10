@@ -49,11 +49,10 @@ from app.assistant.schemas import (
 from app.assistant.summary import fold_history
 from app.assistant.tools import ToolContext, Trace, record_billed, sum_usage
 from app.assistant.weather import WeatherClient
-from app.auth.dependencies import AccountKey, CurrentAccount, require_client_header
+from app.auth.dependencies import CurrentAccount, require_client_header
 from app.catalog.handles import numbers_in
 from app.catalog.notes import read_notes
 from app.catalog.service import list_items
-from app.crypto import Key
 from app.db import SessionDep, SessionmakerDep
 from app.decluttering.search import Found, Progress
 from app.dependencies import HttpClientDep, SettingsDep, UsageRecorder
@@ -68,11 +67,11 @@ from app.responses import ascii_event
 router = APIRouter()
 
 
-async def read_person(session: AsyncSession, key: Key, account_id: uuid.UUID) -> list[PersonNote]:
+async def read_person(session: AsyncSession, account_id: uuid.UUID) -> list[PersonNote]:
     """The notes about the person, in their order, each with the name of the item it links to."""
-    notes = await read_notes(session, key, account_id, None)
+    notes = await read_notes(session, account_id, None)
     linked = [note.related_item_id for note in notes if note.related_item_id is not None]
-    names = {item.id: item.name for item in await list_items(session, key, account_id, linked)}
+    names = {item.id: item.name for item in await list_items(session, account_id, linked)}
     return [
         PersonNote(
             note.text, None if note.related_item_id is None else names.get(note.related_item_id)
@@ -117,7 +116,6 @@ async def send_message(
     body: AssistantRequest,
     request: Request,
     account: CurrentAccount,
-    key: AccountKey,
     settings: SettingsDep,
     model: ChatModelDep,
     embeddings: EmbeddingsDep,
@@ -185,24 +183,23 @@ async def send_message(
     # committed before the run, so that no transaction is open during it (ADR-0033). A message
     # answered already is one whose answer was lost on its way: its stored answer goes back, and
     # nothing runs.
-    answered = await find_message(session, key, account.id, body.id)
+    answered = await find_message(session, account.id, body.id)
     history: list[Exchange] = []
     replay: list[Exchange] = []
     summary: Summary | None = None
     named: list[NamedItem] = []
     person: list[PersonNote] = []
     if answered is None:
-        history = await read_history(session, key, account.id)
+        history = await read_history(session, account.id)
         replay = replayed(history)
-        summary = await read_summary(session, key, account.id)
+        summary = await read_summary(session, account.id)
         named = await read_named_items(
             session,
-            key,
             account.id,
             cited_items(exchange.answer for exchange in replay),
             () if summary is None else numbers_in(summary.text),
         )
-        person = await read_person(session, key, account.id)
+        person = await read_person(session, account.id)
     await session.commit()
     if answered is not None:
         log["repeated"] = True
@@ -216,7 +213,6 @@ async def send_message(
     context = ToolContext(
         sessionmaker,
         account.id,
-        key,
         embeddings,
         trace,
         store,
@@ -302,9 +298,7 @@ async def send_message(
     # exchange that cannot be stored only adds its error to the log line, as a usage record
     # does: the run is paid for, and the answer still goes out.
     try:
-        await append_message(
-            session, key, account.id, body.id, body.text, response, datetime.now(UTC)
-        )
+        await append_message(session, account.id, body.id, body.text, response, datetime.now(UTC))
         await session.commit()
     except SQLAlchemyError as error:
         await session.rollback()
@@ -316,7 +310,6 @@ async def send_message(
             background_tasks.add_task(
                 fold_history,
                 sessionmaker,
-                key,
                 account.id,
                 http_client,
                 settings,
@@ -376,13 +369,11 @@ def _message(stored: Exchange) -> AssistantMessage:
     responses=error_responses("unauthorized", "forbidden"),
     dependencies=[Depends(require_client_header)],
 )
-async def read_conversation(
-    account: CurrentAccount, key: AccountKey, session: SessionDep
-) -> AssistantConversation:
+async def read_conversation(account: CurrentAccount, session: SessionDep) -> AssistantConversation:
     """The conversation so far: the account's latest exchanges, oldest first, each the person's
     message with the answer as the run returned it. The chat shows them after a reload, and a
     message sent now follows them. The summary of the older ones stays on the server."""
-    stored = await read_history(session, key, account.id)
+    stored = await read_history(session, account.id)
     return AssistantConversation(messages=[_message(row) for row in stored])
 
 

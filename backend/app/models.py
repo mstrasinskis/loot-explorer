@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     JSON,
@@ -20,8 +21,7 @@ EMBEDDING_DIMENSION = 1024
 
 
 class Account(Base):
-    """An account (ADR-0034): its name, the Argon2id hash of its password, and its account key,
-    which seals its content, wrapped by the instance's key."""
+    """An account (ADR-0034): its name and the Argon2id hash of its password."""
 
     __tablename__ = "accounts"
 
@@ -32,21 +32,18 @@ class Account(Base):
     name_key: Mapped[str] = mapped_column(unique=True)
     # A PHC string, with its parameters and its salt
     password_hash: Mapped[str]
-    # The account key, which seals the account's data, sealed by the key that ENCRYPTION_KEY
-    # derives (app/auth/keys.py, ADR-0028)
-    wrapped_key: Mapped[bytes]
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     # The number of the item created last, from which `save_item()` counts on. A number is never
     # reused, so a deleted item's number stays free.
     last_item_number: Mapped[int] = mapped_column(default=0, server_default="0")
     # The mode of the account's assistant and Before you buy sessions, `quick` or `thorough`,
-    # which picks their chat model (app/llm/chat.py, ADR-0038). A preference, so open.
+    # which picks their chat model (app/llm/chat.py, ADR-0038).
     chat_mode: Mapped[str] = mapped_column(default="thorough", server_default="thorough")
 
 
 class Passkey(Base):
     """A passkey of an account (ADR-0034): the credential's public key, by which the server
-    verifies what the passkey signs at a sign-in. It seals nothing."""
+    verifies what the passkey signs at a sign-in."""
 
     __tablename__ = "passkeys"
 
@@ -100,9 +97,9 @@ class PasskeyChallenge(Base):
 
 
 class Item(Base):
-    """An item of an account's catalog. Its fields and its functions are sealed in its payload
-    (app/catalog/content.py, ADR-0028), the links and the times stay open, and its notes are rows
-    of `notes`.
+    """An item of an account's catalog. Its fields and its functions are in its payload
+    (app/catalog/content.py), the links and the times in columns of their own, and its notes are
+    rows of `notes`.
 
     The client generates the ID, so it is unique only within the account. The number is the
     server's, from the account's counter, and the models name the item by its handle, the number
@@ -119,21 +116,19 @@ class Item(Base):
     number: Mapped[int]
     creation_time: Mapped[int]
     last_edited_time: Mapped[int]
-    # The fields of the item that a client sets, but the container, and its functions, sealed by
-    # the account key
-    payload: Mapped[bytes]
+    # The fields of the item that a client sets, but the container, and its functions, as JSON
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
     # The container's item ID, or '' for none. No foreign key, as in the frontend.
     stored_in: Mapped[str]
-    # The JPEG thumbnail, sealed by the account key, which only its route reads, so a read of
-    # items does not load it, and the photo's file name in the account's photo directory, with its
-    # MIME type. An item without a photo has none of them.
+    # The JPEG thumbnail, which only its route reads, so a read of items does not load it, and the
+    # photo's file name in the account's photo directory, with its MIME type. An item without a
+    # photo has none of them.
     thumbnail: Mapped[bytes | None] = mapped_column(deferred=True)
     photo_file: Mapped[str | None]
     photo_type: Mapped[str | None]
-    # The item's embedding and its functions' embeddings, each sealed by the account key in a
-    # column of its own, which only the searches read, so a read of items does not load them
-    # (app/search/vectors.py, ADR-0028), and the model that made them, or None for an item
-    # without any
+    # The item's embedding and its functions' embeddings, each in a column of its own, which only
+    # the searches read, so a read of items does not load them (app/search/vectors.py), and the
+    # model that made them, or None for an item without any
     embedding: Mapped[bytes | None] = mapped_column(deferred=True)
     function_embeddings: Mapped[bytes | None] = mapped_column(deferred=True)
     embedding_model: Mapped[str | None]
@@ -177,16 +172,14 @@ class Note(Base):
     related_item_id: Mapped[uuid.UUID | None]
     # The note's place in its item's list, or in the person's
     position: Mapped[int]
-    # Sealed by the account key (app/catalog/content.py)
-    text: Mapped[bytes]
+    text: Mapped[str]
     # A NoteSource from app/catalog/fields.py
     source: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 
 class KnowledgeChunk(Base):
-    """A chunk of the knowledge-base library, shared by all accounts and not sealed. Its text
-    is also a row of `knowledge_chunks_fts`, the full-text index, which only the migration and
+    """A chunk of the knowledge-base library, shared by all accounts. Its text is also a row of `knowledge_chunks_fts`, the full-text index, which only the migration and
     app/knowledge/store.py know."""
 
     __tablename__ = "knowledge_chunks"
@@ -235,9 +228,9 @@ class PairVerdict(Base):
     account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
     first_item_id: Mapped[uuid.UUID]
     second_item_id: Mapped[uuid.UUID]
-    # The verdict with the hash of what the judge read of the two items, as JSON, sealed by the
-    # account key (app/decluttering/verdicts.py)
-    verdict: Mapped[bytes]
+    # The verdict with the hash of what the judge read of the two items
+    # (app/decluttering/verdicts.py)
+    verdict: Mapped[dict[str, Any]] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 
@@ -259,18 +252,15 @@ class BeforeYouBuySession(Base):
     status: Mapped[str]
     # `skip` or `buy` once the session is closed
     outcome: Mapped[str | None]
-    # The thing as app/before_you_buy/thing.py's BeforeYouBuyThing renders it to JSON, sealed by
-    # the account key
-    thing: Mapped[bytes]
-    # The JPEG thumbnail of the thing's crop, sealed by the account key, or none for a thing from
-    # the chat
+    # The thing as app/before_you_buy/thing.py's BeforeYouBuyThing renders it to JSON
+    thing: Mapped[dict[str, Any]] = mapped_column(JSON)
+    # The JPEG thumbnail of the thing's crop, or none for a thing from the chat
     thumbnail: Mapped[bytes | None]
     # The IDs of the items nearest to the thing, nearest first, as strings, which the start found
     # and every turn's prompt lists
     similar_ids: Mapped[list[str]] = mapped_column(JSON)
-    # The turns as BeforeYouBuyMessage renders them to JSON, in their order, sealed by the account
-    # key
-    messages: Mapped[bytes]
+    # The turns as BeforeYouBuyMessage renders them to JSON, in their order
+    messages: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
 
 
 class AssistantMessage(Base):
@@ -287,11 +277,10 @@ class AssistantMessage(Base):
     )
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
-    # The person's message as a JSON string, sealed by the account key
-    text: Mapped[bytes]
-    # The answer as app/assistant/schemas.py's AssistantResponse renders it to JSON, sealed by the
-    # account key
-    answer: Mapped[bytes]
+    # The person's message
+    text: Mapped[str]
+    # The answer as app/assistant/schemas.py's AssistantResponse renders it to JSON
+    answer: Mapped[dict[str, Any]] = mapped_column(JSON)
 
 
 class AssistantSummary(Base):
@@ -307,8 +296,7 @@ class AssistantSummary(Base):
     )
     # Counts the summary's writes, so that a fold that another one overtook writes nothing
     revision: Mapped[int]
-    # The summary as a JSON string, sealed by the account key
-    text: Mapped[bytes]
+    text: Mapped[str]
 
 
 class UsageRecord(Base):

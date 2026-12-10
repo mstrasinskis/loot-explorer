@@ -52,7 +52,7 @@ from tests.replaceable import (
     save,
     save_kitchen,
 )
-from tests.vectors import keyed_account
+from tests.vectors import account_of
 
 pytestmark = pytest.mark.anyio
 
@@ -80,7 +80,7 @@ def use_model(app: FastAPI) -> Callable[[BaseChatModel], None]:
 
 async def context_of(db_connection: AsyncConnection, token: str, settings: Settings) -> ToolContext:
     """The tools' context of the sign-in's account."""
-    account = await keyed_account(db_connection, token)
+    account = await account_of(db_connection, token)
     embeddings = OpenRouterEmbeddings(httpx.AsyncClient(), settings)
     return make_context(db_connection, account, embeddings, settings=settings)
 

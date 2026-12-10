@@ -1,7 +1,8 @@
-"""The content of an item, sealed in its rows: app/catalog/content.py."""
+"""The content of an item in its rows: app/catalog/content.py."""
 
+import copy
 import io
-import os
+import json
 import uuid
 
 import httpx
@@ -10,24 +11,14 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.catalog.content import (
-    ItemContent,
-    StoredFunction,
-    open_content,
-    open_thumbnail,
-    seal_content,
-    seal_thumbnail,
-)
-from app.crypto import KEY_BYTES, Key, SealError, place, seal_json
+from app.catalog.content import ItemContent, StoredFunction, dump_content, load_content
 from app.models import Item, Note
 from tests.conftest import bearer, create_account
 from tests.items import ITEM, function, new_id, note, put_item
-from tests.vectors import keyed_account, stored_contents
+from tests.vectors import account_of, stored_contents
 
 pytestmark = pytest.mark.anyio
 
-KEY = Key(os.urandom(KEY_BYTES))
-ITEM_ID = uuid.uuid4()
 JPEG_START = b"\xff\xd8"
 
 CONTENT = ItemContent(
@@ -47,11 +38,16 @@ CONTENT = ItemContent(
 )
 
 
-def test_the_content_opens_as_it_was_sealed() -> None:
-    assert open_content(KEY, ITEM_ID, seal_content(KEY, ITEM_ID, CONTENT)) == CONTENT
+def test_the_content_loads_as_it_was_dumped_as_json() -> None:
+    payload = json.loads(json.dumps(dump_content(CONTENT)))
+    kept = copy.deepcopy(payload)
+
+    assert payload["functions"][0]["source_hash"] == bytes(range(32)).hex()
+    assert load_content(payload) == CONTENT
+    assert payload == kept
 
 
-def test_a_payload_sealed_before_the_mark_opens_without_one() -> None:
+def test_a_payload_stored_before_the_mark_loads_without_one() -> None:
     value = {
         "name": "Electric kettle",
         "colors": ["white"],
@@ -63,30 +59,11 @@ def test_a_payload_sealed_before_the_mark_opens_without_one() -> None:
         "is_container": False,
         "functions": [],
     }
-    payload = seal_json(KEY, value, place("items", "payload", ITEM_ID))
 
-    assert open_content(KEY, ITEM_ID, payload) == ItemContent(**value, mark=None)
-
-
-def test_the_content_opens_only_with_its_key_in_its_item_and_column() -> None:
-    sealed = seal_content(KEY, ITEM_ID, CONTENT)
-
-    with pytest.raises(SealError):
-        open_content(Key(os.urandom(KEY_BYTES)), ITEM_ID, sealed)
-    # Copied into another row, it does not open either,
-    with pytest.raises(SealError):
-        open_content(KEY, uuid.uuid4(), sealed)
-    # nor in the column of the thumbnail.
-    with pytest.raises(SealError):
-        open_thumbnail(KEY, ITEM_ID, sealed)
+    assert load_content(value) == ItemContent(**value, mark=None)
 
 
-def test_a_thumbnail_opens_as_it_was_sealed() -> None:
-    assert open_thumbnail(KEY, ITEM_ID, seal_thumbnail(KEY, ITEM_ID, JPEG_START)) == JPEG_START
-    assert open_thumbnail(KEY, ITEM_ID, None) is None
-
-
-async def test_the_rows_hold_the_items_content_only_sealed(
+async def test_the_rows_hold_the_items_content(
     api: httpx.AsyncClient, db_connection: AsyncConnection
 ) -> None:
     token = await create_account(api)
@@ -112,15 +89,12 @@ async def test_the_rows_hold_the_items_content_only_sealed(
         select(Note.text).where(Note.item_id == uuid.UUID(item_id))
     )
 
-    for plain in (b"kettle", b"boils water", b"Descaled"):
-        assert plain not in row.payload
-        assert plain not in note_text
-    assert not row.thumbnail.startswith(JPEG_START)
-    account = await keyed_account(db_connection, token)
+    assert row.payload["name"] == "Electric kettle"
+    assert note_text == "Descaled in May"
+    assert row.thumbnail.startswith(JPEG_START)
+    account = await account_of(db_connection, token)
     content = (await stored_contents(db_connection, account))[uuid.UUID(item_id)]
     assert (content.name, [f.text for f in content.functions]) == (
         "Electric kettle",
         ["boils water"],
     )
-    thumbnail = open_thumbnail(account.key, uuid.UUID(item_id), row.thumbnail)
-    assert thumbnail is not None and thumbnail.startswith(JPEG_START)
