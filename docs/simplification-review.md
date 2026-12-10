@@ -171,7 +171,7 @@ Two cheap steps were taken, as the Decided section records: the embeddings left 
 - **One browser:** only Desktop Chrome runs, while the app is built for phones first. There is no phone viewport and no WebKit.
 - **Dependency updates:** no Dependabot or Renovate.
 - **Image attestations:** the release builds with `provenance: false` (`.github/workflows/release.yml:79`, `:93`, `:114`), and no SBOM is attached.
-- **The access log is written twice:** once by uvicorn, which keeps its access log on (`backend/app/start.py:187`), and once by `RequestLog`. A JSON formatter would also replace the text lines that embed JSON.
+- **The access log is written twice:** done. uvicorn's access log is off, in the image's start and in the development commands, and `RequestLog` writes each request's line. A JSON formatter, which would replace the text lines that embed JSON, stays open.
 - **Backups:** they need the server stopped ([running.md](running.md)). `VACUUM INTO` takes a consistent copy while it runs.
 - **The default port:** done. `compose.yaml` publishes port 8000 to the machine alone, and the install guide says how to open it to a network you trust.
 - **Backend tests run serially.** pytest-xdist, with a seeded database copied per test as `migrated_database` is, would cut the two minutes.

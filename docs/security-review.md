@@ -520,7 +520,7 @@ cd backend && export DATA_DIR=$(mktemp -d) SIGNUP_PASSWORD=$(openssl rand -hex 1
 ```
 
 ```bash
-uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 &
+uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log &
 ```
 
 Then create two catalogs, A and B, whose sign-ins' secrets, read from the cookie that each creation sets, stay in shell variables:

@@ -96,6 +96,7 @@ def test_a_start_migrates_ingests_and_serves_on_its_port(
         "factory": True,
         "host": "0.0.0.0",
         "port": 8123,
+        "access_log": False,
     }
 
 

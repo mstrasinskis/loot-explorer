@@ -214,7 +214,7 @@ Set `OPENROUTER_API_KEY` in `.env`, and `BASE_URL` to `http://localhost:5173`, t
 ```bash
 uv run alembic upgrade head
 uv run python -m app.knowledge.ingest
-uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
+uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log --reload
 ```
 
 In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>. [docs/demo.md](docs/demo.md) loads the seed catalog and walks through the app step by step. [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md) hold the settings, the scripts and the commands in full.

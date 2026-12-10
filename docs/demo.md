@@ -36,7 +36,7 @@ About ten minutes, most of it downloads. [backend/README.md](../backend/README.m
 4. **The server.** In `backend/`:
 
    ```bash
-   uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
+   uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log --reload
    ```
 
    `http://127.0.0.1:8000/api/health` answers `{"status": "ok"}`, and `http://127.0.0.1:8000/docs` shows the API.

@@ -181,7 +181,14 @@ def main() -> int:
         signal.signal(signal.SIGTERM, previous)
     if settings is None:
         return 1
-    uvicorn.run("app.main:create_app", factory=True, host=HOST, port=settings.port)
+    # RequestLog writes each request's line, so uvicorn's own would only repeat it.
+    uvicorn.run(
+        "app.main:create_app",
+        factory=True,
+        host=HOST,
+        port=settings.port,
+        access_log=False,
+    )
     return 0
 
 
