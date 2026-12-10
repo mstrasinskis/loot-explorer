@@ -169,7 +169,7 @@ Two cheap steps were taken, as the Decided section records: the embeddings left 
 - **The built app is never tested in a browser.** Playwright runs against `npm run dev` (`frontend/playwright.config.ts`), so a change that breaks the Content Security Policy passes CI. One smoke spec against the backend serving `vite build` would close this.
 - **No unit tests in the frontend.** Pure logic is covered only through e2e: the purchase-date math, the cost per use, the catalog view, the note and function drafts, the SSE parsing and `userMessage()`. Vitest suits it.
 - **One browser:** only Desktop Chrome runs, while the app is built for phones first. There is no phone viewport and no WebKit.
-- **Dependency updates:** no Dependabot or Renovate.
+- **Dependency updates:** done. Dependabot opens a weekly pull request for each ecosystem, uv, npm, the Actions and the images, of versions a week old at least.
 - **Image attestations:** the release builds with `provenance: false` (`.github/workflows/release.yml:79`, `:93`, `:114`), and no SBOM is attached.
 - **The access log is written twice:** done. uvicorn's access log is off, in the image's start and in the development commands, and `RequestLog` writes each request's line. A JSON formatter, which would replace the text lines that embed JSON, stays open.
 - **Backups:** they need the server stopped ([running.md](running.md)). `VACUUM INTO` takes a consistent copy while it runs.
