@@ -9,7 +9,7 @@ tags: [help, settings, answers, quick, thorough, restore, replace catalog, accou
 
 A catalog has a name and a password, which you choose when you create it. The name has 3 to 40 characters and no other catalog on the server can have it, whatever its capitals; the password has 12 to 128 characters, and a password manager can make and keep it for you. There is no email: nothing is sent to you. Together they sign you in on every device, and a passkey can sign you in instead of them.
 
-If you forget the password, only the server's owner can set a new one: ask them. Your things, photos, notes and chats are stored locked on the server, so that a copy of its data opens nothing without the server's own key. Whoever runs the server holds that key.
+If you forget the password, only the server's owner can set a new one: ask them. The server stores your things, photos, notes and chats as they are, so whoever runs it can read them.
 
 ## Signing in and starting a catalog
 
@@ -24,7 +24,7 @@ A device stays signed in for 30 days; then the start screen says *Your sign-in e
 *Account* in Settings says *Signed in as* with the catalog's name, the day it was created and how many things it holds.
 
 - **Change password** asks for the *Current password*, then the *New password* twice, and *Save password* saves it. This device stays signed in, and every other device signs in again with the new password.
-- **Sign out** closes the catalog on this device at once and keeps it on the server: your name and password, or a passkey, open it again. The photos of your things stay on a device once they have shown there, so that they load at once, and signing out or deleting the catalog removes them from it.
+- **Sign out** closes the catalog on this device at once and keeps it on the server: your name and password, or a passkey, open it again. The photos of your things stay on a device once they have shown there, so that they load at once, and signing out or deleting the catalog asks the browser to remove them.
 - **Sign out everywhere** signs out every device, this one too, after a confirmation. Your password and your passkeys sign in again.
 - **Delete catalog** deletes the catalog with all its things, photos and statistics. It asks for your password, and names how many things go. This cannot be undone, and nothing opens the catalog from then on.
 

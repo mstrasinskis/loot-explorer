@@ -94,7 +94,7 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 
 ### Keys for scripts
 
-- **Why:** people automate what they host: a nightly export, a home automation that reads the catalog. With the token gone (ADR-0034), a script signs in with a person's password. The image serves no interactive API pages, since `/docs` loads scripts that the site's policy refuses, and `/openapi.json` describes the API.
+- **Why:** people automate what they host: a nightly export, a home automation that reads the catalog. With the token gone (ADR-0034), a script signs in with a person's password, and sends the secret of the sign-in's cookie as the Bearer ([ADR-0040](adr/0040-the-sign-in-in-a-cookie.md)). The image serves no interactive API pages, since `/docs` loads scripts that the site's policy refuses, and `/openapi.json` describes the API.
 - **Where to start:** decide whether the API is for others to build on. If it is, named keys that Settings makes and revokes, and API pages that the policy allows; if not, nothing more.
 
 ### The conventions of home servers
@@ -346,9 +346,14 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### The pictures sealed on the device
 
-- **Why:** the pictures that a device keeps are in the clear there, and whoever has the device and its browser profile reads them while the catalog is open ([ADR-0029](adr/0029-pictures-on-the-device.md)).
+- **Why:** the pictures that a device has shown stay in the clear in its browser's HTTP cache, and whoever has the device and its browser profile reads them until a sign-out clears the cache ([ADR-0040](adr/0040-the-sign-in-in-a-cookie.md)).
 - **Trigger:** a device that others share.
-- **Where to start:** the server keeps the pictures in the clear ([ADR-0039](adr/0039-no-encryption-at-rest.md)), so the device would seal the ones it keeps under a key of its own, which WebCrypto makes not extractable, IndexedDB keeps and *Sign out* deletes. It needs a revision of ADR-0029.
+- **Where to start:** the app cannot seal the browser's own cache. The picture routes could answer `private, no-store` again, at the cost of a download each time a picture shows, or the app could keep the pictures in a store of its own again, sealed under a key that WebCrypto makes not extractable, IndexedDB keeps and *Sign out* deletes, which brings back the fetch of each picture by script. Either needs a revision of ADR-0040.
+
+### The pictures after a sign-out in Safari
+
+- **Why:** *Sign out*, *Sign out everywhere* and the deletion of the catalog answer `Clear-Site-Data: "cache"`, so that the browser drops the pictures it cached ([ADR-0040](adr/0040-the-sign-in-in-a-cookie.md)). Whether Safari honours it is not verified; where it does not, the pictures stay until the browser evicts them.
+- **Where to start:** sign out in Safari on a Mac and on an iPhone, then open a picture's URL with the network off, or look in the Web Inspector's storage, and record what it shows. If the pictures stay, say so in the help and in [architecture.md](architecture.md#accounts-and-backups), or weigh the first way of [The pictures sealed on the device](#the-pictures-sealed-on-the-device).
 
 ### The searches' vectors, cached in the process
 

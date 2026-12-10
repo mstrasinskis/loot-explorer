@@ -45,7 +45,7 @@ from app.models import Account, SignIn
 
 @dataclass(frozen=True)
 class Credential:
-    """The sign-in that a request's Bearer secret opened, with its account."""
+    """The sign-in that a request's Bearer secret or cookie opened, with its account."""
 
     account: Account
     sign_in: SignIn

@@ -2,7 +2,12 @@ import { randomBytes } from 'node:crypto';
 import { expect, type Page, type Route, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
 import { mockEmptyConversation } from './utils/assistant-utils';
-import { makeSignInSecret, storeSignIn } from './utils/account-utils';
+import {
+  makeSignInSecret,
+  sentSignIn,
+  signInCookieHeader,
+  storeSignIn,
+} from './utils/account-utils';
 import { mockVersion } from './utils/version-utils';
 
 type AccountResponse = components['schemas']['AccountResponse'];
@@ -29,15 +34,18 @@ const apiError = (code: ErrorCode): ErrorResponse => ({
   usage: null,
 });
 
-const signInResponse = (secret: string): SignInResponse => ({
-  secret,
-  expiresAt: CREATED_AT + 30 * 24 * 60 * 60 * 1000,
+/** A sign-in's answer, which carries its secret in the cookie that it sets, and no body holds. */
+const signedIn = (secret: string) => ({
+  status: 201,
+  json: { expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000 } satisfies SignInResponse,
+  headers: signInCookieHeader(secret),
 });
 
 /**
  * Answer the reads of Settings, GET /api/accounts/me, /api/usage, /api/profile and
- * /api/passkeys, for `secret`, and 401 for any other secret, and the version, which needs no
- * sign-in. The profile holds one note, and the passkeys are `passkeys` as they are at each read.
+ * /api/passkeys, for the sign-in cookie of `secret`, and 401 for any other secret, and the
+ * version, which needs no sign-in. The profile holds one note, and the passkeys are `passkeys` as
+ * they are at each read.
  */
 const mockAccount = async (
   page: Page,
@@ -65,8 +73,11 @@ const mockAccount = async (
       { text: 'I cycle to work.', source: 'user', relatedItemId: null, createdAt: CREATED_AT },
     ],
   };
-  const answer = (route: Route, json: AccountResponse | UsageResponse | Profile | PasskeyList) =>
-    route.request().headers().authorization === `Bearer ${secret}`
+  const answer = async (
+    route: Route,
+    json: AccountResponse | UsageResponse | Profile | PasskeyList,
+  ) =>
+    (await sentSignIn(route.request())) === secret
       ? route.fulfill({ json })
       : route.fulfill({ status: 401, json: apiError('unauthorized') });
   await page.route('**/api/accounts/me', (route) => answer(route, account));
@@ -77,31 +88,43 @@ const mockAccount = async (
 };
 
 /**
- * Answer the requests of `path` in turn with `answers`, a status and a body, keeping them, and
- * call `onAnswer` with each one's count before it is answered.
+ * Answer the requests of `path` in turn with `answers`, a status, a body and headers, keeping
+ * each one's body, its Authorization header and the secret of its sign-in cookie, and call
+ * `onAnswer` with each one's count before it is answered.
  */
 const answerInTurn = async (
   page: Page,
   path: string,
   method: string,
-  answers: { status: number; json?: unknown }[],
+  answers: { status: number; json?: unknown; headers?: Record<string, string> }[],
   onAnswer: (count: number) => void = () => undefined,
 ) => {
-  const requests: { body: unknown; authorization: string | undefined }[] = [];
-  await page.route(`**${path}`, (route) => {
-    if (route.request().method() !== method) return route.fallback();
+  const requests: {
+    body: unknown;
+    authorization: string | undefined;
+    signIn: string | null;
+  }[] = [];
+  await page.route(`**${path}`, async (route) => {
+    const request = route.request();
+    if (request.method() !== method) return route.fallback();
     requests.push({
-      body: route.request().postDataJSON(),
-      authorization: route.request().headers().authorization,
+      body: request.postDataJSON(),
+      authorization: request.headers().authorization,
+      signIn: await sentSignIn(request),
     });
     onAnswer(requests.length);
-    const { status, json } = answers[Math.min(requests.length, answers.length) - 1];
-    return route.fulfill({ status, json });
+    const { status, json, headers } = answers[Math.min(requests.length, answers.length) - 1];
+    return route.fulfill({ status, json, headers });
   });
   return requests;
 };
 
+/** What the app stored on the device, as zustand's persist middleware wrote it. */
 const storedState = (page: Page) => page.evaluate(() => localStorage.getItem('user-storage') ?? '');
+
+/** The sign-in that the app stored, or null. */
+const storedSignIn = async (page: Page): Promise<unknown> =>
+  JSON.parse((await storedState(page)) || 'null')?.state?.signIn ?? null;
 
 const base64Url = (bytes: Buffer): string => bytes.toString('base64url');
 
@@ -146,9 +169,7 @@ test.beforeEach(async ({ page }) => {
 
 test('creates a catalog with a name and a password, and opens it signed in', async ({ page }) => {
   const secret = makeSignInSecret();
-  const creations = await answerInTurn(page, '/api/accounts', 'POST', [
-    { status: 201, json: signInResponse(secret) },
-  ]);
+  const creations = await answerInTurn(page, '/api/accounts', 'POST', [signedIn(secret)]);
   await mockAccount(page, secret);
   const sentRequest = page.waitForRequest('**/api/accounts');
 
@@ -205,7 +226,7 @@ test("asks for the server's sign-up password, and says when the server creates n
   const creations = await answerInTurn(page, '/api/accounts', 'POST', [
     { status: 403, json: apiError('invalid_signup_password') },
     { status: 403, json: apiError('invalid_signup_password') },
-    { status: 201, json: signInResponse(secret) },
+    signedIn(secret),
   ]);
   await mockAccount(page, secret);
   const signupPassword = page.getByTestId('account-signup-password-input');
@@ -253,7 +274,7 @@ test('signs in with the name and the password, after a wrong one and too many', 
   const signIns = await answerInTurn(page, '/api/sign-ins/password', 'POST', [
     { status: 401, json: apiError('unauthorized') },
     { status: 429, json: apiError('rate_limited') },
-    { status: 201, json: signInResponse(secret) },
+    signedIn(secret),
   ]);
   await mockAccount(page, secret);
   const error = page.getByTestId('account-sign-in-error');
@@ -278,10 +299,20 @@ test('signs in with the name and the password, after a wrong one and too many', 
     { name: NAME, password: PASSWORD },
   ]);
   expect(signIns.every(({ authorization }) => authorization === undefined)).toBe(true);
-  // The secret signs every request in from now on.
+  // The cookie signs every request in from now on, and the app holds no secret: no request of
+  // its own carries one, and the device's storage keeps only that it is signed in.
   const sentRequest = page.waitForRequest('**/api/accounts/me');
   await page.goto('/settings');
-  expect(await (await sentRequest).headerValue('authorization')).toBe(`Bearer ${secret}`);
+  await expect(page.getByTestId('settings-account-name')).toHaveText(NAME);
+  const request = await sentRequest;
+  expect(await request.headerValue('authorization')).toBeNull();
+  expect(await sentSignIn(request)).toBe(secret);
+  expect(await storedState(page)).not.toContain(secret);
+  expect(await storedSignIn(page)).toEqual({
+    id: expect.any(String),
+    expiresAt: expect.any(Number),
+  });
+  expect(await page.evaluate(() => document.cookie)).toBe('');
 });
 
 test('adds a passkey with the password, after a wrong one, and signs in with it', async ({
@@ -353,7 +384,7 @@ test('adds a passkey with the password, after a wrong one, and signs in with it'
   await page.route('**/api/sign-ins/current', (route) => route.fulfill({ status: 204 }));
   await page.getByTestId('settings-sign-out-button').click();
   await expect(page.getByTestId('account-sign-in-form')).toBeVisible();
-  expect(await storedState(page)).not.toContain(secret);
+  expect(await storedSignIn(page)).toBeNull();
 
   const signInOptions: SignInOptions = {
     request: {
@@ -365,9 +396,7 @@ test('adds a passkey with the password, after a wrong one, and signs in with it'
   };
   const next = makeSignInSecret();
   await page.route('**/api/sign-ins/options', (route) => route.fulfill({ json: signInOptions }));
-  const signIns = await answerInTurn(page, '/api/sign-ins', 'POST', [
-    { status: 201, json: signInResponse(next) },
-  ]);
+  const signIns = await answerInTurn(page, '/api/sign-ins', 'POST', [signedIn(next)]);
   await mockAccount(page, next, passkeys, 'passkey');
 
   await page.getByTestId('account-passkey-button').click();
@@ -413,7 +442,7 @@ test('changes the password, confirmed by the current one', async ({ page }) => {
     { password: PASSWORD, newPassword: 'a new pass phrase' },
   ]);
   // This device stays signed in.
-  expect(await storedState(page)).toContain(secret);
+  expect(await storedSignIn(page)).not.toBeNull();
 });
 
 test('deletes the catalog with its password, after a wrong one and a failure', async ({ page }) => {
@@ -440,7 +469,7 @@ test('deletes the catalog with its password, after a wrong one and a failure', a
   await expect(dialog).toContainText("This isn't the catalog's password.");
   await confirm(PASSWORD);
   await expect(dialog).toContainText('The catalog could not be deleted. Please try again.');
-  expect(await storedState(page)).toContain(secret);
+  expect(await storedSignIn(page)).not.toBeNull();
   await confirm(PASSWORD);
 
   await expect(page.getByTestId('account-sign-in-form')).toBeVisible();
@@ -449,9 +478,9 @@ test('deletes the catalog with its password, after a wrong one and a failure', a
     { password: PASSWORD },
     { password: PASSWORD },
   ]);
-  expect(deletions.every(({ authorization }) => authorization === `Bearer ${secret}`)).toBe(true);
-  // Read in place: a reload would store the secret again.
-  expect(await storedState(page)).not.toContain(secret);
+  expect(deletions.every(({ signIn }) => signIn === secret)).toBe(true);
+  // Read in place: a reload would store the sign-in again.
+  expect(await storedSignIn(page)).toBeNull();
 });
 
 test('signs out everywhere, this device too', async ({ page }) => {
@@ -467,7 +496,7 @@ test('signs out everywhere, this device too', async ({ page }) => {
   await expect(page.getByTestId('account-sign-in-form')).toBeVisible();
   await expect(page).toHaveURL('/');
   expect(endings).toHaveLength(1);
-  expect(await storedState(page)).not.toContain(secret);
+  expect(await storedSignIn(page)).toBeNull();
 });
 
 test('saves the notes about the person from Settings', async ({ page }) => {
@@ -522,4 +551,37 @@ test('brings back the start screen when the server rejects the stored sign-in', 
 
   await expect(page.getByTestId('account-rejected-notice')).toContainText('Your sign-in expired');
   await expect(page.getByTestId('account-sign-in-form')).toBeVisible();
+  // Read in place: a reload would store the sign-in again.
+  expect(await storedSignIn(page)).toBeNull();
+});
+
+test('signs a device in again after the version that kept the secret, and deletes its pictures', async ({
+  page,
+}) => {
+  const secret = makeSignInSecret();
+  // What that version stored: the sign-in's secret beside the settings, and the pictures in Cache
+  // Storage. Put in place from a file of the site, so that the app does not run before.
+  await page.goto('/favicon.svg');
+  await page.evaluate(async (value) => {
+    localStorage.setItem(
+      'user-storage',
+      JSON.stringify({
+        state: { signInSecret: value, theme: 'dark', showAiCosts: false },
+        version: 16,
+      }),
+    );
+    const pictures = await caches.open('loot-explorer-pictures');
+    await pictures.put('/pictures/thumbnail/an-item/a-version', new Response('a picture'));
+  }, secret);
+
+  await page.goto('/');
+
+  await expect(page.getByTestId('account-sign-in-form')).toBeVisible();
+  await expect(page.getByTestId('account-rejected-notice')).toHaveCount(0);
+  await expect(page.locator('html')).toContainClass('dark');
+  await expect.poll(() => page.evaluate(() => caches.keys())).toEqual([]);
+  expect(JSON.parse(await storedState(page))).toEqual({
+    state: { signIn: null, theme: 'dark', showAiCosts: false },
+    version: 17,
+  });
 });

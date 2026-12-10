@@ -15,6 +15,7 @@ from app.auth.tokens import is_well_formed
 from app.config import Settings
 from app.models import Account
 from tests.conftest import TEST_PASSWORD, TEST_SIGNUP_PASSWORD, bearer, new_name
+from tests.helpers import signed_in_secret
 
 pytestmark = pytest.mark.anyio
 
@@ -79,8 +80,8 @@ async def test_the_sign_up_password_creates_every_catalog(
         )
 
         assert response.status_code == 201
-        assert is_well_formed(response.json()["secret"])
-        me = await api.get("/api/accounts/me", headers=bearer(response.json()["secret"]))
+        assert is_well_formed(signed_in_secret(response))
+        me = await api.get("/api/accounts/me", headers=bearer(signed_in_secret(response)))
         assert me.status_code == 200
     assert await account_count(db_connection) == 3
 
@@ -121,7 +122,7 @@ class TestWithoutASignUpPassword:
     async def test_the_catalogs_deletion_opens_sign_up_again(
         self, api: httpx.AsyncClient, db_connection: AsyncConnection
     ) -> None:
-        secret = (await api.post("/api/accounts", json=creation())).json()["secret"]
+        secret = signed_in_secret(await api.post("/api/accounts", json=creation()))
         response = await api.request(
             "DELETE", "/api/accounts/me", json={"password": TEST_PASSWORD}, headers=bearer(secret)
         )

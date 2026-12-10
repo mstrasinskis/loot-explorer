@@ -1,9 +1,11 @@
 const BASE64_DATA_URL_PATTERN = /^data:([^;,]+);base64,(.*)$/;
 
-const loadImageFromDataUrl = (dataUrl: string): Promise<HTMLImageElement> => {
+// A data URL, or the address of a stored photo, which is the page's own origin, so the canvas
+// that draws it can still be read.
+const loadImage = (src: string): Promise<HTMLImageElement> => {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.src = dataUrl;
+    img.src = src;
     img.onload = () => resolve(img);
     img.onerror = (err) => reject(err);
   });
@@ -49,7 +51,7 @@ export const resizeImage = async (
   maxSize: number = MAX_IMAGE_SIZE,
 ): Promise<string> => {
   const dataUrl = typeof source === 'string' ? source : await fileToDataUrl(source);
-  const img = await loadImageFromDataUrl(dataUrl);
+  const img = await loadImage(dataUrl);
 
   const canvas = document.createElement('canvas');
   let width = img.width;
@@ -80,7 +82,8 @@ export const resizeImage = async (
 };
 
 /**
- * Rotates a base64 image by 90-degree turns.
+ * Rotates an image, a base64 data URL or a stored photo's address, by 90-degree turns, into a
+ * base64 JPEG.
  * Positive quarter turns rotate clockwise, negative rotate counterclockwise.
  */
 export const rotateImage = async (source: string, quarterTurns: number): Promise<string> => {
@@ -89,7 +92,7 @@ export const rotateImage = async (source: string, quarterTurns: number): Promise
     return source;
   }
 
-  const img = await loadImageFromDataUrl(source);
+  const img = await loadImage(source);
   const canvas = document.createElement('canvas');
   const isQuarterRotation = normalizedQuarterTurns % 2 === 1;
   canvas.width = isQuarterRotation ? img.height : img.width;

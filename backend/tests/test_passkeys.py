@@ -16,6 +16,7 @@ from app.auth.tokens import is_well_formed
 from app.config import Settings
 from app.models import Passkey, PasskeyChallenge, SignIn
 from tests.conftest import TEST_PASSWORD, bearer, create_account, new_name
+from tests.helpers import sign_in_cookie, signed_in_secret
 from tests.items import ITEM, new_id, put_item
 from tests.passkeys import FakeAuthenticator, add_passkey, sign_in_with
 
@@ -68,23 +69,26 @@ async def test_a_passkey_added_to_the_account_signs_in_and_opens_the_catalog(
 
     assert signed_in.status_code == 201, signed_in.text
     body = signed_in.json()
-    assert set(body) == {"secret", "expiresAt"}
-    assert is_well_formed(body["secret"])
+    # The secret is in the cookie alone, as the password's sign-in sets it.
+    assert set(body) == {"expiresAt"}
+    secret = signed_in_secret(signed_in)
+    assert is_well_formed(secret)
     expected_expiry = now_ms() + SIGN_IN_DAYS * 24 * 3600 * 1000
     assert abs(body["expiresAt"] - expected_expiry) < 60_000
+    assert sign_in_cookie(signed_in)["max-age"] == str(SIGN_IN_DAYS * 24 * 3600)
     # The sign-in opens the catalog, as the password's does.
-    assert await item_names(api, body["secret"]) == [ITEM["name"]]
-    me = await api.get("/api/accounts/me", headers=bearer(body["secret"]))
+    assert await item_names(api, secret) == [ITEM["name"]]
+    me = await api.get("/api/accounts/me", headers=bearer(secret))
     assert me.json()["signedInBy"] == "passkey"
     me = await api.get("/api/accounts/me", headers=bearer(created))
     assert me.json()["signedInBy"] == "password"
-    listed = (await api.get("/api/passkeys", headers=bearer(body["secret"]))).json()
+    listed = (await api.get("/api/passkeys", headers=bearer(secret))).json()
     assert [entry["id"] for entry in listed["passkeys"]] == [passkey["id"]]
     assert listed["passkeys"][0]["lastUsedAt"] is not None
     # The secret is stored as its digest alone.
     stored = (await db_connection.scalars(select(SignIn.secret_hash))).all()
     assert len(stored) == 2
-    assert all(body["secret"].encode() not in digest for digest in stored)
+    assert all(secret.encode() not in digest for digest in stored)
 
 
 async def test_a_passkey_the_server_does_not_know_cannot_sign_in(api: httpx.AsyncClient) -> None:
@@ -207,7 +211,7 @@ async def test_the_passkeys_are_listed_oldest_first_and_removed(api: httpx.Async
     assert first.status_code == 201 and second.status_code == 201
     signed_in = await sign_in_with(api, first_authenticator)
     assert signed_in.status_code == 201
-    secret = signed_in.json()["secret"]
+    secret = signed_in_secret(signed_in)
 
     listed = (await api.get("/api/passkeys", headers=bearer(created))).json()
     assert [entry["label"] for entry in listed["passkeys"]] == ["Mac", "Phone"]
@@ -231,8 +235,8 @@ async def test_a_sign_in_ends_on_its_device_or_everywhere(api: httpx.AsyncClient
     created = await create_account(api)
     added, authenticator = await add_passkey(api, created)
     assert added.status_code == 201
-    here = (await sign_in_with(api, authenticator)).json()["secret"]
-    there = (await sign_in_with(api, authenticator)).json()["secret"]
+    here = signed_in_secret(await sign_in_with(api, authenticator))
+    there = signed_in_secret(await sign_in_with(api, authenticator))
 
     assert (await api.delete("/api/sign-ins/current", headers=bearer(here))).status_code == 204
     assert (await api.get("/api/accounts/me", headers=bearer(here))).status_code == 401
@@ -252,7 +256,7 @@ async def test_an_expired_sign_in_is_rejected_and_dropped_by_the_next_sign_in(
     created = await create_account(api)
     added, authenticator = await add_passkey(api, created)
     assert added.status_code == 201
-    secret = (await sign_in_with(api, authenticator)).json()["secret"]
+    secret = signed_in_secret(await sign_in_with(api, authenticator))
     # Both sign-ins expire: the creation's and the passkey's.
     await db_connection.execute(
         update(SignIn).values(expires_at=datetime.now(UTC) - timedelta(seconds=1))
@@ -343,7 +347,7 @@ async def test_removing_a_passkey_needs_the_password_and_takes_the_last_one_too(
     secret = await create_account(api)
     added, authenticator = await add_passkey(api, secret)
     passkey_id = added.json()["id"]
-    signed_in = (await sign_in_with(api, authenticator)).json()["secret"]
+    signed_in = signed_in_secret(await sign_in_with(api, authenticator))
 
     for password in (None, "not the password"):
         response = await delete_passkey(api, signed_in, passkey_id, password)

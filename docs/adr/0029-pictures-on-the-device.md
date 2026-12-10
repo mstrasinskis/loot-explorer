@@ -1,6 +1,6 @@
 # ADR-0029: The items' pictures load as they show, and stay on the device until they change
 
-**Status:** Accepted · 2026-10-25 · Updated 2026-12-10
+**Status:** Superseded by [ADR-0040](0040-the-sign-in-in-a-cookie.md) · 2026-12-10
 
 ## Context
 

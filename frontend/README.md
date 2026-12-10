@@ -63,7 +63,7 @@ Then run `npm run dev-https` and open `https://my-mac.local:5173` on the phone, 
 ## Data
 
 - The app starts with an account. Its start screen creates one on the backend with a name and a password, signs in to one with them, or signs in with a passkey that Settings added. Each opens a sign-in of the device for 30 days.
-- The item catalog, photos included, lives on the backend, which the app reaches through `/api`. The sign-in's secret and the settings live in `localStorage`; the password never does.
+- The item catalog, photos included, lives on the backend, which the app reaches through `/api`. The sign-in's secret lives in the backend's HttpOnly cookie, which no script on the page reads. The settings, and when the device's sign-in expires, live in `localStorage`; the password never does. The browser keeps the pictures that it loaded in its HTTP cache, and signing out empties it.
 - Settings can delete the catalog, confirmed by its password. The backend removes the account with its items, photos and statistics, and every sign-in of it stops working at once.
 - Recognition goes through the Loot Explorer backend. The app posts the photo to `/api/recognize` and never contacts OpenRouter itself. The backend sends it to the recognition model as it is.
 - The photo editor keeps a new photo as its draft, and *Save* sends it to `/api/items/{id}/photo`.

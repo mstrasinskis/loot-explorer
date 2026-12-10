@@ -37,9 +37,8 @@ test.beforeEach(async ({ page }) => {
   await mockSettings(page);
 });
 
-test('shows the version with a link to its source, read without the sign-in', async ({ page }) => {
+test('shows the version with a link to its source', async ({ page }) => {
   await mockVersion(page);
-  const sentRequest = page.waitForRequest('**/api/health');
 
   await page.goto('/settings');
 
@@ -49,8 +48,6 @@ test('shows the version with a link to its source, read without the sign-in', as
   await expect(link).toHaveAttribute('target', '_blank');
   await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   await expect(link).toHaveAccessibleName('Source code (opens in a new tab)');
-  // The health check needs no sign-in, so its request carries none.
-  expect((await sentRequest).headers().authorization).toBeUndefined();
 });
 
 test('keeps the rest of Settings when the version cannot be read, and reads it again', async ({

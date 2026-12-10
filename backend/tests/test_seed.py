@@ -20,7 +20,7 @@ from app.config import Settings
 from app.llm.embeddings import OpenRouterEmbeddings
 from tests.commands import run_on
 from tests.conftest import TEST_PASSWORD, bearer, create_account, db_session, new_name
-from tests.helpers import EMBEDDING_USAGE, embed_each_text
+from tests.helpers import EMBEDDING_USAGE, embed_each_text, signed_in_secret
 from tests.items import list_items
 from tests.vectors import account_of, function_vectors, item_embeddings
 
@@ -40,7 +40,7 @@ async def sign_in(api: httpx.AsyncClient, name: str, password: str = TEST_PASSWO
     """The secret of a new sign-in to the account of `name`."""
     response = await sign_in_response(api, name, password)
     assert response.status_code == 201, response.text
-    return response.json()["secret"]
+    return signed_in_secret(response)
 
 
 async def load_seed(

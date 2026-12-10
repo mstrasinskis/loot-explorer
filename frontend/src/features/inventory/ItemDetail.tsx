@@ -6,11 +6,11 @@ import { getItemColorSwatchStyle, toColorTestIdPart } from '../../item/itemColor
 import { noteKey } from '../../item/note';
 import { calculateCostPerUse } from '../../utils/itemCostUtils';
 import { formatItemAge } from '../../utils/itemAgeUtils';
+import { itemPictureUrl } from '../../item/itemApi';
 import {
   useAllItems,
   useDeleteItem,
   useItemById,
-  useItemPhoto,
   useSaveItemWithPhoto,
 } from '../../item/itemQueries';
 import { useAppDialog } from '../../hooks/useAppDialog';
@@ -19,6 +19,7 @@ import { MoneyAmount } from '../../components/MoneyAmount';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import LoadError from '../../components/app/LoadError';
+import { cn } from '../../lib/utils';
 import ItemEditDialog from './ItemEditDialog';
 import ItemMarkButtons from './ItemMarkButtons';
 import PhotoEditDialog from './PhotoEditDialog';
@@ -54,10 +55,8 @@ type ItemDetailProps = {
 const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
   const itemQuery = useItemById(itemId);
   const item = itemQuery.data;
-  const photoQuery = useItemPhoto(itemId, item?.photoVersion);
   // The catalog, for the name of the container, which the chat under the item has loaded.
   const { data: catalog } = useAllItems();
-  const itemPhoto = photoQuery.data;
   const { mutateAsync: saveItem } = useSaveItemWithPhoto();
   const { mutateAsync: deleteItem } = useDeleteItem();
 
@@ -66,9 +65,18 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
   const [isEditorOpen, setIsEditorOpen] = React.useState(false);
   const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false);
 
-  const currentPhoto = itemPhoto ?? '';
-  // The photo failed to load, and the query client has stopped retrying.
-  const photoFailed = itemPhoto === undefined && photoQuery.isError && !photoQuery.isFetching;
+  // The photo's address, null for none, or undefined while the item loads. A new photo has a new
+  // version, and so a new address, which loads again.
+  const photoVersion = item?.photoVersion;
+  const itemPhoto = photoVersion ? itemPictureUrl('photo', itemId, photoVersion) : photoVersion;
+  // How the photo at an address ended, which a retry forgets, and the image's key, which a retry
+  // changes so that the browser asks again.
+  const [photoLoad, setPhotoLoad] = React.useState<{ url: string; loaded: boolean } | null>(null);
+  const [photoAttempt, setPhotoAttempt] = React.useState(0);
+  const photoLoaded = !!itemPhoto && photoLoad?.url === itemPhoto && photoLoad.loaded;
+  const photoFailed = !!itemPhoto && photoLoad?.url === itemPhoto && !photoLoad.loaded;
+  // The editor opens only on the photo as it is stored, once it has loaded, or on none.
+  const currentPhoto = photoLoaded && itemPhoto ? itemPhoto : '';
 
   useDocumentTitle(item?.name);
 
@@ -132,45 +140,66 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
   return (
     <div data-test-id="item-detail-page" className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pb-6">
-        {/* The photo editor opens only on the photo as it is stored, or on none. */}
         {photoFailed ? (
           <div className="flex aspect-2/1 w-full shrink-0 items-center justify-center rounded-3xl bg-muted px-6">
+            {/* An image tells no reason, so the text is the same for every failure. */}
             <LoadError
-              error={photoQuery.error}
+              error={null}
               message="Couldn't load the photo."
-              onRetry={() => void photoQuery.refetch()}
+              onRetry={() => {
+                setPhotoLoad(null);
+                setPhotoAttempt((attempt) => attempt + 1);
+              }}
               testId="item-detail-photo-error"
             />
           </div>
-        ) : itemPhoto === undefined ? (
-          <div
-            role="status"
-            data-test-id="item-detail-photo-loading"
-            className="aspect-2/1 w-full shrink-0 animate-pulse rounded-3xl bg-muted"
-          >
-            <span className="sr-only">Loading the photo…</span>
+        ) : itemPhoto ? (
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              data-test-id="item-detail-photo-button"
+              aria-label={`Open photo for ${item.name}`}
+              // The editor waits for the photo, which it edits as it is stored.
+              disabled={!photoLoaded}
+              onClick={() => setIsPhotoModalOpen(true)}
+              className="group block w-full overflow-hidden rounded-3xl"
+            >
+              <img
+                key={photoAttempt}
+                data-test-id="item-detail-photo"
+                src={itemPhoto}
+                alt={item.name}
+                decoding="async"
+                onLoad={() => setPhotoLoad({ url: itemPhoto, loaded: true })}
+                onError={() => setPhotoLoad({ url: itemPhoto, loaded: false })}
+                className={cn(
+                  'aspect-2/1 w-full bg-muted object-cover transition duration-150 group-hover:brightness-95',
+                  !photoLoaded && 'invisible',
+                )}
+              />
+            </button>
+            {!photoLoaded && (
+              <div
+                role="status"
+                data-test-id="item-detail-photo-loading"
+                className="absolute inset-0 animate-pulse rounded-3xl bg-muted"
+              >
+                <span className="sr-only">Loading the photo…</span>
+              </div>
+            )}
           </div>
         ) : (
           <button
             type="button"
             data-test-id="item-detail-photo-button"
-            aria-label={itemPhoto ? `Open photo for ${item.name}` : `Add photo for ${item.name}`}
+            aria-label={`Add photo for ${item.name}`}
             onClick={() => setIsPhotoModalOpen(true)}
             className="group shrink-0 overflow-hidden rounded-3xl"
           >
-            {itemPhoto ? (
-              <img
-                data-test-id="item-detail-photo"
-                src={itemPhoto}
-                alt={item.name}
-                className="aspect-2/1 w-full object-cover transition duration-150 group-hover:brightness-95"
-              />
-            ) : (
-              <span className="flex aspect-2/1 w-full flex-col items-center justify-center gap-2 bg-muted text-muted-foreground transition duration-150 group-hover:bg-accent">
-                <ImageIcon className="size-6" aria-hidden="true" />
-                <span className="text-sm">Add photo</span>
-              </span>
-            )}
+            <span className="flex aspect-2/1 w-full flex-col items-center justify-center gap-2 bg-muted text-muted-foreground transition duration-150 group-hover:bg-accent">
+              <ImageIcon className="size-6" aria-hidden="true" />
+              <span className="text-sm">Add photo</span>
+            </span>
           </button>
         )}
 
@@ -298,7 +327,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
         photo={currentPhoto}
         itemName={item.name}
         onSave={async (photo) => {
-          await saveItem({ item, photo, storedPhoto: itemPhoto });
+          await saveItem({ item, photo, storedPhoto: currentPhoto || null });
         }}
       />
 

@@ -18,6 +18,7 @@ from typing import Any
 import httpx
 
 from app import seed
+from app.auth.cookie import SIGN_IN_COOKIE
 
 FILES_DIR = Path(__file__).resolve().parent / "files"
 # A corner of the recognition eval's photo: a toaster, a kettle, a pan, a drill, a toolbox and a
@@ -143,6 +144,12 @@ def image(path: Path) -> dict[str, tuple[str, bytes, str]]:
 
 def bearer(secret: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {secret}"}
+
+
+def signed_in_secret(response: httpx.Response) -> str:
+    """The secret of the sign-in that the response opened, from the cookie that no body repeats.
+    The checks send it as the Bearer, which wins over the cookie that the client keeps."""
+    return response.cookies[SIGN_IN_COOKIE]
 
 
 async def _recognize(smoke: Smoke, url: str) -> Outcome:
@@ -326,7 +333,7 @@ async def functions_refresh(smoke: Smoke) -> Outcome:
         "signupPassword": smoke.signup_password,
     }
     account = await call(smoke.api, "POST", "/api/accounts", expect=(201,), json=created)
-    secret = account.json()["secret"]
+    secret = signed_in_secret(account)
     smoke.secrets.append(secret)
     item_id = uuid.uuid4()
     await call(

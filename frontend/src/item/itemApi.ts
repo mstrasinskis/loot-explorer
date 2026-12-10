@@ -1,9 +1,7 @@
-import { apiRequest, apiRequestBlob } from '../api/client';
+import { apiRequest } from '../api/client';
 import { ApiRequestError } from '../api/errors';
 import type { components } from '../api/schema.gen';
-import { useUserStore } from '../store';
-import { dataUrlToBlob, fileToDataUrl } from '../utils/imageUtils';
-import { keepPicture, type PictureKind, readPicture } from './itemPictures';
+import { dataUrlToBlob } from '../utils/imageUtils';
 import type { Item, ItemFields, ItemToSave } from './itemTypes';
 
 const normalizePhoto = (photo: string): string => photo.trim();
@@ -53,24 +51,15 @@ export const getAllItems = async (): Promise<Item[]> => {
 };
 
 /**
- * The item's thumbnail or full photo of this version as a data URL, which the page's Content
- * Security Policy allows: from the device when it holds it, or else from the API, and then kept.
+ * The address of the item's thumbnail or full photo of this version, for an `<img>`, which the
+ * browser loads with the sign-in's cookie. A new photo has a new version, and so a new address,
+ * so the server lets the browser keep each one in its HTTP cache for good.
  */
-export const getItemPicture = async (
-  kind: PictureKind,
+export const itemPictureUrl = (
+  kind: 'thumbnail' | 'photo',
   itemId: string,
-  version: string,
-): Promise<string> => {
-  const kept = await readPicture(kind, itemId, version);
-  if (kept) return fileToDataUrl(kept);
-  const secret = useUserStore.getState().signInSecret;
-  const picture = await apiRequestBlob(`${itemPath(itemId)}/${kind}`);
-  // A sign-out meanwhile has emptied the store, which must stay empty.
-  if (useUserStore.getState().signInSecret === secret) {
-    await keepPicture(kind, itemId, version, picture);
-  }
-  return fileToDataUrl(picture);
-};
+  photoVersion: string,
+): string => `${itemPath(itemId)}/${kind}?v=${encodeURIComponent(photoVersion)}`;
 
 /**
  * Create or replace the item, and upload its photo unless the photo is empty. The server makes

@@ -1,6 +1,5 @@
 import type React from 'react';
-import { useInView } from '../../hooks/useInView';
-import { useItemThumbnail } from '../../item/itemQueries';
+import { itemPictureUrl } from '../../item/itemApi';
 import ItemThumbnail from './ItemThumbnail';
 
 type StoredItemThumbnailProps = {
@@ -13,8 +12,8 @@ type StoredItemThumbnailProps = {
 };
 
 /**
- * A stored item's thumbnail, loaded once it comes near the window, from the device or the API. A
- * thumbnail that fails to load shows the name's initial, as a missing photo does.
+ * A stored item's thumbnail, from its address of this photo version. A thumbnail that fails to
+ * load shows the name's initial, as a missing photo does.
  */
 const StoredItemThumbnail: React.FC<StoredItemThumbnailProps> = ({
   itemId,
@@ -22,11 +21,13 @@ const StoredItemThumbnail: React.FC<StoredItemThumbnailProps> = ({
   photoVersion,
   alt,
   className,
-}) => {
-  const [ref, inView] = useInView<HTMLElement>();
-  const thumbnail = useItemThumbnail(itemId, photoVersion ?? null, inView && !!photoVersion);
-  const photo = photoVersion === null || thumbnail.isError ? null : thumbnail.data;
-  return <ItemThumbnail ref={ref} name={name} photo={photo} alt={alt} className={className} />;
-};
+}) => (
+  <ItemThumbnail
+    name={name}
+    photo={photoVersion ? itemPictureUrl('thumbnail', itemId, photoVersion) : photoVersion}
+    alt={alt}
+    className={className}
+  />
+);
 
 export default StoredItemThumbnail;

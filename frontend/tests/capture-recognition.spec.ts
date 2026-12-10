@@ -103,7 +103,6 @@ test('shows the recognized items as rows', async ({ page }) => {
   const request = await sentRequest;
   expect(request.method()).toBe('POST');
   expect(await request.headerValue('x-requested-with')).toBe('loot-explorer');
-  expect(await request.headerValue('authorization')).toBe(`Bearer ${SECRET}`);
   const multipart = request.postDataBuffer()?.toString('latin1') ?? '';
   expect(multipart).toContain('name="image"');
   expect(multipart).toContain('Content-Type: image/jpeg');
@@ -195,7 +194,6 @@ test('shows the usage that the server recorded, with dictation apart', async ({ 
   await page.route('**/api/profile', (route) => route.fulfill({ json: profile }));
   await page.route('**/api/passkeys', (route) => route.fulfill({ json: passkeys }));
   await mockVersion(page);
-  const sentRequest = page.waitForRequest('**/api/usage');
 
   await page.goto('/settings');
 
@@ -212,7 +210,6 @@ test('shows the usage that the server recorded, with dictation apart', async ({ 
   await expect(page.getByTestId('settings-ai-dictation-tokens')).toHaveText('82');
   await expect(page.getByTestId('settings-ai-dictation-cost')).toHaveText('0.0148 ¢');
   await expect(page.getByTestId('settings-ai-privacy-summary')).toHaveCount(0);
-  expect(await (await sentRequest).headerValue('authorization')).toBe(`Bearer ${SECRET}`);
 });
 
 test('warns about items that the catalog may already hold', async ({ page }) => {

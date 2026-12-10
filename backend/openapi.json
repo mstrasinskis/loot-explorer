@@ -2444,20 +2444,15 @@
         "type": "object"
       },
       "SignInResponse": {
+        "description": "The response's `loot_sign_in` cookie carries the sign-in's secret, which no body holds.",
         "properties": {
           "expiresAt": {
             "description": "Unix milliseconds",
             "title": "Expiresat",
             "type": "integer"
-          },
-          "secret": {
-            "description": "The sign-in's secret, `loot_` and 32 hex characters: the Bearer of every request from this device until it expires or is ended. No other response holds it.",
-            "title": "Secret",
-            "type": "string"
           }
         },
         "required": [
-          "secret",
           "expiresAt"
         ],
         "title": "SignInResponse",
@@ -2777,9 +2772,15 @@
     },
     "securitySchemes": {
       "SignIn": {
-        "description": "The secret of a sign-in, which the password or a passkey opened",
+        "description": "The secret of a sign-in, which the password or a passkey opened, as a script sends it. It wins over the cookie.",
         "scheme": "bearer",
         "type": "http"
+      },
+      "SignInCookie": {
+        "description": "The secret of a sign-in, in the HttpOnly cookie that the sign-in's response set, as the browser sends it",
+        "in": "cookie",
+        "name": "loot_sign_in",
+        "type": "apiKey"
       }
     }
   },
@@ -2791,7 +2792,7 @@
   "paths": {
     "/api/accounts": {
       "post": {
-        "description": "Create a catalog with a name and a password: the account and a sign-in of this device,\nwhose secret the response holds, so the catalog opens. It needs no sign-in.\n\nSign-up closes once the instance has a catalog: without a sign-up password, a creation after\nthe first gets 403 `signup_closed`; with one, every creation sends it, or gets 403\n`invalid_signup_password`. 409 `name_taken` for a name that the instance has, whatever its\ncase.",
+        "description": "Create a catalog with a name and a password: the account and a sign-in of this device,\nwhose secret the response's `loot_sign_in` cookie holds, so the catalog opens. It needs no\nsign-in.\n\nSign-up closes once the instance has a catalog: without a sign-up password, a creation after\nthe first gets 403 `signup_closed`; with one, every creation sends it, or gets 403\n`invalid_signup_password`. 409 `name_taken` for a name that the instance has, whatever its\ncase.",
         "operationId": "create_account",
         "parameters": [
           {
@@ -2870,7 +2871,7 @@
     },
     "/api/accounts/me": {
       "delete": {
-        "description": "Delete the account with its items, notes, photos, vectors, sessions and usage records, with\nthe current password in `password`, or 403 `invalid_password`.\n\nThe password, the passkeys and the sign-ins stop working at once. There is no way back.",
+        "description": "Delete the account with its items, notes, photos, vectors, sessions and usage records, with\nthe current password in `password`, or 403 `invalid_password`.\n\nThe password, the passkeys and the sign-ins stop working at once. There is no way back. The\nresponse expires the sign-in's cookie, and has the browser clear its cache, which holds the\npictures.",
         "operationId": "delete_account",
         "parameters": [
           {
@@ -2957,6 +2958,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Delete Account"
@@ -3019,6 +3023,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Read Account"
@@ -3096,6 +3103,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Set Chat Mode"
@@ -3103,7 +3113,7 @@
     },
     "/api/accounts/me/password": {
       "put": {
-        "description": "Set a new password, with the current one in `password`, and end every other sign-in of\nthe account. This device stays signed in. 403 `invalid_password` without the current\npassword or with a wrong one, which counts against the name's limit of wrong passwords.",
+        "description": "Set a new password, with the current one in `password`, and end every other sign-in of\nthe account. This device stays signed in, with its cookie as it is. 403 `invalid_password`\nwithout the current password or with a wrong one, which counts against the name's limit of\nwrong passwords.",
         "operationId": "change_password",
         "parameters": [
           {
@@ -3183,6 +3193,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Change Password"
@@ -3240,6 +3253,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Clear Conversation"
@@ -3302,6 +3318,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Read Conversation"
@@ -3449,6 +3468,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Send Message"
@@ -3603,6 +3625,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Recognize Before You Buy"
@@ -3747,6 +3772,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Start Before You Buy Session"
@@ -3833,6 +3861,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Read Before You Buy Session"
@@ -3932,6 +3963,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Close Before You Buy Session"
@@ -4078,6 +4112,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Send Before You Buy Message"
@@ -4085,28 +4122,8 @@
     },
     "/api/catalog/export": {
       "get": {
-        "description": "The account's catalog as an archive to download: the items with their fields, notes,\nfunctions and photos, and the notes about the person. The Before you buy sessions, the\nverdicts of the search for replaceable things, the conversation and the usage stay out.\n\nThe archive is built as it streams, never on the server's disk, and no cache keeps it. A\nphoto deleted with its item while the archive streams is left out with its item's link to\nit.",
+        "description": "The account's catalog as an archive to download: the items with their fields, notes,\nfunctions and photos, and the notes about the person. The Before you buy sessions, the\nverdicts of the search for replaceable things, the conversation and the usage stay out.\n\nThe archive is built as it streams, never on the server's disk, and no cache keeps it. A\nphoto deleted with its item while the archive streams is left out with its item's link to\nit. A download's link fetches it, with the sign-in's cookie and no client header.",
         "operationId": "export_catalog",
-        "parameters": [
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -4128,21 +4145,14 @@
               }
             },
             "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
           }
         },
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Export Catalog"
@@ -4261,6 +4271,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Import Archive"
@@ -4386,6 +4399,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Refresh Item Functions"
@@ -4469,6 +4485,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "List Items"
@@ -4593,6 +4612,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Check Duplicates"
@@ -4672,6 +4694,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Delete Item"
@@ -4766,6 +4791,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Read Item"
@@ -4870,6 +4898,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Save Item"
@@ -4877,7 +4908,7 @@
     },
     "/api/items/{id}/photo": {
       "get": {
-        "description": "An item's photo. The client keeps it under the item's `photoVersion`. An item without a\nphoto gets the same 404 as a missing item.",
+        "description": "An item's photo, which an `<img>` loads as the thumbnail is loaded. An item without a\nphoto gets the same 404 as a missing item.",
         "operationId": "read_photo",
         "parameters": [
           {
@@ -4893,9 +4924,9 @@
             }
           },
           {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
+            "description": "The item's `photoVersion`, so that a new photo has a new URL. The server does not read it.",
+            "in": "query",
+            "name": "v",
             "required": false,
             "schema": {
               "anyOf": [
@@ -4906,8 +4937,8 @@
                   "type": "null"
                 }
               ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
+              "description": "The item's `photoVersion`, so that a new photo has a new URL. The server does not read it.",
+              "title": "V"
             }
           }
         ],
@@ -4943,16 +4974,6 @@
             },
             "description": "unauthorized"
           },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          },
           "404": {
             "content": {
               "application/json": {
@@ -4967,6 +4988,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Read Photo"
@@ -5091,6 +5115,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Save Photo"
@@ -5098,7 +5125,7 @@
     },
     "/api/items/{id}/thumbnail": {
       "get": {
-        "description": "The thumbnail of an item's photo, which the list of items leaves out. The client keeps it\nunder the item's `photoVersion`. An item without a photo gets the same 404 as a missing\nitem.",
+        "description": "The thumbnail of an item's photo, which the list of items leaves out. An `<img>` loads it\nby its URL, with the sign-in's cookie and no client header, and the browser's cache keeps it.\nAn item without a photo gets the same 404 as a missing item.",
         "operationId": "read_thumbnail",
         "parameters": [
           {
@@ -5114,9 +5141,9 @@
             }
           },
           {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
+            "description": "The item's `photoVersion`, so that a new photo has a new URL. The server does not read it.",
+            "in": "query",
+            "name": "v",
             "required": false,
             "schema": {
               "anyOf": [
@@ -5127,8 +5154,8 @@
                   "type": "null"
                 }
               ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
+              "description": "The item's `photoVersion`, so that a new photo has a new URL. The server does not read it.",
+              "title": "V"
             }
           }
         ],
@@ -5164,16 +5191,6 @@
             },
             "description": "unauthorized"
           },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          },
           "404": {
             "content": {
               "application/json": {
@@ -5188,6 +5205,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Read Thumbnail"
@@ -5252,6 +5272,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "List Passkeys"
@@ -5344,6 +5367,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Register Passkey"
@@ -5408,6 +5434,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Passkey Options"
@@ -5522,6 +5551,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Delete Passkey"
@@ -5586,6 +5618,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Read Profile"
@@ -5668,6 +5703,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Save Profile"
@@ -5822,6 +5860,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Recognize"
@@ -5829,7 +5870,7 @@
     },
     "/api/sign-ins": {
       "delete": {
-        "description": "End every sign-in of the account, this one included: sign out everywhere. The password and\nthe passkeys stay.",
+        "description": "End every sign-in of the account, this one included: sign out everywhere. The password and\nthe passkeys stay. The response expires this device's cookie, and has the browser clear its\ncache, which holds the pictures; the other devices' cookies open nothing any more.",
         "operationId": "end_sign_ins",
         "parameters": [
           {
@@ -5879,12 +5920,15 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "End Sign Ins"
       },
       "post": {
-        "description": "Sign in with a passkey: open a sign-in of this device, whose secret the response holds and\nevery request then carries as the Bearer, until it expires or is ended.\n\n401 `unauthorized` for a passkey the server does not know or a signature that does not\nverify; 400 `invalid_request` for a challenge that is unknown, spent or expired.",
+        "description": "Sign in with a passkey: open a sign-in of this device, whose secret the response's\n`loot_sign_in` cookie holds, as the sign-in with the password does.\n\n401 `unauthorized` for a passkey the server does not know or a signature that does not\nverify; 400 `invalid_request` for a challenge that is unknown, spent or expired.",
         "operationId": "sign_in",
         "parameters": [
           {
@@ -5963,7 +6007,7 @@
     },
     "/api/sign-ins/current": {
       "delete": {
-        "description": "End the sign-in that the request carries: sign out on this device.",
+        "description": "End the sign-in that the request carries: sign out on this device. The response expires\nthe sign-in's cookie, and has the browser clear its cache, which holds the pictures.",
         "operationId": "end_sign_in",
         "parameters": [
           {
@@ -6013,6 +6057,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "End Sign In"
@@ -6069,7 +6116,7 @@
     },
     "/api/sign-ins/password": {
       "post": {
-        "description": "Sign in with the name and the password: open a sign-in of this device, whose secret the\nresponse holds and every request then carries as the Bearer, until it expires or is ended.\n\n401 `unauthorized` for an unknown name and for a wrong password alike. After five wrong\npasswords in a row for a name, the next ones get 429 `rate_limited` for a minute, and twice\nas long after each further one, up to fifteen minutes, until a right password. While the\nserver checks four other sign-ins with a password, the next get 429 `rate_limited` too, with\n`Retry-After: 1`, and count as no wrong password.",
+        "description": "Sign in with the name and the password: open a sign-in of this device, whose secret the\nresponse's `loot_sign_in` cookie holds, which the browser then sends with every request to\n`/api` until the sign-in expires or is ended. A script sends the secret as the Bearer.\n\n401 `unauthorized` for an unknown name and for a wrong password alike. After five wrong\npasswords in a row for a name, the next ones get 429 `rate_limited` for a minute, and twice\nas long after each further one, up to fifteen minutes, until a right password. While the\nserver checks four other sign-ins with a password, the next get 429 `rate_limited` too, with\n`Retry-After: 1`, and count as no wrong password.",
         "operationId": "sign_in_with_password",
         "parameters": [
           {
@@ -6295,6 +6342,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Transcribe"
@@ -6359,6 +6409,9 @@
         "security": [
           {
             "SignIn": []
+          },
+          {
+            "SignInCookie": []
           }
         ],
         "summary": "Read Usage"

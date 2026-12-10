@@ -15,8 +15,8 @@ import {
 import { Input } from '../../components/ui/input';
 import { ITEM_CATEGORY_LABELS, type ItemCategory } from '../../item/itemCategory';
 import { ITEM_MARK_WORDS, type ItemMark } from '../../item/itemMark';
-import { useInView } from '../../hooks/useInView';
-import { useAllItems, useItemThumbnail } from '../../item/itemQueries';
+import { itemPictureUrl } from '../../item/itemApi';
+import { useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
 import { cn } from '../../lib/utils';
 import { itemLocationState, routes } from '../../routes';
@@ -52,17 +52,19 @@ type CatalogTileProps = {
 /**
  * A thing's photo, a link to its card, with its mark in the photo's corner. Its name stands under
  * the photo on the phone, and on the desktop over the photo's foot while the pointer or the
- * keyboard's focus is on it. A thing without a photo shows its category's icon, and on the desktop its name, which nothing else tells,
- * and so does one whose photo fails to load. The photo loads once the tile comes near the window.
+ * keyboard's focus is on it. A thing without a photo shows its category's icon, and on the desktop
+ * its name, which nothing else tells, and so does one whose photo fails to load. The browser loads
+ * the photo once the tile comes near the window, on a muted fill.
  */
 const CatalogTile: React.FC<CatalogTileProps> = ({ item, itemIds, isOpen, replace }) => {
   const Icon = CATEGORY_ICONS[item.category];
-  const [ref, inView] = useInView<HTMLLIElement>();
-  const thumbnail = useItemThumbnail(item.id, item.photoVersion, inView && !!item.photoVersion);
-  const showsIcon = item.photoVersion === null || thumbnail.isError;
+  const photo =
+    item.photoVersion === null ? null : itemPictureUrl('thumbnail', item.id, item.photoVersion);
+  const [failed, setFailed] = useState<string | null>(null);
+  const showsIcon = photo === null || photo === failed;
   const mark = item.mark === null ? null : ITEM_MARK_WORDS[item.mark];
   return (
-    <li ref={ref}>
+    <li>
       <Link
         data-test-id="catalog-tile"
         to={routes.catalogItem(item.id)}
@@ -71,10 +73,15 @@ const CatalogTile: React.FC<CatalogTileProps> = ({ item, itemIds, isOpen, replac
         aria-current={isOpen ? 'true' : undefined}
         className="group relative flex flex-col gap-2 rounded-2xl"
       >
-        {thumbnail.data ? (
-          <img src={thumbnail.data} alt="" className={cn(TILE_CLASS, 'object-cover')} />
-        ) : !showsIcon ? (
-          <span aria-hidden="true" className={cn(TILE_CLASS, 'bg-muted')} />
+        {!showsIcon ? (
+          <img
+            src={photo}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailed(photo)}
+            className={cn(TILE_CLASS, 'bg-muted object-cover')}
+          />
         ) : (
           <span
             aria-hidden="true"

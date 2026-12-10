@@ -4,7 +4,7 @@ import { storeSignIn } from './authState';
 import { ApiRequestError, userMessage } from '../../api/errors';
 import { TextField } from '../../components/fields/TextField';
 import { Button } from '../../components/ui/button';
-import { createAccount } from './accountApi';
+import { createAccount, type SignInResponse } from './accountApi';
 import {
   MAX_NAME_LENGTH,
   MAX_PASSWORD_LENGTH,
@@ -57,13 +57,13 @@ const NewCatalogForm: React.FC<{ onSignIn: () => void }> = ({ onSignIn }) => {
     if (Object.values(found).some((problem) => problem !== '')) return;
 
     setCreating(true);
-    let secret: string;
+    let signIn: SignInResponse;
     try {
-      ({ secret } = await createAccount({
+      signIn = await createAccount({
         name: trimmedName,
         password,
         signupPassword: needsSignupPassword ? sentSignupPassword : undefined,
-      }));
+      });
     } catch (failure) {
       setCreating(false);
       if (failure instanceof ApiRequestError && failure.code === 'invalid_signup_password') {
@@ -81,8 +81,8 @@ const NewCatalogForm: React.FC<{ onSignIn: () => void }> = ({ onSignIn }) => {
       }
       return;
     }
-    // The catalog opens once the secret is stored.
-    storeSignIn(secret);
+    // The catalog opens once the sign-in is stored.
+    storeSignIn(signIn);
   };
 
   return (

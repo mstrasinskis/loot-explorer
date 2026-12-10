@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { expect, type Page, type Route, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
 import { mockEmptyConversation } from './utils/assistant-utils';
@@ -41,7 +40,7 @@ type Server = { items: ApiItem[]; notes: Profile['notes'] };
 const mockServer = async (page: Page, server: Server): Promise<void> => {
   await mockEmptyConversation(page);
   await page.route('**/api/items', (route) => route.fulfill({ json: { items: server.items } }));
-  await page.route(/\/api\/items\/[^/]+\/(thumbnail|photo)$/, (route) =>
+  await page.route(/\/api\/items\/[^/]+\/(thumbnail|photo)\?v=/, (route) =>
     route.fulfill({ status: 404, json: apiError('not_found') }),
   );
   await page.route('**/api/accounts/me', (route) => {
@@ -75,7 +74,7 @@ const note = (text: string): Profile['notes'][number] => ({
   createdAt: CREATED_AT,
 });
 
-type SentImport = { body: Buffer | null; authorization: string | undefined; search: string };
+type SentImport = { body: Buffer | null; search: string };
 
 /** Answer the imports with `answer`, after `release` when given, keeping what each sent. */
 const mockImport = async (
@@ -87,11 +86,7 @@ const mockImport = async (
   // A glob would miss the query string of *Replace catalog*.
   await page.route(/\/api\/catalog\/import(\?|$)/, async (route) => {
     const request = route.request();
-    sent.push({
-      body: request.postDataBuffer(),
-      authorization: request.headers().authorization,
-      search: new URL(request.url()).search,
-    });
+    sent.push({ body: request.postDataBuffer(), search: new URL(request.url()).search });
     await release;
     await answer(route);
   });
@@ -119,41 +114,19 @@ test.beforeEach(async ({ page }) => {
   await storeSignIn(page, SECRET);
 });
 
-test('exports the catalog as a ZIP file that the browser saves', async ({ page }) => {
+test('exports the catalog through a link that the browser downloads', async ({ page }) => {
   await mockServer(page, { items: [mug], notes: [] });
-  await page.clock.setFixedTime(new Date(2026, 10, 21, 12));
-  const exports: { authorization: string | undefined; search: string }[] = [];
-  await page.route('**/api/catalog/export', (route) => {
-    exports.push({
-      authorization: route.request().headers().authorization,
-      search: new URL(route.request().url()).search,
-    });
-    return route.fulfill({ contentType: 'application/zip', body: ARCHIVE });
-  });
 
   await page.goto('/settings');
-  const exportButton = page.getByTestId('settings-export-button');
-  const [download] = await Promise.all([page.waitForEvent('download'), exportButton.click()]);
-
-  expect(download.suggestedFilename()).toBe('loot-explorer-catalog-2026-11-21.zip');
-  expect(await readFile(await download.path())).toEqual(ARCHIVE);
-  // The sign-in goes in its header, and nothing in the URL.
-  expect(exports).toEqual([{ authorization: `Bearer ${SECRET}`, search: '' }]);
-  await expect(exportButton).toHaveText('Export catalog');
-  await expect(exportButton).toBeEnabled();
-});
-
-test('shows an alert when the export fails', async ({ page }) => {
-  await mockServer(page, { items: [mug], notes: [] });
-  await page.route('**/api/catalog/export', (route) => route.fulfill({ status: 500 }));
-
-  await page.goto('/settings');
-  await page.getByTestId('settings-export-button').click();
-
-  await expect(page.getByTestId('app-dialog-title')).toHaveText('Export failed');
-  await expect(page.getByTestId('app-dialog-message')).toHaveText(
-    'The catalog could not be exported. Please try again.',
-  );
+  const exportLink = page.getByTestId('settings-export-button');
+  await expect(exportLink).toHaveText('Export catalog');
+  await expect(exportLink).toHaveAttribute('download', '');
+  // The browser streams the file to the disk under the name that the server gives it. A download
+  // passes Playwright's routes by, so the test checks only what the browser asked for: the
+  // sign-in goes in its cookie, and nothing in the URL.
+  const [download] = await Promise.all([page.waitForEvent('download'), exportLink.click()]);
+  expect(download.url()).toBe(new URL('/api/catalog/export', page.url()).href);
+  await download.cancel();
 });
 
 test('imports a file after the confirmation, and every screen shows what it added', async ({
@@ -208,7 +181,6 @@ test('imports a file after the confirmation, and every screen shows what it adde
   await expect(importButton).toHaveText('Import');
   expect(imports).toHaveLength(1);
   expect(imports[0].body).toEqual(ARCHIVE);
-  expect(imports[0].authorization).toBe(`Bearer ${SECRET}`);
   expect(imports[0].search).toBe('');
   // The account's count and the notes about the person, read again.
   await expect(page.getByTestId('settings-account-item-count')).toHaveText('3 things');
@@ -320,9 +292,7 @@ test('replaces the catalog after a confirmation of the deletion, and every scree
   );
   await expect(replaceButton).toHaveText('Replace catalog');
   await expect(replaceButton).toBeEnabled();
-  expect(imports).toEqual([
-    { body: ARCHIVE, authorization: `Bearer ${SECRET}`, search: '?replace=true' },
-  ]);
+  expect(imports).toEqual([{ body: ARCHIVE, search: '?replace=true' }]);
   // The notes about the person are the file's alone now.
   await expect(page.getByTestId('settings-account-item-count')).toHaveText('2 things');
   await expect(page.getByTestId('settings-profile-note-input-1')).toHaveValue(

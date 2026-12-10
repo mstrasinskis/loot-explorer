@@ -4,7 +4,7 @@ import { storeSignIn } from './authState';
 import { userMessage } from '../../api/errors';
 import { TextField } from '../../components/fields/TextField';
 import { Button } from '../../components/ui/button';
-import { signInWithPassword } from './accountApi';
+import { type SignInResponse, signInWithPassword } from './accountApi';
 import { readSignInOptions, signInWithPasskey } from './passkeysApi';
 import { MAX_NAME_LENGTH, MAX_PASSWORD_LENGTH, TOO_MANY_GUESSES_MESSAGE } from './passwords';
 import { getAssertion, isCeremonyCancelled, isPasskeySupported } from './webauthn';
@@ -18,7 +18,7 @@ const PASSKEY_EXPIRED_MESSAGE = 'The sign-in timed out. Try again.';
 
 /**
  * *Sign in*: the catalog's name and password, or beside them a passkey of the site, which the
- * browser lists. The catalog opens once the sign-in's secret is stored.
+ * browser lists. The catalog opens once the sign-in is stored.
  */
 const SignInForm: React.FC<{ onCreate: () => void }> = ({ onCreate }) => {
   const [name, setName] = useState('');
@@ -32,9 +32,9 @@ const SignInForm: React.FC<{ onCreate: () => void }> = ({ onCreate }) => {
     if (name.trim() === '' || password === '') return;
     setError('');
     setSigningIn('password');
-    let secret: string;
+    let signIn: SignInResponse;
     try {
-      ({ secret } = await signInWithPassword({ name: name.trim(), password }));
+      signIn = await signInWithPassword({ name: name.trim(), password });
     } catch (failure) {
       setError(
         userMessage(failure, SIGN_IN_FAILED_MESSAGE, {
@@ -47,17 +47,17 @@ const SignInForm: React.FC<{ onCreate: () => void }> = ({ onCreate }) => {
       setSigningIn(null);
       return;
     }
-    storeSignIn(secret);
+    storeSignIn(signIn);
   };
 
   const handlePasskeySignIn = async () => {
     setError('');
     setSigningIn('passkey');
-    let secret: string;
+    let signIn: SignInResponse;
     try {
       const options = await readSignInOptions();
       const assertion = await getAssertion(options.request);
-      ({ secret } = await signInWithPasskey({ assertion }));
+      signIn = await signInWithPasskey({ assertion });
     } catch (failure) {
       setSigningIn(null);
       // A dismissed prompt leaves the screen as it was.
@@ -71,7 +71,7 @@ const SignInForm: React.FC<{ onCreate: () => void }> = ({ onCreate }) => {
       }
       return;
     }
-    storeSignIn(secret);
+    storeSignIn(signIn);
   };
 
   const isBusy = signingIn !== null;

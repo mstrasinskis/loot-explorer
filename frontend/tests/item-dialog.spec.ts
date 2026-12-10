@@ -22,9 +22,9 @@ const errorResponse = (code: 'not_found' | 'provider_error'): ErrorResponse => (
 type ItemRequest = { method: string; path: string; json: unknown };
 
 /**
- * Serve `item` as the server stores it, without a photo: reads get its current fields, a PUT
- * replaces them, a photo's PUT gives it a new photo version, and a DELETE removes it. A read of the
- * photo gets 404, because the app keeps the photo it uploaded. Keep the writes in their order.
+ * Serve `item` as the server stores it: reads get its current fields, a PUT replaces them, a
+ * photo's PUT gives it a new photo version, and a DELETE removes it. A read of the photo, by its
+ * version, gets the demo photo while the item has one. Keep the writes in their order.
  */
 const mockStoredItem = async (page: Page, item: ApiItem): Promise<ItemRequest[]> => {
   let stored: ApiItem | null = item;
@@ -47,13 +47,15 @@ const mockStoredItem = async (page: Page, item: ApiItem): Promise<ItemRequest[]>
   });
   await page.route(`**/api/items/${item.id}/photo`, (route) => {
     const request = route.request();
-    if (request.method() === 'GET') {
-      return route.fulfill({ status: 404, json: errorResponse('not_found') });
-    }
     writes.push({ method: request.method(), path: new URL(request.url()).pathname, json: null });
     if (stored !== null) stored = { ...stored, photoVersion: `version${writes.length}` };
     return route.fulfill({ json: stored ?? item });
   });
+  await page.route(`**/api/items/${item.id}/photo?v=*`, (route) =>
+    stored?.photoVersion
+      ? route.fulfill({ path: DEMO_PHOTO, contentType: 'image/jpeg' })
+      : route.fulfill({ status: 404, json: errorResponse('not_found') }),
+  );
   return writes;
 };
 
@@ -90,11 +92,9 @@ test('opens an item by its URL without arrows, and closes to the chat', async ({
 
 test('says when the item does not exist', async ({ page }) => {
   const missingId = makeApiItem('Missing item').id;
-  for (const url of [`**/api/items/${missingId}`, `**/api/items/${missingId}/photo`]) {
-    await page.route(url, (route) =>
-      route.fulfill({ status: 404, json: errorResponse('not_found') }),
-    );
-  }
+  await page.route(`**/api/items/${missingId}`, (route) =>
+    route.fulfill({ status: 404, json: errorResponse('not_found') }),
+  );
 
   await page.goto(`/item/${missingId}`);
 
@@ -134,9 +134,8 @@ test('shows the card before its photo, and offers a retry in the place of a phot
   const held = new Promise<void>((resolve) => {
     releasePhoto = resolve;
   });
-  // Registered after mockStoredItem, so Playwright tries it first, for the reads of the photo.
-  await page.route(`**/api/items/${lamp.id}/photo`, async (route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
+  // Registered after mockStoredItem, so Playwright tries it first.
+  await page.route(`**/api/items/${lamp.id}/photo?v=*`, async (route) => {
     if (photo === 'held') await held;
     return photo === 'stored'
       ? route.fulfill({ path: DEMO_PHOTO, contentType: 'image/jpeg' })
@@ -181,7 +180,9 @@ test('shows the card before its photo, and offers a retry in the place of a phot
   photo = 'stored';
   await dialog.getByTestId('item-detail-photo-error-retry-button').click();
 
-  await expect(dialog.getByTestId('item-detail-photo')).toBeVisible();
+  const stored = dialog.getByTestId('item-detail-photo');
+  await expect(stored).toBeVisible();
+  await expect(stored).toHaveAttribute('src', `/api/items/${lamp.id}/photo?v=version0`);
   await expect(photoError).toHaveCount(0);
 });
 
@@ -388,8 +389,38 @@ test('adds a rotated photo to an item that has none', async ({ page }) => {
   await page.getByTestId('photo-modal-save-button').click();
 
   await expect(page.getByTestId('photo-modal-save-button')).toHaveCount(0);
-  await expect(page.getByTestId('item-detail-photo')).toBeVisible();
+  // The new photo, by its new version
+  const photo = page.getByTestId('item-detail-photo');
+  await expect(photo).toBeVisible();
+  await expect(photo).toHaveAttribute('src', `/api/items/${lamp.id}/photo?v=version1`);
   // A stored item gets its photo first, so that a failed upload leaves the item as it was.
+  expect(writes.map(({ method, path }) => `${method} ${path}`)).toEqual([
+    `PUT /api/items/${lamp.id}/photo`,
+    `PUT /api/items/${lamp.id}`,
+  ]);
+});
+
+test('rotates the stored photo, which the editor opens once it has loaded', async ({ page }) => {
+  const lamp = makeApiItem('Desk lamp', { photoVersion: 'version0' });
+  const writes = await mockStoredItem(page, lamp);
+  await page.goto(`/item/${lamp.id}`);
+  const photo = page.getByTestId('item-detail-photo');
+  await expect(photo).toHaveAttribute('src', `/api/items/${lamp.id}/photo?v=version0`);
+  await expect(page.getByTestId('item-detail-photo-loading')).toHaveCount(0);
+
+  await page.getByTestId('item-detail-photo-button').click();
+  const draft = page.getByRole('dialog', { name: 'Desk lamp photo' }).getByRole('img');
+  const draftSize = () =>
+    draft.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight]);
+  await expect.poll(draftSize).toEqual([310, 297]);
+  // Unchanged, the stored photo is not sent again.
+  await expect(page.getByTestId('photo-modal-save-button')).toBeDisabled();
+  await page.getByTestId('photo-modal-rotate-left-button').click();
+  await expect.poll(draftSize).toEqual([297, 310]);
+  await page.getByTestId('photo-modal-save-button').click();
+
+  await expect(page.getByTestId('photo-modal-save-button')).toHaveCount(0);
+  await expect(photo).toHaveAttribute('src', `/api/items/${lamp.id}/photo?v=version1`);
   expect(writes.map(({ method, path }) => `${method} ${path}`)).toEqual([
     `PUT /api/items/${lamp.id}/photo`,
     `PUT /api/items/${lamp.id}`,

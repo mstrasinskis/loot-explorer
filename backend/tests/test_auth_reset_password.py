@@ -10,6 +10,7 @@ from app.auth import reset_password
 from app.config import Settings
 from tests.commands import run_on
 from tests.conftest import TEST_PASSWORD, bearer, create_account, new_name
+from tests.helpers import signed_in_secret
 
 pytestmark = pytest.mark.anyio
 
@@ -33,7 +34,7 @@ async def test_the_new_password_signs_in_and_every_sign_in_ends(
 ) -> None:
     name = new_name()
     secrets = [await create_account(api, name)]
-    secrets.append((await sign_in(api, name, TEST_PASSWORD)).json()["secret"])
+    secrets.append(signed_in_secret(await sign_in(api, name, TEST_PASSWORD)))
     other = await create_account(api)
     # The name is found whatever its case.
     run_on(monkeypatch, reset_password, make_settings(), db_engine, [name.upper()], NEW_PASSWORD)

@@ -332,8 +332,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await asyncio.to_thread(tracing.flush)
 
     # The pages of the API's docs load their scripts from a CDN, which the site's policy refuses,
-    # and on the site's origin they would run beside the sign-in's secret. So the backend shows
-    # them only while it serves no frontend, as in development.
+    # and on the site's origin they could send requests with the sign-in's cookie. So the backend
+    # shows them only while it serves no frontend, as in development.
     serves_frontend = settings.static_dir is not None
     app = FastAPI(
         title="Loot Explorer API",
