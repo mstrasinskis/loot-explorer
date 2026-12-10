@@ -91,7 +91,24 @@ docker compose exec loot-explorer python -m app.auth.accounts
 
 After five wrong passwords in a row, a name waits before it takes the next one, a minute at first and up to fifteen, the new password too. The server keeps that count in memory: the wait ends by itself, and `docker compose restart` ends it at once. A reset with a passkey ends it too.
 
-On a host in the cloud, the same two commands run in a shell of the service, which each host's documentation describes. Nobody has run them there yet.
+### On a host in the cloud
+
+The same two commands run in a shell of the service's container. Nobody has run them there yet, so a first try may find what the hosts' documentation leaves unsaid, such as a shell without the image's working directory or settings.
+
+- **Railway:** its command line, signed in with `railway login` and linked to the project with `railway link`, registers an SSH key at the first use. From a terminal, so that the prompt hides the password:
+
+  ```bash
+  railway ssh -- python -m app.auth.reset_password NAME
+  ```
+
+- **Render:** the service's *Shell* page in the dashboard, or `render ssh` with its command line, on a paid instance type, which a disk needs anyway. Then the command as it is, without `docker compose exec loot-explorer`. Render asks the image for the running user's `~/.ssh`, which the images after 0.2.0 have.
+- **Fly.io:** a command gets a terminal only with `--pty`, which the prompt needs:
+
+  ```bash
+  fly ssh console --pty -C "python -m app.auth.reset_password NAME"
+  ```
+
+The shell may open as root: the command runs as the image's user all the same, so the files it writes stay the server's.
 
 ## Logs
 

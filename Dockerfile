@@ -50,6 +50,10 @@ RUN groupadd --gid 1000 loot-explorer \
     && useradd --uid 1000 --gid 1000 --no-create-home --home-dir /nonexistent \
         --shell /usr/sbin/nologin loot-explorer
 
+# Render's shell and SSH need the running user's ~/.ssh, and the container runs as root
+# (docs/running.md#on-a-host-in-the-cloud).
+RUN mkdir -m 0700 /root/.ssh
+
 ENV DATA_DIR=/data \
     STATIC_DIR=/app/static \
     PORT=8000
