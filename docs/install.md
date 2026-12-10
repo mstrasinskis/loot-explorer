@@ -45,7 +45,7 @@ and open <http://localhost:8000>. The first start creates the database, embeds t
 
 What `compose.yaml` does:
 
-- **It runs one container,** `loot-explorer`, on port 8000, restarted unless you stop it, with its settings from `.env` and its data in `data/` beside the file: the database, `loot-explorer.db`, and the photos. It holds every catalog in the clear ([Keep the data safe](#keep-the-data-safe)). The start gives `data/` to the user with the ID 1000, the first user of most Linux systems; where you are another user, copy or delete it with `sudo`.
+- **It runs one container,** `loot-explorer`, on port 8000 of the machine itself, restarted unless you stop it, with its settings from `.env` and its data in `data/` beside the file: the database, `loot-explorer.db`, and the photos. It holds every catalog in the clear ([Keep the data safe](#keep-the-data-safe)). The start gives `data/` to the user with the ID 1000, the first user of most Linux systems; where you are another user, copy or delete it with `sudo`.
 - **It names the published image,** `ghcr.io/mstrasinskis/loot-explorer`, with the tag of its version's line, such as `0.2`, and pulls it when the machine has no image of that tag.
 - **It builds the image from the source beside it** when the registry has none. Until the first release publishes the image, GitHub's registry answers the pull with `denied`, and Compose builds it from the clone instead, which takes some minutes the first time. With the two files alone, there is nothing to build from, so they work only once a release has published the image. No release has yet: the first, `v0.2.0`, is the author's to publish.
 - **It starts the image it has.** `docker compose pull` takes the newer image of the line, and `docker compose up -d` then starts it ([running.md](running.md#upgrading)). `docker compose up -d --build` builds the clone's source in its place.
@@ -65,11 +65,11 @@ Open the address and choose *Create a new catalog*, under *No catalog on this se
 
 On the machine itself, `http://localhost:8000` has everything: browsers treat `localhost` as secure, so passkeys, the location for What to wear and the microphone for dictation all work there.
 
-From another device, the plain address of the machine, such as `http://192.168.1.20:8000`, opens the app, signs in with the password and does the rest, with three exceptions: a browser offers passkeys, the location and the microphone only on `localhost` or over HTTPS. **Plain HTTP also sends everything unencrypted:** the password, the sign-in, the photos and every answer cross the network as they are, readable by anyone who can listen on it, such as another device on a public Wi-Fi. Use it only on a network you trust, and put HTTPS in front for anything else.
+`compose.yaml` publishes the port to the machine alone, so another device reaches nothing at first. HTTPS in front, either way below, reaches it on the machine and needs no change. To open the plain port to a network you trust instead, change the line under `ports:` to `"8000:8000"`, which publishes it on every network of the machine, and run `docker compose up -d`; in a clone, git keeps that as a change of yours.
+
+From another device, the plain address of the machine, such as `http://192.168.1.20:8000`, then opens the app, signs in with the password and does the rest, with three exceptions: a browser offers passkeys, the location and the microphone only on `localhost` or over HTTPS. **Plain HTTP also sends everything unencrypted:** the password, the sign-in, the photos and every answer cross the network as they are, readable by anyone who can listen on it, such as another device on a public Wi-Fi. Use it only on a network you trust, and put HTTPS in front for anything else.
 
 HTTPS comes from in front of the image, which speaks plain HTTP. Two ways follow. With either, set `BASE_URL` in `.env` to the HTTPS address, such as `https://loot.example.com`, and run `docker compose up -d`. `BASE_URL` is where passkeys belong: a passkey works only on the host it names, so a passkey made under one address does not work under another, and the password signs in meanwhile. An `https` address also makes the sign-in's cookie secure, which a browser keeps over HTTPS alone: from then on each device signs in at the HTTPS address, and the plain one keeps no sign-in.
-
-`compose.yaml` publishes port 8000 on every network of the machine. With HTTPS in front on the same machine, you can keep the plain port to the machine itself by changing its line under `ports:` to `"127.0.0.1:8000:8000"`. In a clone, git keeps that as a change of yours.
 
 ### Tailscale Serve
 
@@ -199,7 +199,7 @@ A small Linux machine from any provider runs the app as your own computer does, 
 
 1. Install Docker Engine with its Compose plugin, then follow [Start it](#start-it) with `SIGNUP_PASSWORD` set before the first start.
 2. Point a domain's DNS record at the machine, open the ports 80 and 443 in the provider's firewall, and add Caddy as in [Caddy with a domain](#caddy-with-a-domain).
-3. Keep port 8000 to the machine itself with `"127.0.0.1:8000:8000"` in `compose.yaml`. Docker opens a published port past a firewall on the machine, such as `ufw`, so a firewall rule alone does not close it.
+3. Keep port 8000 to the machine itself, as `compose.yaml` does. Docker opens a published port past a firewall on the machine, such as `ufw`, so `"8000:8000"` there would put the plain port on the internet whatever the firewall says.
 4. Copy the backups off the machine, encrypted ([running.md](running.md#backup-and-restore)).
 
 ### Hosts that cannot run it

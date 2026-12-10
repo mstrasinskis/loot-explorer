@@ -2,6 +2,10 @@
 # beside this file serves the app at http://localhost:8000, with its data in data/ beside this
 # file and its settings in .env, a copy of .env.example.
 #
+# The port is published to this machine alone. HTTPS in front on the machine, Tailscale Serve
+# or Caddy, reaches it there. To open the plain HTTP port to the other devices of a network
+# you trust, change its line to "8000:8000" (docs/install.md#other-devices-and-https).
+#
 # The image is the one that a release publishes, at the tag of this version's line, X.Y before
 # 1.0.0 and X from it, which scripts/release.py writes (docs/adr/0035-releases-and-versions.md).
 # `pull_policy: missing` has Compose pull it when the machine holds no image of that tag, and
@@ -17,7 +21,7 @@ services:
     container_name: loot-explorer
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./data:/data
     env_file: .env

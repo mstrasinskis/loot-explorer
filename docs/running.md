@@ -132,7 +132,7 @@ Every feature that calls a model says that it "is unavailable right now", such a
 
 ### Over plain HTTP from another device
 
-A browser gives passkeys, the location and the microphone only to `localhost` and HTTPS, so on an address such as `http://192.168.1.20:8000`:
+`compose.yaml` publishes the port to the machine alone, so this address answers only once its `ports:` line is `"8000:8000"` ([install.md](install.md#other-devices-and-https)). A browser gives passkeys, the location and the microphone only to `localhost` and HTTPS, so on an address such as `http://192.168.1.20:8000`:
 
 - *Add a passkey* gives way to "This browser can't make passkeys.", and *Sign in with a passkey* does not show.
 - A weather question gets "This browser cannot share your location here, so the assistant cannot answer this. Open the app over HTTPS and allow location access, or name a place in your question."
@@ -145,5 +145,6 @@ Once `BASE_URL` is an `https` address, the plain address keeps no sign-in: the s
 ### The page does not open
 
 - **"Can't reach the Loot Explorer server. Check your connection and try again."** The app loaded once, and the server does not answer now: it is stopped or starting again. `docker compose ps` shows its state.
-- **Nothing at the address:** the container is not running, or another program holds the machine's port 8000, which Compose names when it cannot start the container. Change the left number of the `ports:` line in `compose.yaml`, such as `"8080:8000"`, and `BASE_URL` with it.
+- **Nothing at the address:** the container is not running, or another program holds the machine's port 8000, which Compose names when it cannot start the container. Change the port before the container's in the `ports:` line of `compose.yaml`, such as `"127.0.0.1:8080:8000"`, and `BASE_URL` with it.
+- **Nothing at the address from another device,** while the machine itself opens it: `compose.yaml` publishes the port to the machine alone ([install.md](install.md#other-devices-and-https)).
 - **A permission error on `data/`** in your shell, on Linux: the directory belongs to the user with the ID 1000. Use `sudo` to copy or remove it.

@@ -327,7 +327,7 @@ Fixed by SR-11: a photo that a failed deletion or a failed replacement leaves go
   - Without `SIGNUP_PASSWORD`, sign-up opens again when the instance's only catalog is deleted. Where it is set, nothing limits the guesses at it.
   - On an address over plain HTTP, beyond `localhost`, the password crosses the network in the clear at each creation, sign-in and confirmation, and a sign-in's secret, in its cookie, with every request. The browsers offer no passkey there. The cookie is `Secure` only when `BASE_URL` is `https`, and then a browser keeps no sign-in on the plain address.
   - `/openapi.json` is public. The pages of the docs, `/docs` and `/redoc`, are off while the backend serves the frontend, because their scripts come from a CDN that the policy refuses.
-  - `compose.yaml` maps the port on every interface of the host, and the backend checks no Host, so a page that rebinds its DNS to the instance's address reaches the API as its own origin, the client header included. A check of the Host against `BASE_URL` would close it, and would refuse an instance opened by any other name.
+  - `compose.yaml` publishes the port to the host alone, and the backend checks no Host, so a page that rebinds its DNS to `127.0.0.1`, or to the instance's address where the port is published wider, reaches the API as its own origin, the client header included. A check of the Host against `BASE_URL` would close it, and would refuse an instance opened by any other name.
   - The API sends no HSTS, no Permissions-Policy, and no `Cache-Control: no-store` on JSON that holds the catalog.
 - **Evidence:** code reading of `vite.config.ts`, `main.py`, `frontend.py`, `compose.yaml` and `backend/app/auth/accounts.py`
 

@@ -173,7 +173,7 @@ Two cheap steps were taken, as the Decided section records: the embeddings left 
 - **Image attestations:** the release builds with `provenance: false` (`.github/workflows/release.yml:79`, `:93`, `:114`), and no SBOM is attached.
 - **The access log is written twice:** once by uvicorn, which keeps its access log on (`backend/app/start.py:187`), and once by `RequestLog`. A JSON formatter would also replace the text lines that embed JSON.
 - **Backups:** they need the server stopped ([running.md](running.md)). `VACUUM INTO` takes a consistent copy while it runs.
-- **The default port:** `compose.yaml` publishes port 8000 on every interface, over HTTP. Binding to `127.0.0.1` would be the safer default, with LAN access as the person's choice.
+- **The default port:** done. `compose.yaml` publishes port 8000 to the machine alone, and the install guide says how to open it to a network you trust.
 - **Backend tests run serially.** pytest-xdist, with a seeded database copied per test as `migrated_database` is, would cut the two minutes.
 - **The router:** `frontend/src/pages/ItemPage.tsx` reads React Router's internal `history.state.idx`. `BrowserRouter` stands where `createBrowserRouter` would allow `useBlocker`, which the capture review needs to ask before the person leaves.
 - **Hygiene:**

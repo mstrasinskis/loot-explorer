@@ -25,7 +25,7 @@ Who may create a catalog. Unset, the instance takes its first catalog from whoev
 
 **`PORT`** · default `8000` · example: `PORT=10000`, which a host sets
 
-The port that the server listens on inside the container. Render and Railway set it themselves, and the image follows. Under Compose, leave it unset: `compose.yaml` maps the machine's port 8000 to the container's 8000, and another `PORT` leaves that mapping on nothing. To open the app on another port of your machine, change the left number of the `ports:` line in `compose.yaml` instead, such as `"8080:8000"`, and `BASE_URL` with it.
+The port that the server listens on inside the container. Render and Railway set it themselves, and the image follows. Under Compose, leave it unset: `compose.yaml` maps port 8000 of the machine itself to the container's 8000, and another `PORT` leaves that mapping on nothing. To open the app on another port of your machine, change the port before the container's in the `ports:` line of `compose.yaml` instead, such as `"127.0.0.1:8080:8000"`, and `BASE_URL` with it.
 
 ## Models
 
