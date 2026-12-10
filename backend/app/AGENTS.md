@@ -22,7 +22,7 @@ The modules at the top of `app/`, and its two small packages, `profile/` and `us
 - `app/uploads.py`: `ImageUpload` and `read_image()`, the checks of every image upload, with `detect_image_type()` by magic bytes.
 - `app/openapi_export.py`: writes `openapi.json`.
 - `app/config.py`: `Settings`, read from the environment and `backend/.env`. [docs/settings.md](../../docs/settings.md) has every setting with its default.
-  - The model settings take any OpenRouter ID: nothing lists the accepted models. `DEFAULT_CHAT_MODEL` is also the model whose tunings a model without its own runs on. The same ID in `chat_model` and `thorough_chat_model` offers no choice of mode ([ADR-0038](../../docs/adr/0038-quick-and-thorough-chats.md)).
+  - The model settings take any OpenRouter ID: nothing lists the accepted models. `DEFAULT_CHAT_MODEL` is also the model whose prompts a model without a tuning of its own runs on, at its own reasoning effort. The same ID in `chat_model` and `thorough_chat_model` offers no choice of mode ([ADR-0038](../../docs/adr/0038-quick-and-thorough-chats.md)).
   - `base_url` is kept as its origin as a browser writes it, an international name in its IDNA form, because it is the one origin that may answer a passkey ceremony. `passkey_rp_id` is its host.
   - `app_version()` reads `pyproject.toml`, which `scripts/release.py` writes ([ADR-0035](../../docs/adr/0035-releases-and-versions.md)). `REPOSITORY_URL` is the one place in the backend that names the repository.
   - `max_import_bytes` bounds both the import's body and what its archive holds unpacked, beside `catalog.json`.

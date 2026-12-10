@@ -66,6 +66,7 @@ What each release changes for the people who run the app and use it. The format 
 
 ### Fixed
 
+- A `CHAT_MODEL` or `THOROUGH_CHAT_MODEL` other than the two that the app is tuned for runs at its own default reasoning effort. Before, it got the default model's, the assistant's being none, which a model whose reasoning cannot be turned off, such as Claude, Gemini or Grok, refuses, so every message of the chat failed on it. Such a model may answer more slowly and cost more than the default.
 - Deleting a thing, replacing a catalog and deleting an account find the notes and the verdicts that refer to a deleted thing by an index. Before, each deleted thing had the database read both tables whole, of every catalog on the instance, so a large catalog took seconds to go, during which every other save waited or failed. The upgrade's migration adds the indexes.
 - A photo is written through to the disk before its thing names it. Before, a power cut just after a save could leave a thing with an empty or missing photo.
 - The review of a photo recognizes the photo once. Before, going back to the review after *Keep N things*, or loading its page again, sent the photo to the AI again, a second billed recognition, and showed the things just saved as new ones. Now the review remembers what was found, a photo turned away for personal data is not sent again either, and after *Keep N things* or *Cancel* going back does not open the review. *Cancel* asks first once a row was changed.

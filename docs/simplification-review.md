@@ -131,12 +131,12 @@ The simpler shape:
 |-----------|---------|-------|
 | The audio duration parser, `backend/app/transcription/duration.py` (306 lines), which counts WebM, Ogg and MP4 packets | Rely on a lower byte cap (about 1 MiB), the frontend's stop at a minute and the request limit | ~550 with tests |
 | The SIGTERM handling of `backend/app/start.py` for PID 1 | `init: true` in `compose.yaml`, or `tini` as the image's entrypoint | ~200 |
-| The tunings by model ([ADR-0037](adr/0037-tunings-by-model.md)): five tables hold six tunings, and only the judge has a second model | A prompt and an effort per use, with one override for the judge's second model | ~100 |
+| The tunings by model ([ADR-0037](adr/0037-tunings-by-model.md)): five tables hold ten tunings, Luna's and Terra's, and only the judge's differ | A prompt and an effort per use, with one override for the judge's second model | ~100 |
 | Four direct model calls: recognition, the extraction of the functions, the judge and the summary | One `chat_json()` helper over `post()`, which returns the JSON and the usage | ~120 |
 | `scripts/release.py` (561 lines, 378 of tests), which writes the version into five files | Take the version from the tag at build time, or use release-please | ~600 |
 | Test-only code: `search_knowledge()`, `run_assistant()`, the `CatalogContext` base, the one-implementation `PhotoStore` protocol | Done: removed, or moved into `tests/` | ~150 |
 
-The tunings also have a trap for whoever runs the app. A `CHAT_MODEL` without a tuning silently runs on Luna's reasoning efforts, the assistant's being `none`. Whether every model accepts that is *unverified*.
+The tunings had a trap for whoever runs the app, now closed. A `CHAT_MODEL` without a tuning ran on Luna's reasoning efforts, and OpenRouter's model list showed that 138 of the 327 models that can run the app, Claude, Gemini and Grok among them, cannot turn reasoning off, and refuse the assistant's `none`. Such a model now runs on Luna's prompts at its own default effort, and Terra, which was measured on Luna's tunings, has them as its own.
 
 ### 3. Duplication in the frontend
 

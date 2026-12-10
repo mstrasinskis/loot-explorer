@@ -93,9 +93,10 @@ Item names, notes and other fields, the notes about the user, the summary of the
 
 ASSISTANT_TUNINGS: dict[str, Tuning] = {
     # `none`, this model's lowest effort: a turn picks a tool or writes a reply from the tools'
-    # results, and the person waits for each call. A model without `none`, such as a Gemini Flash
-    # model, whose lowest is `low`, takes a tuning of its own.
+    # results, and the person waits for each call.
     "openai/gpt-5.6-luna": Tuning(prompt=SYSTEM_PROMPT, reasoning_effort="none"),
+    # Terra was measured on the same prompt and effort as Luna (docs/adr/0037-tunings-by-model.md).
+    "openai/gpt-6.1-terra": Tuning(prompt=SYSTEM_PROMPT, reasoning_effort="none"),
 }
 
 # The code adds the section to the prompt of whichever tuning runs.

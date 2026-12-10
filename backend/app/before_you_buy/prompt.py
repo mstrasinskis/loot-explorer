@@ -39,6 +39,8 @@ You talk with a person who is thinking of buying a thing, before they buy it. Yo
 BEFORE_YOU_BUY_TUNINGS: dict[str, Tuning] = {
     # `low`, above the assistant's effort: a turn weighs the purchase against what the person owns.
     "openai/gpt-5.6-luna": Tuning(prompt=RULES, reasoning_effort="low"),
+    # Terra was measured on the same prompt and effort as Luna (docs/adr/0037-tunings-by-model.md).
+    "openai/gpt-6.1-terra": Tuning(prompt=RULES, reasoning_effort="low"),
 }
 
 

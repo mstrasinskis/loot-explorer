@@ -26,7 +26,7 @@ from app.db import SessionFactory, lock_database
 from app.dependencies import RecordUsage
 from app.errors import ApiError
 from app.llm.openrouter import completion_text, post, read_usage
-from app.llm.tuning import Tuning, tuned_for
+from app.llm.tuning import Tuning, reasoning_field, tuned_for
 from app.schemas import Usage
 from app.usage.service import with_usage
 
@@ -51,6 +51,8 @@ Answer with the new summary alone."""
 SUMMARY_TUNINGS: dict[str, Tuning] = {
     # `low`: the exchanges are short, and keeping each item with its ID takes some care.
     "openai/gpt-5.6-luna": Tuning(prompt=SUMMARY_PROMPT, reasoning_effort="low"),
+    # Terra was measured on the same prompt and effort as Luna (docs/adr/0037-tunings-by-model.md).
+    "openai/gpt-6.1-terra": Tuning(prompt=SUMMARY_PROMPT, reasoning_effort="low"),
 }
 
 
@@ -81,7 +83,7 @@ def build_request_body(
             {"role": "system", "content": tuning.prompt},
             {"role": "user", "content": content},
         ],
-        "reasoning": {"effort": tuning.reasoning_effort},
+        **reasoning_field(tuning),
         "max_tokens": SUMMARY_MAX_TOKENS,
     }
 

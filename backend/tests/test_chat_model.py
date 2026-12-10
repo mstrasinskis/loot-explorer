@@ -38,7 +38,7 @@ async def ask(
     http_client: httpx.AsyncClient,
     settings: Settings,
     response: httpx.Response,
-    reasoning_effort: str = "none",
+    reasoning_effort: str | None = "none",
 ) -> tuple[dict[str, Any], httpx.Request]:
     model = build_chat_model(
         http_client,
@@ -89,6 +89,17 @@ async def test_the_caller_can_set_the_reasoning_effort(
     _, request = await ask(http_client, make_settings(), response, reasoning_effort="low")
 
     assert json.loads(request.content)["reasoning"] == {"effort": "low"}
+
+
+async def test_a_model_without_a_tuning_gets_no_reasoning_effort(
+    http_client: httpx.AsyncClient, make_settings: Callable[..., Settings]
+) -> None:
+    # It answers at its own default, as the model list's `default_effort` says.
+    response = httpx.Response(200, json=chat_completion('{"word": "kindle"}'))
+
+    _, request = await ask(http_client, make_settings(), response, reasoning_effort=None)
+
+    assert "reasoning" not in json.loads(request.content)
 
 
 async def test_request_carries_the_key_the_app_title_and_its_own_timeout(

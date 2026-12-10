@@ -247,12 +247,12 @@ def test_a_model_with_a_tuning_of_its_own_is_asked_with_its_prompt_at_its_effort
         {"role": "user", "content": TOTE_TEXT},
     ]
     assert own["reasoning"] == {"effort": "high"}
-    # A model without a tuning is asked under the default model's.
+    # A model without a tuning is asked with the default model's prompt, at its own effort.
     assert of_the_default["messages"] == [
         {"role": "system", "content": EXTRACTION_PROMPT},
         {"role": "user", "content": TOTE_TEXT},
     ]
-    assert of_the_default["reasoning"] == {"effort": "low"}
+    assert "reasoning" not in of_the_default
 
 
 async def test_a_second_run_skips_the_items_whose_text_the_model_read_and_asks_for_an_edited_one(

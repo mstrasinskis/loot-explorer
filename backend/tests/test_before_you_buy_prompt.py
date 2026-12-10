@@ -131,9 +131,9 @@ async def test_a_model_with_a_tuning_of_its_own_gets_its_rules_and_its_effort(
         "Other rules.\n\n# The thing\n"
     )
     assert effort(own) == {"effort": "high"}
-    # A model without a tuning runs on the default model's.
+    # A model without a tuning runs on the default model's rules, at its own effort.
     assert build_session_prompt("a-third/model", THING, [], [], NOW).startswith(RULES)
-    assert effort(of_the_default) == {"effort": "low"}
+    assert effort(of_the_default) is None
 
 
 def test_cost_per_use_counts_a_year_at_least_and_needs_a_use_and_a_date() -> None:
