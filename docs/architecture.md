@@ -941,7 +941,7 @@ flowchart TB
   ```
 
 - The search eval compared two settings of LangChain's splitters, which the chunker replaced: 500 characters with an overlap of 50, and 1,500 with 150, which made 291 and 121 chunks of the library. Both scored the same, and the chunker uses 1,500, at which it makes the same chunks of the library as those splitters did.
-  - At 1,500, every section but the longest stays whole, with its warnings next to its advice. At 500, 92 of the 119 sections are split.
+  - At 1,500, almost every section stays whole, with its warnings next to its advice, and the few longer ones split at paragraph breaks.
   - The first five results hold 4.8 different sections on average, against 2.7 at 500, so an answer sees more of the library.
 
 ### Ingestion
