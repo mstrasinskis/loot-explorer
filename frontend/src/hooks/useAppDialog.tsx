@@ -48,5 +48,7 @@ export const useAppDialog = () => {
     />
   ) : null;
 
-  return { dialogNode, showAlert, showConfirm };
+  const cancelDialog = React.useCallback(() => closeDialog(false), [closeDialog]);
+
+  return { dialogNode, isDialogOpen: dialogState !== null, cancelDialog, showAlert, showConfirm };
 };

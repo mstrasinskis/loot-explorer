@@ -58,7 +58,7 @@ type ItemEditFormProps = {
 };
 
 const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose, dismissRef }) => {
-  const { dialogNode, showAlert, showConfirm } = useAppDialog();
+  const { dialogNode, isDialogOpen, cancelDialog, showAlert, showConfirm } = useAppDialog();
   // Built once: the draft's note rows get their keys when it is built.
   const [initialDraft] = React.useState(() => buildItemDraft(item));
   const [draft, setDraft] = React.useState(initialDraft);
@@ -92,6 +92,12 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose, dism
   const dismiss = async () => {
     // While a save runs there is no way out, as *Cancel* is disabled.
     if (isSaving) return;
+    // Escape or a click beside the question answers it no. Radix hands them to the question a
+    // render after it shows, and the editor takes them until then, so the editor answers too.
+    if (isDialogOpen) {
+      cancelDialog();
+      return;
+    }
     if (hasChanges) {
       const shouldDiscard = await showConfirm({
         title: 'Discard changes?',

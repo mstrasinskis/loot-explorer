@@ -306,6 +306,9 @@ test('asks before the cross or a click beside the editor drops its changes', asy
   await page.mouse.click(5, 5);
 
   await expect(page.getByTestId('app-dialog-title')).toHaveText('Discard changes?');
+  // A click beside the question before it listens reaches neither dialog, and its focus says
+  // that it listens.
+  await expect(page.getByTestId('app-dialog-cancel-button')).toBeFocused();
   // A click beside the question answers no, and the editor stays.
   await page.mouse.click(5, 5);
   await expect(page.getByTestId('app-dialog')).toHaveCount(0);
