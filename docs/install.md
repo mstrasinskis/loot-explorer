@@ -59,7 +59,7 @@ and open <http://localhost:8000>. The first start creates the database, embeds t
 What `compose.yaml` does:
 
 - **It runs one container,** `loot-explorer`, on port 8000 of the machine itself, restarted unless you stop it, with its settings from `.env` and its data in `data/` beside the file: the database, `loot-explorer.db`, and the photos. It holds every catalog in the clear ([Keep the data safe](#keep-the-data-safe)). The start gives `data/` to the user with the ID 1000, the first user of most Linux systems; where you are another user, copy or delete it with `sudo`.
-- **It names the published image,** `ghcr.io/mstrasinskis/loot-explorer`, with the tag of its version's line, such as `0.2`, and pulls it when the machine has no image of that tag. The release signs where the image comes from, which [GitHub's command line](https://cli.github.com/) checks: `gh attestation verify oci://ghcr.io/mstrasinskis/loot-explorer:0.2 --repo mstrasinskis/loot-explorer` says whether this repository's release workflow built it.
+- **It names the published image,** [`ghcr.io/mstrasinskis/loot-explorer`](https://github.com/mstrasinskis/loot-explorer/pkgs/container/loot-explorer), with the tag of its version's line, such as `0.2`, and pulls it when the machine has no image of that tag. The release signs where the image comes from, which [GitHub's command line](https://cli.github.com/) checks: `gh attestation verify oci://ghcr.io/mstrasinskis/loot-explorer:0.2 --repo mstrasinskis/loot-explorer` says whether this repository's release workflow built it.
 - **It builds the image from the source beside it** when the registry has none of that tag, which takes some minutes the first time. With the two files alone, there is nothing to build from, so they need the published image.
 - **It starts the image it has.** `docker compose pull` takes the newer image of the line, and `docker compose up -d` then starts it ([running.md](running.md#upgrading)). `docker compose up -d --build` builds the clone's source in its place.
 
@@ -139,7 +139,7 @@ The app needs a host name of its own, as above: it cannot be served under a path
 
 Any host that runs an image with a persistent disk runs the app, once a release has published the image. Whatever the host, the app needs:
 
-- **The image** `ghcr.io/mstrasinskis/loot-explorer`, at the tag of a line, such as `0.2`.
+- **The image** [`ghcr.io/mstrasinskis/loot-explorer`](https://github.com/mstrasinskis/loot-explorer/pkgs/container/loot-explorer), at the tag of a line, such as `0.2`. Its page lists the tags that the releases published.
 - **A volume mounted at `/data`,** which keeps the data across deploys. A disk attaches to one instance, so the app runs as exactly one, and each deploy stops the old one before the new one starts: the app is away for that moment.
 - **One port,** which the host sets in `PORT` and the image listens on, 8000 unless the host sets another.
 - **HTTPS in front,** which each host below gives under a name of its own.
@@ -151,7 +151,7 @@ The steps below follow each host's documentation; nobody has run the app on any 
 
 On [Render](https://render.com/docs), create a web service from an existing image:
 
-1. *New*, then *Web Service*, then *Existing Image*, with `ghcr.io/mstrasinskis/loot-explorer:0.2` as the image.
+1. *New*, then *Web Service*, then *Existing Image*, with [`ghcr.io/mstrasinskis/loot-explorer:0.2`](https://github.com/mstrasinskis/loot-explorer/pkgs/container/loot-explorer) as the image.
 2. Choose a paid instance type: only those can have a disk.
 3. Add a [disk](https://render.com/docs/disks) with the mount path `/data`.
 4. Add the settings as environment variables. Render sets `PORT` itself, and the image listens on it.
@@ -161,7 +161,7 @@ Render takes a snapshot of the disk every day and keeps it seven days. It does n
 
 ### Railway
 
-On [Railway](https://docs.railway.com/), create a service from a *Docker Image*, `ghcr.io/mstrasinskis/loot-explorer:0.2`, then:
+On [Railway](https://docs.railway.com/), create a service from a *Docker Image*, [`ghcr.io/mstrasinskis/loot-explorer:0.2`](https://github.com/mstrasinskis/loot-explorer/pkgs/container/loot-explorer), then:
 
 1. Attach a [volume](https://docs.railway.com/volumes) to it with the mount path `/data`.
 2. Add the settings as the service's variables. Railway sets `PORT`, and the image listens on it.
