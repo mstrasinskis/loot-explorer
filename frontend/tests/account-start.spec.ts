@@ -317,7 +317,9 @@ test('signs in with the name and the password, after a wrong one and too many', 
 
 test('adds a passkey with the password, after a wrong one, and signs in with it', async ({
   page,
+  browserName,
 }) => {
+  test.skip(browserName !== 'chromium', "Chromium's virtual authenticator, over CDP");
   await addVirtualAuthenticator(page);
   const secret = makeSignInSecret();
   await storeSignIn(page, secret);

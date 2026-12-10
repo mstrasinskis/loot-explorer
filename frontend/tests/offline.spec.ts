@@ -24,18 +24,20 @@ type Network = {
 
 /**
  * A network that a test takes away: the browser counts itself offline, and every request to the
- * API fails as it does on a device without a network. A route fails them, because Playwright's
- * routes answer a request before the browser's offline mode would. Registered after the test's
- * other routes, so that Playwright tries it first.
+ * API fails as it does on a device without a network. A route fails them, because Chromium's
+ * routes answer a request before its offline mode would. Registered after the test's other
+ * routes, so that Playwright tries it first. WebKit's offline mode fails a request before its
+ * routes see it, so the failures are counted as the page reports them.
  */
 const mockNetwork = async (page: Page): Promise<Network> => {
   let isDown = false;
   const failed: string[] = [];
-  await page.route('**/api/**', (route) => {
-    if (!isDown) return route.fallback();
-    const request = route.request();
-    failed.push(`${request.method()} ${new URL(request.url()).pathname}`);
-    return route.abort('internetdisconnected');
+  await page.route('**/api/**', (route) =>
+    isDown ? route.abort('internetdisconnected') : route.fallback(),
+  );
+  page.on('requestfailed', (request) => {
+    const { pathname } = new URL(request.url());
+    if (isDown && pathname.startsWith('/api/')) failed.push(`${request.method()} ${pathname}`);
   });
   const setOnline = async (isOnline: boolean): Promise<void> => {
     isDown = !isOnline;
@@ -90,7 +92,7 @@ test('fails a message sent without a network, and sends it again once the networ
 
   const error = page.getByTestId('assistant-error');
   await expect(error).toContainText(UNREACHABLE_MESSAGE);
-  expect(network.failed).toEqual(['POST /api/assistant/messages']);
+  await expect.poll(() => network.failed).toEqual(['POST /api/assistant/messages']);
 
   await network.setOnline(true);
   await page.getByTestId('assistant-error-retry-button').click();
@@ -137,7 +139,9 @@ test('says that the server cannot be reached on a page opened without a network,
   const error = page.getByTestId('settings-profile-error');
   await expect(error).toContainText(UNREACHABLE_MESSAGE, { timeout: 15_000 });
   // The first try and the query client's three retries, which run without a network too.
-  expect(network.failed.filter((request) => request === 'GET /api/profile')).toHaveLength(4);
+  await expect
+    .poll(() => network.failed.filter((request) => request === 'GET /api/profile'))
+    .toHaveLength(4);
 
   await network.setOnline(true);
 

@@ -166,9 +166,9 @@ Two cheap steps were taken, as the Decided section records: the embeddings left 
 ## Standards
 
 - **Python type checking:** done. ty checks the backend, its tests included, at its default rules, in CI and in under a second; of the three checkers tried, it gave the fewest false positives on this stack.
-- **The built app is never tested in a browser.** Playwright runs against `npm run dev` (`frontend/playwright.config.ts`), so a change that breaks the Content Security Policy passes CI. One smoke spec against the backend serving `vite build` would close this.
+- **The built app is never tested in a browser:** done. `npm run test:built` runs one test of the build on the real backend, under its Content Security Policy, with the sign-in's cookie, in Chromium and WebKit, and the Checks workflow runs it.
 - **No unit tests in the frontend.** Pure logic is covered only through e2e: the purchase-date math, the cost per use, the catalog view, the note and function drafts, the SSE parsing and `userMessage()`. Vitest suits it.
-- **One browser:** only Desktop Chrome runs, while the app is built for phones first. There is no phone viewport and no WebKit.
+- **One browser:** done. The specs run in Desktop Chrome and in WebKit as an iPhone 15. Dictation and the passkeys stay Chromium's, whose fake microphone and virtual authenticator WebKit lacks, and Firefox runs nothing.
 - **Dependency updates:** done. Dependabot opens a weekly pull request for each ecosystem, uv, npm, the Actions and the images, of versions a week old at least.
 - **Image attestations:** the release builds with `provenance: false` (`.github/workflows/release.yml:79`, `:93`, `:114`), and no SBOM is attached.
 - **The access log is written twice:** done. uvicorn's access log is off, in the image's start and in the development commands, and `RequestLog` writes each request's line. A JSON formatter, which would replace the text lines that embed JSON, stays open.

@@ -14,9 +14,9 @@ uv run ty check
 uv run pytest -q
 ```
 
-In `frontend/`, `npm run lint`, `npm run build`, which type-checks first, and `npm run test:e2e`. At the root, `python3 scripts/release.py --check` and `python3 -m unittest discover -s scripts`. The [Checks workflow](.github/workflows/checks.yml) runs them all on every push and pull request.
+In `frontend/`, `npm run lint`, `npm run build`, which type-checks first, `npm run test:e2e`, and after the build `npm run test:built`, which starts the backend from `backend/` with uv; `npx playwright install chromium webkit` installs Playwright's browsers once. At the root, `python3 scripts/release.py --check` and `python3 -m unittest discover -s scripts`. The [Checks workflow](.github/workflows/checks.yml) runs them all on every push and pull request.
 
-None of them needs a key or spends anything: the tests mock every outbound request. The smoke checks and the evals of [docs/testing.md](docs/testing.md) call real models on an OpenRouter key and cost money, all but the first stage of the replaceable eval, which reads the vectors that one of them saved, and a contribution does not need them.
+None of them needs a key or spends anything: the tests mock every outbound request, and the built app's test runs the backend with a made-up key and no provider reachable. The smoke checks and the evals of [docs/testing.md](docs/testing.md) call real models on an OpenRouter key and cost money, all but the first stage of the replaceable eval, which reads the vectors that one of them saved, and a contribution does not need them.
 
 ## Rules of a change
 

@@ -11,7 +11,8 @@ type ErrorCode = ErrorResponse['error']['code'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
 type BeforeYouBuySession = components['schemas']['BeforeYouBuySession'];
 
-// Chromium's fake microphone, which plays a beep, with the permission granted
+// Chromium's fake microphone, which plays a beep, with the permission granted. WebKit has neither.
+test.skip(({ browserName }) => browserName !== 'chromium', "Chromium's fake microphone");
 test.use({
   launchOptions: {
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],

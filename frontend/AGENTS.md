@@ -15,7 +15,8 @@ npx tsc -b             # type check only
 npm run lint           # biome check .
 npm run format         # biome format --write .
 npm run api:types      # regenerate src/api/schema.gen.ts from ../backend/openapi.json
-npm run test:e2e -- <spec> -g "<test name>"   # Playwright, Chromium only
+npm run test:e2e -- <spec> -g "<test name>"   # Playwright, API mocked: Desktop Chrome and WebKit on a phone; --project=chromium or phone for one
+npm run test:built     # the built dist/ on the real backend on :8011, after npm run build
 npm run screenshots    # the README's pictures into ../docs/screenshots/, on a dev server on :5177
 node screenshots/cut-photos.ts   # cut the pictures' sample photos again, after a change of its list
 npx --yes knip      # unused files, exports and dependencies, which Biome does not find
@@ -31,7 +32,7 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 
 Without Touch ID, passkeys on `npm run dev` work with Chrome DevTools' WebAuthn panel: enable the virtual authenticator environment and add a `ctap2` authenticator on the `internal` transport with *Supports resident keys* and *Supports user verification*.
 
-`npm run build` writes `dist/`, which the backend serves when `STATIC_DIR` names it, as in the image ([ADR-0033](../docs/adr/0033-one-image-with-sqlite.md)), with a Content Security Policy from its `app/frontend.py` that runs only the site's own scripts and connects to the site alone. The dev server sends no policy, so code that needs a new source, such as a font or an image from another origin, needs that policy changed too.
+`npm run build` writes `dist/`, which the backend serves when `STATIC_DIR` names it, as in the image ([ADR-0033](../docs/adr/0033-one-image-with-sqlite.md)), with a Content Security Policy from its `app/frontend.py` that runs only the site's own scripts and connects to the site alone. The dev server sends no policy, so code that needs a new source, such as a font or an image from another origin, needs that policy changed too. `npm run test:built` runs the build under it.
 
 ## Stack
 

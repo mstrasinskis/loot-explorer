@@ -29,6 +29,7 @@ Loot Explorer is a personal inventory. The user photographs their belongings, AI
 ## Layout
 
 - `frontend/` and `backend/`: the React app and the FastAPI app. [frontend/AGENTS.md](frontend/AGENTS.md) and [backend/AGENTS.md](backend/AGENTS.md) hold each one's commands and rules, and list the `AGENTS.md` beside each of its parts, with that part's code map.
+- `frontend/tests-built/` and `frontend/playwright.built.config.ts`: the built app's test, on the real backend with nothing mocked and no provider reachable, which needs `../backend` as `npm run api:types` does.
 - `docs/`: the documents above, the style guide's renders in `docs/style-guide/`, and the README's pictures in `docs/screenshots/`. The pictures are the real frontend over hand-written sample API responses, not a model's output, and `npm run screenshots` in `frontend/` takes them again.
 - `demo-stuff/`: AI-generated photos of belongings, each beside its prompt, for trying recognition in a demonstration. The recognition eval has its own, in `backend/evals/recognition/images/`.
 - `scripts/loc.py`: counts the lines of code by package and language: `python3 scripts/loc.py`.
