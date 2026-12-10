@@ -108,6 +108,7 @@ Each is its own change.
 
 - **LangChain's `Embeddings` base class:** done. `OpenRouterEmbeddings` is a client of our own, with `embed()` alone, and the four methods of LangChain's interface, which only the tests called, went with the base class.
 - **`langchain-text-splitters`:** done. A chunker of our own splits each document at its headings and a section longer than 1,500 characters between its paragraphs, without an overlap. It makes the same 182 chunks of today's library as the splitters, the largest 1,862 characters with its title, section and tags. Its revision went up, so the next ingestion embeds every chunk again, for under $0.001.
+- **The test-only code:** done. `search_knowledge()` is gone, and its tests call `search_by_vector()`, as the tools do. `run_assistant()` is a helper of `tests/test_assistant_agent.py`, the one file that called it. The `CatalogContext` base is folded into `ToolContext`, the one context that the code builds, and the `PhotoStore` protocol into its one store, which keeps the name. The tests' failing stores subclass it.
 
 ## Simplifications, ranked
 

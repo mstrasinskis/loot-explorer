@@ -211,14 +211,25 @@ def sum_usage(trace: Trace, model: str) -> Usage | None:
 
 
 @dataclass
-class CatalogContext:
-    """What the readers of the catalog are bound to: the request's account and its trace, and the
-    embeddings client."""
+class ToolContext:
+    """What the assistant's tools are bound to: the request's account and its trace, the
+    embeddings client, the knowledge-base store, the weather client, the HTTP client and the
+    settings of the search for replaceable things, which calls the chat model itself, and the
+    request's location. The location is the person's own, from the request, which the weather
+    tool reads when the question names no place; nothing stores or logs it."""
 
     sessionmaker: SessionFactory
     account_id: uuid.UUID
     embeddings: OpenRouterEmbeddings
     trace: Trace
+    store: KnowledgeStore
+    weather: WeatherClient
+    client: httpx.AsyncClient
+    settings: Settings
+    location: Location | None = None
+    # The user's message of the request, by whose words update_item checks that it changes the
+    # item they meant
+    message: str = ""
 
     async def embed_query(self, text: str) -> list[float]:
         """Embed a query, one model call, and note what it billed. Raises ApiError."""
@@ -228,24 +239,6 @@ class CatalogContext:
 
         vectors = await with_usage(self.embeddings.embed([text], input_type="query"), note)
         return vectors[0]
-
-
-@dataclass
-class ToolContext(CatalogContext):
-    """What the assistant's tools are bound to, besides: the knowledge-base store, the weather
-    client, the HTTP client and the settings of the search for replaceable things, which calls
-    the chat model itself, and the request's location. The location is the person's own, from
-    the request, which the weather tool reads when the question names no place; nothing stores
-    or logs it."""
-
-    store: KnowledgeStore
-    weather: WeatherClient
-    client: httpx.AsyncClient
-    settings: Settings
-    location: Location | None = None
-    # The user's message of the request, by whose words update_item checks that it changes the
-    # item they meant
-    message: str = ""
 
     async def run(
         self, name: str, arguments: dict[str, Any], work: Awaitable[tuple[dict[str, Any], str]]
@@ -481,7 +474,7 @@ def _by_name(items: list[OpenItem]) -> list[OpenItem]:
     return sorted(items, key=lambda item: (item.name.casefold(), item.name, item.id))
 
 
-async def search_items(context: CatalogContext, query: str) -> tuple[dict[str, Any], str]:
+async def search_items(context: ToolContext, query: str) -> tuple[dict[str, Any], str]:
     """The items nearest to the query, one embedding call, each with its notes, its functions
     and its container, with the summary of the call."""
     vector = await context.embed_query(query)
@@ -532,7 +525,7 @@ def _check_values(values: list[str] | None, known: tuple[str, ...], name: str) -
 
 
 async def list_items(
-    context: CatalogContext,
+    context: ToolContext,
     categories: list[str] | None,
     colors: list[str] | None,
     container: str | None,
@@ -584,7 +577,7 @@ async def _search_knowledge(
     return {"chunks": chunks}, _count(len(results), "chunk")
 
 
-async def summarize_items(context: CatalogContext) -> tuple[dict[str, Any], str]:
+async def summarize_items(context: ToolContext) -> tuple[dict[str, Any], str]:
     """The catalog summed up: the counts, the totals and the items never used, with the summary
     of the call."""
     async with context.sessionmaker() as session:

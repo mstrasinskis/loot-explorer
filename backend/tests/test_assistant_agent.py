@@ -27,7 +27,7 @@ from app.assistant.agent import (
     TOOL_CALL_LIMIT,
     Answer,
     build_assistant_model,
-    run_assistant,
+    stream_assistant,
 )
 from app.assistant.prompt import ASSISTANT_TUNINGS, PERSON_SECTION, SYSTEM_PROMPT, PersonNote
 from app.assistant.tools import Billed, ToolContext
@@ -97,6 +97,21 @@ async def context(
 ) -> ToolContext:
     account = await load_seed_account(db_connection, make_settings())
     return make_context(db_connection, account, embeddings)
+
+
+async def run_assistant(
+    model: ChatModel,
+    settings: Settings,
+    context: ToolContext,
+    messages: list[BaseMessage],
+    **options: Any,
+) -> Answer:
+    """The grounded answer of `stream_assistant()`, its last event."""
+    events = [
+        event async for event in stream_assistant(model, settings, context, messages, **options)
+    ]
+    assert isinstance(events[-1], Answer)
+    return events[-1]
 
 
 async def ask(

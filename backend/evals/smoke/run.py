@@ -35,7 +35,7 @@ from app import seed
 from app.auth.accounts import set_chat_mode
 from app.auth.dependencies import CLIENT_HEADER_VALUE
 from app.auth.passwords import hash_password
-from app.catalog.photos import DirectoryPhotoStore
+from app.catalog.photos import PhotoStore
 from app.config import BACKEND_DIR, Settings
 from app.db import create_engine
 from app.errors import ApiError
@@ -106,7 +106,7 @@ async def prepare(settings: Settings) -> tuple[str, float]:
             async with sessionmaker() as session:
                 account = await seed.load_seed(
                     session,
-                    DirectoryPhotoStore(settings.photo_dir),
+                    PhotoStore(settings.photo_dir),
                     embeddings,
                     SEED_NAME,
                     await hash_password(password),

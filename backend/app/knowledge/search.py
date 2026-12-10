@@ -8,8 +8,6 @@ from dataclasses import dataclass
 
 from app.knowledge.chunking import Kind
 from app.knowledge.store import FULL_TEXT_DEPTH, RRF_K, VECTOR_DEPTH, KnowledgeStore
-from app.llm.embeddings import OpenRouterEmbeddings
-from app.schemas import Usage
 
 
 @dataclass(frozen=True)
@@ -25,23 +23,6 @@ class KnowledgeResult:
     content: str
 
 
-async def search_knowledge(
-    store: KnowledgeStore,
-    embeddings: OpenRouterEmbeddings,
-    question: str,
-    k: int = 5,
-    kind: Kind | None = None,
-) -> tuple[list[KnowledgeResult], Usage | None]:
-    """The `k` chunks that match `question` best, best first, among the documents of `kind`, or
-    of both kinds without one, and what its embedding billed, which the caller records for its
-    account.
-
-    Raises ApiError when the embedding fails, with the usage of a billed failure.
-    """
-    vectors, usage = await embeddings.embed([question], input_type="query")
-    return await search_by_vector(store, question, vectors[0], k, kind), usage
-
-
 async def search_by_vector(
     store: KnowledgeStore,
     question: str,
@@ -49,9 +30,9 @@ async def search_by_vector(
     k: int = 5,
     kind: Kind | None = None,
 ) -> list[KnowledgeResult]:
-    """The `k` chunks that match `question` best, with `vector` as its embedding, among the
-    documents of `kind`, or of both kinds without one. A question without a full-text match is
-    ranked by its vector alone."""
+    """The `k` chunks that match `question` best, best first, with `vector` as its embedding,
+    among the documents of `kind`, or of both kinds without one. A question without a full-text
+    match is ranked by its vector alone."""
     nearest = await store.nearest(vector, VECTOR_DEPTH, kind)
     matching = await store.matching(question, FULL_TEXT_DEPTH, kind)
     return [

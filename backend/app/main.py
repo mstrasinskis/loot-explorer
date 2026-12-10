@@ -27,7 +27,7 @@ from app.auth.tokens import REDACT_TOKENS
 from app.before_you_buy.agent import build_before_you_buy_model
 from app.before_you_buy.router import router as before_you_buy_router
 from app.catalog.photo_sweep import sweep_photos
-from app.catalog.photos import DirectoryPhotoStore
+from app.catalog.photos import PhotoStore
 from app.catalog.router import router as catalog_router
 from app.config import Settings, app_version, get_settings
 from app.db import create_engine
@@ -292,7 +292,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # One client for the app's lifetime, so connections to OpenRouter are reused.
             async with httpx.AsyncClient(timeout=settings.openrouter_timeout_seconds) as client:
                 app.state.http_client = client
-                app.state.photos = DirectoryPhotoStore(settings.photo_dir)
+                app.state.photos = PhotoStore(settings.photo_dir)
                 app.state.embeddings = OpenRouterEmbeddings(client, settings)
                 try:
                     # The models of each use for the two modes, which a request picks by its

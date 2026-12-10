@@ -24,7 +24,7 @@ from app.assistant.schemas import AssistantResponse, Location
 from app.assistant.tools import ToolContext, Trace
 from app.assistant.weather import WeatherClient
 from app.catalog.handles import handle
-from app.catalog.photos import DirectoryPhotoStore
+from app.catalog.photos import PhotoStore
 from app.config import Settings
 from app.knowledge import ingest
 from app.knowledge.chunking import chunk_library
@@ -64,7 +64,7 @@ async def load_seed_account(db_connection: AsyncConnection, settings: Settings) 
         embeddings = OpenRouterEmbeddings(http_client, settings)
         account = await seed.load_seed(
             session,
-            DirectoryPhotoStore(settings.photo_dir),
+            PhotoStore(settings.photo_dir),
             embeddings,
             new_name(),
             "",
