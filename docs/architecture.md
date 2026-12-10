@@ -658,7 +658,7 @@ flowchart LR
 
 ### Releases
 
-A version, `MAJOR.MINOR.PATCH`, names the whole app, and `GET /api/health` and Settings show it ([ADR-0035](adr/0035-releases-and-versions.md)). `scripts/release.py X.Y.Z` writes it into the files that hold it and the changelog. A tag `vX.Y.Z` on `main` starts the workflow that checks, builds and tries the image, pushes it to `ghcr.io` and opens the GitHub release. No tag has published one yet.
+A version, `MAJOR.MINOR.PATCH`, names the whole app, and `GET /api/health` and Settings show it ([ADR-0035](adr/0035-releases-and-versions.md)). `scripts/release.py X.Y.Z` writes it into the files that hold it and the changelog. A tag `vX.Y.Z` on `main` starts the workflow that checks, builds and tries the image, pushes it to `ghcr.io` with its provenance and SBOM, signs the provenance and opens the GitHub release. No tag has published one yet.
 
 ### One origin
 

@@ -54,6 +54,10 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # For the signed provenance: the run's identity, which Sigstore certifies, and the
+      # attestation's record on GitHub.
+      id-token: write
+      attestations: write
     env:
       VERSION: ${{ needs.verify.outputs.version }}
     steps:
@@ -101,8 +105,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
       # The two builds above, from the builder's cache, pushed as one image under the tags that
-      # the script wrote
+      # the script wrote. The image carries BuildKit's provenance and the list of its packages, an
+      # SBOM, which the two tries cannot: a build loaded into Docker holds no attestation. The
+      # SBOM's scanner is pinned by its digest, as the QEMU image is.
       - name: Push the image
+        id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -111,9 +118,21 @@ jobs:
             VERSION=${{ needs.verify.outputs.version }}
             REVISION=${{ github.sha }}
             SOURCE=${{ github.server_url }}/${{ github.repository }}
-          provenance: false
+          provenance: mode=max
+          sbom: generator=docker.io/docker/buildkit-syft-scanner:1.13.0@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
           push: true
           tags: ${{ needs.verify.outputs.tags }}
+      # GitHub's provenance, signed through Sigstore, which `gh attestation verify` checks. A
+      # private repository has it only on GitHub Enterprise Cloud, so a release of a private one
+      # goes without. Storage records are for an organization's repositories alone.
+      - name: Sign the image's provenance
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
 
   release:
     name: The GitHub release

@@ -170,7 +170,7 @@ Two cheap steps were taken, as the Decided section records: the embeddings left 
 - **No unit tests in the frontend.** Pure logic is covered only through e2e: the purchase-date math, the cost per use, the catalog view, the note and function drafts, the SSE parsing and `userMessage()`. Vitest suits it.
 - **One browser:** done. The specs run in Desktop Chrome and in WebKit as an iPhone 15. Dictation and the passkeys stay Chromium's, whose fake microphone and virtual authenticator WebKit lacks, and Firefox runs nothing.
 - **Dependency updates:** done. Dependabot opens a weekly pull request for each ecosystem, uv, npm, the Actions and the images, of versions a week old at least.
-- **Image attestations:** the release builds with `provenance: false` (`.github/workflows/release.yml:79`, `:93`, `:114`), and no SBOM is attached.
+- **Image attestations:** done. The pushed image carries BuildKit's provenance, in its full mode, and an SBOM, and the release signs the provenance through GitHub's attestations while the repository is public. The two tries load their builds into Docker, which holds no attestation, and stay without.
 - **The access log is written twice:** done. uvicorn's access log is off, in the image's start and in the development commands, and `RequestLog` writes each request's line. A JSON formatter, which would replace the text lines that embed JSON, stays open.
 - **Backups:** they need the server stopped ([running.md](running.md)). `VACUUM INTO` takes a consistent copy while it runs.
 - **The default port:** done. `compose.yaml` publishes port 8000 to the machine alone, and the install guide says how to open it to a network you trust.
