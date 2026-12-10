@@ -4,6 +4,8 @@ What each release changes for the people who run the app and use it. The format 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
 ### Upgrading
 
 - **No data of 0.1.0 is carried over.** Its catalogs stay in its Postgres, which nothing reads any more, and its photos in `backend/data/photos/`, sealed by keys that the new database lacks. With the server stopped, delete `backend/data/`, then, in `backend/`, run `uv run alembic upgrade head`, the knowledge base's ingestion `uv run python -m app.knowledge.ingest`, and, for the demo catalog, the seed, which asks for the catalog's name and password ([backend/README.md](backend/README.md#database)). A data directory made before the accounts with a name and a password is deleted the same way. The Postgres container of 0.1.0 and its volume serve nothing now, and whoever runs them may remove them.
