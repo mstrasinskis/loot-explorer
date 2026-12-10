@@ -11,7 +11,7 @@ The settings of an instance of Loot Explorer, each with its default, an example 
 
 **`OPENROUTER_API_KEY`** · no default · example: `OPENROUTER_API_KEY=` followed by the key that you make on [openrouter.ai](https://openrouter.ai/)
 
-The key that every model of the app runs on, at the cost of whoever runs the instance: the check of each photo for personal data, the recognition, the two chats with the assistant's comparison of things that could replace each other, the search, the functions of things and the dictation. The start stops without it, with `OPENROUTER_API_KEY is not set`. A key that OpenRouter refuses, or one without credit, lets the server start, and every request that calls a model then fails ([running.md](running.md#openrouter-refuses)).
+The key that every model of the app runs on, at the cost of whoever runs the instance: the recognition, the two chats with the assistant's comparison of things that could replace each other, the search, the functions of things and the dictation. The start stops without it, with `OPENROUTER_API_KEY is not set`. A key that OpenRouter refuses, or one without credit, lets the server start, and every request that calls a model then fails ([running.md](running.md#openrouter-refuses)).
 
 **`ENCRYPTION_KEY`** · no default · example: `ENCRYPTION_KEY=` followed by what `openssl rand -hex 32` prints
 
@@ -55,10 +55,6 @@ The model that turns text into the vectors of search, the duplicate check and th
 
 The model that turns the chats' dictation into text, through OpenRouter's transcriptions. It must read WebM, Ogg and MP4 audio, which browsers record.
 
-**`PRIVACY_MODEL`** · default `google/gemini-3.5-flash-lite` · example: `PRIVACY_MODEL=google/gemini-3.5-flash-lite`
-
-The model that checks every photo for personal data before any other model sees it. It must read images and answer to a strict JSON schema. Another model may turn away other photos, and let others through: the privacy eval measured only this one ([testing.md](testing.md#privacy-eval)).
-
 **`OPENROUTER_BASE_URL`** · default `https://openrouter.ai/api/v1` · example: leave it unset
 
 OpenRouter's API. The app speaks OpenRouter's API alone, its model IDs, its transcriptions and the cost that it reports with each answer, so another provider at this address does not work ([backlog](backlog.md#another-provider-or-local-models)).
@@ -87,7 +83,7 @@ The three settings of [LangSmith](https://smith.langchain.com), which records th
 
 **`LANGSMITH_API_KEY`** · no default · example: `LANGSMITH_API_KEY=` followed by a key of a LangSmith organization
 
-With it, each run of the assistant and each turn of a Before you buy session goes to LangSmith: the prompt, with the notes about the person and, in a session, the thing and the things of the catalog near it, the conversation, each tool's results, with the names, notes and prices of things, and the answer, though no photo, OpenRouter key, sign-in, account's ID or coordinates. Recognition, the privacy check, the embeddings and the comparisons of pairs in the search for things that could replace each other are not traced; the search's result is, as a tool's result. Leave it unset on an instance that other people use: their conversations would go to your LangSmith account.
+With it, each run of the assistant and each turn of a Before you buy session goes to LangSmith: the prompt, with the notes about the person and, in a session, the thing and the things of the catalog near it, the conversation, each tool's results, with the names, notes and prices of things, and the answer, though no photo, OpenRouter key, sign-in, account's ID or coordinates. Recognition, the embeddings and the comparisons of pairs in the search for things that could replace each other are not traced; the search's result is, as a tool's result. Leave it unset on an instance that other people use: their conversations would go to your LangSmith account.
 
 **`LANGSMITH_PROJECT`** · default `loot-explorer` · example: `LANGSMITH_PROJECT=loot-explorer-home`
 

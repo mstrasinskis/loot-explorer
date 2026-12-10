@@ -4,7 +4,6 @@ from typing import Any, Literal
 
 from pydantic import Field
 
-from app.privacy.schemas import PrivacyCategory
 from app.schemas import ApiModel, Usage
 
 ErrorCode = Literal[
@@ -28,7 +27,6 @@ ErrorCode = Literal[
     "archive_too_large",
     "too_many_notes",
     "sensitive_content",
-    "personal_data",
     "low_confidence",
     "unsupported_content",
     "invalid_model_output",
@@ -60,7 +58,6 @@ ERROR_STATUS: dict[ErrorCode, int] = {
     "archive_too_large": 413,
     "too_many_notes": 400,
     "sensitive_content": 422,
-    "personal_data": 422,
     "low_confidence": 422,
     "unsupported_content": 422,
     "invalid_model_output": 502,
@@ -96,11 +93,6 @@ class ErrorDetail(ApiModel):
         description="The problems of a failed validation, with `invalid_request`, or of an "
         "archive's catalog, with `invalid_catalog`. Null otherwise.",
     )
-    categories: list[PrivacyCategory] | None = Field(
-        default=None,
-        description="The kinds of personal data that the privacy check found on the photo, with "
-        "`personal_data`. Null otherwise.",
-    )
 
 
 class ErrorResponse(ApiModel):
@@ -110,8 +102,8 @@ class ErrorResponse(ApiModel):
 
 class ApiError(Exception):
     """A failed request. `usage` is set when the provider billed the request, `details` for a
-    failed validation, `categories` for a photo that shows personal data, and
-    `retry_after_seconds`, the Retry-After header, for a request over the limit."""
+    failed validation, and `retry_after_seconds`, the Retry-After header, for a request over the
+    limit."""
 
     def __init__(
         self,
@@ -119,7 +111,6 @@ class ApiError(Exception):
         message: str,
         usage: Usage | None = None,
         details: list[FieldError] | None = None,
-        categories: list[PrivacyCategory] | None = None,
         retry_after_seconds: int | None = None,
     ) -> None:
         super().__init__(message)
@@ -127,7 +118,6 @@ class ApiError(Exception):
         self.message = message
         self.usage = usage
         self.details = details
-        self.categories = categories
         self.retry_after_seconds = retry_after_seconds
 
 

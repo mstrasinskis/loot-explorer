@@ -117,7 +117,6 @@ test('says that the server cannot be reached on a page opened without a network,
     firstRequestAt: null,
     lastRequestAt: null,
     transcription: { requestCount: 0, totalTokens: 0, totalCents: 0 },
-    privacy: { requestCount: 0, totalTokens: 0, totalCents: 0 },
   };
   const profile: Profile = { notes: [] };
   const passkeys: PasskeyList = { passkeys: [] };

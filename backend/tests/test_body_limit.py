@@ -19,7 +19,6 @@ TOO_LARGE = {
         "code": "request_too_large",
         "message": f"The request body is larger than {LIMIT} bytes.",
         "details": None,
-        "categories": None,
     },
     "usage": None,
 }

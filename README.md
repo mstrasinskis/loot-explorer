@@ -30,7 +30,7 @@ and open <http://localhost:8000>, where *Create a new catalog* makes yours. Comp
 
 ### Photograph your things
 
-One photo of a shelf or a drawer, and one model call lists every thing in it with its box, name, category, colors, price, notes and functions, what it can do. The browser crops each thing, and you review the list, with the price and the use on sliders, before anything is saved. Before any model sees a photo, a privacy check looks for faces, documents, names, addresses and the like, and a photo with any of them is stored nowhere. The things about to be saved are compared with the catalog, and a likely duplicate gets a warning, never a merge or a block ([Capture and save](docs/architecture.md#capture-and-save), [Photo privacy check](docs/architecture.md#photo-privacy-check), [Catalog search](docs/architecture.md#catalog-search)).
+One photo of a shelf or a drawer, and one model call lists every thing in it with its box, name, category, colors, price, notes and functions, what it can do. The browser crops each thing, and you review the list, with the price and the use on sliders, before anything is saved. The things about to be saved are compared with the catalog, and a likely duplicate gets a warning, never a merge or a block ([Capture and save](docs/architecture.md#capture-and-save), [Catalog search](docs/architecture.md#catalog-search)).
 
 <p>
   <img src="docs/screenshots/capture-desktop.jpg" width="600" alt="The capture review on a desktop: 23 things found in a photo of outdoor gear, with a marker on each, a card asking for a look at a possible duplicate, and the rows to review">
@@ -89,7 +89,7 @@ A photo of a thing you may buy, or a purchase you mention in the chat, opens a t
 
 ## What leaves an instance
 
-The server calls three services, only for what someone is doing at that moment: OpenRouter, with the instance's key, which passes each request to the provider of its model, gets every photo for the privacy check and those it lets through for recognition, the recordings of dictation, and the text of the chats, of the catalog that the agents read and of each thing to embed for search; Open-Meteo gets a place name or a location rounded to two decimals, only for a question about the weather; and LangSmith gets the chats' runs, only when its key is set. Nothing else: no telemetry, no check for updates, no analytics, and the page loads nothing from another site ([install.md](docs/install.md#what-leaves-an-instance)).
+The server calls three services, only for what someone is doing at that moment: OpenRouter, with the instance's key, which passes each request to the provider of its model, gets every photo to recognize, the recordings of dictation, and the text of the chats, of the catalog that the agents read and of each thing to embed for search; Open-Meteo gets a place name or a location rounded to two decimals, only for a question about the weather; and LangSmith gets the chats' runs, only when its key is set. Nothing else: no telemetry, no check for updates, no analytics, and the page loads nothing from another site ([install.md](docs/install.md#what-leaves-an-instance)).
 
 ## For readers of the code
 
@@ -154,7 +154,7 @@ The backend is the only part that calls a service outside the app, and adding on
 
 | Service | What for | What it receives | Credentials | Decision |
 |---------|----------|------------------|-------------|----------|
-| OpenRouter | every model call: the privacy check and recognition with `google/gemini-3.5-flash-lite`, the chats with `openai/gpt-6.1-terra`, or on *Quick* with `openai/gpt-5.6-luna`, which also judges the search for replaceable things, extracts the functions and summarizes the conversation, the embeddings with `voyageai/voyage-4-lite`, dictation with `openai/gpt-4o-mini-transcribe` | photos after their check, recordings, prompts with the catalog's text | `OPENROUTER_API_KEY`, on the backend only | [ADR-0002](docs/adr/0002-recognition-on-backend.md), [ADR-0003](docs/adr/0003-single-recognition-model.md) |
+| OpenRouter | every model call: recognition with `google/gemini-3.5-flash-lite`, the chats with `openai/gpt-6.1-terra`, or on *Quick* with `openai/gpt-5.6-luna`, which also judges the search for replaceable things, extracts the functions and summarizes the conversation, the embeddings with `voyageai/voyage-4-lite`, dictation with `openai/gpt-4o-mini-transcribe` | photos, recordings, prompts with the catalog's text | `OPENROUTER_API_KEY`, on the backend only | [ADR-0002](docs/adr/0002-recognition-on-backend.md), [ADR-0003](docs/adr/0003-single-recognition-model.md) |
 | Open-Meteo | the forecast of What to wear, free for non-commercial use | a place name, or the location rounded to two decimals, which nothing stores or logs | none | [ADR-0018](docs/adr/0018-open-meteo-weather.md) |
 | LangSmith | the traces of the two agents, only when a key is set | whole agent runs | `LANGSMITH_API_KEY` | [ADR-0015](docs/adr/0015-langsmith-tracing.md) |
 
@@ -168,9 +168,7 @@ In the browser, the app asks for the microphone for dictation and for the locati
 flowchart LR
     client(["Any client:<br/>the app or a script"]) --> guards["The guards: a body limit,<br/>the client header, the sign-in,<br/>20 model requests a minute"]
     guards --> routes["The routes: strict bodies,<br/>uploads by their magic bytes"]
-    routes --> check{"The privacy check<br/>of every photo"}
-    check -- "personal data,<br/>or no clear answer" --> refused["Refused,<br/>stored nowhere"]
-    check -- "nothing found" --> models["Recognition and<br/>the other models"]
+    routes --> models["Recognition and<br/>the other models"]
     routes --> agents["Two agents,<br/>tools bound to the account"]
     agents --> models
     models -. "untrusted output:<br/>strict schemas, grounding" .-> agents
@@ -181,7 +179,7 @@ flowchart LR
 - **A password is stored as an Argon2id hash** and a sign-in as its SHA-256, a sign-in's secret is redacted from the logs and never put in a URL, and after five wrong passwords in a row a name waits before the next guess. Every query filters by the account, and composite foreign keys keep a row from pointing into another account.
 - **An account's content is sealed at rest** with AES-256-GCM under a key of its own, which the database holds only wrapped by a key derived from the instance's key, `ENCRYPTION_KEY`: the items, the notes, the sessions, the conversation, the verdicts of the searches, the vectors and the photos. A copy of the data directory reads as noise without that key, so a backup, a snapshot or a disk that changes hands opens nothing; whoever holds the key and the data, the person who runs the instance included, can read every catalog ([ADR-0028](docs/adr/0028-encryption-at-rest.md), [ADR-0034](docs/adr/0034-password-accounts-and-an-instance-key.md)).
 - **Sign-up closes** once the instance has a catalog, unless a sign-up password lets other people in ([ADR-0014](docs/adr/0014-signup-password.md)).
-- **The privacy check fails closed.** Its answer is a decision and the kinds of personal data found, with no field to copy text into, and a photo it turns away, or one it could not decide on, goes to no other model. The browser re-encodes each photo, which drops EXIF and GPS ([ADR-0026](docs/adr/0026-photo-privacy-check.md)).
+- **The browser re-encodes each photo** before it leaves the device, which drops EXIF and GPS.
 - **Model output is untrusted:** strict JSON schemas, replies as tool calls, a grounding check against what the tools returned, tool arguments validated by the server, call limits per run, and a cap on the tokens of every answer.
 - **Catalog text is data, not instructions:** the prompts mark the items' fields, the notes, the knowledge base's text and the tool results as data. The assistant's one tool that writes changes only an item that a tool returned in the request, and no model can delete anything.
 - **The web edge:** the site and the API share one origin, which the backend serves, and no other origin is allowed, so another site's page cannot send the client header. Every response carries a strict Content Security Policy, with only the site's own scripts and connections ([ADR-0033](docs/adr/0033-one-image-with-sqlite.md)).
@@ -192,12 +190,11 @@ flowchart LR
 
 | Layer | What runs | Cost |
 |-------|-----------|------|
-| Backend tests | 1,451 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
-| Frontend checks | the type check, the lint, the build, and 111 Playwright tests in 12 specs, with the API mocked | free |
+| Backend tests | 1,379 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
+| Frontend checks | the type check, the lint, the build, and 109 Playwright tests in 12 specs, with the API mocked | free |
 | Checks workflow | the two rows above, the secret scan and the release script's 25 tests, on GitHub Actions on every push and pull request and before every release | free |
-| Smoke checks | 15 checks through the app's API on the real models, to tell a working app from a broken one | about $0.03 a run on `openai/gpt-5.6-luna`, the quick model that it runs on, and $0.06 to $0.08 on `openai/gpt-6.1-terra` |
+| Smoke checks | 14 checks through the app's API on the real models, to tell a working app from a broken one | about $0.03 a run on `openai/gpt-5.6-luna`, the quick model that it runs on, and $0.06 to $0.08 on `openai/gpt-6.1-terra` |
 | Recognition eval | a candidate model beside the configured one on two synthetic photos, with an HTML report | about $0.08, plus the candidate's |
-| Privacy eval | the privacy check on eight synthetic photos with a known answer, 24 of 24 matched in three rounds | $0.013 |
 | Vectors eval | the searches over nine formats of the stored vectors, on the seed, against the full vectors: 1,024 dimensions as 8-bit integers, which the app keeps, found the same items at a quarter of the size | $0.0003 |
 | Replaceable eval | the search for replaceable things on the seed, against its answer key: the key's pairs among the pairs that the vectors propose, without a request, and with `--judge` the judge's verdicts and the groups, with the calls' cost and time | the first stage free; the judged one spends credits, $0.05 a run |
 
@@ -247,7 +244,7 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 - **The catalog page reads the whole catalog in one response,** with no pages, and searches it by words in the browser; a search by meaning is the assistant's.
 - **A lost instance key loses every catalog on the instance,** and no real device has checked the passkeys yet ([backlog](docs/backlog.md#passkeys-on-real-devices)).
 - **Nothing measures the agents' judgment.** The smoke checks show that each feature works, not that an answer, the groups of a search or a purchase talk is good, the judge of a search matched three of the four pairs that the replaceable eval's answer key lets go, not the same three in its two runs on its current prompt, and the chat and embedding models are provisional ([D6](docs/backlog.md#provisional-chat-model-d6), [D4](docs/backlog.md#provisional-embedding-model-d4)).
-- **The privacy check rests on synthetic photos.** Failing closed, it can turn away a clean photo, it can miss small text in a crowded scene, and every photo reaches Google through OpenRouter.
+- **Nothing checks what a photo shows.** Every photo reaches Google through OpenRouter for its recognition, and the catalog keeps whatever its crops show: the person decides what goes in.
 - **Spending is bounded by pace, not by amount:** 20 model requests a minute per account, and only the key's credit limit caps the total ([backlog](docs/backlog.md#abuse-and-spending-limits)).
 - **One process on one machine,** with one writer at a time, no vector index, and no backup but a copy of the data directory, taken with the app stopped, and each person's export of their catalog ([Scalability](docs/architecture.md#scalability-one-process-and-what-sqlite-allows), [running.md](docs/running.md#backup-and-restore)).
 

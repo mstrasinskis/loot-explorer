@@ -81,8 +81,6 @@ from tests.helpers import (
     PNG_BYTES,
     completion,
     model_output,
-    privacy_answer,
-    privacy_check,
 )
 from tests.items import ITEM, function, new_id, note, put_item
 from tests.passkeys import FakeAuthenticator, add_passkey, sign_in_with
@@ -135,7 +133,7 @@ def now_ms() -> int:
 
 def error(code: str, message: str) -> dict[str, object]:
     return {
-        "error": {"code": code, "message": message, "details": None, "categories": None},
+        "error": {"code": code, "message": message, "details": None},
         "usage": None,
     }
 
@@ -158,7 +156,6 @@ async def send_without_client_header(
 
 
 def answer_with_an_item() -> respx.Route:
-    privacy_check()
     body = completion(model_output(ITEM_OUTPUT))
     return respx.post(OPENROUTER_URL).mock(return_value=httpx.Response(200, json=body))
 
@@ -850,15 +847,13 @@ async def test_no_transaction_is_open_while_a_route_waits_for_a_model(
         return answer
 
     with respx.mock:
-        privacy_check().mock(side_effect=answer_with(privacy_answer()))
         respx.post(OPENROUTER_URL).mock(
             side_effect=answer_with(completion(model_output(ITEM_OUTPUT)))
         )
         response = await recognize(api, token)
 
     assert response.status_code == 200
-    # The privacy check, then the recognition
-    assert open_during_call == [False, False]
+    assert open_during_call == [False]
 
 
 @pytest.mark.parametrize("case", REJECTED_AUTHORIZATION)

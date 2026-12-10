@@ -7,7 +7,7 @@ Loot Explorer is a personal inventory. You photograph your belongings, the app r
 
 ## The app at a glance
 
-- **Adding things:** the camera button at the left of the chat's message field, *Add from a photo* on a wide screen, takes a photo. The app checks it for personal data, recognizes the things on it, and you review and keep them.
+- **Adding things:** the camera button at the left of the chat's message field, *Add from a photo* on a wide screen, takes a photo. The app recognizes the things on it, and you review and keep them.
 - **Your things:** *Your things* in the menu shows every thing as a photo, with a search, the marks, the categories and the order. Each thing has a card with its photo, its fields, its notes and its functions, with *Edit* and a bin to delete it. The chat finds, lists and opens things too.
 - **The assistant:** the chat answers where a thing is, what you own in a color or a category, what your catalog is worth, what you never use, how to care for something, what to wear for the weather, and how to use the app.
 - **Decluttering:** ask the chat "Help me declutter", and it finds the things that could replace each other and shows them in groups. You mark a thing *Loved*, never to be let go, or *Rethink*, and *Your things* shows the things to rethink.

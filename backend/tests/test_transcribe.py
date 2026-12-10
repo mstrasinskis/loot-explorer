@@ -47,7 +47,7 @@ def sent_body(route: respx.Route) -> dict[str, Any]:
 
 def error(code: str, message: str, usage: dict[str, Any] | None = None) -> dict[str, Any]:
     return {
-        "error": {"code": code, "message": message, "details": None, "categories": None},
+        "error": {"code": code, "message": message, "details": None},
         "usage": usage,
     }
 

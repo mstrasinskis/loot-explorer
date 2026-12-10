@@ -208,7 +208,7 @@ async def store_photos(
     account_id: uuid.UUID,
 ) -> dict[int, StoredPhoto]:
     """Write each item's photo to the store, sealed, with its thumbnail, by the item's index, as
-    `PUT /api/items/{id}/photo` stores one: by its magic bytes, with no privacy check. One photo
+    `PUT /api/items/{id}/photo` stores one: by its magic bytes. One photo
     at a time is in memory. A photo that is no image refuses the import with 400
     `invalid_catalog`, and any failure deletes the photos written before it."""
     stored: dict[int, StoredPhoto] = {}

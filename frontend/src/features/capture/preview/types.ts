@@ -8,11 +8,10 @@ export interface PendingItem extends ItemToSave {
   ignored: boolean;
 }
 
-/** What the recognition found on a photo, and what it and the privacy check cost. */
+/** What the recognition found on a photo, and what it cost. */
 export interface CaptureRecognition {
   items: DetectedItem[];
   totalCents: number;
-  privacyCents: number;
 }
 
 /**

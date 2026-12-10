@@ -61,7 +61,6 @@ const mockServer = async (page: Page, server: Server): Promise<void> => {
     firstRequestAt: null,
     lastRequestAt: null,
     transcription: { requestCount: 0, totalTokens: 0, totalCents: 0 },
-    privacy: { requestCount: 0, totalTokens: 0, totalCents: 0 },
   };
   await page.route('**/api/usage', (route) => route.fulfill({ json: usage }));
   await page.route('**/api/profile', (route) => route.fulfill({ json: { notes: server.notes } }));

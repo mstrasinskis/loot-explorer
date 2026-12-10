@@ -25,7 +25,6 @@ const mockSettings = async (page: Page): Promise<void> => {
     firstRequestAt: null,
     lastRequestAt: null,
     transcription: { requestCount: 0, totalTokens: 0, totalCents: 0 },
-    privacy: { requestCount: 0, totalTokens: 0, totalCents: 0 },
   };
   await page.route('**/api/accounts/me', (route) => route.fulfill({ json: account }));
   await page.route('**/api/usage', (route) => route.fulfill({ json: usage }));

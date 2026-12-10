@@ -79,6 +79,7 @@ What each release changes for the people who run the app and use it. The format 
 - The settings `DATABASE_URL`, `POSTGRES_PASSWORD`, `PHOTO_DIR`, `PHOTO_STORE`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `SUPABASE_STORAGE_BUCKET`, with `backend/compose.yaml`.
 - The settings `CORS_ALLOWED_ORIGINS` and `PASSKEY_RP_ID` of the backend, which `BASE_URL` replaces, and `VITE_API_BASE_URL` of the frontend, with `frontend/.env.example`.
 - The API's pages at `/docs` and `/redoc` while the backend serves the frontend, since they load scripts that the site's policy refuses. `/openapi.json` stays.
+- The privacy check of photos. On an instance of your own you decide what your catalog holds, so a photo now goes to the recognition, and a new photo into a thing's photo editor, without a check for personal data first, and each recognition makes one AI request fewer. The route `POST /api/photos/check`, the error code `personal_data`, *Privacy checks* in Settings' AI use and the setting `PRIVACY_MODEL` go with it; a `PRIVACY_MODEL` left in `.env` is ignored.
 
 ## [0.1.0] - 2026-11-20
 

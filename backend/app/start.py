@@ -121,7 +121,6 @@ def settings_in_effect(settings: Settings) -> dict[str, object]:
         "thorough_chat_model": settings.thorough_chat_model,
         "embedding_model": settings.embedding_model,
         "transcription_model": settings.transcription_model,
-        "privacy_model": settings.privacy_model,
         "signup_password": settings.signup_password is not None,
         "tracing": settings.langsmith_api_key is not None,
     }

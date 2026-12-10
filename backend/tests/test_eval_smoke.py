@@ -101,10 +101,6 @@ class FakeApp:
         self.cents += 0.1
         good = self.mode == "working"
         match route:
-            case "POST /api/photos/check":
-                if not good:
-                    return httpx.Response(200, json={"usage": None})
-                return failure(422, "personal_data", categories=["name", "address"])
             case "POST /api/recognize" | "POST /api/before-you-buy/recognize":
                 names = ["Electric kettle", "Toaster", "Frying pan"] if good else ["Toaster"]
                 items = [{"name": name, "functions": ["boils water"]} for name in names]
@@ -230,14 +226,14 @@ async def test_a_check_fails_on_an_answer_of_another_shape() -> None:
 async def test_the_run_stops_once_the_spend_reaches_the_cap() -> None:
     lines: list[str] = []
     smoke = smoke_on(FakeApp("working"))
-    names = ["privacy-check", "recognition", "duplicates"]
+    names = ["recognition", "duplicates", "before-you-buy-recognition"]
 
     # Each check spends a tenth of a cent, and the setup a cent.
     results = await smoke_run.run_all(
         smoke, {name: CHECKS[name] for name in names}, 0.01, 0.0115, lines.append
     )
 
-    assert [check.name for check in results.checks] == ["privacy-check", "recognition"]
+    assert [check.name for check in results.checks] == ["recognition", "duplicates"]
     assert results.checks[0].cost_usd == pytest.approx(0.001)
     assert results.stopped is True
     assert results.spent_usd == pytest.approx(0.012)
@@ -277,15 +273,14 @@ def test_a_result_never_overwrites_another(tmp_path: Path) -> None:
     )
 
 
-def test_the_recordings_and_the_photos_are_what_the_app_accepts() -> None:
+def test_the_recordings_and_the_photo_are_what_the_app_accepts() -> None:
     for recording in (checks.ENGLISH_RECORDING, checks.RUSSIAN_RECORDING):
         data = recording.read_bytes()
         audio_format = detect_audio_format(data)
         assert audio_format is not None
         seconds = audio_seconds(data, audio_format)
         assert seconds is not None and seconds < MAX_AUDIO_SECONDS
-    for photo in (checks.KITCHEN_AND_TOOLS, checks.PARCEL_LABEL):
-        assert detect_image_type(photo.read_bytes()) is not None
+    assert detect_image_type(checks.KITCHEN_AND_TOOLS.read_bytes()) is not None
 
 
 def test_the_checks_need_the_key(make_settings: Callable[..., Settings]) -> None:
