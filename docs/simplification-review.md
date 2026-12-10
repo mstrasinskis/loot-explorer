@@ -161,10 +161,7 @@ LangChain and LangGraph cost a lot:
 
 A tool loop of about 200 lines on `post()` could replace them. But the saving in lines is small, the risk lies in the agent's loop, and the stack is worth something to the author.
 
-Two cheap steps exist:
-
-- Drop the LangChain `Embeddings` base class, whose sync methods only the tests call.
-- Chunk the knowledge base by its headings and drop `langchain-text-splitters`. The largest of its 186 chunks is 1,712 characters.
+Two cheap steps were taken, as the Decided section records: the embeddings left LangChain's `Embeddings` base class, and a chunker of our own replaced `langchain-text-splitters`.
 
 ## Standards
 
