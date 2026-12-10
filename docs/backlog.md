@@ -177,6 +177,12 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 - **Why it is open:** the recognition prompt of Before you buy, `build_before_you_buy_prompt()` in `backend/app/recognition/prompt.py`, the session rules in `backend/app/before_you_buy/prompt.py` and the assistant's offer of a session have run against a real model only in the smoke checks, because the runs spend credits and are the author's. The smoke checks see that each works: the offer, the recognition of a kitchen corner and a session on a black rain jacket ([testing.md](testing.md#smoke-checks)). Nothing has measured whether the prompt leaves a shop's fittings out and reads the prices from the tags, whether the opening names only the alike items among the ten nearest, or whether the agent stops at a good reason.
 - **To resolve:** the author's runs. The recognition of Before you buy in the app on a few photos of products, on a shelf, on a screen and in a hand, some with a price tag, and a few sessions in the app on the seed catalog: a thing that duplicates an item, one that nothing is like, and one argued with a good reason. A prompt that needs a change gets a commit of its own, and the outcome goes into [architecture.md](architecture.md#before-you-buy). Then this entry goes.
 
+### The knowledge base's full-text side
+
+- **Blocks:** nothing. The vector side ranks the knowledge base well on its own.
+- **Why it is open:** the hybrid search ranks the chunks by vector and by full text, and fuses the two ([architecture.md](architecture.md#knowledge-base-rag)). The full-text side matches only a chunk that holds every word of the question, so in the search eval, on PostgreSQL's full text with the same rule, it matched 10 of the 22 questions, while the vector side alone ranked an expected section first for all 22. The knowledge base now runs on SQLite's FTS5 ([ADR-0033](adr/0033-one-image-with-sqlite.md)), whose ranking no eval has measured ([testing.md](testing.md#what-nothing-checks)), and the eval's 22 questions are easy: they tell neither the chunk sizes nor the two sides apart.
+- **To resolve:** restore the search eval from git, `git show d324829:backend/evals/search/` ([testing.md](testing.md#evals-in-git)), with harder questions, such as ones that two documents answer together, and run it on FTS5 with the full-text side and without it. If the full text changes no answer, it goes, as the catalog search's went; if it misses questions that it should match, a match on some of the words could replace the match on all. Then this entry goes.
+
 ## Design
 
 The design canvas, the author's private claude.ai artifact, draws the main screens of the app in both themes, and the guide's [Screens](style-guide.md#screens) show its renders ([ADR-0020](adr/0020-heather-and-mist.md)).
@@ -342,6 +348,26 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **Where to start:** on an instance served over HTTPS, from each of the author's devices: add a passkey in Settings with the password, sign out, sign in with the passkey, then sign in on another device through the synced passkey and through the QR code, and remove a passkey.
 - **Locally:** `npm run dev-https` serves the dev server over HTTPS under the Mac's `.local` name, with a certificate of mkcert, so that a phone on the same network adds and uses passkeys against the local backend, with the HTTPS address as its `BASE_URL` ([frontend README](../frontend/README.md#https-on-the-local-network)). Nothing has run it from a real phone yet: the HTTPS server, its proxy and the backend's settings were checked from the Mac, and the ceremonies with the fake authenticator.
 
+### Dictation on real devices
+
+- **Why:** the specs run Chromium with a fake microphone that plays a tone, and mock the transcription ([testing.md](testing.md#what-nothing-checks)). Nothing has recorded in Safari, which records MP4, in Firefox or on a phone, and no real recording, in one language or a mix, has gone to the transcription model, chosen without an evaluation ([architecture.md](architecture.md#models)).
+- **Where to start:** on an instance served over HTTPS, since the browser records only in a secure context, dictate a few messages from each of the author's devices, in English, in Russian and in a mix, and note what the text gets wrong, such as the names of the person's things. A paid run, so the author's.
+
+### Other languages
+
+- **Why:** the person may write and speak in any language, and the assistant answers in it, but the knowledge base, the help, the judge's texts of decluttering and the items' functions are in English, and every search was measured on English alone ([architecture.md](architecture.md#known-limits-and-possible-improvements)).
+- **Where to start:** a multilingual embedding model, measured with queries in each language ([Provisional embedding model (D4)](#provisional-embedding-model-d4)); the stop words and the stemmer of the knowledge base's full text per language, or no full text ([The knowledge base's full-text side](#the-knowledge-bases-full-text-side)); and a decision on whether the functions and the judge's texts follow the person's language, which changes the pairs that the functions' vectors propose.
+
+### The reply streamed as it is written
+
+- **Why:** the chat shows each tool call of the assistant as it ends, and the reply only once the run is done, because the reply is the arguments of the reply tool, which the grounding check reads whole ([architecture.md](architecture.md#grounding-check)). A long answer therefore appears at once after a wait.
+- **Where to start:** parse the reply tool's arguments as the model streams them, send the text of `reply` as it arrives, and hold back the cited items, the groups and the item to open until the check has read them whole. A Before you buy turn could follow.
+
+### Decluttering a large part of the catalog
+
+- **Why:** a search for replaceable things over a part of the catalog takes the handles that the tools returned in the request, at most the 50 items of `list_catalog` or the 10 nearest of `search_catalog`, so a category of more items is searched on the items shown, and a kind of thing on its ten nearest ([architecture.md](architecture.md#decluttering)).
+- **Where to start:** let `find_replaceable` take the filters of `list_catalog` in place of handles, and select the items itself, as it does for the whole catalog.
+
 ## Operations
 
 ### The pictures sealed on the device
@@ -360,6 +386,17 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **Why:** no index in the database serves the vectors, so every search reads all of the account's vectors from the database: about 1 KB per item, so 1 MB at 1,000 items for a search by the item, and 3 MB for the search for replaceable things at three functions an item ([architecture.md](architecture.md#scalability-one-process-and-what-sqlite-allows)). Comparing them takes milliseconds; the volume is the cost, in the reads of every search. A personal catalog of a few hundred items is far from it.
 - **Trigger:** catalogs of thousands of items.
 - **Where to start:** a cache in the process of the account's vectors by item, checked by a version of the account's vectors that every write of a vector bumps in the same transaction, so that a search reads the version and only the vectors that changed. A second process keeps a cache of its own, and the version keeps them right. Since the vectors are stored in the clear ([ADR-0039](adr/0039-no-encryption-at-rest.md)), a vector index in SQLite could serve them instead, at the cost of a new dependency.
+
+### Embeddings that a failure left out
+
+- **Why:** a save embeds the item in a background task after its commit, and an import after its own ([architecture.md](architecture.md#item-embeddings)). A failed embedding request, or a server stopped in the middle of one, leaves the item without a current vector until its next save or until someone runs `python -m app.search.backfill`, and nothing runs it on its own. Until then the catalog search, the duplicate check and the search for replaceable things miss the item, and nothing tells the person.
+- **Where to start:** the image's start could run the backfill after the ingestion, as it runs the ingestion, logging a failure and serving all the same ([backend/app/AGENTS.md](../backend/app/AGENTS.md)). It spends the instance's key on whatever is missing, which is nothing on most starts.
+
+### The catalog read whole
+
+- **Why:** `GET /api/items` returns every item of the account in one response, without the pictures, and the catalog page searches, filters and sorts it in the browser. The assistant's `list_catalog` and `summarize_catalog` read the whole catalog too, and filter it in Python. A personal catalog of a few hundred items is far from any cost.
+- **Trigger:** catalogs of thousands of items.
+- **Where to start:** pages and filters on `GET /api/items`, with the page's search on the server, and the tools' filters in SQL over the payload's JSON, which the content in the clear allows ([ADR-0039](adr/0039-no-encryption-at-rest.md)).
 
 ### Data that no longer fits the model
 
