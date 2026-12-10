@@ -17,7 +17,7 @@ Recognition is a port of the TypeScript client. Golden fixtures pin its prompt, 
   - A clarifying question is an ordinary conversation turn.
   - The server keeps the conversation, its latest exchanges, and puts them before each message as the agent's history, with a summary of the older ones in its prompt ([ADR-0024](0024-assistant-conversation-on-the-server.md)).
 - **The knowledge base's store is ours:** `KnowledgeStore`, over `knowledge_chunks` and its FTS5 index in the app's SQLite database, with each chunk's vector as bytes. A search compares the question's vector with every chunk's in numpy, ranks the full text with FTS5 under Porter stemming, and fuses the two rankings by Reciprocal Rank Fusion ([ADR-0033](0033-one-image-with-sqlite.md)). The chunker is ours too: it splits the library at its headings, and a long section between its paragraphs.
-- **LangGraph is allowed.** It is part of LangChain, and application code may import `langgraph` where a feature needs a graph, an interrupt, a checkpointer or a store. Today nothing does.
+- **LangGraph is allowed.** It is part of LangChain, and application code may import `langgraph` where a feature needs a graph, an interrupt, a checkpointer or a store. Today only `app/assistant/tools.py` does, for `get_stream_writer()`.
 - **Recognition** keeps its direct `httpx` client.
 
 ## Consequences
