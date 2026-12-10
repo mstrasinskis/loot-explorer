@@ -11,7 +11,7 @@ import { useUserStore } from '../../store';
 import { formatAiCost } from '../../utils/aiUtils';
 import { things as countThings } from '../../utils/formatUtils';
 import { cropImage, resizeImage } from '../../utils/imageUtils';
-import { isAboutPhoto } from '../../utils/photoPrivacy';
+import { isAboutPhoto } from '../../utils/photoErrors';
 import CaptureFootBar from '../capture/preview/CaptureFootBar';
 import { getDetectionCenterStyle } from '../capture/preview/capturePreviewUtils';
 import { type DetectedThing, recognizeThings, useStartSession } from './beforeYouBuyApi';

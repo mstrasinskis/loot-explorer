@@ -6,7 +6,7 @@ import { userMessage } from '../../api/errors';
 import { analyzeImage } from './recognitionApi';
 import { capturePhoto, PHOTO_CAPTURE_FAILED_ALERT } from '../../utils/capturePhoto';
 import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
-import { isAboutPhoto } from '../../utils/photoPrivacy';
+import { isAboutPhoto } from '../../utils/photoErrors';
 import AppHeader from '../../components/app/AppHeader';
 import PendingItemRow from './preview/PendingItemRow';
 import CapturePhotoOverlay from './preview/CapturePhotoOverlay';
