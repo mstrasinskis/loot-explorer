@@ -9,13 +9,17 @@ tags: [help, settings, answers, quick, thorough, restore, replace catalog, accou
 
 A catalog has a name and a password, which you choose when you create it. The name has 3 to 40 characters and no other catalog on the server can have it, whatever its capitals; the password has 12 to 128 characters, and a password manager can make and keep it for you. There is no email: nothing is sent to you. Together they sign you in on every device, and a passkey can sign you in instead of them.
 
-If you forget the password, only the server's owner can set a new one: ask them. The server stores your things, photos, notes and chats as they are, so whoever runs it can read them.
+If you forget the password, a passkey of your catalog sets a new one: see *Forgot your password?* below. Without a passkey, only whoever runs the server can set a new one: ask them. The server stores your things, photos, notes and chats as they are, so whoever runs it can read them.
 
 ## Signing in and starting a catalog
 
 The start screen opens on *Sign in*: type the catalog's *Name* and *Password* and press *Sign in*. A wrong name or password says "The name or the password isn't right." After several wrong passwords in a row, the server waits a while before it takes the next one, and the screen says "Too many wrong passwords in a row. Wait a few minutes and try again."; a passkey still signs in meanwhile. In a browser that can use passkeys, *Sign in with a passkey* asks the device for its unlock instead.
 
 *Create a new catalog*, under *No catalog on this server yet?*, asks for a *Name*, a *Password* and the same password again under *Password again*, then *Create catalog* opens your new catalog. A name that another catalog has says "Another catalog has this name. Choose another one." Some servers create catalogs only with a sign-up password, and the form then asks for it under *Sign-up password*: ask the server's owner for it. A server that already holds its catalog creates no more, and says to sign in instead. *Back to sign in* returns to *Sign in*.
+
+Right after *Create catalog*, a browser that can make passkeys asks *Add a passkey?*. Keep or change the *Name of the passkey*, which comes from the kind of device, and press *Add a passkey*: the device asks for its unlock, and the catalog opens. *Not now* opens the catalog without one, and Settings can add one later.
+
+*Forgot your password?*, under *Sign in*, sets a new password with a passkey of your catalog: type the *New password* and the same under *New password again*, press *Confirm with a passkey*, and unlock the device. No name is needed: the passkey names the catalog. Every other device signs out, your passkeys stay, and the catalog opens on this device. A passkey that the catalog does not know says "The server doesn't know this passkey. Without a passkey of your catalog, whoever runs this server can set a new password." A browser that cannot use passkeys says so, and then only whoever runs the server can set a new password.
 
 A device stays signed in for 30 days; then the start screen says *Your sign-in expired*, and your password or a passkey signs you in again.
 
@@ -34,7 +38,7 @@ If you think someone else can open your catalog, change the password, remove the
 
 ## Passkeys
 
-A passkey signs you in with your device's unlock, such as a fingerprint, a face or the device's PIN, instead of your name and password. Your password manager, such as iCloud Keychain or Google Password Manager, keeps it and syncs it to your other devices. A passkey is optional: the password always signs in.
+A passkey signs you in with your device's unlock, such as a fingerprint, a face or the device's PIN, instead of your name and password. Your password manager, such as iCloud Keychain or Google Password Manager, keeps it and syncs it to your other devices. A passkey is optional: the password always signs in. A passkey also sets a new password if you forget yours, so keep one in a password manager that only you can open.
 
 To add one, open *Passkeys* in Settings, type a *Name*, such as the device's, and press *Add a passkey*. Enter your password, then the device asks for its unlock. A device that already holds a passkey for this catalog says so. A browser that cannot make passkeys says "This browser can't make passkeys.", and on the start screen it shows no *Sign in with a passkey*.
 

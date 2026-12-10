@@ -145,3 +145,17 @@ async def sign_in_with(api: httpx.AsyncClient, authenticator: FakeAuthenticator)
     assert options.status_code == 200, options.text
     body = {"assertion": authenticator.assert_(options.json()["request"])}
     return await api.post("/api/sign-ins", json=body)
+
+
+async def reset_with(
+    api: httpx.AsyncClient, authenticator: FakeAuthenticator, new_password: str
+) -> httpx.Response:
+    """Set a new password with the passkey, as the start screen's *Forgot password?* does: the
+    options of a reset, then the `get()` with the new password."""
+    options = await api.post("/api/password-resets/options")
+    assert options.status_code == 200, options.text
+    body = {
+        "assertion": authenticator.assert_(options.json()["request"]),
+        "newPassword": new_password,
+    }
+    return await api.post("/api/password-resets", json=body)

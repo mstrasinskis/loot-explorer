@@ -4,6 +4,11 @@ What each release changes for the people who run the app and use it. The format 
 
 ## [Unreleased]
 
+### Added
+
+- *Forgot your password?* on the start screen sets a new password with a passkey of the catalog: the new password twice, then the device's unlock. Every other device signs out, and the passkeys stay. Without a passkey, whoever runs the instance still sets it with `python -m app.auth.reset_password NAME`.
+- A new catalog offers a passkey right after *Create catalog*, where the browser can make one, with *Not now* beside it.
+
 ## [0.2.0] - 2026-12-10
 
 ### Upgrading

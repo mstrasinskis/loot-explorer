@@ -1,6 +1,6 @@
 """Accounts with a name and a password (ADR-0034): creating them under the rules of sign-up,
 finding them by a sign-in's secret, the sign-in with the password, the confirmation by the
-current password, a new password, and deleting them.
+current password, a new password, the reset of a forgotten one, and deleting them.
 
 `uv run python -m app.auth.accounts` lists the instance's accounts, each name with its creation
 date, for whoever runs the instance.
@@ -228,6 +228,27 @@ async def set_password(
     account.password_hash = password_hash
     await delete_sign_ins(session, account_id, keep=keep)
     await session.commit()
+
+
+async def reset_password(
+    session: AsyncSession,
+    guesses: PasswordGuesses,
+    account_id: uuid.UUID,
+    password_hash: str,
+    now: datetime,
+) -> tuple[SignIn, str]:
+    """Store the hash of a new password in place of a forgotten one, once a passkey of the
+    account confirmed it (ADR-0042): end every sign-in of the account, open one of this device,
+    and let the name take passwords again. 401 if the account is gone meanwhile."""
+    account = await session.get(Account, account_id)
+    if account is None:
+        raise ApiError("unauthorized", "The passkey's account is gone.")
+    account.password_hash = password_hash
+    await delete_sign_ins(session, account_id)
+    opened, secret = create_sign_in(session, account_id, "passkey", now)
+    await session.commit()
+    guesses.right(account.name_key)
+    return opened, secret
 
 
 async def set_chat_mode(session: AsyncSession, account_id: uuid.UUID, mode: str) -> None:

@@ -107,6 +107,8 @@ PUBLIC_ROUTES = {
     ("POST", "/api/sign-ins/password"),
     ("POST", "/api/sign-ins/options"),
     ("POST", "/api/sign-ins"),
+    ("POST", "/api/password-resets/options"),
+    ("POST", "/api/password-resets"),
 }
 # The GETs that a browser loads by their URL, an <img> or a download's link, which cannot send the
 # client header. Each changes nothing, and SameSite=Lax keeps the cookie off another site's <img>.

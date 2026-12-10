@@ -89,6 +89,7 @@ Restart the server after changing it. While `BASE_URL` names the Mac, the passke
 - `DELETE /api/passkeys/{id}` takes `{"password": "…"}` and returns 204, the last passkey included, or 404 `not_found` for a passkey of another account or of none. The sign-ins that the passkey opened stay.
 - `POST /api/sign-ins/options` needs no sign-in and returns `request`, the options of `navigator.credentials.get()` with any passkey of the site.
 - `POST /api/sign-ins` needs no sign-in and takes `{"assertion": {…}}`. It verifies the assertion against the stored passkey and its sign count, and returns 201 with `{"expiresAt": …}` and the cookie of a sign-in of 30 days, as the password's. An unknown passkey or a signature that does not verify gets 401 `unauthorized`, and a challenge that is unknown, spent or expired 400 `invalid_request`.
+- `POST /api/password-resets/options` needs no sign-in and returns `request`, as a sign-in's options, under a challenge that only a reset spends. `POST /api/password-resets` needs no sign-in and takes `{"assertion": {…}, "newPassword": "…"}`: it verifies the passkey as a sign-in does, stores the new password, ends every sign-in of the account, and returns 201 with `{"expiresAt": …}` and the cookie of a sign-in of this device ([ADR-0042](../docs/adr/0042-a-passkey-resets-a-forgotten-password.md)). It answers as `POST /api/sign-ins` does to a passkey and a challenge, and a new password out of bounds gets 400 `invalid_request` without spending the challenge.
 - `DELETE /api/sign-ins/current` returns 204 and ends the request's sign-in. `DELETE /api/sign-ins` returns 204 and ends every sign-in of the account, the request's too; the password and the passkeys stay. Both expire the cookie, with its name, path and attributes and `Max-Age=0`, and answer `Clear-Site-Data: "cache"`.
 - `GET /api/items` returns `{"items": [...]}`, the account's items ordered by ID, without their pictures. An item's `photoVersion` changes with each new photo, so that a client can ask for the photo and its thumbnail under a URL of their own, and is `null` without a photo.
 - `GET /api/items/{id}` returns one item. A missing item gets 404 `not_found`, and so does another account's item.
@@ -154,7 +155,7 @@ uv run python -m app.search.backfill demo
 uv run python -m app.search.backfill
 ```
 
-There is no administrator and no role: whoever runs the instance runs these commands. A person who forgot their password asks them, and this asks for a new one twice at the terminal, without an echo, stores its hash and ends every sign-in of the account, so each device signs in again. The catalog stays as it is. The second command lists the accounts' names with the days they were made.
+There is no administrator and no role: whoever runs the instance runs these commands. A person who forgot their password and has no passkey to set a new one with asks them, and this asks for a new one twice at the terminal, without an echo, stores its hash and ends every sign-in of the account, so each device signs in again. The catalog stays as it is. The second command lists the accounts' names with the days they were made.
 
 ```bash
 uv run python -m app.auth.reset_password demo

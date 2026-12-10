@@ -24,6 +24,7 @@ from app.auth.schemas import (
     PasskeyList,
     PasskeyRegistrationOptions,
     PasskeyResponse,
+    PasswordResetRequest,
     PasswordSignInRequest,
     RegisterPasskeyRequest,
     SignInOptions,
@@ -304,7 +305,7 @@ async def sign_in_options(settings: SettingsDep, session: SessionDep) -> SignInO
     """The options of a sign-in by a passkey, for `navigator.credentials.get()`. It needs no
     sign-in: the passkey names the account. The challenge lasts five minutes.
     """
-    return await passkeys.sign_in_options(session, settings, datetime.now(UTC))
+    return await passkeys.sign_in_options(session, settings, datetime.now(UTC), "sign_in")
 
 
 @router.post(
@@ -324,6 +325,48 @@ async def sign_in(
     """
     now = datetime.now(UTC)
     opened, secret = await passkeys.sign_in(session, settings, body, now)
+    return sign_in_response(response, settings, opened, secret, now)
+
+
+@router.post(
+    "/api/password-resets/options",
+    responses=error_responses("forbidden"),
+    dependencies=[Depends(require_client_header)],
+)
+async def password_reset_options(settings: SettingsDep, session: SessionDep) -> SignInOptions:
+    """The options of a forgotten password's reset, for `navigator.credentials.get()`, as a
+    sign-in's are, with a challenge that only `POST /api/password-resets` spends. It needs no
+    sign-in: the passkey names the account. The challenge lasts five minutes (ADR-0042).
+    """
+    return await passkeys.sign_in_options(session, settings, datetime.now(UTC), "password_reset")
+
+
+@router.post(
+    "/api/password-resets",
+    status_code=201,
+    responses=error_responses("invalid_request", "unauthorized", "forbidden"),
+    dependencies=[Depends(require_client_header)],
+)
+async def reset_password(
+    body: PasswordResetRequest,
+    response: Response,
+    guesses: PasswordGuessesDep,
+    settings: SettingsDep,
+    session: SessionDep,
+) -> SignInResponse:
+    """Set a new password in place of a forgotten one, which a passkey of the account confirms
+    with a gesture that verifies the person (ADR-0042). Every sign-in of the account ends, the
+    passkeys stay, and this device signs in, with the secret in the response's `loot_sign_in`
+    cookie, as a sign-in's. The name's wrong passwords no longer count.
+
+    401 `unauthorized` for a passkey the server does not know or a signature that does not
+    verify; 400 `invalid_request` for a challenge that is unknown, spent or expired, or a new
+    password out of bounds, which spends no challenge.
+    """
+    now = datetime.now(UTC)
+    account_id = await passkeys.confirm_reset(session, settings, body.assertion, now)
+    password_hash = await hash_password(body.new_password)
+    opened, secret = await accounts.reset_password(session, guesses, account_id, password_hash, now)
     return sign_in_response(response, settings, opened, secret, now)
 
 

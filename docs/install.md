@@ -67,7 +67,7 @@ The line is pinned rather than `latest`, which moves with every release, those t
 
 ## The first catalog
 
-Open the address and choose *Create a new catalog*, under *No catalog on this server yet?*. Give it a *Name*, 3 to 40 characters, and a *Password*, 12 to 128, twice, then press *Create catalog*. The catalog opens. Each person has a catalog of their own, opened by its name and password, and there is no administrator: whoever runs the instance runs its commands ([running.md](running.md#a-forgotten-password)).
+Open the address and choose *Create a new catalog*, under *No catalog on this server yet?*. Give it a *Name*, 3 to 40 characters, and a *Password*, 12 to 128, twice, then press *Create catalog*. Where the browser can make passkeys, it offers one, *Add a passkey?*, which signs in with the device's unlock and sets a new password if this one is forgotten; *Not now* skips it. The catalog opens. Each person has a catalog of their own, opened by its name and password, and there is no administrator: whoever runs the instance runs its commands ([running.md](running.md#a-forgotten-password)).
 
 - **Until the first catalog exists, whoever reaches the address creates it.** Create yours right after the first start, or set `SIGNUP_PASSWORD` before it on an address that other people can reach.
 - **After the first catalog, sign-up closes.** Another try says "This Loot Explorer server already holds its catalog and creates no more. Sign in to it instead."
