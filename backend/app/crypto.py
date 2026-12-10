@@ -1,12 +1,11 @@
-"""Sealing an account's data at rest with a key that only its credentials open (ADR-0028).
+"""Sealing an account's data at rest with the account's key (ADR-0028, ADR-0034).
 
-The account key, 256 random bits, seals the account's data. It is stored only wrapped: sealed by
-a key derived from a credential, which `app/auth/keys.py` derives again on each request and
-never stores. `wrap_key()` seals it so, as the credential's row holds it, and `unwrap_with()`
-opens it. A sealed value is a version byte, a random 96-bit nonce, and the AES-256-GCM
-ciphertext with its tag. Its associated data name the table, the column and the row, so a value
-moved to another place does not open. The format is WebCrypto's, so a browser with the key could
-open the values too.
+The account key, 256 random bits, seals the account's data. It is stored only wrapped, in
+`accounts.wrapped_key`: sealed by the wrapping key that `app/auth/keys.py` derives from the
+instance key. `wrap_key()` seals it so, and `unwrap_with()` opens it. A sealed value is a version
+byte, a random 96-bit nonce, and the AES-256-GCM ciphertext with its tag. Its associated data name
+the table, the column and the row, so a value moved to another place does not open. The format is
+WebCrypto's, so a browser with the key could open the values too.
 """
 
 import json
