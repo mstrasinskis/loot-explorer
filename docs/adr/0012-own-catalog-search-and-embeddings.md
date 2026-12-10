@@ -23,7 +23,7 @@ The embeddings also need a client. `langchain-openrouter` 0.2.9 has only a chat 
 
 ## Consequences
 
-- Search still uses LangChain ([ADR-0005](0005-langchain-for-search-and-the-assistant.md)): the text splitters for the knowledge base. `ChatOpenRouter` serves the assistant.
+- Search uses no LangChain: the knowledge base's chunker is ours too. LangChain's `ChatOpenRouter` serves the assistant ([ADR-0005](0005-langchain-for-search-and-the-assistant.md)).
 - The catalog search is ours to maintain. Its tests cover the ranking, the limit and the isolation between accounts.
 - An item's embedding is still written in its own transaction, after the item commits, because the embedding call goes to an external API.
 - The backend has three OpenRouter clients: recognition's `httpx` client, `ChatOpenRouter` and the embeddings client. All three read the same key.

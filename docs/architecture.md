@@ -908,7 +908,7 @@ The assistant's `search_knowledge_base` tool answers care questions from a libra
 ```mermaid
 flowchart TB
     subgraph ingest["Ingestion: python -m app.knowledge.ingest"]
-        docs["backend/knowledge/<br/>16 documents of advice, and 8 of help in help/,<br/>title and tags in the front matter"] --> split["Split at the Markdown headers, keeping the header path,<br/>then into 1,500-character chunks with an overlap of 150"]
+        docs["backend/knowledge/<br/>16 documents of advice, and 8 of help in help/,<br/>title and tags in the front matter"] --> split["Split at the Markdown headings, keeping their path,<br/>then a section longer than 1,500 characters between its paragraphs"]
         split --> chunk["A chunk: title + section + tags + text, and its kind, advice or help<br/>ID = UUIDv5 of the model, the chunker, the path and the content"]
         chunk -- "embed only the chunks the table lacks,<br/>100 per request at most" --> kc[("knowledge_chunks<br/>the vector as bytes,<br/>the text in the FTS5 index")]
     end
@@ -928,7 +928,7 @@ flowchart TB
 
 ### Chunking
 
-- `MarkdownHeaderTextSplitter` splits each document at its `#`, `##` and `###` headers, and keeps the header path. `RecursiveCharacterTextSplitter` then splits the long sections, between paragraphs first, with an overlap.
+- The chunker, `app/knowledge/chunking.py`, splits each document at its `#`, `##` and `###` headings, and keeps the headings' path. It then splits a section longer than 1,500 characters between its paragraphs, with no overlap. A paragraph longer than that would stay whole, and none of the library is.
 - Each chunk carries the kind of its document as metadata, in a column of its own: `advice`, or `help` for a document under `help/`. A search stays within one kind by a filter on it, which reaches both the vector ranking and the full-text ranking, so the advice never answers a question about the app, nor the help a question about a sweater.
 - Each chunk's content starts with the document's title, the section path and the tags. The same text is embedded and indexed for full text, so that each chunk carries its context:
 
@@ -940,13 +940,13 @@ flowchart TB
   A mesh rack lets air reach both sides of the sweater, so it dries evenly.
   ```
 
-- The search eval compared two settings: 500 characters with an overlap of 50, and 1,500 with 150, which make 291 and 121 chunks of the library. Both scored the same, and the chunker uses 1,500 with 150.
+- The search eval compared two settings of LangChain's splitters, which the chunker replaced: 500 characters with an overlap of 50, and 1,500 with 150, which made 291 and 121 chunks of the library. Both scored the same, and the chunker uses 1,500, at which it makes the same chunks of the library as those splitters did.
   - At 1,500, every section but the longest stays whole, with its warnings next to its advice. At 500, 92 of the 119 sections are split.
   - The first five results hold 4.8 different sections on average, against 2.7 at 500, so an answer sees more of the library.
 
 ### Ingestion
 
-- A chunk's ID is a UUIDv5 of the embedding model, the chunker version, the document path and the content's hash. The same chunk always gets the same ID, and a change of text, setting or model gives it a new one.
+- A chunk's ID is a UUIDv5 of the embedding model, the chunker version, the document path and the content's hash. The same chunk always gets the same ID, and a change of text, setting, model or `CHUNKER_REVISION` gives it a new one.
 - `app.knowledge.ingest` embeds the chunks whose IDs the table lacks, the help's with the advice's, up to 100 per request, and adds them to the store. Then it deletes the chunks that no document produces any more, so a changed or deleted help document leaves no stale chunk behind. A second run changes nothing and calls no model.
 - The library belongs to no account, so the command prints its tokens and cost instead of recording them.
 
@@ -1220,11 +1220,12 @@ After the run, `ground()` keeps the handles that the trace holds, which the agen
 
 ## LangChain and our own code
 
-- **LangChain:** `create_agent`, the tool-calling agent that the assistant and the Before you buy sessions run on, with its limit middlewares, `ToolStrategy` and `astream()`, which the assistant's route follows to send each tool call as it ends and the progress of a search for replaceable things; `ChatOpenRouter`, their chat model; and the text splitters ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)). With a LangSmith key, `LangChainTracer` sends the two agents' runs to LangSmith ([ADR-0015](adr/0015-langsmith-tracing.md)).
+- **LangChain:** `create_agent`, the tool-calling agent that the assistant and the Before you buy sessions run on, with its limit middlewares, `ToolStrategy` and `astream()`, which the assistant's route follows to send each tool call as it ends and the progress of a search for replaceable things; and `ChatOpenRouter`, their chat model ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)). With a LangSmith key, `LangChainTracer` sends the two agents' runs to LangSmith ([ADR-0015](adr/0015-langsmith-tracing.md)).
 - **Our own code:**
   - the catalog search, because a vector store of LangChain's searches a table of its own shape, and the items and their embeddings live in the catalog's tables. From Stage 5, `list_catalog` filters on the items' columns too ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)).
   - the knowledge base's store and its hybrid search, the vectors compared in numpy and the full text ranked by FTS5, because LangChain's vector stores need a vector database, and the app's one SQLite file is enough ([ADR-0033](adr/0033-one-image-with-sqlite.md)).
   - the embeddings client, because `OpenAIEmbeddings` drops the usage and cost that OpenRouter reports, and the usage records need both (ADR-0012)
+  - the knowledge base's chunker, because splitting at the library's headings and paragraphs needs no package
   - the chat model's SDK client, because the client that `ChatOpenRouter` builds itself retries server errors for up to an hour, and times out after 5 seconds
   - the search for replaceable things, a fixed pipeline of pairs, the judge's direct calls with a strict schema and the groups, because a step whose order the code knows needs no agent to choose it ([ADR-0036](adr/0036-decluttering-in-the-chat.md))
 - **LangGraph:** `create_agent` runs on it inside LangChain, and a feature that needs a graph, an interrupt or a checkpointer may use it directly. The one direct use is the stream writer, `get_stream_writer()`, through which `find_replaceable` sends its progress in the run's `custom` stream mode; nothing builds a graph of its own (ADR-0005).

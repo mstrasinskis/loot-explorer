@@ -1,5 +1,5 @@
 """The chunks of the knowledge-base library: the sections and their paths, the content, the kind
-of a document, the second split, and the documents that cannot be chunked."""
+of a document, the split between paragraphs, and the documents that cannot be chunked."""
 
 from pathlib import Path
 
@@ -84,7 +84,7 @@ def test_the_library_is_chunked_by_section_the_advice_by_path_then_the_help() ->
 def test_each_chunk_carries_its_title_its_kind_and_the_version_of_its_setting() -> None:
     chunks = chunk_library(LIBRARY, SETTING)
 
-    assert SETTING.version == f"v{CHUNKER_REVISION}-500-50"
+    assert SETTING.version == f"v{CHUNKER_REVISION}-500"
     assert {(chunk.document_path, chunk.kind, chunk.title) for chunk in chunks} == {
         ("battery-care.md", "advice", "Looking after phone batteries"),
         ("wool-care.md", "advice", "Caring for wool sweaters"),
@@ -113,19 +113,39 @@ def test_a_document_under_help_is_help_and_any_other_is_advice() -> None:
     assert kind_of("helpful-habits.md") == "advice"
 
 
-def test_a_long_section_is_split_again_with_overlap_within_its_paragraphs() -> None:
-    chunks = chunk_document(LIBRARY / "wool-care.md", LIBRARY, ChunkSetting(size=60, overlap=20))
+def test_a_long_section_is_split_between_its_paragraphs() -> None:
+    def washing(size: int) -> list[str]:
+        chunks = chunk_document(LIBRARY / "wool-care.md", LIBRARY, ChunkSetting(size=size))
+        return [chunk.content for chunk in chunks if chunk.section_path == "Washing wool"]
 
-    washing = [chunk.content for chunk in chunks if chunk.section_path == "Washing wool"]
-    # The third piece starts at the second paragraph, without the end of the first.
-    assert washing == [
-        WOOL.format("Washing wool")
-        + "Wash wool by hand in cool water with a wool detergent. Never",
-        WOOL.format("Washing wool") + "detergent. Never wring it.",
-        WOOL.format("Washing wool") + "Rinse it in water of the same temperature, because a sudden",
-        WOOL.format("Washing wool") + "because a sudden change felts the fibers.",
+    # 70 and 84 characters, 156 with the blank line between them
+    first = "Wash wool by hand in cool water with a wool detergent. Never wring it."
+    second = "Rinse it in water of the same temperature, because a sudden change felts the fibers."
+    header = WOOL.format("Washing wool")
+    assert washing(156) == [header + first + "\n\n" + second]
+    assert washing(155) == [header + first, header + second]
+    # A paragraph longer than the size stays whole.
+    assert washing(60) == [header + first, header + second]
+
+
+def test_a_heading_ends_the_deeper_ones_and_only_blank_lines_end_a_paragraph(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "doc.md"
+    path.write_text(
+        "---\ntitle: Care\ntags: [care]\n---\n"
+        "# Care\n## Wool\n### Drying\n\n  Lay it flat.\n- Away from heat\n\n\n\nTurn it.\n"
+        "## Linen\n#### Ironing\nIron it damp.\n",
+        encoding="utf-8",
+    )
+
+    chunks = chunk_document(path, tmp_path, SETTING)
+
+    # A heading without text below it makes no chunk, and a fourth level is text.
+    assert [(chunk.section_path, chunk.content.split("\n\n", 1)[1]) for chunk in chunks] == [
+        ("Care > Wool > Drying", "Lay it flat.\n- Away from heat\n\nTurn it."),
+        ("Care > Linen", "#### Ironing\nIron it damp."),
     ]
-    assert {chunk.chunker_version for chunk in chunks} == {f"v{CHUNKER_REVISION}-60-20"}
 
 
 NO_FRONT_MATTER = "doc.md does not start with front matter between two --- lines."

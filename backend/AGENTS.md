@@ -31,7 +31,7 @@ uv run python -m app.start            # the image's start: the migrations, the i
 - `cryptography` for the passwords' Argon2id hashes, `webauthn` for the passkeys, verified in the process with no external service ([ADR-0034](../docs/adr/0034-password-accounts-and-an-instance-key.md)), and `idna` for the host of `BASE_URL`.
 - numpy for the vector searches: SQLite has no vector search, so the searches compare the stored vectors in the process.
 - **Database:** SQLite with FTS5, through SQLAlchemy 2 async with aiosqlite, and Alembic for the migrations ([ADR-0033](../docs/adr/0033-one-image-with-sqlite.md)). Development and the tests run nothing in Docker.
-- **LangChain** for the chunking and the agents: `langchain-core`, `langchain-openrouter`, `langchain-text-splitters`, and `langchain`, which brings `langgraph` as the agents' runtime.
+- **LangChain** for the agents: `langchain-core`, `langchain-openrouter` and `langchain`, which brings `langgraph` as the agents' runtime.
   - The `openrouter` SDK under `langchain-openrouter` pins pydantic below 2.13, so pydantic stays on 2.12 until the SDK allows a newer one.
 - **LangSmith** through `langsmith`, which the app declares because it imports it ([ADR-0015](../docs/adr/0015-langsmith-tracing.md)). Its client sends from a thread of its own.
 - **Tests:** pytest, with respx mocking httpx, over a database file of each test's own. anyio's plugin runs the async tests.
