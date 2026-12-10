@@ -1,9 +1,9 @@
 """Item photos: their thumbnails, and the store that holds the photos.
 
 A photo is stored under `<account id>/<random name>.<ext>`, and no part of the path comes from
-the client. `PhotoStore` is the interface, and `DirectoryPhotoStore` keeps the photos as files in
-`photos/` of the data directory. Pillow and the file access run in a worker thread, so they
-never block the event loop. The name keeps the extension of the photo's type.
+the client. `PhotoStore` keeps the photos as files in `photos/` of the data directory. Pillow and
+the file access run in a worker thread, so they never block the event loop. The name keeps the
+extension of the photo's type.
 
 A photo that no row names any more is deleted after the commit that let go of it, on a best
 effort: what a failure leaves waits for the sweep at the next start (app/catalog/photo_sweep.py).
@@ -18,7 +18,7 @@ import shutil
 import uuid
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Annotated, Protocol
+from typing import Annotated
 
 from anyio import to_thread
 from fastapi import Depends, Request
@@ -76,50 +76,38 @@ def _undecodable() -> ApiError:
     return ApiError("unsupported_image", "The image cannot be decoded.")
 
 
-class PhotoStore(Protocol):
-    """Where the photos live. Every operation is on one account's photos, and a store never
-    reaches another account's."""
-
-    async def write(self, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
-        """Store a photo under a new random name, and return the name."""
-
-    async def read(self, account_id: uuid.UUID, name: str) -> bytes:
-        """The photo's bytes."""
-
-    async def delete(self, account_id: uuid.UUID, name: str) -> None:
-        """Delete a photo. A missing one is no error."""
-
-    async def delete_account(self, account_id: uuid.UUID) -> None:
-        """Delete every photo of the account. An account without photos is no error."""
-
-
 def new_name(mime_type: str) -> str:
     """A random name with the extension of `mime_type`."""
     return f"{secrets.token_hex(16)}.{_EXTENSIONS[mime_type]}"
 
 
-class DirectoryPhotoStore:
-    """The photos as files in `photo_dir/<account id>/`."""
+class PhotoStore:
+    """Where the photos live: files in `photo_dir/<account id>/`. Every operation is on one
+    account's photos, and the store never reaches another account's."""
 
     def __init__(self, photo_dir: Path) -> None:
         self._photo_dir = photo_dir
 
     async def write(self, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
+        """Store a photo under a new random name, and return the name."""
         directory = self._account_dir(account_id)
         name = new_name(mime_type)
         await _in_thread(lambda: _write(directory, name, data))
         return name
 
     async def read(self, account_id: uuid.UUID, name: str) -> bytes:
+        """The photo's bytes."""
         path = self._account_dir(account_id) / name
         return await _in_thread(path.read_bytes)
 
     async def delete(self, account_id: uuid.UUID, name: str) -> None:
+        """Delete a photo. A missing one is no error."""
         path = self._account_dir(account_id) / name
         await _in_thread(lambda: path.unlink(missing_ok=True))
 
     async def delete_account(self, account_id: uuid.UUID) -> None:
-        # A missing directory is no error: an account without photos never got one.
+        """Delete every photo of the account. An account without photos, which never got a
+        directory, is no error."""
         directory = self._account_dir(account_id)
         await _in_thread(lambda: shutil.rmtree(directory) if directory.is_dir() else None)
 

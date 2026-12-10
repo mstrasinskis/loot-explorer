@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.archive import imports, reading
 from app.catalog.fields import MAX_NAME_LENGTH
-from app.catalog.photos import DirectoryPhotoStore, get_photo_store
+from app.catalog.photos import PhotoStore, get_photo_store
 from app.config import Settings
 from app.models import Account, Item
 from tests.conftest import TEST_PASSWORD, bearer, create_account
@@ -969,7 +969,7 @@ async def test_an_import_without_a_sign_in_is_refused_before_its_body_is_read(
 # A failure halfway
 
 
-class FailingStore(DirectoryPhotoStore):
+class FailingStore(PhotoStore):
     """A store whose second write fails, as a full disk would."""
 
     writes = 0

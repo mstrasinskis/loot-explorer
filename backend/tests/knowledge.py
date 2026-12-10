@@ -16,8 +16,8 @@ from app.models import EMBEDDING_DIMENSION
 from tests.helpers import EMBEDDING_USAGE, embeddings_body
 
 LIBRARY = Path(__file__).parent / "fixtures" / "knowledge"
-# One of the two settings that the eval compares. Every section of the library fits in a chunk.
-SETTING = ChunkSetting(size=500, overlap=50)
+# One of the two sizes that the eval compared. Every section of the library fits in a chunk.
+SETTING = ChunkSetting(size=500)
 # Seeded by each text, so that a text always gets the same vector
 FAKE_EMBEDDINGS = DeterministicFakeEmbedding(size=EMBEDDING_DIMENSION)
 

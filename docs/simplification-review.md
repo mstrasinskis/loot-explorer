@@ -102,6 +102,14 @@ ADR-0027 was written for photos in Supabase storage. Today the photos are files 
 - **Size:** `photo_deletions.py`, `periodic.py`, the table `photo_deletions` with a migration, four background tasks, `PERIODIC_JOBS` and most of their tests went. The sweep and its tests took about as many lines, so the count stayed level: what went is a table, a loop of jobs and four background tasks.
 - **Lost:** orphan files, photos that no item names, wait on the disk until the next restart.
 
+### Small mechanisms go
+
+Each is its own change.
+
+- **LangChain's `Embeddings` base class:** done. `OpenRouterEmbeddings` is a client of our own, with `embed()` alone, and the four methods of LangChain's interface, which only the tests called, went with the base class.
+- **`langchain-text-splitters`:** done. A chunker of our own splits each document at its headings and a section longer than 1,500 characters between its paragraphs, without an overlap. It makes the same 182 chunks of today's library as the splitters, the largest 1,862 characters with its title, section and tags. Its revision went up, so the next ingestion embeds every chunk again, for under $0.001.
+- **The test-only code:** done. `search_knowledge()` is gone, and its tests call `search_by_vector()`, as the tools do. `run_assistant()` is a helper of `tests/test_assistant_agent.py`, the one file that called it. The `CatalogContext` base is folded into `ToolContext`, the one context that the code builds, and the `PhotoStore` protocol into its one store, which keeps the name. The tests' failing stores subclass it.
+
 ## Simplifications, ranked
 
 ### 1. The documents
@@ -114,7 +122,7 @@ The simpler shape:
 
 - Split the agent instructions as decided above.
 - Bring `architecture.md` down to a few thousand words around its diagrams.
-- Delete `product-direction.md` and `excess-review-proposal.md`. Both describe a design that [ADR-0036](adr/0036-decluttering-in-the-chat.md) replaced, and git keeps them.
+- `product-direction.md` and `excess-review-proposal.md` are deleted. Both described a design that [ADR-0036](adr/0036-decluttering-in-the-chat.md) replaced, and git keeps them.
 - For a public repository, these documents are also the first thing a reader opens.
 
 ### 2. Smaller mechanisms
@@ -153,10 +161,7 @@ LangChain and LangGraph cost a lot:
 
 A tool loop of about 200 lines on `post()` could replace them. But the saving in lines is small, the risk lies in the agent's loop, and the stack is worth something to the author.
 
-Two cheap steps exist:
-
-- Drop the LangChain `Embeddings` base class, whose sync methods only the tests call.
-- Chunk the knowledge base by its headings and drop `langchain-text-splitters`. The largest of its 186 chunks is 1,712 characters.
+Two cheap steps were taken, as the Decided section records: the embeddings left LangChain's `Embeddings` base class, and a chunker of our own replaced `langchain-text-splitters`.
 
 ## Standards
 

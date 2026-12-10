@@ -32,8 +32,8 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 | The version and its source: the health check's answer, the API's version, `SOURCE_URL` and its refusals, the start's log of it, and Settings' *Version* with the link and its failed read | 13, in `app` and `config`, and the start's log in `start` | `settings-version` | | |
 | The release: the version in every file, the changelog's entry, the tags, the notes and the try of an image | 25 in `scripts/test_release.py`, apart from the backend's | | | |
 | Recognition | 93: `recognize`, `recognition_validation` | `capture-recognition` | 2 | recognition |
-| The catalog search, the stored vectors, the embeddings and the duplicate check | 117: `search_*`, `embeddings` | `capture-recognition` | 1 | in git, vectors |
-| The knowledge base (RAG) | 49: `knowledge_*`, the store's FTS5 and numpy rankings in `knowledge_store` | | 2, of the assistant's | in git |
+| The catalog search, the stored vectors, the embeddings and the duplicate check | 115: `search_*`, `embeddings` | `capture-recognition` | 1 | in git, vectors |
+| The knowledge base (RAG) | 51: `knowledge_*`, the store's FTS5 and numpy rankings in `knowledge_store` | | 2, of the assistant's | in git |
 | The assistant, its conversation and the summary of it | 207: `assistant_*`, `chat_model` | `assistant-chat`, `assistant-run` | 7 | in git |
 | The search for replaceable things: its judge, the verdicts, the groups | 41: `replaceable_*` | | 1, of the assistant's | replaceable, vectors |
 | Before you buy | 48: `before_you_buy_*` | | 1 | |

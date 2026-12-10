@@ -152,50 +152,6 @@ class UsageMiddleware(AgentMiddleware):
         return response
 
 
-async def run_assistant(
-    model: ChatModel,
-    settings: Settings,
-    context: ToolContext,
-    messages: list[BaseMessage],
-    *,
-    tracer: BaseCallbackHandler | None = None,
-    run_id: uuid.UUID | None = None,
-    today: date | None = None,
-    person: Sequence[PersonNote] = (),
-    summary: str | None = None,
-) -> Answer:
-    """Run the agent on the conversation, whose last message is the user's, and return its
-    grounded answer. The tools write `context.trace` as they run, and the middleware notes what
-    each model call billed under the model's ID, whose tuning gives the system prompt.
-
-    `tracer` gets the run's callbacks: its root run, named `assistant`, with `run_id` as its ID,
-    and every model call and tool call under it (docs/adr/0015-langsmith-tracing.md). `today`,
-    the date where the user is, goes into the system prompt, for the weather tool's days, and so
-    do the notes about the user, `person`, and the summary of the conversation's older
-    exchanges, `summary`.
-
-    Raises ApiError: `call_limit_exceeded` when a limit ended the run, `invalid_model_output`
-    when the model answered without the reply tool, `provider_timeout` on the run's deadline or
-    a model call's, and `provider_error` when a model call failed.
-    """
-    answer = None
-    async for event in stream_assistant(
-        model,
-        settings,
-        context,
-        messages,
-        tracer=tracer,
-        run_id=run_id,
-        today=today,
-        person=person,
-        summary=summary,
-    ):
-        if isinstance(event, Answer):
-            answer = event
-    assert answer is not None, "The run ended without its answer"
-    return answer
-
-
 async def stream_assistant(
     model: ChatModel,
     settings: Settings,
@@ -208,12 +164,25 @@ async def stream_assistant(
     person: Sequence[PersonNote] = (),
     summary: str | None = None,
 ) -> AsyncIterator[ToolCall | Progress | Answer]:
-    """Run the agent as `run_assistant()` does, and yield each tool call once it has ended, in
-    the order of `context.trace.calls`, the progress of the search for replaceable things while
-    it compares, then the grounded answer, last. Raises what `run_assistant()` raises.
+    """Run the agent on the conversation, whose last message is the user's, and yield each tool
+    call once it has ended, in the order of `context.trace.calls`, the progress of the search for
+    replaceable things while it compares, then the grounded answer, last. The tools write
+    `context.trace` as they run, and the middleware notes what each model call billed under the
+    model's ID, whose tuning gives the system prompt.
+
+    `tracer` gets the run's callbacks: its root run, named `assistant`, with `run_id` as its ID,
+    and every model call and tool call under it (docs/adr/0015-langsmith-tracing.md). `today`,
+    the date where the user is, goes into the system prompt, for the weather tool's days, and so
+    do the notes about the user, `person`, and the summary of the conversation's older
+    exchanges, `summary`.
 
     The search has a time limit of its own, SEARCH_TIMEOUT_SECONDS, beside the run's: the time
-    it takes does not count against RUN_TIMEOUT_SECONDS."""
+    it takes does not count against RUN_TIMEOUT_SECONDS.
+
+    Raises ApiError: `call_limit_exceeded` when a limit ended the run, `invalid_model_output`
+    when the model answered without the reply tool, `provider_timeout` on the run's deadline or
+    a model call's, and `provider_error` when a model call failed.
+    """
     agent = create_agent(
         model.llm,
         tools=build_tools(context),

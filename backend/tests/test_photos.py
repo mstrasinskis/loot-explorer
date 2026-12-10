@@ -18,7 +18,7 @@ from PIL import ExifTags, Image
 from sqlalchemy import delete, event, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
-from app.catalog.photos import DirectoryPhotoStore, get_photo_store
+from app.catalog.photos import PhotoStore, get_photo_store
 from app.catalog.router import PICTURE_CACHE
 from app.config import Settings
 from app.models import Account, Item
@@ -471,7 +471,7 @@ async def test_an_item_deleted_while_its_photo_is_written_gets_404_and_keeps_no_
     token = await create_account(api)
     item_id, _ = await create_item(api, token)
 
-    class DeletingStore(DirectoryPhotoStore):
+    class DeletingStore(PhotoStore):
         async def write(self, account_id: uuid.UUID, data: bytes, mime_type: str) -> str:
             name = await super().write(account_id, data, mime_type)
             # A write of another connection, which would wait on a write lock that the upload held

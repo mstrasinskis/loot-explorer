@@ -1,11 +1,10 @@
-"""The embeddings for search: a LangChain Embeddings class over OpenRouter's /embeddings."""
+"""The embeddings for search: a client of OpenRouter's /embeddings."""
 
 from collections.abc import Sequence
 from typing import Annotated, Literal
 
 import httpx
 from fastapi import Depends, Request
-from langchain_core.embeddings import Embeddings
 from pydantic import BaseModel, FiniteFloat, TypeAdapter, ValidationError
 
 from app.config import Settings
@@ -29,11 +28,8 @@ class _Embedding(BaseModel):
 _EMBEDDINGS = TypeAdapter(list[_Embedding])
 
 
-class OpenRouterEmbeddings(Embeddings):
-    """EMBEDDING_MODEL through OpenRouter, on the app's HTTP client.
-
-    LangChain's methods drop the usage, so a caller that records it uses `embed()`.
-    """
+class OpenRouterEmbeddings:
+    """EMBEDDING_MODEL through OpenRouter, on the app's HTTP client."""
 
     def __init__(self, http_client: httpx.AsyncClient, settings: Settings) -> None:
         self._http_client = http_client
@@ -82,24 +78,6 @@ class OpenRouterEmbeddings(Embeddings):
                 usage,
             )
         return [embedding.embedding for embedding in embeddings], usage
-
-    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
-        vectors: list[list[float]] = []
-        for start in range(0, len(texts), MAX_TEXTS_PER_REQUEST):
-            batch = texts[start : start + MAX_TEXTS_PER_REQUEST]
-            batch_vectors, _ = await self.embed(batch, input_type="document")
-            vectors.extend(batch_vectors)
-        return vectors
-
-    async def aembed_query(self, text: str) -> list[float]:
-        vectors, _ = await self.embed([text], input_type="query")
-        return vectors[0]
-
-    def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        raise NotImplementedError("The app is async. Use aembed_documents().")
-
-    def embed_query(self, text: str) -> list[float]:
-        raise NotImplementedError("The app is async. Use aembed_query().")
 
 
 def get_embeddings(request: Request) -> OpenRouterEmbeddings:

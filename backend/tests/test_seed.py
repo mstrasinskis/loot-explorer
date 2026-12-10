@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from app import seed
 from app.auth.passwords import hash_password
 from app.auth.tokens import REDACTED_TOKEN, redact_tokens
-from app.catalog.photos import DirectoryPhotoStore
+from app.catalog.photos import PhotoStore
 from app.config import Settings
 from app.llm.embeddings import OpenRouterEmbeddings
 from tests.commands import run_on
@@ -52,7 +52,7 @@ async def load_seed(
         embeddings = OpenRouterEmbeddings(http_client, settings)
         await seed.load_seed(
             session,
-            DirectoryPhotoStore(settings.photo_dir),
+            PhotoStore(settings.photo_dir),
             embeddings,
             name,
             await hash_password(TEST_PASSWORD),

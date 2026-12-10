@@ -116,29 +116,12 @@ async def test_usage_comes_with_the_vectors(
     assert result == expected
 
 
-async def test_documents_go_in_requests_of_at_most_the_limit(
-    embedder: OpenRouterEmbeddings,
-) -> None:
-    def answer(request: httpx.Request) -> httpx.Response:
-        texts = sent(request)["input"]
-        return httpx.Response(200, json=embeddings_body(*(vector(float(text)) for text in texts)))
-
-    texts = [str(number) for number in range(MAX_TEXTS_PER_REQUEST + 50)]
-    with respx.mock:
-        route = respx.post(EMBEDDINGS_URL).mock(side_effect=answer)
-        vectors = await embedder.aembed_documents(texts)
-
-    assert [values[0] for values in vectors] == [float(text) for text in texts]
-    assert [len(sent(call.request)["input"]) for call in route.calls] == [100, 50]
-    assert {sent(call.request)["input_type"] for call in route.calls} == {"document"}
-
-
 async def test_a_query_is_embedded_as_a_query(embedder: OpenRouterEmbeddings) -> None:
     with respx.mock:
         route = respx.post(EMBEDDINGS_URL).respond(json=embeddings_body(vector(1)))
-        values = await embedder.aembed_query("Where is my Kindle?")
+        vectors, _ = await embedder.embed(["Where is my Kindle?"], input_type="query")
 
-    assert values == vector(1)
+    assert vectors == [vector(1)]
     assert sent(route.calls.last.request)["input"] == ["Where is my Kindle?"]
     assert sent(route.calls.last.request)["input_type"] == "query"
 
@@ -275,10 +258,3 @@ async def test_a_missing_key_is_not_configured_and_calls_nobody(
 async def test_one_request_takes_1_to_100_texts(embedder: OpenRouterEmbeddings, count: int) -> None:
     with pytest.raises(ValueError, match="takes 1 to 100 texts"):
         await embedder.embed(["text"] * count, input_type="document")
-
-
-async def test_the_sync_methods_are_not_available(embedder: OpenRouterEmbeddings) -> None:
-    with pytest.raises(NotImplementedError):
-        embedder.embed_documents(TEXTS)
-    with pytest.raises(NotImplementedError):
-        embedder.embed_query(TEXTS[0])

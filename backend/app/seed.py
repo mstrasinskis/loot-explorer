@@ -20,7 +20,7 @@ from app.auth.accounts import add_account, name_is_taken
 from app.auth.passwords import hash_password
 from app.auth.schemas import AccountName
 from app.catalog.notes import replace_notes
-from app.catalog.photos import DirectoryPhotoStore, PhotoStore
+from app.catalog.photos import PhotoStore
 from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item, save_photo
 from app.commands import open_command, read_line, read_new_password
@@ -106,7 +106,7 @@ async def main() -> int:
         await session.commit()
         account = await load_seed(
             session,
-            DirectoryPhotoStore(command.settings.photo_dir),
+            PhotoStore(command.settings.photo_dir),
             command.embeddings,
             name,
             await hash_password(password),

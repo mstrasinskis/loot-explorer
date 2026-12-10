@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.config import Settings
-from app.knowledge import ingest
+from app.knowledge import chunking, ingest
 from app.knowledge.chunking import ChunkSetting, chunk_library
 from app.knowledge.ingest import chunk_id
 from app.knowledge.store import VECTOR_TYPE, KnowledgeStore
@@ -32,7 +32,7 @@ from tests.knowledge import (
 pytestmark = pytest.mark.anyio
 
 COLUMNS = ("content", "document_path", "kind", "title", "section_path", "chunker_version")
-OTHER_SETTING = ChunkSetting(size=1500, overlap=150)
+OTHER_SETTING = ChunkSetting(size=1500)
 
 
 @pytest.fixture
@@ -243,6 +243,27 @@ async def test_a_new_setting_or_model_replaces_every_chunk(
 
     assert status == 0
     assert await stored_chunks(db_engine) == expected_chunks(library, **change)
+    assert capsys.readouterr().out.splitlines() == summary(
+        documents=3, chunks=8, added=8, deleted=8, requests=1, tokens=12, cost="0.000024"
+    )
+
+
+@pytest.mark.usefixtures("ingested")
+async def test_a_new_chunker_revision_replaces_every_chunk(
+    db_engine: AsyncEngine,
+    embeddings_route: respx.Route,
+    make_settings: Callable[..., Settings],
+    library: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The same library gives the same texts, under the next revision's version.
+    monkeypatch.setattr(chunking, "CHUNKER_REVISION", chunking.CHUNKER_REVISION + 1)
+
+    status = await ingest_library(db_engine, make_settings(), library)
+
+    assert status == 0
+    assert await stored_chunks(db_engine) == expected_chunks(library)
     assert capsys.readouterr().out.splitlines() == summary(
         documents=3, chunks=8, added=8, deleted=8, requests=1, tokens=12, cost="0.000024"
     )
