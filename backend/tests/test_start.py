@@ -396,3 +396,37 @@ def test_as_root_in_the_image_the_data_goes_to_the_images_user_before_the_proces
         ("setgid", image_user.pw_gid),
         ("setuid", image_user.pw_uid),
     ]
+
+
+def test_a_file_that_the_server_removes_meanwhile_stops_nothing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A command such as the backup runs while the server writes, and a photo's temporary file
+    is renamed between the listing and its owner's change."""
+    data_dir = tmp_path / "data"
+    (data_dir / "photos" / "account").mkdir(parents=True)
+    temporary = data_dir / "photos" / "account" / "photo.jpg.tmp"
+    temporary.write_bytes(b"")
+    (data_dir / "loot-explorer.db").write_bytes(b"")
+    image_user = pwd.struct_passwd(
+        (IMAGE_USER, "x", os.getuid() + 1, os.getgid() + 1, "", "/", "/bin/sh")
+    )
+    owned: list[Path] = []
+    dropped: list[int] = []
+
+    def lchown(path: Path, uid: int, gid: int) -> None:
+        if Path(path) == temporary:
+            raise FileNotFoundError(2, "No such file or directory")
+        owned.append(Path(path))
+
+    monkeypatch.setattr(os, "geteuid", lambda: 0)
+    monkeypatch.setattr(pwd, "getpwnam", lambda name: image_user)
+    monkeypatch.setattr(os, "lchown", lchown)
+    monkeypatch.setattr(os, "setgroups", lambda groups: None)
+    monkeypatch.setattr(os, "setgid", lambda gid: None)
+    monkeypatch.setattr(os, "setuid", dropped.append)
+
+    run_as_image_user(data_dir)
+
+    assert set(owned) == {data_dir, *data_dir.rglob("*")} - {temporary}
+    assert dropped == [image_user.pw_uid]

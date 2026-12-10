@@ -20,6 +20,7 @@ uv run python -m app.seed             # a new account with the seed catalog, emb
 uv run python -m app.search.backfill  # embed the items and functions without a current vector, of one account by its name or of every account; spends credits
 uv run python -m app.auth.accounts    # list the accounts' names with the days they were made
 uv run python -m app.auth.reset_password NAME   # set a new password for an account, which ends its sign-ins
+uv run python -m app.backup           # a copy of the data directory into its backup/, or the directory named, while the server runs
 uv run python -m app.knowledge.ingest # make the knowledge base match knowledge/, the help in knowledge/help/ included; spends credits
 uv run alembic revision --autogenerate -m "Add the items table"   # after a model change
 uv run python -m app.start            # the image's start: the migrations, the ingestion, then the server on PORT of every interface; spends credits

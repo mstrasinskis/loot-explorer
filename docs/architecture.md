@@ -638,7 +638,7 @@ flowchart LR
     uvicorn --> openmeteo(["Open-Meteo<br/>no key"])
 ```
 
-The migrations and the ingestion run by hand in development and in the image's start, and the commands over the same directory ([backend/AGENTS.md](../backend/AGENTS.md#commands)). A photo that no row names is deleted after the commit, and the start deletes what a failure left ([ADR-0041](adr/0041-photos-deleted-after-the-commit.md)). A backup is a copy of the directory, taken while the server is stopped ([running.md](running.md#backup-and-restore)). The secrets live in a `.env` outside it.
+The migrations and the ingestion run by hand in development and in the image's start, and the commands over the same directory ([backend/AGENTS.md](../backend/AGENTS.md#commands)). A photo that no row names is deleted after the commit, and the start deletes what a failure left ([ADR-0041](adr/0041-photos-deleted-after-the-commit.md)). A backup is a copy of the directory, which `python -m app.backup` writes into its `backup/` while the server runs ([running.md](running.md#backup-and-restore)). It links the photos, which are never changed in place, then holds the write lock for milliseconds while it links those written since and begins a read, whose snapshot it copies with SQLite's online backup once the app writes again. The start's sweep deletes a photo of the copy that no row of it names. The secrets live in a `.env` outside it.
 
 ### The image
 

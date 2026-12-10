@@ -71,11 +71,6 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
   - `python3 scripts/release.py 0.2.0`, read the change, commit it as `Release 0.2.0`, push `main`, then the annotated tag `v0.2.0`, or a candidate `v0.2.0-rc.1` first to try the Release workflow without moving `latest`
   - after the first push of the image, look at the package `loot-explorer` on GitHub: make it public, since GitHub may create it private, and check that it is linked to the repository
 
-### A backup while the instance runs
-
-- **Why:** ADR-0033 has a backup taken while the container is stopped, as [running.md](running.md#backup-and-restore) describes it. People copy a data directory on a schedule, without stopping anything, and a copy of a SQLite database in the middle of a write may not open.
-- **Where to start:** a command that writes a consistent copy of the database with SQLite's online backup, for the scheduled copy to take.
-
 ### Another provider, or local models
 
 - **Why:** people who host for their privacy expect to point an app at models of their own, through an OpenAI-compatible address such as Ollama's. The app speaks to OpenRouter alone: its model IDs, its transcription, its embeddings, and the prices that the app shows come from its `cost` field.

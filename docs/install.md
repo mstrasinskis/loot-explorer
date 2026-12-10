@@ -224,7 +224,7 @@ A host whose disk does not persist, or does not lock files, cannot: Cloudflare's
 The data directory holds every catalog in the clear: the things with their notes, prices and photos, the notes about each person, the conversations with the assistant and the Before you buy sessions. The app seals none of it, so whoever reads the directory, or a copy of it, reads every catalog on the instance ([ADR-0039](adr/0039-no-encryption-at-rest.md)). Only the passwords and the sign-ins' secrets are kept as hashes.
 
 - **Encrypt the disk** that holds `data/`: FileVault on a Mac, BitLocker on Windows, LUKS on Linux. A disk that is lost, stolen or sold then reads as noise.
-- **Encrypt the backups** with a tool that does it, such as [restic](https://restic.net/) or [borg](https://www.borgbackup.org/), under a password of the backup's own that you keep apart from it ([running.md](running.md#backup-and-restore)). A plain copy of `data/` in a cloud drive is every catalog in that drive.
+- **Encrypt the backups** with a tool that does it, such as [restic](https://restic.net/) or [borg](https://www.borgbackup.org/), under a password of the backup's own that you keep apart from it ([running.md](running.md#backup-and-restore)). A plain copy of `data/`, or of the backup that the app writes into `data/backup/`, in a cloud drive is every catalog in that drive.
 - **Keep the machine to yourself.** Whoever has a shell on it, or the account of a host in the cloud, reads the directory. On a host in the cloud, the volume and its snapshots are as safe as the host keeps them.
 
 ## What leaves an instance

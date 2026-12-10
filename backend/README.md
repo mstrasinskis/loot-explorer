@@ -167,17 +167,17 @@ The knowledge base is the library in `knowledge/`, chunked and embedded into `kn
 uv run python -m app.knowledge.ingest
 ```
 
-A backup is a copy of the data directory, taken while the server is stopped, so that the database and its write-ahead log are one file and the photos match the rows. A copy holds every account, in the clear, and restoring it brings each back, an account deleted after the copy included, with the password and the sign-ins it had then. Whoever holds the copy reads every catalog in it, so keep it encrypted, with a backup tool that encrypts, such as restic or borg ([running.md](../docs/running.md#backup-and-restore)).
+A backup is a copy of the data directory, which this command writes into `data/backup/` while the server runs, or into the directory that its argument names. The database is copied as it stood at one moment, and the photos are hard links, which take no space until the app deletes the originals. It prints where it wrote. A copy holds every account, in the clear, and restoring it brings each back, an account deleted after the copy included, with the password and the sign-ins it had then. Whoever holds the copy reads every catalog in it, so keep it encrypted, with a backup tool that encrypts, such as restic or borg ([running.md](../docs/running.md#backup-and-restore)).
 
 ```bash
-tar -czf loot-explorer-data.tar.gz data
+uv run python -m app.backup
 ```
 
-To restore it, stop the server, delete `data/` and unpack the archive in its place:
+To restore it, stop the server, and put the copy in place of `data/`:
 
 ```bash
-rm -rf data
-tar -xzf loot-explorer-data.tar.gz
+mv data data.before-restore
+mv data.before-restore/backup data
 ```
 
 ## Logs

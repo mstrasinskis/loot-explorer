@@ -158,9 +158,9 @@ def _write(directory: Path, name: str, data: bytes) -> None:
             os.fsync(file.fileno())
         # The rename is atomic, so a file under its final name is always complete.
         temporary.replace(final)
-        _sync_directory(directory)
+        sync_directory(directory)
         if is_new:
-            _sync_directory(directory.parent)
+            sync_directory(directory.parent)
     except OSError:
         temporary.unlink(missing_ok=True)
         # The caller never learns the name of a write that failed.
@@ -168,7 +168,7 @@ def _write(directory: Path, name: str, data: bytes) -> None:
         raise
 
 
-def _sync_directory(directory: Path) -> None:
+def sync_directory(directory: Path) -> None:
     """Sync a directory's entries, a new file's name among them."""
     descriptor = os.open(directory, os.O_RDONLY)
     try:

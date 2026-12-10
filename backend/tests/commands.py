@@ -26,7 +26,8 @@ def run_on(
     stdin: str,
 ) -> None:
     """Make the command of `module` open the test's settings and engine, which it leaves open,
-    with `argv` after its name and `stdin` piped, as a script would run it."""
+    with `argv` after its name and `stdin` piped, as a script would run it. A command that opens
+    only the settings gets the test's."""
 
     @asynccontextmanager
     async def open_command() -> AsyncGenerator[Command]:
@@ -36,7 +37,9 @@ def run_on(
             )
 
     monkeypatch.setattr(app.commands, "open_command", open_command)
-    if hasattr(module, "open_command"):
-        monkeypatch.setattr(module, "open_command", open_command)
+    monkeypatch.setattr(app.commands, "open_settings", lambda: settings)
+    for name, opened in (("open_command", open_command), ("open_settings", lambda: settings)):
+        if hasattr(module, name):
+            monkeypatch.setattr(module, name, opened)
     monkeypatch.setattr(sys, "argv", [module.__name__, *argv])
     monkeypatch.setattr(sys, "stdin", io.StringIO(stdin))
