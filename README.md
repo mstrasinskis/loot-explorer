@@ -31,7 +31,7 @@ and open <http://localhost:8000>, where *Create a new catalog* makes yours. Comp
 The app is made for the phone, which photographs your things. Another device reaches it through HTTPS in front, which the passkeys, the location and the microphone need too. Two ways take the fewest steps ([The quickest way](docs/install.md#the-quickest-way)):
 
 - **On your computer, with Tailscale.** Install [Tailscale](https://tailscale.com/download) on the computer and on each phone, run `tailscale serve --bg 8000`, put the `https://…ts.net` address that it prints in `.env` as `BASE_URL`, and run `docker compose up -d` again. Each phone opens that address wherever it is, while the computer is on, and the data stays on the computer ([Tailscale Serve](docs/install.md#tailscale-serve)).
-- **On Railway, in the cloud.** A service from the published image, a volume at `/data`, your key, a sign-up password and `BASE_URL` as its variables, and a domain that Railway makes: no command line, for a monthly bill ([Railway](docs/install.md#railway)). It needs the image of the first release, `v0.2.0`, which is not published yet.
+- **On Railway, in the cloud.** A service from the published image, a volume at `/data`, your key, a sign-up password and `BASE_URL` as its variables, and a domain that Railway makes: no command line, for a monthly bill ([Railway](docs/install.md#railway)).
 
 [docs/install.md](docs/install.md) is the whole guide: Caddy with a domain on a server of your own, [the other hosts in the cloud](docs/install.md#a-host-in-the-cloud), Render, Fly.io and a rented machine, and what leaves an instance. [docs/settings.md](docs/settings.md) lists every setting, and [docs/running.md](docs/running.md) covers upgrades, backups and the first errors.
 

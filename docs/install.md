@@ -16,7 +16,7 @@ The app is made for the phone, which photographs the things, so the quickest way
   2. Follow [Start it](#start-it): the clone, `.env` with your OpenRouter key, and `docker compose up -d`.
   3. Run `tailscale serve --bg 8000`, set `BASE_URL` in `.env` to the `https://…ts.net` address that it prints, and run `docker compose up -d` again ([Tailscale Serve](#tailscale-serve)).
   4. Open that address on the phone, create your catalog, and add a passkey in Settings.
-- **On Railway, in the cloud.** It runs without your computer and needs no command line, for a monthly bill, and whoever controls the Railway account can read the catalogs. It needs the image that a release publishes, which the first release, `v0.2.0`, has yet to do. [Railway](#railway) has the steps: a service from the image, a volume at `/data`, your key, a sign-up password and `BASE_URL` as its variables, and a domain that Railway makes.
+- **On Railway, in the cloud.** It runs without your computer and needs no command line, for a monthly bill, and whoever controls the Railway account can read the catalogs. [Railway](#railway) has the steps: a service from the image, a volume at `/data`, your key, a sign-up password and `BASE_URL` as its variables, and a domain that Railway makes.
 
 When unsure, start on your computer. A catalog moves to a host later with *Export catalog* and *Replace catalog* in Settings ([running.md](running.md#backup-and-restore)).
 
@@ -24,7 +24,7 @@ When unsure, start on your computer. A catalog moves to a host later with *Expor
 
 You need two files from the app's repository, `compose.yaml` and `.env.example`, in a directory of their own:
 
-- **From a clone,** which also holds the source that Compose builds the image from while no release has published it:
+- **From a clone,** which also holds the source that Compose builds the image from when the registry has none:
 
   ```bash
   git clone https://github.com/mstrasinskis/loot-explorer.git
@@ -60,7 +60,7 @@ What `compose.yaml` does:
 
 - **It runs one container,** `loot-explorer`, on port 8000 of the machine itself, restarted unless you stop it, with its settings from `.env` and its data in `data/` beside the file: the database, `loot-explorer.db`, and the photos. It holds every catalog in the clear ([Keep the data safe](#keep-the-data-safe)). The start gives `data/` to the user with the ID 1000, the first user of most Linux systems; where you are another user, copy or delete it with `sudo`.
 - **It names the published image,** `ghcr.io/mstrasinskis/loot-explorer`, with the tag of its version's line, such as `0.2`, and pulls it when the machine has no image of that tag. The release signs where the image comes from, which [GitHub's command line](https://cli.github.com/) checks: `gh attestation verify oci://ghcr.io/mstrasinskis/loot-explorer:0.2 --repo mstrasinskis/loot-explorer` says whether this repository's release workflow built it.
-- **It builds the image from the source beside it** when the registry has none. Until the first release publishes the image, GitHub's registry answers the pull with `denied`, and Compose builds it from the clone instead, which takes some minutes the first time. With the two files alone, there is nothing to build from, so they work only once a release has published the image. No release has yet: the first, `v0.2.0`, is the author's to publish.
+- **It builds the image from the source beside it** when the registry has none of that tag, which takes some minutes the first time. With the two files alone, there is nothing to build from, so they need the published image.
 - **It starts the image it has.** `docker compose pull` takes the newer image of the line, and `docker compose up -d` then starts it ([running.md](running.md#upgrading)). `docker compose up -d --build` builds the clone's source in its place.
 
 The line is pinned rather than `latest`, which moves with every release, those that need a step by hand included ([ADR-0035](adr/0035-releases-and-versions.md)).
