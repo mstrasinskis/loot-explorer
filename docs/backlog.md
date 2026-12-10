@@ -89,8 +89,8 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 
 ### The files of a public repository
 
-- **Why:** a public repository is expected to say how to report a vulnerability, how to contribute and what support there is, and to run its checks on every change. `SECURITY.md`, `CONTRIBUTING.md` and the two workflows of [ADR-0035](adr/0035-releases-and-versions.md) are in place; it has no issue templates, and nothing updates the dependencies, the pinned actions or the base images.
-- **Where to start:** issue templates for a bug, which asks for the version that Settings names, and for an idea; and updates of the dependencies, the actions and the base images on a schedule, which would be one more service or a step of the author's.
+- **Why:** a public repository is expected to say how to report a vulnerability, how to contribute and what support there is, and to run its checks on every change. `SECURITY.md` with GitHub's private reporting, `CONTRIBUTING.md`, the two workflows of [ADR-0035](adr/0035-releases-and-versions.md) and Dependabot's weekly updates of the dependencies, the actions and the base images are in place; it has no issue templates.
+- **Where to start:** issue templates for a bug, which asks for the version that Settings names, and for an idea.
 
 ## Provisional decisions
 
