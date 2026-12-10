@@ -134,7 +134,7 @@ The simpler shape:
 | The tunings by model ([ADR-0037](adr/0037-tunings-by-model.md)): five tables hold six tunings, and only the judge has a second model | A prompt and an effort per use, with one override for the judge's second model | ~100 |
 | Four direct model calls: recognition, the extraction of the functions, the judge and the summary | One `chat_json()` helper over `post()`, which returns the JSON and the usage | ~120 |
 | `scripts/release.py` (561 lines, 378 of tests), which writes the version into five files | Take the version from the tag at build time, or use release-please | ~600 |
-| Test-only code: `search_knowledge()`, `run_assistant()`, the `CatalogContext` base, the one-implementation `PhotoStore` protocol | Remove it, or move it into `tests/` | ~150 |
+| Test-only code: `search_knowledge()`, `run_assistant()`, the `CatalogContext` base, the one-implementation `PhotoStore` protocol | Done: removed, or moved into `tests/` | ~150 |
 
 The tunings also have a trap for whoever runs the app. A `CHAT_MODEL` without a tuning silently runs on Luna's reasoning efforts, the assistant's being `none`. Whether every model accepts that is *unverified*.
 
