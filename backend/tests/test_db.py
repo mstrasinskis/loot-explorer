@@ -13,7 +13,7 @@ import respx
 from alembic import command
 from alembic.util import CommandError
 from fastapi import FastAPI, Request
-from sqlalchemy import select, text, update
+from sqlalchemy import Connection, select, text, update
 from sqlalchemy.exc import DBAPIError, OperationalError, StatementError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -125,6 +125,7 @@ async def test_a_locked_transaction_makes_every_other_write_wait(
         async with db_session(db_connection) as session:
             await lock_database(session)
             number = await session.scalar(select(Account.last_item_number))
+            assert number is not None
             await asyncio.sleep(0.05)
             await session.execute(update(Account).values(last_item_number=number + 1))
             await session.commit()
@@ -169,8 +170,8 @@ async def test_the_migrations_keep_the_rows_that_refer_to_a_rebuilt_table(
 ) -> None:
     # A batch migration drops the table it rebuilds, which would delete, by the cascades, every
     # row that refers to it: env.py turns the foreign keys off for the run, and on again after.
-    def migrate_down_and_up(connection: object) -> None:
-        config = alembic_config(connection)  # type: ignore[arg-type]
+    def migrate_down_and_up(connection: Connection) -> None:
+        config = alembic_config(connection)
         command.downgrade(config, "base")
         command.upgrade(config, "head")
 

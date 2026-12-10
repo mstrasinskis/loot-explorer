@@ -206,7 +206,7 @@ async def test_usage_sums_the_accounts_records(
     # Inserted out of time order, so that the first and last records by ID are not the first
     # and last requests.
     await db_connection.execute(
-        insert(UsageRecord.__table__),
+        insert(UsageRecord),
         [
             usage_row(account_id, last, 100, 0.1),
             usage_row(account_id, first, 200, 0.2, "invalid_model_output"),
@@ -270,7 +270,7 @@ async def test_usage_sums_the_transcriptions_apart_too(
     token = await create_account(api)
     account_id = await account_id_of(db_connection, token)
     await db_connection.execute(
-        insert(UsageRecord.__table__),
+        insert(UsageRecord),
         [
             usage_row(account_id, datetime(2026, 9, 1, tzinfo=UTC), 2000, 0.2),
             usage_row(account_id, datetime(2026, 9, 2, tzinfo=UTC), 80, 0.01, kind="transcription"),

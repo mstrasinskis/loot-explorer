@@ -20,6 +20,7 @@ import pytest
 import respx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from langchain_core.callbacks import AsyncCallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, ToolMessage
 from langchain_core.outputs import ChatResult
@@ -40,7 +41,6 @@ from app.knowledge.search import search_by_vector
 from app.knowledge.store import get_knowledge_store
 from app.llm.chat import get_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
-from app.llm.tracing import Tracing
 from app.main import create_app
 from app.models import Account, SignIn, UsageRecord
 from app.request_limit import within_request_limit
@@ -66,7 +66,7 @@ from tests.helpers import (
 )
 from tests.items import ITEM, new_id, note, put_item
 from tests.knowledge import FAKE_EMBEDDINGS
-from tests.tracing import RecordingClient
+from tests.tracing import RecordingClient, tracing_through
 from tests.vectors import account_of
 from tests.weather import forecast_body
 
@@ -499,7 +499,11 @@ async def test_the_answer_goes_out_when_it_cannot_be_stored(
         foreign key, as the usage record does."""
 
         async def _agenerate(
-            self, messages: list[BaseMessage], stop: list[str] | None = None, **kwargs: Any
+            self,
+            messages: list[BaseMessage],
+            stop: list[str] | None = None,
+            run_manager: AsyncCallbackManagerForLLMRun | None = None,
+            **kwargs: Any,
         ) -> ChatResult:
             await db_connection.execute(delete(Account).where(Account.id == account_id))
             return self._generate(messages, stop)
@@ -811,7 +815,7 @@ async def test_the_run_is_traced_under_the_request_id(
     client = RecordingClient()
     # The lifespan built no tracing, because the test settings hold no key
     assert app.state.tracing is None
-    app.state.tracing = Tracing(client, "loot-explorer")
+    app.state.tracing = tracing_through(client)
     use_model(scripted(reply("Nothing yet.")))
 
     response = await post_message(api, token, "What do I own?")

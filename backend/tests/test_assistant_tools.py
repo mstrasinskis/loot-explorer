@@ -593,7 +593,7 @@ async def test_any_other_failure_is_an_error_result_without_its_message(
 
 
 def test_list_catalogs_description_names_every_category() -> None:
-    context = make_context(None, stranger(), None)  # type: ignore[arg-type]  # never used
+    context = make_context(None, stranger(), None)  # ty: ignore[invalid-argument-type]  # never used
     description = tools_of(context)["list_catalog"].description
 
     assert all(category in description for category in CATEGORIES)
@@ -889,7 +889,7 @@ async def test_update_item_takes_the_item_of_the_conversation_over_one_it_did_no
 
 
 def test_update_items_description_names_every_category_color_and_frequency() -> None:
-    context = make_context(None, stranger(), None)  # type: ignore[arg-type]  # never used
+    context = make_context(None, stranger(), None)  # ty: ignore[invalid-argument-type]  # never used
     # The docstring wraps its lines, so a label of several words can break across two
     description = " ".join(tools_of(context)["update_item"].description.split())
 

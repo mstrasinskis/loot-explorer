@@ -15,6 +15,7 @@ from app.before_you_buy.thing import BeforeYouBuyThing, BeforeYouBuyThingInput
 from app.catalog.fields import Storable
 from app.schemas import ApiModel, StrictApiModel, Usage
 
+SessionStatus = Literal["open", "closed"]
 Outcome = Literal["skip", "buy"]
 
 
@@ -104,7 +105,7 @@ class BeforeYouBuySession(ApiModel):
     """A session on a thing, with its turns, the opening turn first."""
 
     id: uuid.UUID
-    status: Literal["open", "closed"]
+    status: SessionStatus
     outcome: Outcome | None = Field(
         description="How the person closed the session: `skip`, they don't need the thing, or "
         "`buy`, they still want it. Null while it is open."

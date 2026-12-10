@@ -9,10 +9,14 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.auth.schemas import ChatMode
+from app.before_you_buy.schemas import Outcome, SessionStatus
+from app.catalog.fields import NoteSource
 from app.db import Base, UtcDateTime
 
 # The dimension of EMBEDDING_MODEL's vectors, which the embeddings client checks
@@ -38,7 +42,7 @@ class Account(Base):
     last_item_number: Mapped[int] = mapped_column(default=0, server_default="0")
     # The mode of the account's assistant and Before you buy sessions, `quick` or `thorough`,
     # which picks their chat model (app/llm/chat.py, ADR-0038).
-    chat_mode: Mapped[str] = mapped_column(default="thorough", server_default="thorough")
+    chat_mode: Mapped[ChatMode] = mapped_column(Text, default="thorough", server_default="thorough")
 
 
 class Passkey(Base):
@@ -173,8 +177,7 @@ class Note(Base):
     # The note's place in its item's list, or in the person's
     position: Mapped[int]
     text: Mapped[str]
-    # A NoteSource from app/catalog/fields.py
-    source: Mapped[str]
+    source: Mapped[NoteSource] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 
@@ -248,10 +251,9 @@ class BeforeYouBuySession(Base):
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     # When the last turn was stored, or the session closed
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime)
-    # `open` or `closed`
-    status: Mapped[str]
-    # `skip` or `buy` once the session is closed
-    outcome: Mapped[str | None]
+    status: Mapped[SessionStatus] = mapped_column(Text)
+    # Once the session is closed
+    outcome: Mapped[Outcome | None] = mapped_column(Text)
     # The thing as app/before_you_buy/thing.py's BeforeYouBuyThing renders it to JSON
     thing: Mapped[dict[str, Any]] = mapped_column(JSON)
     # The JPEG thumbnail of the thing's crop, or none for a thing from the chat

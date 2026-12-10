@@ -71,7 +71,7 @@ def make_start_settings(make_settings: Callable[..., Settings]) -> Callable[...,
     """Build a start's settings, those of make_settings with the test's overrides, checked as
     the start checks those it reads."""
 
-    def build(**overrides: object) -> Settings:
+    def build(**overrides: Any) -> Settings:
         values = make_settings().model_dump()
         return start.StartSettings(_env_file=None, **{**values, **overrides})
 
@@ -215,8 +215,9 @@ def test_a_start_names_every_wrong_setting_and_missing_key_without_a_value(
 def test_a_start_reads_its_settings_from_the_environment_with_the_openrouter_key_required(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # Not backend/.env, which no test reads
-    monkeypatch.setitem(start.StartSettings.model_config, "env_file", None)
+    # Not backend/.env, which no test reads. pytest types setitem()'s mapping by the one item,
+    # which a TypedDict is not.
+    monkeypatch.setitem(start.StartSettings.model_config, "env_file", None)  # ty: ignore[invalid-argument-type]
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
 
     with pytest.raises(ValidationError) as error:

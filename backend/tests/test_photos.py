@@ -15,6 +15,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from PIL import ExifTags, Image
+from PIL.JpegImagePlugin import JpegImageFile
 from sqlalchemy import delete, event, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
@@ -93,7 +94,9 @@ async def test_put_photo_stores_the_upload_and_a_thumbnail(
     thumbnail = Image.open(io.BytesIO(response.content))
     assert (thumbnail.format, thumbnail.mode, thumbnail.size) == ("JPEG", "RGB", (256, 128))
     # The quantization tables show the quality.
-    assert thumbnail.quantization == Image.open(io.BytesIO(jpeg(8, 8, quality=80))).quantization
+    expected = Image.open(io.BytesIO(jpeg(8, 8, quality=80)))
+    assert isinstance(thumbnail, JpegImageFile) and isinstance(expected, JpegImageFile)
+    assert thumbnail.quantization == expected.quantization
     assert (await get_item(api, token, item_id)).json() == item
     assert await list_items(api, token) == [item]
 

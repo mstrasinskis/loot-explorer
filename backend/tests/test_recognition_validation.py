@@ -143,7 +143,9 @@ def test_the_notes_fit_the_item_api_as_they_are() -> None:
     # The item API refuses a blank, a repeated and an overlong note.
     item = parse_item(notes=["Long. " * 100, " Long.  Long. " * 50, "", "A tote."])
 
-    notes = [{"text": note, "source": "recognition", "relatedItemId": None} for note in item.notes]
+    notes: list[dict[str, Any]] = [
+        {"text": note, "source": "recognition", "relatedItemId": None} for note in item.notes
+    ]
     assert len(TypeAdapter(Notes).validate_python(notes)) == 2
     assert len(notes[0]["text"]) == MAX_NOTE_LENGTH
 

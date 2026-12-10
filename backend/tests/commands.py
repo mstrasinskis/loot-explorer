@@ -3,7 +3,7 @@ the lines of stdin that the test gives."""
 
 import io
 import sys
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from types import ModuleType
 
@@ -29,7 +29,7 @@ def run_on(
     with `argv` after its name and `stdin` piped, as a script would run it."""
 
     @asynccontextmanager
-    async def open_command() -> AsyncIterator[Command]:
+    async def open_command() -> AsyncGenerator[Command]:
         async with httpx.AsyncClient() as http_client:
             yield Command(
                 settings, engine, http_client, OpenRouterEmbeddings(http_client, settings)

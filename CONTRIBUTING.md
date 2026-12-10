@@ -10,6 +10,7 @@ Loot Explorer is kept by one person, for their own use first. An issue or a pull
 uv lock --check
 uv run ruff check .
 uv run ruff format --check .
+uv run ty check
 uv run pytest -q
 ```
 

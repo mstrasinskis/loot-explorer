@@ -68,7 +68,9 @@ async def with_usage[T](
     return result
 
 
-def _totals_of(kind: UsageKind) -> tuple[ColumnElement[int], ...]:
+def _totals_of(
+    kind: UsageKind,
+) -> tuple[ColumnElement[int], ColumnElement[int], ColumnElement[float]]:
     """The count, tokens and cents of the records of `kind`, as columns of the summary."""
     of_kind = UsageRecord.kind == kind
     return (

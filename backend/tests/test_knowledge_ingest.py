@@ -5,6 +5,7 @@ import shutil
 import uuid
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import httpx
 import numpy as np
@@ -236,7 +237,7 @@ async def test_a_new_setting_or_model_replaces_every_chunk(
     make_settings: Callable[..., Settings],
     library: Path,
     capsys: pytest.CaptureFixture[str],
-    change: dict[str, object],
+    change: dict[str, Any],
 ) -> None:
 
     status = await ingest_library(db_engine, make_settings(), library, **change)
@@ -324,8 +325,9 @@ async def test_a_failed_request_stops_the_ingestion_and_nothing_is_deleted(
     monkeypatch.setattr(ingest, "MAX_TEXTS_PER_REQUEST", 2)
     # The second request gets three vectors for its two texts.
     three_vectors = embeddings_body(vector(1), vector(1), vector(1), usage=EMBEDDING_USAGE)
+    # respx calls a callable in the list too, which its types leave out.
     embeddings_route.mock(
-        side_effect=[embed_with_fake_vectors, httpx.Response(200, json=three_vectors)]
+        side_effect=[embed_with_fake_vectors, httpx.Response(200, json=three_vectors)]  # ty: ignore[invalid-argument-type]
     )
 
     status = await ingest_library(db_engine, make_settings(), library, OTHER_SETTING)

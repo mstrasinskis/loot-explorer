@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator, Callable, Iterator
 from datetime import UTC, datetime
 from http.cookiejar import Cookie, CookieJar, DefaultCookiePolicy
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -54,8 +55,8 @@ def make_settings(tmp_path: Path) -> Callable[..., Settings]:
     """Build settings for a test, with a data directory of the test's own. They never read
     `backend/.env`."""
 
-    def build(**overrides: object) -> Settings:
-        values: dict[str, object] = {
+    def build(**overrides: Any) -> Settings:
+        values: dict[str, Any] = {
             "openrouter_api_key": TEST_API_KEY,
             # Sign-up stays open to every account that a test creates (ADR-0033).
             "signup_password": TEST_SIGNUP_PASSWORD,

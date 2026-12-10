@@ -2,6 +2,7 @@
 rule, the order, what a kept function keeps, and the refresh's hash."""
 
 from app.catalog.content import StoredFunction
+from app.catalog.fields import FunctionSource
 from app.catalog.functions import merge_functions
 from app.catalog.schemas import FunctionInput
 
@@ -10,8 +11,8 @@ LATER = NOW + 3_600_000
 HASH = bytes(range(32))
 
 
-def function(text: str, source: str = "recognition") -> FunctionInput:
-    return FunctionInput(text=text, source=source)  # type: ignore[arg-type]
+def function(text: str, source: FunctionSource = "recognition") -> FunctionInput:
+    return FunctionInput(text=text, source=source)
 
 
 def test_a_repeated_function_keeps_its_source_and_time_and_the_others_are_written_anew() -> None:

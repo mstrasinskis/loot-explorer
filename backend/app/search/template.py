@@ -4,7 +4,7 @@ import hashlib
 from collections.abc import Sequence
 from typing import Protocol
 
-from app.catalog.fields import CATEGORY_LABELS
+from app.catalog.fields import CATEGORY_LABELS, Category
 
 # Raise it with every change to the text, a category label's included. An entry of another
 # version is stale, and the backfill replaces it.
@@ -18,7 +18,7 @@ class TemplateFields(Protocol):
     @property
     def name(self) -> str: ...
     @property
-    def category(self) -> str: ...
+    def category(self) -> Category: ...
     @property
     def colors(self) -> Sequence[str]: ...
 

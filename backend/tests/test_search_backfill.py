@@ -151,7 +151,8 @@ async def test_the_backfill_embeds_the_missing_and_stale_embeddings(
     (name, secret), items = await named_account(api), numbered(3)
     missing, stale, _ = items
     # The embedding of the first save fails.
-    embeddings_route.mock(side_effect=[UPSTREAM_DOWN, WITH_USAGE, WITH_USAGE])
+    # respx calls a callable in the list too, which its types leave out.
+    embeddings_route.mock(side_effect=[UPSTREAM_DOWN, WITH_USAGE, WITH_USAGE])  # ty: ignore[invalid-argument-type]
     await save_all(api, secret, items)
     account = await account_of(db_connection, secret)
     await change_vectors(db_connection, account, uuid.UUID(stale), change, model=model)
@@ -291,7 +292,8 @@ async def test_a_failed_request_stops_the_backfill_and_its_billed_usage_is_recor
     embeddings_route.reset()
     # The second request gets two vectors for its two texts, and a third for no text.
     three_vectors = embeddings_body(vector(1), vector(1), vector(1), usage=EMBEDDING_USAGE)
-    embeddings_route.mock(side_effect=[WITH_USAGE, httpx.Response(200, json=three_vectors)])
+    # respx calls a callable in the list too, which its types leave out.
+    embeddings_route.mock(side_effect=[WITH_USAGE, httpx.Response(200, json=three_vectors)])  # ty: ignore[invalid-argument-type]
 
     status = await run_backfill(db_connection, make_settings(), name)
 

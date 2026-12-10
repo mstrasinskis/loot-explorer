@@ -9,11 +9,12 @@ Run these in `backend/`.
 ```bash
 uv sync                  # install dependencies into .venv
 uv run alembic upgrade head           # create the database in data/, or apply the new migrations
-uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
+uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log --reload
 uv run pytest            # all tests, offline
 uv run pytest tests/test_config.py -k base_url   # one file or test
 uv run ruff check        # lint
 uv run ruff format       # format; add --check to verify only
+uv run ty check          # type check app/, evals/, migrations/ and tests/
 uv run python -m app.openapi_export   # rewrite openapi.json after an API change
 uv run python -m app.seed             # a new account with the seed catalog, embedded, under the name and password it asks for
 uv run python -m app.search.backfill  # embed the items and functions without a current vector, of one account by its name or of every account; spends credits
@@ -36,6 +37,7 @@ uv run python -m app.start            # the image's start: the migrations, the i
 - **LangSmith** through `langsmith`, which the app declares because it imports it ([ADR-0015](../docs/adr/0015-langsmith-tracing.md)). Its client sends from a thread of its own.
 - **Tests:** pytest, with respx mocking httpx, over a database file of each test's own. anyio's plugin runs the async tests.
 - **Lint and format:** Ruff, configured in `pyproject.toml`.
+- **Type checking:** ty, Astral's, at its default rules, configured in `pyproject.toml`, where a warning fails it too. An ignore names ty's rule, `# ty: ignore[rule]`, and says why, only where a library's types are wrong, a test double stands in for a real class, or ty cannot follow the code; ty does not honour a `# type: ignore` that names mypy's codes.
 
 ## Code map
 

@@ -3,8 +3,10 @@ app."""
 
 import asyncio
 from logging.config import fileConfig
+from typing import Literal
 
 from alembic import context
+from alembic.autogenerate.api import AutogenContext
 from sqlalchemy.engine import Connection
 
 # Puts every table on Base.metadata.
@@ -23,7 +25,7 @@ def include_name(name: str | None, type_: str, parent_names: object) -> bool:
     return not (type_ == "table" and name is not None and name.startswith("knowledge_chunks_fts"))
 
 
-def render_item(type_: str, item: object, autogen_context: object) -> str | bool:
+def render_item(type_: str, item: object, autogen_context: AutogenContext) -> str | Literal[False]:
     """A migration names a time column by the type that the database has, not by the app's."""
     if type_ == "type" and isinstance(item, UtcDateTime):
         return "sa.DateTime()"

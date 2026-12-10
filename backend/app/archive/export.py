@@ -132,7 +132,8 @@ async def archive_chunks(
     now = datetime.now(UTC)
     chunks = _Chunks()
     names: dict[uuid.UUID, str] = {}
-    with zipfile.ZipFile(chunks, "w") as archive:
+    # typeshed asks a written file for close(), which zipfile never calls on one it was given.
+    with zipfile.ZipFile(chunks, "w") as archive:  # ty: ignore[no-matching-overload]
         for item in catalog.items:
             if item.photo_file is None:
                 continue

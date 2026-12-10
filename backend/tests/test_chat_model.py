@@ -53,6 +53,8 @@ async def ask(
     with respx.mock:
         route = respx.post(OPENROUTER_URL).mock(return_value=response)
         result = await structured.ainvoke("Name one e-reader.")
+    # With include_raw, a dict of the raw message and the parsed answer
+    assert isinstance(result, dict)
     return result, route.calls.last.request
 
 

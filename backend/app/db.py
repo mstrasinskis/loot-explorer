@@ -78,7 +78,9 @@ async def lock_database(session: AsyncSession) -> None:
     the lock already."""
     connection = await session.connection()
     raw_connection = await connection.get_raw_connection()
-    if not raw_connection.driver_connection.in_transaction:
+    driver_connection = raw_connection.driver_connection
+    assert driver_connection is not None  # only an invalidated connection has none
+    if not driver_connection.in_transaction:
         await connection.exec_driver_sql("BEGIN IMMEDIATE")
 
 

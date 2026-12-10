@@ -3,7 +3,11 @@ sends from a thread of its own, with `requests`, which respx cannot mock, so no 
 one."""
 
 import uuid
-from typing import Any
+from typing import Any, cast
+
+from langsmith import Client
+
+from app.llm.tracing import Tracing
 
 
 class RecordingClient:
@@ -34,3 +38,9 @@ class RecordingClient:
     def roots(self) -> list[dict[str, Any]]:
         """The created runs that have no parent."""
         return [run for run in self.created if run.get("parent_run_id") is None]
+
+
+def tracing_through(client: RecordingClient) -> Tracing:
+    """The tracing of the project `loot-explorer` through `client`."""
+    # The recording client has what the tracer asks of LangSmith's, but not its type.
+    return Tracing(cast(Client, client), "loot-explorer")

@@ -278,6 +278,7 @@ uv run python -m evals.replaceable.run --from evals/vectors/results/<date>-<mode
 uv run pytest
 uv run ruff check
 uv run ruff format --check
+uv run ty check
 ```
 
 The tests need no Docker. They migrate one database file in a temporary directory, and each test works on a copy of it in a data directory of its own. They never reach the network, and they never read `.env`. No test sends a trace: their settings hold no LangSmith key, and LangSmith's own variables are removed from their environment.

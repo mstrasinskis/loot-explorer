@@ -13,13 +13,13 @@ The code map of `tests/`, and the rules of writing a test. [backend/AGENTS.md](.
 - `transactions.py`: the watch for a transaction left open during a call out. `api` fails the test for any call, to a provider or to a scripted model, made while the app's engine had a connection out of its pool.
 - `helpers.py`, `items.py` and `photos.py`: request builders, bodies and images, `signed_in_secret()`, the secret of a response's cookie, which no body holds, `load_by_url()`, a GET as an `<img>` sends it, and `stream_over_asgi()`.
 - `assistant.py`: the seed in an account, a tool context, `ScriptedChatModel`, and `PacedChatModel`, which holds its calls until the test lets them answer.
-- `knowledge.py`, `replaceable.py`, `passkeys.py`, `tracing.py`, `vectors.py`, `weather.py`, `commands.py` and `recordings.py`: the fixture library, a judge on OpenRouter's mocked route, `FakeAuthenticator`, `RecordingClient`, `AccountRef`, Open-Meteo's bodies with `NOW`, the weather tests' clock, `run_on()` for the commands, and recordings in the browsers' containers.
+- `knowledge.py`, `replaceable.py`, `passkeys.py`, `tracing.py`, `vectors.py`, `weather.py`, `commands.py` and `recordings.py`: the fixture library, a judge on OpenRouter's mocked route, `FakeAuthenticator`, `RecordingClient` with `tracing_through()`, `AccountRef`, Open-Meteo's bodies with `NOW`, the weather tests' clock, `run_on()` for the commands, and recordings in the browsers' containers.
 
 ## Rules
 
 - Build the app with `create_app()` and settings from `make_settings`. Never construct `Settings` without `_env_file`, because that reads the real `backend/.env`.
 - Tests never reach the network. Mock every outbound request with respx, Open-Meteo's on `outbound` with the bodies of `tests/weather.py`, and use the dummy key of `conftest.py`.
-- No test builds a `langsmith.Client`, which sends with `requests` from a thread of its own. A tracing test uses `RecordingClient`, and `isolate_environment` removes LangSmith's variables.
+- No test builds a `langsmith.Client`, which sends with `requests` from a thread of its own. A tracing test uses `RecordingClient`, through `tracing_through()` where a `Tracing` takes it, and `isolate_environment` removes LangSmith's variables.
 - A test that watches a stream as it arrives, or a client that leaves, uses `stream_over_asgi()`. httpx's `ASGITransport` returns the body only at the end, and reports no disconnect before.
 - Each test has a SQLite file of its own, a copy of one migrated once, and needs no Docker. A test that needs the database is async, with `pytest.mark.anyio`, and creates its accounts with `create_account()`.
 - The test and the app write through connections of their own, and the database has one write lock. A test commits what it wrote before the app writes, and holds no transaction open across a request.

@@ -4,6 +4,7 @@ price and cost per use, the notes about the person, and the date."""
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import httpx
 import pytest
@@ -39,8 +40,8 @@ THING = BeforeYouBuyThing(
 )
 
 
-def owned(number: int, name: str, **fields: object) -> OwnedItem:
-    values: dict[str, object] = {
+def owned(number: int, name: str, **fields: Any) -> OwnedItem:
+    values: dict[str, Any] = {
         "id": uuid.uuid4(),
         "number": number,
         "name": name,
@@ -52,7 +53,7 @@ def owned(number: int, name: str, **fields: object) -> OwnedItem:
         "purchase_date": unix_ms(NOW - timedelta(days=91)),
         "notes": (),
     }
-    return OwnedItem(**(values | fields))  # type: ignore[arg-type]
+    return OwnedItem(**(values | fields))
 
 
 def test_the_prompt_lists_the_thing_the_items_near_it_and_the_person() -> None:

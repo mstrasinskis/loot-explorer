@@ -13,6 +13,7 @@ from datetime import datetime
 from typing import Any
 
 from app import models
+from app.catalog.fields import Category, Color, FunctionSource, Mark, NoteSource
 
 
 @dataclass
@@ -22,8 +23,7 @@ class StoredFunction:
     (app/search/vectors.py)."""
 
     text: str
-    # A FunctionSource from app/catalog/fields.py
-    source: str
+    source: FunctionSource
     # Unix milliseconds, when the function was first saved
     created_at: int
     # SHA-256 of the item's text that the refresh read when it wrote or kept the function, by
@@ -37,16 +37,15 @@ class ItemContent:
     """The fields of an item that its payload holds."""
 
     name: str
-    colors: list[str]
-    category: str
+    colors: list[Color]
+    category: Category
     # Unix milliseconds, or -1 when unknown
     purchase_date: int
     purchase_price: float
     annual_upkeep: float
     days_between_uses: float
     is_container: bool
-    # A Mark from app/catalog/fields.py, or None
-    mark: str | None
+    mark: Mark | None
     # In the order they are shown
     functions: list[StoredFunction]
 
@@ -62,7 +61,10 @@ def dump_content(content: ItemContent) -> dict[str, Any]:
 
 def load_content(payload: dict[str, Any]) -> ItemContent:
     """The fields that `dump_content()` wrote, without changing `payload`."""
-    value = {**payload, "functions": [_function(function) for function in payload["functions"]]}
+    value: dict[str, Any] = {
+        **payload,
+        "functions": [_function(function) for function in payload["functions"]],
+    }
     # The payloads stored before the mark have none
     value.setdefault("mark", None)
     return ItemContent(**value)
@@ -70,9 +72,11 @@ def load_content(payload: dict[str, Any]) -> ItemContent:
 
 def _function(value: dict[str, Any]) -> StoredFunction:
     digest = value["source_hash"]
-    return StoredFunction(
-        **{**value, "source_hash": None if digest is None else bytes.fromhex(digest)}
-    )
+    stored: dict[str, Any] = {
+        **value,
+        "source_hash": None if digest is None else bytes.fromhex(digest),
+    }
+    return StoredFunction(**stored)
 
 
 def photo_version(photo_file: str | None) -> str | None:
@@ -89,8 +93,7 @@ class OpenNote:
     item_id: uuid.UUID | None
     related_item_id: uuid.UUID | None
     text: str
-    # A NoteSource from app/catalog/fields.py
-    source: str
+    source: NoteSource
     created_at: datetime
 
 

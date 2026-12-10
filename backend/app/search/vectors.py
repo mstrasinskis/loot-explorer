@@ -243,7 +243,7 @@ def _unit_rows(rows: Sequence[np.ndarray]) -> np.ndarray:
         return matrix / np.linalg.norm(matrix, axis=1, keepdims=True)
 
 
-def unit_vector(vector: Sequence[float]) -> np.ndarray:
+def unit_vector(vector: Sequence[float] | np.ndarray) -> np.ndarray:
     """A query's vector, as the provider's 32-bit floats, scaled to unit length. A query is never
     kept, so it is compared at full precision."""
     return _unit_rows([np.asarray(vector, dtype=np.float32)])[0]
@@ -303,7 +303,7 @@ class AccountVectors:
             function_rows,
         )
 
-    def embedding_distances(self, vector: Sequence[float]) -> np.ndarray:
+    def embedding_distances(self, vector: Sequence[float] | np.ndarray) -> np.ndarray:
         """The cosine distance of each item's embedding to `vector`, in the order of `item_ids`."""
         if not self.item_ids:
             return np.empty(0)

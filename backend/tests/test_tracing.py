@@ -12,7 +12,7 @@ from app.config import Settings
 from app.llm import tracing as tracing_module
 from app.llm.tracing import FLUSH_TIMEOUT_SECONDS, Tracing, build_tracing
 from app.main import create_app
-from tests.tracing import RecordingClient
+from tests.tracing import RecordingClient, tracing_through
 
 pytestmark = pytest.mark.anyio
 
@@ -74,7 +74,7 @@ def test_the_caller_can_choose_the_project(make_settings: Callable[..., Settings
 def test_a_tracer_sends_to_the_project_through_the_client() -> None:
     client = RecordingClient()
 
-    tracer = Tracing(client, "loot-explorer").tracer({"case": "blue"})
+    tracer = tracing_through(client).tracer({"case": "blue"})
 
     assert isinstance(tracer, LangChainTracer)
     assert tracer.project_name == "loot-explorer"
@@ -85,7 +85,7 @@ def test_a_tracer_sends_to_the_project_through_the_client() -> None:
 def test_a_flush_waits_a_bounded_time() -> None:
     client = RecordingClient()
 
-    Tracing(client, "loot-explorer").flush()
+    tracing_through(client).flush()
 
     assert client.flushed == [FLUSH_TIMEOUT_SECONDS]
 

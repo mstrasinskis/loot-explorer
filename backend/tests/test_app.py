@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-import httpx
+import httpx2
 import respx
 from fastapi.testclient import TestClient
 
@@ -8,7 +8,7 @@ from app.config import REPOSITORY_URL, Settings, app_version
 from app.main import create_app
 
 
-def preflight(client: TestClient, origin: str, method: str = "POST") -> httpx.Response:
+def preflight(client: TestClient, origin: str, method: str = "POST") -> httpx2.Response:
     return client.options(
         "/api/health",
         headers={

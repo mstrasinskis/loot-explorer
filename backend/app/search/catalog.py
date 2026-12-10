@@ -3,6 +3,7 @@
 import uuid
 from collections.abc import Sequence
 
+import numpy as np
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.search.vectors import AccountVectors, distance_key, read_item_embeddings
@@ -23,7 +24,9 @@ async def search_catalog(
     return rank_catalog(await read_item_embeddings(session, account_id, model), embedding)
 
 
-def rank_catalog(vectors: AccountVectors, embedding: Sequence[float]) -> list[uuid.UUID]:
+def rank_catalog(
+    vectors: AccountVectors, embedding: Sequence[float] | np.ndarray
+) -> list[uuid.UUID]:
     """The search of `search_catalog()` over vectors already read. The vectors eval reads it."""
     distances = vectors.embedding_distances(embedding)
     rows = sorted(
