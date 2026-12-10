@@ -17,12 +17,16 @@ updates:
       backend:
         update-types: [minor, patch]
 
+  # Node's types follow the image's Node, 24, which moves by hand.
   - package-ecosystem: npm
     directory: /frontend
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
     groups:
       frontend:
         update-types: [minor, patch]
@@ -38,8 +42,9 @@ updates:
         update-types: [minor, patch]
 
   # The base images of the Dockerfile, which the Checks workflow does not build: the release's
-  # build is their first test. Python's minor version is the backend's, in pyproject.toml, so it
-  # moves by hand; the digest of 3.13 updates here.
+  # build is their first test. Python's minor version is the backend's, in pyproject.toml, and
+  # Node's major the long-term release that the Checks workflow runs too, so both move by hand;
+  # their digests update here.
   - package-ecosystem: docker
     directory: /
     schedule:
@@ -49,6 +54,8 @@ updates:
     ignore:
       - dependency-name: python
         update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: node
+        update-types: [version-update:semver-major]
     groups:
       images:
         update-types: [minor, patch]
