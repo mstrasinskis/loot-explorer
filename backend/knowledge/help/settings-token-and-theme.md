@@ -9,7 +9,7 @@ tags: [help, settings, answers, quick, thorough, restore, replace catalog, accou
 
 A catalog has a name and a password, which you choose when you create it. The name has 3 to 40 characters and no other catalog on the server can have it, whatever its capitals; the password has 12 to 128 characters, and a password manager can make and keep it for you. There is no email: nothing is sent to you. Together they sign you in on every device, and a passkey can sign you in instead of them.
 
-If you forget the password, only the server's owner can set a new one: ask them. Your things, photos, notes and chats are stored locked on the server, so that a copy of its data opens nothing without the server's own key. Whoever runs the server holds that key.
+If you forget the password, only the server's owner can set a new one: ask them. The server stores your things, photos, notes and chats as they are, so whoever runs it can read them.
 
 ## Signing in and starting a catalog
 
