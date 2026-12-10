@@ -102,6 +102,12 @@ ADR-0027 was written for photos in Supabase storage. Today the photos are files 
 - **Size:** `photo_deletions.py`, `periodic.py`, the table `photo_deletions` with a migration, four background tasks, `PERIODIC_JOBS` and most of their tests went. The sweep and its tests took about as many lines, so the count stayed level: what went is a table, a loop of jobs and four background tasks.
 - **Lost:** orphan files, photos that no item names, wait on the disk until the next restart.
 
+### Small mechanisms go
+
+Each is its own change.
+
+- **LangChain's `Embeddings` base class:** done. `OpenRouterEmbeddings` is a client of our own, with `embed()` alone, and the four methods of LangChain's interface, which only the tests called, went with the base class.
+
 ## Simplifications, ranked
 
 ### 1. The documents
