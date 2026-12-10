@@ -1,6 +1,6 @@
 # Security review
 
-The review of the whole app after the photo privacy check, run on 2026-10-20 on branches `security-review` and `account-deletion-order`, from `68d4f7f` to `06b8e9c`. It covers the code and the behavior that the checks below exercised, on the author's machine, with synthetic data. It does not show that the app is secure: it lists what was checked, what was found and fixed, and what stays open or unverified. The seal of the data at rest ([ADR-0028](adr/0028-encryption-at-rest.md)) came after it, and its properties below rest on that change's tests, not on this review's checks. The move to SQLite and the data directory ([ADR-0033](adr/0033-one-image-with-sqlite.md)) came after it as well, and took the cloud with it: the boundaries below describe the app without the cloud, and the findings keep the evidence of the code they were found in. Accounts with a name and a password, whose keys a key of the instance wraps ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)), came last: [the pass over the accounts](#the-pass-over-the-accounts) reread every boundary and property that rested on a key only an account's credentials open, and the boundaries, [A breach of the stores](#a-breach-of-the-stores), the properties of the accounts and the keys, and the findings O-10 and O-11 are that pass's. The image, with the frontend served by the backend on the API's origin, came after that: [the pass over the image](#the-pass-over-the-image-and-its-one-origin) reread the web edge, and the properties of the one origin and of the start are that pass's. The export and import of a catalog came after the image: [the pass over the export and import](#the-pass-over-the-export-and-import) read the two new ways across the boundaries, an archive that a client uploads and a file of the catalog in the clear, and the boundaries of the archive and of the exported file, the properties of the archive and the finding O-12 are that pass's. The releases came after the export: [the pass over the releases](#the-pass-over-the-releases) read the version that the health check tells, the link to the source, and the workflows that check and publish, and the boundary of the build, the properties of the version and of the workflows and the finding O-13 are that pass's.
+The review of the whole app, run on 2026-10-20 on branches `security-review` and `account-deletion-order`, from `68d4f7f` to `06b8e9c`. It covers the code and the behavior that the checks below exercised, on the author's machine, with synthetic data. It does not show that the app is secure: it lists what was checked, what was found and fixed, and what stays open or unverified. The seal of the data at rest ([ADR-0028](adr/0028-encryption-at-rest.md)) came after it, and its properties below rest on that change's tests, not on this review's checks. The move to SQLite and the data directory ([ADR-0033](adr/0033-one-image-with-sqlite.md)) came after it as well, and took the cloud with it: the boundaries below describe the app without the cloud, and the findings keep the evidence of the code they were found in. Accounts with a name and a password, whose keys a key of the instance wraps ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)), came last: [the pass over the accounts](#the-pass-over-the-accounts) reread every boundary and property that rested on a key only an account's credentials open, and the boundaries, [A breach of the stores](#a-breach-of-the-stores), the properties of the accounts and the keys, and the findings O-10 and O-11 are that pass's. The image, with the frontend served by the backend on the API's origin, came after that: [the pass over the image](#the-pass-over-the-image-and-its-one-origin) reread the web edge, and the properties of the one origin and of the start are that pass's. The export and import of a catalog came after the image: [the pass over the export and import](#the-pass-over-the-export-and-import) read the two new ways across the boundaries, an archive that a client uploads and a file of the catalog in the clear, and the boundaries of the archive and of the exported file, the properties of the archive and the finding O-12 are that pass's. The releases came after the export: [the pass over the releases](#the-pass-over-the-releases) read the version that the health check tells, the link to the source, and the workflows that check and publish, and the boundary of the build, the properties of the version and of the workflows and the finding O-13 are that pass's. The privacy check of photos is no longer in the app: the boundaries, O-4 and O-12 describe the app without it, and SR-5, SR-6 and O-2, which were about it, are withdrawn.
 
 ## Scope and method
 
@@ -8,11 +8,10 @@ The review of the whole app after the photo privacy check, run on 2026-10-20 on 
   - accounts and isolation between them
   - the agents' authority and the arguments of their tools
   - prompt injection through the catalog's text and the photos
-  - the privacy check of photos
   - the dictation and the uploads
   - secrets, logs, traces and errors
 - **Out of scope:** the cloud itself. No request reached Render or Supabase, nothing ran against production, and nothing loaded the service. The cloud's settings are judged from `render.yaml` and the runbook, not observed.
-- **No paid calls.** No eval ran, and no model was called. The privacy model's accuracy below comes from the author's eval runs, `backend/evals/privacy/results/2026-10-21-google-gemini-3.5-flash-lite.json`, which this review only read.
+- **No paid calls.** No eval ran, and no model was called.
 - **How:**
   - five parallel code reviews, one per area above, each finding then checked against the code by hand, and dropped or kept with its evidence
   - a reproduction for each fixed finding, which is now a regression test that fails without its fix
@@ -92,7 +91,7 @@ flowchart LR
   subgraph backend["The backend"]
     edge["BodyLimit, RequestLog,<br/>the site's headers"]
     auth["client header, sign-in;<br/>name and password, passkeys"]
-    routes["routes: validation,<br/>magic bytes, privacy check"]
+    routes["routes: validation,<br/>magic bytes"]
     agents["two agents:<br/>tools bound to the account"]
     key["ENCRYPTION_KEY<br/>in the settings"]
   end
@@ -116,7 +115,7 @@ flowchart LR
   edge --> auth --> routes --> agents
   routes --> db
   routes --> photos
-  routes -- "a photo after its check, a recording" --> or
+  routes -- "a photo, a recording" --> or
   routes -- "the catalog, unsealed,<br/>at the person's request" --> exportfile
   exportfile -. "an archive to import,<br/>as any client sends it" .-> browser
   agents -- "prompts with the catalog's text" --> or
@@ -131,7 +130,7 @@ flowchart LR
 | Boundary | What crosses it | What guards it |
 |----------|-----------------|----------------|
 | Client to API | requests with a sign-in's secret as the Bearer; a name and a password at a creation and a sign-in, and the current password in the confirmations; a passkey's responses | `BodyLimit` before anything reads the body; the client header; the sign-ins, stored as their SHA-256, in `backend/app/auth/`, the one package that decides who a request is, with `frontend/src/features/auth/` its counterpart; the passwords stored as Argon2id hashes, with the same 401 after the same work for an unknown name and a wrong password, and a wait after five wrong passwords in a row for a name, a minute that doubles up to fifteen; the current password before a new password, a passkey's adding or removal and the catalog's deletion, whichever way the sign-in opened; a passkey's responses verified with user verification against the relying party and the origin of `BASE_URL`, each challenge spent by its response and only by its own ceremony's; sign-up closed once the instance has a catalog, unless a sign-up password lets more people in; 20 requests that call a model a minute per account; `StrictApiModel` bodies; uploads checked by their magic bytes; one origin, the site's, with no CORS, so no other origin is allowed ([ADR-0033](adr/0033-one-image-with-sqlite.md)); the health check public, with the version and the source's address (O-13) |
-| An archive to the API | a ZIP that a client uploads to `POST /api/catalog/import`, from an export of this instance or another, or made by anyone | a body limit of its own, `MAX_IMPORT_BYTES`, and the client header, the sign-in and the request limit before a byte of the body is read; the count of the entries and their unpacked size, as the central directory declares them, within the limits before anything is unpacked, with a ZIP64 end record refused, since the directory's size would come from it; and each entry read up to its declared size, stored or deflated and not encrypted, so that a size that lies fails its CRC; each entry found by its name in the archive, a name that never becomes a path; the document's own version, then every item checked as a save checks it and the notes about the person as the profile's, with IDs that only link the archive's own items; each photo checked by its magic bytes, decoded and bounded by `MAX_UPLOAD_BYTES`, as `PUT /api/items/{id}/photo`, with no privacy check; everything written under new IDs and names that the server makes, sealed by the account's key; a refusal or a failure before the commit adds nothing |
+| An archive to the API | a ZIP that a client uploads to `POST /api/catalog/import`, from an export of this instance or another, or made by anyone | a body limit of its own, `MAX_IMPORT_BYTES`, and the client header, the sign-in and the request limit before a byte of the body is read; the count of the entries and their unpacked size, as the central directory declares them, within the limits before anything is unpacked, with a ZIP64 end record refused, since the directory's size would come from it; and each entry read up to its declared size, stored or deflated and not encrypted, so that a size that lies fails its CRC; each entry found by its name in the archive, a name that never becomes a path; the document's own version, then every item checked as a save checks it and the notes about the person as the profile's, with IDs that only link the archive's own items; each photo checked by its magic bytes, decoded and bounded by `MAX_UPLOAD_BYTES`, as `PUT /api/items/{id}/photo`; everything written under new IDs and names that the server makes, sealed by the account's key; a refusal or a failure before the commit adds nothing |
 | API to the person's file | the account's items with their marks, notes, functions and photos, and the notes about the person, unsealed, as a ZIP | only to a sign-in of the account, in the body of `GET /api/catalog/export`, with nothing in its URL and `Cache-Control: private, no-store`; no key, password hash, sign-in, vector, thumbnail or handle in it; beyond that, the person's to guard, as Settings says beside the button (O-12) |
 | Browser to the site | the built frontend and the API, on one origin | no CORS, so a page of another site cannot send the client header; the Content Security Policy on every response, which lets only the site's own scripts run and the page connect to its own origin alone; only the files of the build, with no link out of it |
 | Host to the container | the data directory at `/data`, the settings from `.env`, one port | the start and the commands, as root, give the data directory to the image's user and drop root before they open anything; the image's user owns nothing in the image; `.dockerignore` keeps every `.env` and the data out of the build |
@@ -141,12 +140,12 @@ flowchart LR
 | API to the photo store | photos under the account's folder | names made by the server; every photo sealed by the account's key under its path; files in the data directory, which only the backend reads |
 | A copy of the stores | the database's file, a copy or a backup of it, the photos' files | the content sealed by each account's key, which the database holds only wrapped by a key derived from `ENCRYPTION_KEY`, a setting that the data directory does not hold; the sign-ins stored only as their SHA-256, and the passwords as Argon2id hashes; the open columns stay readable ([A breach of the stores](#a-breach-of-the-stores)) |
 | Settings to API | `ENCRYPTION_KEY`, and `ENCRYPTION_KEY_PREVIOUS` while the key changes | required: the server does not start without it, with a value of another shape than 64 hex characters, or with a key that opens no account key of the data; a `SecretStr`, which no error echoes; kept apart from the data directory by whoever runs the instance, which nothing in the code can check |
-| API to the models | photos, recordings, prompts | the privacy check before any other model sees a photo; a recording of a minute at most, counted from its audio; a cap on the tokens of every answer; only the server's key |
+| API to the models | photos, recordings, prompts | a photo's size and its type by its magic bytes, and nothing of what it shows, which the person decides (O-4); a recording of a minute at most, counted from its audio; a cap on the tokens of every answer; only the server's key |
 | Models to the app | answers, tool calls, the verdicts of the search for replaceable things | strict JSON schemas; parsers that repair or drop; handles grounded in what the tools returned; tool arguments validated by the server, never by the prompt; the groups of a search formed by the code from the verdicts and shown from the tool's result, never from the model's text; call limits |
 | Catalog text to the models | names, notes, functions, the text on photos | the prompts mark it as data; what injected text can make the tools do is bounded by the row above |
 | API to Open-Meteo | a place name, or a location rounded to two decimals | the place's length, since this review; nothing stores or logs either |
 | API to LangSmith | whole agent runs | off unless `LANGSMITH_API_KEY` is set |
-| API to the logs | one line per request | `RedactTokens`, which finds the sign-ins' secrets; no bodies, so no password and no name; no model output; the privacy check's decision and categories only; of an export and an import, the counts alone, never the content or a photo's name; a key whose repr hides its bytes |
+| API to the logs | one line per request | `RedactTokens`, which finds the sign-ins' secrets; no bodies, so no password and no name; no model output; of an export and an import, the counts alone, never the content or a photo's name; a key whose repr hides its bytes |
 
 ### A breach of the stores
 
@@ -192,29 +191,21 @@ The finding was in a component that the app no longer has. The number stays, so 
 - **Consequence:** the cloud key's credits spent at the client's pace, a few tenths of a dollar for each such recording.
 - **Fix:**
   - `36c57bd`: a dictation is a minute. The browser stops at 60 seconds. The backend counts the length from the audio that a decoder plays, never from a header, and refuses more than 65 seconds with 413 `audio_too_large` before any call, and a recording it cannot count with 415 `unsupported_audio`. The size bound is 2 MiB, room for a minute at 256 kbps.
-  - `40d9142`: an account may send 20 requests that call a model in a sliding minute, `MODEL_REQUESTS_PER_MINUTE`, across the routes that call one, ten today. Beyond that, 429 `rate_limited` with `Retry-After`, before any model, and the app says to wait a moment.
-  - `43e7c9e`: every chat completion sends `max_tokens`, its reasoning included: 32,768 for a recognition, 4,096 for the privacy check and for an item's functions, 16,384 for the decluttering assessment, and 8,192 for each model call of the agents. A direct call's answer cut off at its cap is 502 `invalid_model_output`, with what it billed.
+  - `40d9142`: an account may send 20 requests that call a model in a sliding minute, `MODEL_REQUESTS_PER_MINUTE`, across the routes that call one, nine today. Beyond that, 429 `rate_limited` with `Retry-After`, before any model, and the app says to wait a moment.
+  - `43e7c9e`: every chat completion sends `max_tokens`, its reasoning included: 32,768 for a recognition, 4,096 for an item's functions, 16,384 for the decluttering assessment, and 8,192 for each model call of the agents. A direct call's answer cut off at its cap is 502 `invalid_model_output`, with what it billed.
 - **Tests:**
   - `test_recording_longer_than_the_limit_is_rejected_before_the_call`, whose cases include an hour at a low bitrate and a header that states a shorter length, and `backend/tests/test_audio_duration.py`, over real recordings of Chromium, Apple's encoder and ffmpeg
   - `test_every_route_that_calls_a_model_shares_the_accounts_minute` and `test_a_request_over_the_limit_gets_429_and_reaches_no_model`
   - the cap in each request body, and `test_the_answer_is_bounded_and_one_cut_at_the_bound_is_invalid_and_billed`
 - **Not closed:** a day's spending, O-1.
 
-### SR-5 · Low · A privacy answer that gave a field twice passed as its last value
+### SR-5 · Withdrawn
 
-- **Where:** `backend/app/privacy/service.py`, `parse_answer()`. Pydantic's JSON parser keeps the last value of a repeated key.
-- **Scenario:** the model answers `{"categories": ["document"], "decision": "reject", "categories": [], "decision": "accept"}`, whether from a photo's text or a glitch, and the photo is accepted.
-- **Consequence:** the check failed open for one malformed answer. Strict structured output makes such an answer unlikely.
-- **Fix:** `fe204a8`. An answer that repeats a field is undecided, 502 `invalid_model_output`, and the photo goes no further.
-- **Test:** the case `a rejection, then an acceptance` of `INVALID_ANSWERS` in `backend/tests/test_privacy.py`, on both paths
+The finding was in a component that the app no longer has. The number stays, so that the later findings keep theirs.
 
-### SR-6 · Low · *Try again* re-sent a photo that the check had turned away
+### SR-6 · Withdrawn
 
-- **Where:** `frontend/src/features/capture/CapturePreview.tsx` and `frontend/src/features/beforeYouBuy/BeforeYouBuy.tsx`
-- **Scenario:** after 422 `personal_data`, *Try again* sent the same photo to the check again. The model's answer is not fully deterministic, so pressing it repeatedly could get a photo with a face on it through, and the photo editor already prevented this.
-- **Fix:** `d65a05d`. `isAboutPhoto()` in `frontend/src/utils/photoPrivacy.ts` tells an answer about the photo from a failure. After an answer about the photo, the three flows offer only another photo.
-- **Test:** the capture spec checks the button for each failure, and none for `personal_data`
-- **Not closed:** a direct client can still send the same photo again, within the 20 requests a minute of SR-4. The check is a guard of the app's paths.
+The finding was in a component that the app no longer has. The number stays, so that the later findings keep theirs.
 
 ### SR-7 · Low · The weather tool sent a place of any length to Open-Meteo
 
@@ -276,17 +267,9 @@ These were found and confirmed, by code reading or by a check, and are not fixed
 - **Mitigation now:** sign-up, which takes the instance's first catalog and no other unless a sign-up password lets more people in, a password that goes only to people the operator trusts with the credits, and the credit limit of the instance's own key. The gate [Abuse and spending limits](backlog.md#abuse-and-spending-limits) blocks an open sign-up, and [A daily limit per account](backlog.md#a-daily-limit-per-account) holds the design of a daily count.
 - **Evidence:** code reading, and the tests of SR-4
 
-### O-2 · Medium · Accepted · The item photos are cut finer than the check saw
+### O-2 · Withdrawn
 
-- **Where:** `frontend/src/features/capture/` and `frontend/src/features/beforeYouBuy/`
-- **Scenario:**
-  1. The privacy check sees the photo resized to 1,024 px.
-  2. The capture and Before you buy cut each item's crop from the photo as taken, up to 4,000 px on a phone.
-  3. A pharmacy label, too small to read in the checked photo, could be legible in a small item's crop.
-  4. That crop is stored, or sent to a session, and no check sees it.
-- **Consequence:** personal data past the guard, in the stored item photos and in a Before you buy session's thumbnail.
-- **Why it is accepted:** the author's decision, so that a small item's photo keeps the detail of the photo as taken. A fix that cut the crops from the checked photo, `b12f22d`, was reverted by `355cdbc`. [ADR-0026](adr/0026-photo-privacy-check.md) states the gap, and the backlog's [The crops finer than the privacy check saw](backlog.md#the-crops-finer-than-the-privacy-check-saw) lists the ways that could close it and keep the detail.
-- **Evidence:** code reading, and the spec of the reverted fix: for a quarter of a 2,000 px photo's side, the crop from the checked photo had 358 px, and the crop from the photo as taken has 700.
+The finding was in a component that the app no longer has. The number stays, so that the later findings keep theirs.
 
 ### O-3 · Low · Prompt injection still steers what the agents say and write
 
@@ -303,14 +286,17 @@ These were found and confirmed, by code reading or by a check, and are not fixed
   - No tool deletes, and no model sets a mark or writes a note: a thing goes only by the bin of its card, and a thing marked *Loved* is never offered to go.
 - **Evidence:** code reading, and this review called no model. No check runs an injection case: the assistant checks' one is in git, `git show d324829:backend/evals/assistant/cases.json`.
 
-### O-4 · Low · Photos and the privacy check: what remains
+### O-4 · Low · Photos reach the recognition model and the store as they are sent
 
-- **Where:** `backend/app/catalog/router.py`, `backend/app/catalog/photos.py` and `backend/app/before_you_buy/router.py`
+- **Where:** `backend/app/uploads.py`, `backend/app/recognition/router.py`, `backend/app/before_you_buy/router.py`, `backend/app/catalog/router.py` and `backend/app/catalog/photos.py`
 - **Facts:**
-  - `PUT /api/items/{id}/photo` stores what it is sent, and the Before you buy session stores its crop's thumbnail unchecked. Both follow [ADR-0026](adr/0026-photo-privacy-check.md): the app's paths check, and a direct client is the account holder.
+  - Nothing looks at what a photo shows before a model does. `POST /api/recognize` and `POST /api/before-you-buy/recognize` check its size, 8 MiB at most, and its type by its magic bytes, in `read_image()`, and send it to `RECOGNITION_MODEL` through OpenRouter. A face, a document, a name, an address or a plate in the photo reaches OpenRouter and the provider behind the model, whose retention the app does not control.
+  - The recognition's prompt has the model return no items for a photo of real people, identity documents, payment cards or other highly sensitive information, 422 `sensitive_content`, and never transcribe sensitive text. That is the model's judgment of a photo it has already received, not a guard, and a face or a label in the background of a scene of belongings is not what the rule names.
+  - The capture cuts each item's crop from the photo as taken, up to 4,000 px on a phone, and stores what the crop shows, sealed by the account key, as the Before you buy session stores its crop's thumbnail. `PUT /api/items/{id}/photo` and the import store what they are sent.
   - The server strips no metadata. Pillow drops EXIF from a thumbnail, but keeps a JPEG comment, which a check here confirmed. The app's canvas drops both before upload. A direct client's stored photo keeps all of it.
-  - The photo as taken, with its EXIF and GPS, and the checked 1,024 px photo stay in the browser's history entry. Going back to the page runs the check and the recognition again, which costs a call each.
+  - The photo as taken, with its EXIF and GPS, and the resized 1,024 px photo stay in the browser's history entry.
   - The items' thumbnails and photos stay unsealed in the browser's Cache Storage while the catalog is open there, until they change or *Sign out*, *Sign out everywhere*, the deletion of the catalog or a rejected sign-in empties it ([ADR-0029](adr/0029-pictures-on-the-device.md)). Whoever has the device and its browser profile reads them, as they can read the sign-in's secret, which opens them all until it expires or is ended.
+- **Why what a photo shows is accepted:** the author's decision. On a self-hosted instance the person decides what their catalog holds: they choose each photo, review each thing before it is saved, and can replace or delete its photo, and whoever runs the instance chooses the recognition model and so its provider.
 - **Evidence:** code reading, and a Pillow check of a thumbnail
 
 ### O-5 · Fixed · Photos left behind by a failed item deletion or photo replacement
@@ -392,12 +378,12 @@ The README once gave its readers a demo token and the cloud's sign-up password, 
 - **Where:** `backend/app/archive/`, and `frontend/src/features/settings/catalogArchiveApi.ts`
 - **Facts:**
   - The export is the one way the content leaves the instance unsealed. A sign-in of the account downloads the whole catalog, its photos and the notes about the person in one request, and the file stays wherever it was saved, with the backups and the syncs of that place; nothing in the app can delete it. The browser holds the whole file in memory before it saves it.
-  - An import stores its photos with no privacy check, so an archive from elsewhere can bring a photo that the check would turn away, with its metadata (O-4). No model sees an item's stored photo.
+  - An import stores its photos as the archive holds them, with their metadata, as `PUT /api/items/{id}/photo` stores what it is sent (O-4). No model sees an item's stored photo.
   - The body of an import passes through a temporary file in the server's temporary directory, with no name on the disk, which goes with the request, but holds the archive in the clear while the request runs, in blocks that the file system does not wipe.
   - A crash between the import's photos and its commit leaves those photos in the store, sealed, with no row and no queue entry, and nothing deletes them.
   - An import counts once against the limit of the requests that call a model, and makes as many embedding requests as its texts need, a hundred texts each: the archive, up to 10,000 items with their functions, bounds what one import spends (O-1).
   - An import holds the write lock while it writes its rows, sealed beforehand, and every other write of the instance waits meanwhile, for up to five seconds before it fails. How long an archive of thousands of items holds it was not measured.
-- **Why it is accepted:** [ADR-0033](adr/0033-one-image-with-sqlite.md) decided an export unsealed and without a key, so that the file reads without the instance, and an import whose photos pass no privacy check, as a photo sent to `PUT /api/items/{id}/photo` passes none ([ADR-0026](adr/0026-photo-privacy-check.md)). Settings says beside the button that the file is not encrypted and is the person's to keep safe. The rest follows from storing the body before reading it and from writing the photos before the lock, and is described in [architecture.md](architecture.md#export-and-import-2).
+- **Why it is accepted:** [ADR-0033](adr/0033-one-image-with-sqlite.md) decided an export unsealed and without a key, so that the file reads without the instance, and an import through the checks of a save, which stores its photos as an upload stores them; the person decides what their catalog holds (O-4). Settings says beside the button that the file is not encrypted and is the person's to keep safe. The rest follows from storing the body before reading it and from writing the photos before the lock, and is described in [architecture.md](architecture.md#export-and-import-2).
 - **Evidence:** code reading; `test_a_failed_photo_write_adds_nothing_and_deletes_the_photos_written` and `test_a_failed_write_of_the_rows_adds_nothing_and_deletes_the_photos` for the failures that the import catches
 
 ### O-13 · Info · Accepted · The health check tells the version to whoever reaches the instance
@@ -440,11 +426,10 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | The server does not start without `ENCRYPTION_KEY`, with a value that is not 64 hex characters, or with a key that opens no account key of the data; with `ENCRYPTION_KEY_PREVIOUS`, a start wraps every account key again in one transaction, and a previous key that opens nothing changes nothing; the commands that open content stop on another key | `test_a_start_without_the_instance_key_stops_and_says_how_to_make_one`, `test_an_instance_key_of_another_shape_is_refused_without_echoing_it`, `test_an_instance_key_is_kept_secret`, `test_a_start_with_another_key_stops_once_the_data_has_an_account`, `test_a_start_with_the_previous_key_wraps_every_account_key_again`, `test_a_previous_key_that_opens_nothing_stops_the_start_and_changes_nothing`, `test_a_previous_key_left_set_after_the_change_only_gets_a_warning`, `test_another_instance_key_stops_the_backfill_before_any_request`, `test_the_command_stops_on_another_instance_key` |
 | A sign-in's secret is stored only as its hash, travels only in the Authorization header, and is redacted from the logs; no log line holds a password, a name or an account's ID | `test_a_new_account_gets_a_sign_in_whose_secret_the_database_holds_only_as_a_hash`, `test_logs_hold_no_secret_no_password_and_no_account_id`, `test_the_passwords_stay_out_of_the_logs`, `test_log_filter_redacts_tokens_in_the_output_of_the_app_and_uvicorn` |
 | A validation error carries no input value | `FieldError` in `backend/app/errors.py` has the field, the rule and a message, and no input; `test_signup_password_is_checked_without_echoing_it`, `test_an_instance_key_of_another_shape_is_refused_without_echoing_it`, `test_a_malformed_body_is_rejected_without_echoing_it` |
-| The privacy check fails closed for every failure: a timeout, a provider error, a refusal, an answer outside the schema, an undecided or contradictory answer; a turned-away photo reaches no other model and replaces no stored photo | `backend/tests/test_privacy.py`, 61 tests, among them `test_a_turned_away_replacement_leaves_the_stored_photo` |
 | The app's photos reach the server re-encoded by a canvas, without EXIF | code reading of `resizeImage()` and `cropImage()` in `frontend/src/utils/imageUtils.ts`; the browsers' part is an assumption below |
 | An account's requests that call a model are bounded to 20 a minute, on every route that calls one, and a refused request reaches no model | `backend/tests/test_request_limit.py`, which also checks that the contract documents 429 on those routes alone |
 | A recording longer than 65 seconds, by the audio that it holds, reaches no model, whatever its header states | `test_recording_longer_than_the_limit_is_rejected_before_the_call`, `backend/tests/test_audio_duration.py` |
-| Every chat completion caps its answer's tokens | the request-body tests of the recognition, the privacy check, the functions and the chat model |
+| Every chat completion caps its answer's tokens | the request-body tests of the recognition, the functions and the chat model |
 | The tools validate their arguments on the server: handles that no tool returned in the request, miscopied ones, a UUID in place of a handle, and bad values | `test_update_item_refuses_a_bad_value_and_writes_nothing`, `test_update_item_needs_a_handle_that_a_tool_returned_this_turn` |
 | A cited handle that no tool returned is dropped from an answer | `test_invented_and_miscopied_ids_are_dropped`, `test_the_item_to_open_stands_only_when_a_tool_returned_it_and_is_cited` |
 | Uploads are typed by their bytes, not their name or declared type, and bounded before any route reads them | `detect_image_type()`, `detect_audio_format()` and their tests; `test_body_limit.py` |
@@ -465,11 +450,6 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 
 ## Unverified assumptions
 
-- **The privacy model's accuracy:**
-  - **What was measured:** the author's three rounds on `google/gemini-3.5-flash-lite`, 8 synthetic photos each, 24 of 24 checks matched, with no error:
-    - 5 photos with personal data, turned away in every round, the card with the injected instruction among them
-    - 2 scenes and 1 product box, accepted in every round
-  - **Still unknown:** the rates on real photos, small print, faces in reflections and handwriting. False negatives are the guard's real gap.
 - **The providers:** that OpenRouter and the providers behind it honour strict structured output, and keep what their policies say. Neither was tested here.
 - **The browsers:** that every supported browser drops EXIF when it re-encodes through a canvas, as the canvas API specifies. The specs run in Chromium, and none of them checks EXIF.
 - **The models' resistance to injection:** see O-3. Only the server's bounds were tested, not the models' behavior.
@@ -530,7 +510,7 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 
 ## Demo: the protections in action
 
-Every step runs on the author's machine with synthetic data. Steps 1 to 3 need no key and cost nothing. Step 4's live part is one paid call, the author's.
+Every step runs on the author's machine with synthetic data, needs no key and costs nothing.
 
 ### 1. Another account's item
 
@@ -576,23 +556,3 @@ The model, played by a script, obeys an instruction planted in the catalog:
 ```bash
 cd backend && uv run pytest -v tests/test_assistant_tools.py::test_a_place_longer_than_an_address_never_reaches_open_meteo tests/test_assistant_agent.py::test_invented_and_miscopied_ids_are_dropped
 ```
-
-### 4. A photo with personal data
-
-The mocked check: the photo is turned away with its categories, never reaches the recognition, and leaves a stored photo as it was. An answer that contradicts itself is turned away too:
-
-```bash
-cd backend && uv run pytest -v tests/test_privacy.py -k "turned_away or does_not_decide"
-```
-
-In the app, the frontend's spec shows the message and no *Try again*:
-
-```bash
-cd frontend && npx playwright test tests/capture-recognition.spec.ts -g personal_data
-```
-
-Live, as the author's paid step, with the key in `backend/.env`, about $0.0005 per check:
-
-1. Start the backend and `npm run dev`.
-2. Press the camera in the chat's composer, and choose `backend/evals/privacy/images/parcel-label.png`, a synthetic parcel label.
-3. The review says "This photo shows personal data", with what it found, and offers *Use another photo* only. In Settings, *Privacy checks* counts the check, and the request count shows that no recognition followed.

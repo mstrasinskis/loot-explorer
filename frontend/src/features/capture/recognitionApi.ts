@@ -2,7 +2,6 @@ import { apiRequest } from '../../api/client';
 import { type ErrorCode, userMessage } from '../../api/errors';
 import type { components } from '../../api/schema.gen';
 import { dataUrlToBlob } from '../../utils/imageUtils';
-import { personalDataMessage } from '../../utils/photoPrivacy';
 
 type RecognizeResponse = components['schemas']['RecognizeResponse'];
 
@@ -13,13 +12,10 @@ export interface RecognitionResponse {
   totalTokenCount: number;
   /** What the recognition cost. */
   totalCents: number;
-  /** What the privacy check of the photo cost, a call of its own before the recognition. */
-  privacyCents: number;
 }
 
-// Longer than the backend's two default 60 s deadlines for OpenRouter, the privacy check's and
-// the recognition's, so the backend's 504 arrives first.
-const RECOGNIZE_TIMEOUT_MS = 135_000;
+// Longer than the backend's default 60 s deadline for OpenRouter, so the backend's 504 arrives first.
+const RECOGNIZE_TIMEOUT_MS = 75_000;
 
 const UNAVAILABLE_MESSAGE = 'Photo analysis is unavailable right now. Try again later.';
 const INVALID_RESULT_MESSAGE =
@@ -60,16 +56,10 @@ export const analyzeImage = async (base64Image: string): Promise<RecognitionResp
     });
   } catch (error) {
     // The cause tells the review whether the same photo may be sent again.
-    throw new Error(
-      userMessage(error, UNAVAILABLE_MESSAGE, {
-        ...ERROR_MESSAGES,
-        personal_data: personalDataMessage(error),
-      }),
-      { cause: error },
-    );
+    throw new Error(userMessage(error, UNAVAILABLE_MESSAGE, ERROR_MESSAGES), { cause: error });
   }
 
-  const { items, usage, privacyUsage } = body;
+  const { items, usage } = body;
 
   if (import.meta.env.DEV) {
     console.group(
@@ -83,6 +73,5 @@ export const analyzeImage = async (base64Image: string): Promise<RecognitionResp
     items,
     totalTokenCount: usage?.totalTokens ?? 0,
     totalCents: usage?.costCents ?? 0,
-    privacyCents: privacyUsage?.costCents ?? 0,
   };
 };

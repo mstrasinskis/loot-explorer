@@ -966,7 +966,6 @@ export const RECOGNITION: RecognizeResponse = {
     }),
   ],
   usage: usage(VISION_MODEL, 2310, 1890, 0.0912),
-  privacyUsage: usage(VISION_MODEL, 1300, 40, 0.009),
 };
 
 /** The stored items that each recognized item may duplicate, by its name. */

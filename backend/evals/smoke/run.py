@@ -258,8 +258,7 @@ def render_summary(
         "",
         f"- **Commit:** `{revision}`",
         f"- **Models:** recognition `{settings.recognition_model}`, chat `{settings.chat_model}`, "
-        f"embeddings `{settings.embedding_model}`, transcription `{settings.transcription_model}`, "
-        f"privacy `{settings.privacy_model}`",
+        f"embeddings `{settings.embedding_model}`, transcription `{settings.transcription_model}`",
         f"- **Passed:** {passed} of {len(CHECKS)}",
         f"- **Cost:** ${results.spent_usd:.4f}, the setup's ${results.setup_usd:.4f} included, "
         f"with a cap of ${max_cost_usd:.2f}",

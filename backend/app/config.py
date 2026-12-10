@@ -110,9 +110,6 @@ class Settings(BaseSettings):
     thorough_chat_model: str = DEFAULT_THOROUGH_CHAT_MODEL
     embedding_model: str = "voyageai/voyage-4-lite"
     transcription_model: str = "openai/gpt-4o-mini-transcribe"
-    # The privacy check of the photos, before a recognition and before the photo editor stores
-    # one (docs/adr/0026-photo-privacy-check.md). Provisional: no eval round has run on it.
-    privacy_model: str = "google/gemini-3.5-flash-lite"
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_timeout_seconds: float = Field(default=60, gt=0)
     # The cosine similarity of two functions from which their two items are a pair that the

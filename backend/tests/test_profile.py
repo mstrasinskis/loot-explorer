@@ -113,7 +113,6 @@ async def test_a_note_cannot_link_to_a_missing_item(api: httpx.AsyncClient) -> N
                 "message": "No item has this ID",
             },
         ],
-        "categories": None,
     }
     assert (await read_profile(api, owner)).json() == {"notes": []}
 

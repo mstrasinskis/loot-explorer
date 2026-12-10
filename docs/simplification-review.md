@@ -24,22 +24,24 @@ What costs the most is not the code. It is two things:
 
 ### The photo privacy check goes
 
-On a self-hosted instance the person decides what their catalog holds, so the guard of [ADR-0026](adr/0026-photo-privacy-check.md) is no longer needed. There are two more reasons:
+Done: the check is removed, and ADR-0026 with it.
 
-- It does not keep the photo from a provider. `PRIVACY_MODEL` defaults to the same model as `RECOGNITION_MODEL` (`backend/app/config.py:104`, `:115`).
-- `PUT /api/items/{id}/photo` and the import store photos unchecked anyway.
+On a self-hosted instance the person decides what their catalog holds, so the guard of ADR-0026 was no longer needed. There were two more reasons:
 
-Removing it supersedes ADR-0026 and takes all of this:
+- It did not keep the photo from a provider. `PRIVACY_MODEL` defaulted to the same model as `RECOGNITION_MODEL`.
+- `PUT /api/items/{id}/photo` and the import stored photos unchecked anyway.
+
+Its removal took all of this:
 
 - `backend/app/privacy/` and `POST /api/photos/check`
 - the code `personal_data` with its `categories`, and `privacyUsage`
 - the usage kind `privacy`, and its part of the usage in Settings
-- the check before both recognitions and in the photo editor, with `photoCheckApi.ts` and `photoPrivacy.ts`
+- the check before both recognitions and in the photo editor, with `photoCheckApi.ts` and the texts of `photoPrivacy.ts`
 - `PRIVACY_MODEL`
 - the privacy eval and its smoke check
 - the lines about it in the help, the architecture, the security review, the testing guide and the settings guide
 
-That is about 1,400 backend lines with the tests and the eval, plus the frontend's share. Each recognition then makes one model call fewer and waits one deadline less.
+That is about 1,400 backend lines with the tests and the eval, plus the frontend's share. Each recognition now makes one model call fewer and waits one deadline less.
 
 ### The agent instructions split into many files
 
@@ -126,7 +128,7 @@ Size and side effects:
 | The audio duration parser, `backend/app/transcription/duration.py` (306 lines), which counts WebM, Ogg and MP4 packets | Rely on a lower byte cap (about 1 MiB), the frontend's stop at a minute and the request limit | ~550 with tests |
 | The SIGTERM handling of `backend/app/start.py` for PID 1 | `init: true` in `compose.yaml`, or `tini` as the image's entrypoint | ~200 |
 | The tunings by model ([ADR-0037](adr/0037-tunings-by-model.md)): five tables hold six tunings, and only the judge has a second model | A prompt and an effort per use, with one override for the judge's second model | ~100 |
-| Five direct model calls: recognition, the extraction of the functions, the judge, the summary, and the privacy check until it goes | One `chat_json()` helper over `post()`, which returns the JSON and the usage | ~120 |
+| Four direct model calls: recognition, the extraction of the functions, the judge and the summary | One `chat_json()` helper over `post()`, which returns the JSON and the usage | ~120 |
 | `scripts/release.py` (561 lines, 378 of tests), which writes the version into five files | Take the version from the tag at build time, or use release-please | ~600 |
 | Test-only code: `search_knowledge()`, `run_assistant()`, the `CatalogContext` base, the one-implementation `PhotoStore` protocol | Remove it, or move it into `tests/` | ~150 |
 
@@ -197,7 +199,7 @@ Two cheap steps exist:
 
 | Area | Lines that could go |
 |------|---------------------|
-| Backend, sections 4, 5 and 7's cheap steps, with the privacy check decided above | ~2,800 |
+| Backend, sections 4, 5 and 7's cheap steps, with the privacy check's ~1,400, which are gone | ~2,800 |
 | Backend, the seal of section 3 if it goes | ~1,250 more |
 | Frontend, sections 2 and 6 | ~450 |
 | Release tooling | ~600 |

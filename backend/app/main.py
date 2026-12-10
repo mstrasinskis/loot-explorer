@@ -42,8 +42,6 @@ from app.llm.chat import chat_model_ids
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import build_tracing
 from app.periodic import PeriodicJob, running
-from app.privacy.router import router as privacy_router
-from app.privacy.schemas import PrivacyCategory
 from app.profile.router import router as profile_router
 from app.recognition.router import router as recognition_router
 from app.request_limit import RequestLimit
@@ -80,12 +78,11 @@ def error_response(
     message: str,
     usage: Usage | None = None,
     details: list[FieldError] | None = None,
-    categories: list[PrivacyCategory] | None = None,
     retry_after_seconds: int | None = None,
 ) -> Response:
     request.state.log_fields["error_code"] = code
     body = ErrorResponse(
-        error=ErrorDetail(code=code, message=message, details=details, categories=categories),
+        error=ErrorDetail(code=code, message=message, details=details),
         usage=usage,
     )
     status = ERROR_STATUS[code]
@@ -106,7 +103,6 @@ async def handle_api_error(request: Request, exc: Exception) -> Response:
         exc.message,
         exc.usage,
         exc.details,
-        exc.categories,
         exc.retry_after_seconds,
     )
 
@@ -381,7 +377,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(catalog_router)
     app.include_router(archive_router)
     app.include_router(profile_router)
-    app.include_router(privacy_router)
     app.include_router(recognition_router)
     app.include_router(transcription_router)
     app.include_router(functions_router)

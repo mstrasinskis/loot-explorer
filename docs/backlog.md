@@ -17,7 +17,7 @@ Each entry says what it blocks. Going live is an instance that people other than
   - what is stored, and for how long, the logs included. uvicorn's access log records client IPs next to the request paths, and from Stage 3a the paths hold item IDs. The assistant's conversation is stored too, the account's latest exchanges with the names of the items the answers cite, and a summary of the older ones, until the person clears it; the exchanges that a fold takes live on only in the summary ([ADR-0024](adr/0024-assistant-conversation-on-the-server.md)).
   - how deletion works in backups. Since Stage 3b, `DELETE /api/accounts/me` deletes an account with everything it owns, but a copy of the data directory taken before still holds it ([architecture.md](architecture.md#accounts-and-backups)).
   - who operates the instance, and where the data and its backups live: in the data directory of the instance, on the host that runs it ([ADR-0033](adr/0033-one-image-with-sqlite.md)).
-  - which third parties receive data: OpenRouter and the model providers behind it, the host that runs the instance, and from What to wear Open-Meteo, which gets the person's rounded location or a place name with the server's IP address ([ADR-0018](adr/0018-open-meteo-weather.md)). LangSmith joins them only where an instance sets `LANGSMITH_API_KEY`: a trace holds the conversation and the catalog's names, so an instance that other people use traces nothing until this entry names it ([ADR-0015](adr/0015-langsmith-tracing.md)). The dictation sends recordings of the person's voice to OpenRouter and the provider behind its model, and the server keeps none. The privacy check sends every photo, one with personal data included, to OpenRouter and to Google, the provider of `google/gemini-3.5-flash-lite`, as the recognitions do ([ADR-0026](adr/0026-photo-privacy-check.md)).
+  - which third parties receive data: OpenRouter and the model providers behind it, the host that runs the instance, and from What to wear Open-Meteo, which gets the person's rounded location or a place name with the server's IP address ([ADR-0018](adr/0018-open-meteo-weather.md)). LangSmith joins them only where an instance sets `LANGSMITH_API_KEY`: a trace holds the conversation and the catalog's names, so an instance that other people use traces nothing until this entry names it ([ADR-0015](adr/0015-langsmith-tracing.md)). The dictation sends recordings of the person's voice to OpenRouter and the provider behind its model, and the server keeps none. The recognitions send every photo, whatever it shows, to OpenRouter and to Google, the provider of `google/gemini-3.5-flash-lite`.
 - **Until then:** demos use synthetic data only.
 
 ### Abuse and spending limits
@@ -80,7 +80,7 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 
 - **Why:** people who host for their privacy expect to point an app at models of their own, through an OpenAI-compatible address such as Ollama's. The app speaks to OpenRouter alone: its model IDs, its transcription, its embeddings, and the prices that the app shows come from its `cost` field.
 - **When:** after the self-hosted release. Until then OpenRouter is the only provider, and the app has no mode without its models (ADR-0033).
-- **Where to start:** an ADR, which a new external service needs anyway. It decides what the app shows where a provider gives no cost, and which models pass the strict schemas of the recognition and the privacy check.
+- **Where to start:** an ADR, which a new external service needs anyway. It decides what the app shows where a provider gives no cost, and which models pass the strict schema of the recognition.
 
 ### A catalog shared by a household
 
@@ -158,17 +158,6 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
   - The eval has only two synthetic photos, so its outcome may not hold for other photos.
   - The top two models were close: a box score of 0.953 for the baseline against 0.944 for `google/gemini-3.8-flash`, by the golden boxes of the time. Both models have changed since.
 - **To resolve:** when a model looks promising, run `evals.recognition.run` with it against the configured model and decide on its report ([testing.md](testing.md#recognition-eval)). A switch gets a new ADR, and the new default its own commit.
-
-### The crops finer than the privacy check saw
-
-- **Blocks:** nothing.
-- **Decision for now:** the capture and Before you buy cut each item's photo from the photo as taken, while the privacy check sees the scene resized to 1,024 px, and the crops are not checked again ([ADR-0026](adr/0026-photo-privacy-check.md)).
-- **Why it is debt:** a phone takes its photo at up to 4,000 px, so a small item's crop can hold four times the detail that the check saw. A pharmacy label or a parcel's address too small to read in the checked scene can be legible in the item's stored photo, or in the crop that a Before you buy session stores.
-- **To resolve:** a way that keeps the detail and closes the gap, measured with the privacy eval on scenes with small print, such as:
-  - the check on the scene at a larger size, such as 2,048 px, for more image tokens per check
-  - one more check after the recognition, on the crops laid out as one image
-  - a check only of the crops that come out much finer than the checked scene, the small items'
-- **Not chosen:** cutting the crops from the checked photo closes the gap, and leaves a small item's photo only the pixels it had in the 1,024 px scene. The author keeps the detail.
 
 ### The search for replaceable things not calibrated
 
@@ -252,7 +241,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **Why:** Stage 3b proposed a bound on the requests that call a model, per account and day. On 2026-09-28 the author decided to run without a limit for now, and the limit left the stage. The key's small prepaid balance stays the hard cap on spending ([Abuse and spending limits](#abuse-and-spending-limits)).
 - **Decluttering adds a kind of run** that the design below must cover: the search for replaceable things inside a request to the assistant, `POST /api/assistant/messages`, up to twelve calls of its judge beside the assistant's own ([ADR-0036](adr/0036-decluttering-in-the-chat.md)).
 - **Before you buy adds two more** ([ADR-0021](adr/0021-before-you-buy.md)): its recognition, `POST /api/before-you-buy/recognize`, and its session turns, `POST /api/before-you-buy/sessions`, which embeds the thing before the opening turn, and `…/{id}/messages`, each up to five model calls.
-- **The design, as decided while detailing 3b:** count the account's `usage_records` of the UTC day, which are the billed calls that Settings already shows, so an assistant question counts each of its model calls, the judge's calls of a search included, and every saved item its embedding. The number is a setting. A dependency after `require_client_header` counts and commits, and refuses `POST /api/recognize`, `POST /api/photos/check`, `POST /api/transcribe`, `POST /api/items/duplicates`, `POST /api/functions/refresh`, `POST /api/assistant/messages`, `POST /api/before-you-buy/recognize`, `POST /api/before-you-buy/sessions` and `POST /api/before-you-buy/sessions/{id}/messages` with 429 and a code of its own before any model call; the per-minute limit's dependency, `within_request_limit()` in `backend/app/request_limit.py`, already sits on those nine routes, and on the import of a catalog, which this design has not weighed. A save at the limit keeps the item and skips its embedding in `embed_item`, with a log line, for the backfill. The seed and the backfill stay unlimited. The frontend adds the code to `ERROR_CODES` in `src/api/errors.ts`, and its text to `userMessage()` there, which every feature shares, as it shares that of `rate_limited`.
+- **The design, as decided while detailing 3b:** count the account's `usage_records` of the UTC day, which are the billed calls that Settings already shows, so an assistant question counts each of its model calls, the judge's calls of a search included, and every saved item its embedding. The number is a setting. A dependency after `require_client_header` counts and commits, and refuses `POST /api/recognize`, `POST /api/transcribe`, `POST /api/items/duplicates`, `POST /api/functions/refresh`, `POST /api/assistant/messages`, `POST /api/before-you-buy/recognize`, `POST /api/before-you-buy/sessions` and `POST /api/before-you-buy/sessions/{id}/messages` with 429 and a code of its own before any model call; the per-minute limit's dependency, `within_request_limit()` in `backend/app/request_limit.py`, already sits on those eight routes, and on the import of a catalog, which this design has not weighed. A save at the limit keeps the item and skips its embedding in `embed_item`, with a log line, for the backfill. The seed and the backfill stay unlimited. The frontend adds the code to `ERROR_CODES` in `src/api/errors.ts`, and its text to `userMessage()` there, which every feature shares, as it shares that of `rate_limited`.
 - **Where to start:** `backend/app/dependencies.py` for the dependency, `backend/app/usage/service.py` for the count, `backend/app/search/index.py` for the save. The DB-less tests override the dependency in `without_accounts()` of `backend/tests/conftest.py`.
 
 ### Names for the form fields
@@ -379,7 +368,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### The open findings of the security review
 
-- **Why:** the review of 2026-10-20 fixed what it confirmed within its scope, and left the findings O-1 to O-9 in [security-review.md](security-review.md#open-findings), of which seven stay open: SR-11 closes O-5, and the rewrite of the history O-9. O-1, a day's spending, is the gate [Abuse and spending limits](#abuse-and-spending-limits). O-2, the crops finer than the privacy check saw, is the entry [of its own](#the-crops-finer-than-the-privacy-check-saw). The others block nothing.
+- **Why:** the review of 2026-10-20 fixed what it confirmed within its scope, and left the findings O-1 to O-9 in [security-review.md](security-review.md#open-findings), of which six stay open: SR-11 closes O-5, the rewrite of the history O-9, and O-2 is withdrawn. O-1, a day's spending, is the gate [Abuse and spending limits](#abuse-and-spending-limits). The others block nothing.
 - **Where to start**, by finding:
   - **O-4:**
     - drop the JPEG comment from the thumbnail in `_make_thumbnail()` of `backend/app/catalog/photos.py`

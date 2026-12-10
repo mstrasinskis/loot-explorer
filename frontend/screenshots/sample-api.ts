@@ -15,7 +15,7 @@ type DuplicatesResponse = components['schemas']['DuplicatesResponse'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 
 const NOT_IN_SAMPLE: ErrorResponse = {
-  error: { code: 'not_found', message: 'Not in the sample.', categories: null },
+  error: { code: 'not_found', message: 'Not in the sample.' },
   usage: null,
 };
 

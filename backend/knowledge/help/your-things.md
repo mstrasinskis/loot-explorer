@@ -1,6 +1,6 @@
 ---
 title: Your things, finding, opening, editing and deleting them
-tags: [help, items, your things, catalog, search, marks, loved, rethink, category, sort, card, open, edit, delete, photo, cost per use, privacy]
+tags: [help, items, your things, catalog, search, marks, loved, rethink, category, sort, card, open, edit, delete, photo, cost per use]
 ---
 
 A thing is one entry of the catalog, with its photo, its fields, its notes and its functions. Its card is where you look at it, edit it and delete it.
@@ -28,7 +28,7 @@ The card shows the photo, the name with the category and the colors, the buttons
 
 *Edit* at the foot of the card opens the editor: *Basic* with the name and the category; *Notes*; *Functions*; *Cost & usage* with the price, the day you got it, the upkeep per year and the usage frequency; and *Physical* with up to three colors. *Save* keeps the changes, *Cancel* drops them. Closing the editor another way, with Escape, a click beside it or the cross in its corner, asks "Discard changes?" first when you changed something, and *Keep editing* returns to it.
 
-The photo on the card opens the photo editor, with *Add photo* or *Replace photo*, *Rotate left*, *Rotate right* and *Save*. A new photo is checked for personal data first, as a photo of new things is: "Checking the photo for personal data…" shows meanwhile, and the photo appears in the editor only once it passes. A photo that shows a face, a document, a name, an address, contact details, a vehicle plate or an identifying code gets *Photo not accepted*, with what was found and how to retake it, and the thing keeps its old photo. When the check fails, *Photo not checked* offers *Try again*. What the check cost shows under the photo, when Settings shows the costs.
+The photo on the card opens the photo editor, with *Add photo* or *Replace photo*, *Rotate left*, *Rotate right* and *Save*. A new photo shows in the editor at once, and *Save* keeps it.
 
 From the chat: "Rename the kettle to Electric kettle", "The jacket is navy, not blue", "The bike cost $400" and "I use the headphones weekly now" change the name, the colors, the price or the usage frequency, and the category and the upkeep the same way. The assistant says the old and the new value and opens the card. The notes, the functions, the photo and the purchase date change only in the editor.
 

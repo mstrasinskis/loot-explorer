@@ -1,12 +1,12 @@
 # ADR-0028: The account's data is sealed at rest under a key of its own
 
-**Status:** Accepted · 2026-10-25 · Updated 2026-11-22
+**Status:** Accepted · 2026-10-25 · Updated 2026-12-10
 
 ## Context
 
 - **A breach of the database reads everything.** Every item, note, function, embedding, session, trial, conversation, thumbnail and photo is stored in plaintext: in Postgres, in Supabase's backups, in a dump, and in the photo bucket. Whoever gets the database password, a backup or the bucket's secret key reads the catalogs of every account.
 - **The server holds what opens the data only during a request.** A token is `loot_` and 128 random bits ([ADR-0006](0006-token-accounts.md)). It arrives on every request as a Bearer header, and the database stores only its SHA-256. A key derived from the token in another way cannot be recomputed from anything the database holds.
-- **The server needs the plaintext anyway.** The three agents' tools read and write the catalog in the middle of a run, on the server. Recognition, the privacy check, the embeddings, the refresh of the functions and every prompt send the plaintext through the server to OpenRouter.
+- **The server needs the plaintext anyway.** The three agents' tools read and write the catalog in the middle of a run, on the server. Recognition, the embeddings, the refresh of the functions and every prompt send the plaintext through the server to OpenRouter.
 - **The alternatives weighed:**
   - **Encryption in the browser with WebCrypto, end to end:**
     - **The agents' tools would run in the browser,** each call a round trip over the stream with the run suspended, for three agents. A phone that hides its tab would break the run.

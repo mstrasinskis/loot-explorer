@@ -28,12 +28,10 @@ from tests.helpers import (
     JPEG_BYTES,
     OPENROUTER_URL,
     PNG_BYTES,
-    PRIVACY_MODEL,
     RECOGNITION_MODEL,
     completion,
     model_output,
     post_image,
-    privacy_check,
 )
 
 # ITEM_OUTPUT as the API returns it.
@@ -53,13 +51,6 @@ EXPECTED_USAGE = {
     "totalTokens": 2270,
     "costCents": 0.0321,
 }
-EXPECTED_PRIVACY_USAGE = {
-    "model": PRIVACY_MODEL,
-    "promptTokens": 1300,
-    "completionTokens": 40,
-    "totalTokens": 1340,
-    "costCents": 0.009,
-}
 
 
 @pytest.fixture
@@ -75,8 +66,7 @@ def make_client(make_settings: Callable[..., Settings]) -> Iterator[Callable[...
 
 
 def answer_with(body: dict[str, Any], status: int = 200) -> respx.Route:
-    """Mock the recognition's answer, after a privacy check that accepts the photo."""
-    privacy_check()
+    """Mock the recognition's answer."""
     return respx.post(OPENROUTER_URL).mock(return_value=httpx.Response(status, json=body))
 
 
@@ -94,7 +84,7 @@ def sent_data_url(route: respx.Route) -> str:
 
 def error(code: str, message: str, usage: dict[str, Any] | None = None) -> dict[str, Any]:
     return {
-        "error": {"code": code, "message": message, "details": None, "categories": None},
+        "error": {"code": code, "message": message, "details": None},
         "usage": usage,
     }
 
@@ -109,7 +99,6 @@ def test_valid_photo_returns_items_and_usage(client: TestClient) -> None:
     assert response.json() == {
         "items": [EXPECTED_ITEM],
         "usage": EXPECTED_USAGE,
-        "privacyUsage": EXPECTED_PRIVACY_USAGE,
     }
 
 
@@ -154,7 +143,6 @@ def test_bad_item_is_dropped_and_the_others_are_kept(
     assert response.json() == {
         "items": [EXPECTED_ITEM],
         "usage": EXPECTED_USAGE,
-        "privacyUsage": EXPECTED_PRIVACY_USAGE,
     }
     assert logged_fields(caplog)["dropped_items"] == 1
 
@@ -333,7 +321,6 @@ def test_missing_key_is_not_configured_and_calls_nobody(
 )
 def test_network_failure_is_provider_error(client: TestClient, failure: Exception) -> None:
     with respx.mock:
-        privacy_check()
         respx.post(OPENROUTER_URL).mock(side_effect=failure)
         response = post_image(client)
 
@@ -371,7 +358,6 @@ def test_upstream_error_message_hides_the_key_and_is_shortened(client: TestClien
 
 def test_upstream_error_without_a_message_names_the_status(client: TestClient) -> None:
     with respx.mock:
-        privacy_check()
         respx.post(OPENROUTER_URL).mock(return_value=httpx.Response(500, text="Bad gateway"))
         response = post_image(client)
 
@@ -407,7 +393,6 @@ def test_the_answer_is_bounded_and_one_cut_at_the_bound_is_invalid_and_billed(
 
 def test_timeout_is_provider_timeout_with_unknown_usage(client: TestClient) -> None:
     with respx.mock:
-        privacy_check()
         respx.post(OPENROUTER_URL).mock(side_effect=httpx.ReadTimeout("slow"))
         response = post_image(client)
 
@@ -425,7 +410,6 @@ def test_slow_answer_hits_the_total_deadline(make_client: Callable[..., TestClie
         return httpx.Response(200, json=completion(model_output(ITEM_OUTPUT)))
 
     with respx.mock:
-        privacy_check()
         respx.post(OPENROUTER_URL).mock(side_effect=answer_late)
         response = post_image(client)
 
@@ -561,17 +545,6 @@ def test_request_log_has_the_usage_and_no_secrets(
         "latency_ms": fields["latency_ms"],
         "model": RECOGNITION_MODEL,
         "image_bytes": len(PNG_BYTES),
-        # The privacy check's fields apart from the recognition's
-        "privacy": {
-            "model": PRIVACY_MODEL,
-            "upstream_status": 200,
-            "prompt_tokens": 1300,
-            "completion_tokens": 40,
-            "total_tokens": 1340,
-            "cost_cents": 0.009,
-            "output_chars": len(json.dumps({"categories": [], "decision": "accept"})),
-            "decision": "accept",
-        },
         "upstream_status": 200,
         "prompt_tokens": 1850,
         "completion_tokens": 420,

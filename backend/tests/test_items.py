@@ -22,7 +22,6 @@ NOT_FOUND = {
         "code": "not_found",
         "message": "No item has this ID.",
         "details": None,
-        "categories": None,
     },
     "usage": None,
 }
@@ -129,7 +128,6 @@ async def test_an_item_cannot_hold_itself(api: httpx.AsyncClient) -> None:
                 "message": "An item cannot hold itself",
             }
         ],
-        "categories": None,
     }
     assert await list_items(api, token) == []
 
@@ -183,7 +181,6 @@ async def test_a_note_cannot_link_to_the_item_itself_or_to_a_missing_item(
                 "message": "No item has this ID",
             },
         ],
-        "categories": None,
     }
     assert await list_items(api, owner) == []
 
@@ -542,7 +539,6 @@ async def test_the_error_details_name_every_problem(api: httpx.AsyncClient) -> N
                 "message": "Input should be a valid number",
             },
         ],
-        "categories": None,
     }
 
 

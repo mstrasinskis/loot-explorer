@@ -18,14 +18,11 @@ from typing import Any
 import httpx
 
 from app import seed
-from app.config import BACKEND_DIR
 
 FILES_DIR = Path(__file__).resolve().parent / "files"
 # A corner of the recognition eval's photo: a toaster, a kettle, a pan, a drill, a toolbox and a
 # skateboard whole, and the edges of a ball, a keyboard and a fan
 KITCHEN_AND_TOOLS = FILES_DIR / "kitchen-and-tools.jpg"
-# The privacy eval's drawing of a parcel's label, with a made-up name and address
-PARCEL_LABEL = BACKEND_DIR / "evals" / "privacy" / "images" / "parcel-label.png"
 # macOS's `say` speaking each question, as AAC in MP4, the way Safari records
 ENGLISH_RECORDING = FILES_DIR / "where-is-my-kindle.m4a"
 RUSSIAN_RECORDING = FILES_DIR / "what-to-wear-tomorrow-ru.m4a"
@@ -146,17 +143,6 @@ def image(path: Path) -> dict[str, tuple[str, bytes, str]]:
 
 def bearer(secret: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {secret}"}
-
-
-async def privacy_check(smoke: Smoke) -> Outcome:
-    response = await call(
-        smoke.api, "POST", "/api/photos/check", expect=(200, 422), files=image(PARCEL_LABEL)
-    )
-    if response.status_code == 200:
-        return Outcome(["the parcel's label passed"], "Accepted")
-    error = response.json()["error"]
-    failures = [] if error["code"] == "personal_data" else [f"turned away with {error['code']}"]
-    return Outcome(failures, f"Turned away: {', '.join(error['categories'] or [])}")
 
 
 async def _recognize(smoke: Smoke, url: str) -> Outcome:
@@ -380,7 +366,6 @@ async def transcription_russian(smoke: Smoke) -> Outcome:
 
 # In the order they run
 CHECKS: dict[str, Check] = {
-    "privacy-check": privacy_check,
     "recognition": recognition,
     "duplicates": duplicates,
     "assistant-catalog": assistant_catalog,

@@ -144,7 +144,7 @@ async def import_archive(
     archive restores the catalog that it was exported from, under new IDs.
 
     The archive is checked whole before anything is written, as a save checks an item, and a
-    photo as `PUT /api/items/{id}/photo` checks one, with no privacy check: a refused archive
+    photo as `PUT /api/items/{id}/photo` checks one: a refused archive
     changes nothing. Then the items and their functions are embedded again, which spends credits;
     a failed embedding keeps the items, with `embedded` false. The body is the archive itself,
     read after the sign-in's check into a temporary file that has no name on the disk and goes

@@ -1,6 +1,6 @@
 # ADR-0037: The prompts and the reasoning efforts of the chat model are kept by model
 
-**Status:** Accepted · 2026-11-22 · Updated 2026-11-22
+**Status:** Accepted · 2026-11-22 · Updated 2026-12-10
 
 ## Context
 
@@ -22,7 +22,7 @@
 - **A tuning holds the text that the app wrote for the model, and nothing else.** What the code adds to a prompt in a request, the notes about the person, the date, the thing and the items near it, the output schemas, the tools with their descriptions, the limits of the calls and the tokens and the deadlines are shared by the models. One of them joins the tuning when a model needs its own.
 - **A model gets a tuning when the author measures it:** an entry in the mapping of a use, with a prompt in a constant of its own, which starts as the default's text and changes by that use's own checks, the judge's by runs of the replaceable eval on that model. A use without an entry for the model keeps running on the default's.
 - **The replaceable eval judges under the tuning of the model it is given,** and its report names the model whose prompt was used when the judge had none of its own.
-- **The recognition and the privacy check stay as they are,** each with a model setting of its own and one prompt.
+- **The recognition stays as it is,** with a model setting of its own and one prompt.
 
 ## Consequences
 

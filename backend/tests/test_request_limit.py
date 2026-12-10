@@ -24,7 +24,6 @@ SESSION_ID = uuid.UUID(int=3)
 LIMITED_ROUTES = {
     ("POST", "/api/catalog/import"),
     ("POST", "/api/recognize"),
-    ("POST", "/api/photos/check"),
     ("POST", "/api/transcribe"),
     ("POST", "/api/items/duplicates"),
     ("POST", "/api/functions/refresh"),
@@ -154,7 +153,6 @@ async def test_a_request_over_the_limit_gets_429_and_reaches_no_model(
             "message": "More than 2 requests that call a model in a minute. "
             f"Try again in {refused.headers['Retry-After']} seconds.",
             "details": None,
-            "categories": None,
         },
         "usage": None,
     }

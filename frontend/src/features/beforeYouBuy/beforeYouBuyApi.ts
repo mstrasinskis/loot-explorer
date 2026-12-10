@@ -3,7 +3,6 @@ import { apiRequest } from '../../api/client';
 import { type ErrorCode, userMessage } from '../../api/errors';
 import type { components } from '../../api/schema.gen';
 import { dataUrlToBlob } from '../../utils/imageUtils';
-import { personalDataMessage } from '../../utils/photoPrivacy';
 import { MAX_MESSAGE_LENGTH } from '../assistant/assistantApi';
 
 type RecognizeResponse = components['schemas']['RecognizeResponse'];
@@ -25,9 +24,8 @@ export { MAX_MESSAGE_LENGTH };
 
 const sessionQueryKey = (sessionId: string) => ['before-you-buy', 'session', sessionId] as const;
 
-// Longer than the backend's two default 60 s deadlines for OpenRouter, the privacy check's and
-// the recognition's, so the backend's 504 arrives first.
-const RECOGNIZE_TIMEOUT_MS = 135_000;
+// Longer than the backend's default 60 s deadline for OpenRouter, so the backend's 504 arrives first.
+const RECOGNIZE_TIMEOUT_MS = 75_000;
 // Longer than the backend's 15 s for the thing's embedding and 120 s for the opening turn.
 const START_TIMEOUT_MS = 150_000;
 // Longer than the backend's 120 s deadline for a turn, so the backend's 504 arrives first.
@@ -72,11 +70,8 @@ const SEND_MESSAGES: Partial<Record<ErrorCode, string>> = {
   invalid_request: 'This session is closed. Reload the page.',
 };
 
-/**
- * The things that a recognition found, what it billed and what the privacy check of the photo
- * before it billed: each null when the provider billed nothing.
- */
-type Recognition = { things: DetectedThing[]; usage: Usage | null; privacyUsage: Usage | null };
+/** The things that a recognition found, and what it billed, null when the provider billed nothing. */
+type Recognition = { things: DetectedThing[]; usage: Usage | null };
 
 /** The things on a photo that one could buy, with the capture's fields and each one's box. */
 export const recognizeThings = async (photo: string): Promise<Recognition> => {
@@ -91,20 +86,17 @@ export const recognizeThings = async (photo: string): Promise<Recognition> => {
   const form = new FormData();
   form.append('image', image);
   try {
-    const { items, usage, privacyUsage } = await apiRequest<RecognizeResponse>(
-      '/api/before-you-buy/recognize',
-      { method: 'POST', body: form, signal: AbortSignal.timeout(RECOGNIZE_TIMEOUT_MS) },
-    );
-    return { things: items, usage, privacyUsage };
+    const { items, usage } = await apiRequest<RecognizeResponse>('/api/before-you-buy/recognize', {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(RECOGNIZE_TIMEOUT_MS),
+    });
+    return { things: items, usage };
   } catch (error) {
     // The cause tells the page whether the same photo may be sent again.
-    throw new Error(
-      userMessage(error, RECOGNITION_UNAVAILABLE_MESSAGE, {
-        ...RECOGNITION_MESSAGES,
-        personal_data: personalDataMessage(error),
-      }),
-      { cause: error },
-    );
+    throw new Error(userMessage(error, RECOGNITION_UNAVAILABLE_MESSAGE, RECOGNITION_MESSAGES), {
+      cause: error,
+    });
   }
 };
 

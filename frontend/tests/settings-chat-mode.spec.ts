@@ -39,7 +39,6 @@ const mockServer = async (
     firstRequestAt: null,
     lastRequestAt: null,
     transcription: { requestCount: 0, totalTokens: 0, totalCents: 0 },
-    privacy: { requestCount: 0, totalTokens: 0, totalCents: 0 },
   };
   await page.route('**/api/accounts/me', (route) => {
     const account: AccountResponse = {

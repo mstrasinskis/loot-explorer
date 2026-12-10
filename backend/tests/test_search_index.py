@@ -225,7 +225,6 @@ async def test_an_embedding_records_its_usage(
         "firstRequestAt": None,
         "lastRequestAt": None,
         "transcription": {"requestCount": 0, "totalTokens": 0, "totalCents": 0},
-        "privacy": {"requestCount": 0, "totalTokens": 0, "totalCents": 0},
     }
 
 

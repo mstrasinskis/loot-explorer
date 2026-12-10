@@ -1,6 +1,6 @@
 ---
 title: Adding things from a photo
-tags: [help, adding, photo, camera, recognition, review, duplicates, privacy, personal data]
+tags: [help, adding, photo, camera, recognition, review, duplicates]
 ---
 
 Things come into the catalog from photos: the app recognizes the things on a photo, and you review them before they are saved.
@@ -9,13 +9,11 @@ Things come into the catalog from photos: the app recognizes the things on a pho
 
 Press the camera button at the left of the chat's message field, or the one at the top of *Your things*. On a phone it opens the camera; on a wide screen it is the button *Add from a photo*, which picks an image file. One photo can hold many things: a flat lay of clothes, a shelf, the contents of a drawer. Spread the things out in good light, so that each one is whole.
 
-## Nothing personal on the photo
-
-Before the AI looks for the things, it checks the whole photo for personal data, the background and reflections included: a face, a document, a card or a screen, a person's name, an address, contact details, a vehicle plate, or a QR code or barcode that can identify someone. A brand, a product's own text and a product barcode are fine. A photo with any of these is not kept: the review says what it found, such as "This photo shows personal data: a face and an address.", and asks you to retake it with nothing personal in view. *Use another photo* takes a new one. When the check itself fails, *Try again* sends the same photo again. Nothing is saved until a photo passes.
-
 ## The recognition
 
-"Looking for the things on your photo…" shows while the AI looks, about half a minute. Then the review says how many things it found, with a marker on each one on the photo. A marker scrolls to the thing's row. Under the photo stands what the privacy check and the recognition cost, as *Privacy check X · Recognized for Y*, when Settings shows the costs.
+"Looking for the things on your photo…" shows while the AI looks, about half a minute. Then the review says how many things it found, with a marker on each one on the photo. A marker scrolls to the thing's row. Under the photo stands what the recognition cost, as *Recognized for Y*, when Settings shows the costs.
+
+When the AI cannot use a photo, such as one too unclear or one it declines for its content, the review says why. *Use another photo* takes a new one, and *Try again* sends the same photo again when that may help.
 
 ## Reviewing the things
 

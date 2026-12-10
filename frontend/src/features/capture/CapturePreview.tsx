@@ -49,7 +49,6 @@ const CapturePreview: React.FC = () => {
   // Whether the person changed a row since the photo's answer
   const [isEdited, setIsEdited] = useState(false);
   const [totalCostCents, setTotalCostCents] = useState<number | null>(null);
-  const [privacyCostCents, setPrivacyCostCents] = useState<number | null>(null);
   const showAiCosts = useUserStore((state) => state.showAiCosts);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   // False after an answer about the photo itself, such as personal data on it
@@ -149,7 +148,6 @@ const CapturePreview: React.FC = () => {
 
   const showRecognition = async (recognition: CaptureRecognition, originalPhoto: string) => {
     setTotalCostCents(recognition.totalCents);
-    setPrivacyCostCents(recognition.privacyCents);
     setPendingItems(
       await buildPendingItems(recognition.items, originalPhoto, existingItemsRef.current),
     );
@@ -191,10 +189,9 @@ const CapturePreview: React.FC = () => {
       setIsAnalyzing(true);
       setAnalysisError(null);
       setTotalCostCents(null);
-      setPrivacyCostCents(null);
 
-      const { items, totalCents, privacyCents } = await analyzeImage(analysisPhoto);
-      const recognition: CaptureRecognition = { items, totalCents, privacyCents };
+      const { items, totalCents } = await analyzeImage(analysisPhoto);
+      const recognition: CaptureRecognition = { items, totalCents };
       await showRecognition(recognition, originalPhoto);
       keepAnswer(analysisPhoto, originalPhoto, { recognition });
     } catch (error) {
@@ -203,7 +200,6 @@ const CapturePreview: React.FC = () => {
       const isRefusal = error instanceof Error && isAboutPhoto(error.cause);
       setPendingItems([]);
       setTotalCostCents(null);
-      setPrivacyCostCents(null);
       setAnalysisError(message);
       setCanRetryAnalysis(!isRefusal);
       // A photo turned away is not sent again, on a load of the page either.
@@ -360,7 +356,6 @@ const CapturePreview: React.FC = () => {
             pendingItems={pendingItems}
             similarItemIds={new Set(flaggedItems.map(({ item }) => item.id))}
             totalCostCents={showAiCosts ? totalCostCents : null}
-            privacyCostCents={showAiCosts ? privacyCostCents : null}
             onScrollToItem={(id) => {
               document
                 .getElementById(`capture-card-${id}`)

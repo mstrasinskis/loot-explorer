@@ -39,7 +39,7 @@ async def post_raw(api: httpx.AsyncClient, body: bytes) -> httpx.Response:
 
 def error(code: str, message: str) -> dict[str, object]:
     return {
-        "error": {"code": code, "message": message, "details": None, "categories": None},
+        "error": {"code": code, "message": message, "details": None},
         "usage": None,
     }
 

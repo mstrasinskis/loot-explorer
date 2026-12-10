@@ -82,7 +82,7 @@ type UsageStatsProps = {
 
 /**
  * The days of the account's billed requests and their count, then their totals and averages, and
- * the parts of them that dictation and the privacy checks of photos took.
+ * the part of them that dictation took.
  */
 const UsageStats: React.FC<UsageStatsProps> = ({ usage }) => {
   if (usage.requestCount === 0) {
@@ -93,7 +93,7 @@ const UsageStats: React.FC<UsageStatsProps> = ({ usage }) => {
     );
   }
 
-  const { requestCount, totalCents, totalTokens, transcription, privacy } = usage;
+  const { requestCount, totalCents, totalTokens, transcription } = usage;
   const stats = [
     { label: 'Spent', value: formatAiCost(totalCents), testId: 'settings-ai-total-cost' },
     { label: 'Tokens', value: formatTokenCount(totalTokens), testId: 'settings-ai-total-tokens' },
@@ -121,12 +121,6 @@ const UsageStats: React.FC<UsageStatsProps> = ({ usage }) => {
         totals={transcription}
         emptyText="No dictation yet."
         testId="dictation"
-      />
-      <UsagePart
-        name="Privacy checks"
-        totals={privacy}
-        emptyText="No privacy checks of photos yet."
-        testId="privacy"
       />
     </>
   );
@@ -208,7 +202,7 @@ const SettingsAiStatsSection: React.FC = () => {
       </div>
       <CheckboxField
         label="Show what each AI request cost"
-        description="Under the chat's answers, the sessions' turns, the photo recognitions, the privacy checks of photos, the refresh of the functions and the import of a catalog."
+        description="Under the chat's answers, the sessions' turns, the photo recognitions, the refresh of the functions and the import of a catalog."
         value={showAiCosts}
         onChange={setShowAiCosts}
         testId="settings-show-ai-costs-checkbox"

@@ -22,19 +22,14 @@ type UsageResponse = components['schemas']['UsageResponse'];
 const DEMO_PHOTO = path.join(import.meta.dirname, 'assets', 'demo-small-stuff-01.jpg');
 const SECRET = makeSignInSecret();
 const UNAVAILABLE_MESSAGE = 'Photo analysis is unavailable right now. Try again later.';
+const SENSITIVE_MESSAGE =
+  'This photo includes sensitive content or personal information. Use a photo that only shows belongings.';
 const USAGE = {
   model: 'google/gemini-3.5-flash-lite',
   promptTokens: 1850,
   completionTokens: 420,
   totalTokens: 2270,
   costCents: 0.0321,
-};
-const PRIVACY_USAGE = {
-  model: 'google/gemini-3.5-flash-lite',
-  promptTokens: 1300,
-  completionTokens: 40,
-  totalTokens: 1340,
-  costCents: 0.009,
 };
 
 const detectedItem = (name: string, box: DetectedItem['box_2d']): DetectedItem => ({
@@ -47,12 +42,8 @@ const detectedItem = (name: string, box: DetectedItem['box_2d']): DetectedItem =
   purchasePrice: 20,
 });
 
-const errorResponse = (
-  code: ErrorCode,
-  usage: ErrorResponse['usage'] = null,
-  categories: ErrorResponse['error']['categories'] = null,
-): ErrorResponse => ({
-  error: { code, message: 'Developer text that the UI never shows.', categories },
+const errorResponse = (code: ErrorCode, usage: ErrorResponse['usage'] = null): ErrorResponse => ({
+  error: { code, message: 'Developer text that the UI never shows.' },
   usage,
 });
 
@@ -99,7 +90,6 @@ test('shows the recognized items as rows', async ({ page }) => {
       detectedItem('Stapler', [550, 500, 900, 900]),
     ],
     usage: USAGE,
-    privacyUsage: PRIVACY_USAGE,
   };
   await page.route('**/api/recognize', (route) => route.fulfill({ json: response }));
   const sentRequest = page.waitForRequest('**/api/recognize');
@@ -108,9 +98,7 @@ test('shows the recognized items as rows', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: 'Desk lamp' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Stapler' })).toBeVisible();
-  await expect(page.getByTestId('capture-total-cost')).toHaveText(
-    'Privacy check 0.009 ¢ · Recognized for 0.0321 ¢',
-  );
+  await expect(page.getByTestId('capture-total-cost')).toHaveText('Recognized for 0.0321 ¢');
 
   const request = await sentRequest;
   expect(request.method()).toBe('POST');
@@ -122,7 +110,7 @@ test('shows the recognized items as rows', async ({ page }) => {
 });
 
 // `retry`: whether *Try again* is offered, which an answer about the photo itself never gets, so
-// that a turned-away photo is retaken rather than sent until a check lets it through.
+// that a turned-away photo is retaken rather than sent again.
 const FAILURES: {
   title: string;
   response: Parameters<Route['fulfill']>[0];
@@ -130,14 +118,9 @@ const FAILURES: {
   retry: boolean;
 }[] = [
   {
-    title: 'personal_data, which the privacy check found',
-    response: {
-      status: 422,
-      json: errorResponse('personal_data', PRIVACY_USAGE, ['document', 'vehicle_plate']),
-    },
-    message:
-      'This photo shows personal data: a document, card or screen and a vehicle plate. Retake ' +
-      'it with nothing personal in view, the background and reflections included.',
+    title: 'a billed sensitive_content, an answer about the photo',
+    response: { status: 422, json: errorResponse('sensitive_content', USAGE) },
+    message: SENSITIVE_MESSAGE,
     retry: false,
   },
   {
@@ -189,9 +172,7 @@ test('says when the server cannot be reached', async ({ page }) => {
   );
 });
 
-test('shows the usage that the server recorded, with dictation and privacy checks apart', async ({
-  page,
-}) => {
+test('shows the usage that the server recorded, with dictation apart', async ({ page }) => {
   const account: AccountResponse = {
     createdAt: Date.now(),
     itemCount: 0,
@@ -206,7 +187,6 @@ test('shows the usage that the server recorded, with dictation and privacy check
     firstRequestAt: new Date(2026, 8, 1, 12).getTime(),
     lastRequestAt: new Date(2026, 8, 24, 12).getTime(),
     transcription: { requestCount: 1, totalTokens: 82, totalCents: 0.0148 },
-    privacy: { requestCount: 2, totalTokens: 2680, totalCents: 0.018 },
   };
   const profile: Profile = { notes: [] };
   const passkeys: PasskeyList = { passkeys: [] };
@@ -231,11 +211,7 @@ test('shows the usage that the server recorded, with dictation and privacy check
   );
   await expect(page.getByTestId('settings-ai-dictation-tokens')).toHaveText('82');
   await expect(page.getByTestId('settings-ai-dictation-cost')).toHaveText('0.0148 ¢');
-  await expect(page.getByTestId('settings-ai-privacy-summary')).toHaveText(
-    'Privacy checks · 2 requests',
-  );
-  await expect(page.getByTestId('settings-ai-privacy-tokens')).toHaveText('2.68K');
-  await expect(page.getByTestId('settings-ai-privacy-cost')).toHaveText('0.018 ¢');
+  await expect(page.getByTestId('settings-ai-privacy-summary')).toHaveCount(0);
   expect(await (await sentRequest).headerValue('authorization')).toBe(`Bearer ${SECRET}`);
 });
 
@@ -252,7 +228,6 @@ test('warns about items that the catalog may already hold', async ({ page }) => 
       detectedItem('Stapler', [550, 500, 900, 900]),
     ],
     usage: USAGE,
-    privacyUsage: PRIVACY_USAGE,
   };
   await page.route('**/api/recognize', (route) => route.fulfill({ json: response }));
 
@@ -292,7 +267,6 @@ test('offers a retry when the duplicate check fails, and still adds the items', 
   const response: RecognizeResponse = {
     items: [detectedItem('Desk lamp', [100, 100, 500, 400])],
     usage: USAGE,
-    privacyUsage: PRIVACY_USAGE,
   };
   await page.route('**/api/recognize', (route) => route.fulfill({ json: response }));
 
@@ -365,7 +339,6 @@ const reviewLampAndStapler = async (
       detectedItem('Stapler', [550, 500, 900, 900]),
     ],
     usage: USAGE,
-    privacyUsage: PRIVACY_USAGE,
   };
   const recognitions = await mockRecognition(page, { json: response });
   await analyze(page);
@@ -484,9 +457,7 @@ test('shows the review again after a reload, without another recognition', async
 
   await expect(page.getByRole('heading', { name: 'Desk lamp' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Stapler' })).toBeVisible();
-  await expect(page.getByTestId('capture-total-cost')).toHaveText(
-    'Privacy check 0.009 ¢ · Recognized for 0.0321 ¢',
-  );
+  await expect(page.getByTestId('capture-total-cost')).toHaveText('Recognized for 0.0321 ¢');
   await expect(page.getByRole('button', { name: 'Keep 2 things' })).toBeEnabled();
   expect(recognitions).toHaveLength(1);
 });
@@ -510,17 +481,14 @@ test('shows the review again when the person comes back to it, without another r
 test('does not send a turned-away photo again after a reload', async ({ page }) => {
   const recognitions = await mockRecognition(page, {
     status: 422,
-    json: errorResponse('personal_data', PRIVACY_USAGE, ['document', 'vehicle_plate']),
+    json: errorResponse('sensitive_content', USAGE),
   });
-  const refusal =
-    'This photo shows personal data: a document, card or screen and a vehicle plate. Retake ' +
-    'it with nothing personal in view, the background and reflections included.';
   await analyzeDemoPhoto(page);
-  await expect(page.getByTestId('capture-analysis-error')).toContainText(refusal);
+  await expect(page.getByTestId('capture-analysis-error')).toContainText(SENSITIVE_MESSAGE);
 
   await page.reload();
 
-  await expect(page.getByTestId('capture-analysis-error')).toContainText(refusal);
+  await expect(page.getByTestId('capture-analysis-error')).toContainText(SENSITIVE_MESSAGE);
   await expect(page.getByTestId('capture-retry-analysis-button')).toHaveCount(0);
   expect(recognitions).toHaveLength(1);
 });

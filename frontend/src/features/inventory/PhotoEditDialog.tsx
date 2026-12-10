@@ -6,9 +6,6 @@ import { resizeImage, rotateImage } from '../../utils/imageUtils';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '../../components/ui/dialog';
 import { cn } from '../../lib/utils';
-import { useUserStore } from '../../store';
-import { formatAiCost } from '../../utils/aiUtils';
-import { checkPhoto, PhotoCheckError } from './photoCheckApi';
 
 type PhotoEditDialogProps = {
   open: boolean;
@@ -25,25 +22,20 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
   itemName,
   onSave,
 }) => {
-  const { dialogNode, showAlert, showConfirm } = useAppDialog();
-  const showAiCosts = useUserStore((state) => state.showAiCosts);
+  const { dialogNode, showAlert } = useAppDialog();
   const [photoDraft, setPhotoDraft] = React.useState(photo);
   const [isProcessingPhoto, setIsProcessingPhoto] = React.useState(false);
-  const [isCheckingPhoto, setIsCheckingPhoto] = React.useState(false);
-  // What the privacy check of the new photo cost, or null before one
-  const [checkCostCents, setCheckCostCents] = React.useState<number | null>(null);
   const [isSaving, setIsSaving] = React.useState(false);
 
   React.useEffect(() => {
     if (open) {
       setPhotoDraft(photo);
-      setCheckCostCents(null);
     }
   }, [open, photo]);
 
   const hasDraftPhoto = photoDraft.trim() !== '';
   const hasPhotoChanges = photoDraft.trim() !== photo.trim();
-  const canDismiss = !isProcessingPhoto && !isCheckingPhoto && !isSaving;
+  const canDismiss = !isProcessingPhoto && !isSaving;
 
   const handleClose = () => {
     if (!canDismiss) return;
@@ -51,42 +43,12 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
     onClose();
   };
 
-  // A new photo becomes the draft only once the privacy check accepted it, so that the editor
-  // never keeps or saves a photo that shows personal data. A failed check offers to send the same
-  // photo again, and the draft stays as it was meanwhile.
-  const keepCheckedPhoto = async (candidate: string): Promise<void> => {
-    let failure: PhotoCheckError;
-    try {
-      setIsCheckingPhoto(true);
-      const { costCents } = await checkPhoto(candidate);
-      setPhotoDraft(candidate);
-      setCheckCostCents(costCents);
-      return;
-    } catch (error) {
-      if (!(error instanceof PhotoCheckError)) throw error;
-      failure = error;
-    } finally {
-      setIsCheckingPhoto(false);
-    }
-    if (!failure.retryable) {
-      await showAlert({ title: 'Photo not accepted', message: failure.message, variant: 'danger' });
-      return;
-    }
-    const retry = await showConfirm({
-      title: 'Photo not checked',
-      message: failure.message,
-      confirmLabel: 'Try again',
-    });
-    if (retry) await keepCheckedPhoto(candidate);
-  };
-
   const handleCapture = async () => {
-    let candidate: string | null = null;
     try {
       setIsProcessingPhoto(true);
       const file = await capturePhoto();
       if (file) {
-        candidate = await resizeImage(file);
+        setPhotoDraft(await resizeImage(file));
       }
     } catch (error) {
       console.error('Photo error:', error);
@@ -94,7 +56,6 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
     } finally {
       setIsProcessingPhoto(false);
     }
-    if (candidate !== null) await keepCheckedPhoto(candidate);
   };
 
   const handleRotate = async (quarterTurns: number) => {
@@ -132,7 +93,7 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
     }
   };
 
-  const isBusy = isProcessingPhoto || isCheckingPhoto || isSaving;
+  const isBusy = isProcessingPhoto || isSaving;
 
   return (
     <>
@@ -157,25 +118,6 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
               <ImageIcon className="size-6" aria-hidden="true" />
               <p className="text-sm">No photo yet</p>
             </div>
-          )}
-          {isCheckingPhoto ? (
-            <p
-              role="status"
-              data-test-id="photo-modal-check-progress"
-              className="animate-pulse text-sm text-muted-foreground"
-            >
-              Checking the photo for personal data…
-            </p>
-          ) : (
-            showAiCosts &&
-            checkCostCents !== null && (
-              <p
-                data-test-id="photo-modal-check-cost"
-                className="text-right text-sm text-muted-foreground"
-              >
-                Privacy check {formatAiCost(checkCostCents)}
-              </p>
-            )
           )}
           <div className="flex items-center gap-2">
             <Button

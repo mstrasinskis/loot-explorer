@@ -7,12 +7,10 @@ from typing import Any
 
 import anyio
 import httpx
-import respx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.models import EMBEDDING_DIMENSION
-from app.privacy.prompt import OUTPUT_SCHEMA_NAME as PRIVACY_SCHEMA_NAME
 from tests.recordings import webm
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -23,7 +21,6 @@ RECOGNITION_MODEL = "google/gemini-3.5-flash-lite"
 CHAT_MODEL = "openai/gpt-5.6-luna"
 EMBEDDING_MODEL = "voyageai/voyage-4-lite"
 TRANSCRIPTION_MODEL = "openai/gpt-4o-mini-transcribe"
-PRIVACY_MODEL = "google/gemini-3.5-flash-lite"
 
 # Only the magic bytes matter. The backend never decodes the image.
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + bytes(24)
@@ -40,14 +37,6 @@ TRANSCRIPTION_USAGE = {
     "output_tokens": 12,
     "total_tokens": 82,
     "cost": 0.000148,
-}
-
-# The privacy check reads the same photo as the recognition, but answers with two fields.
-PRIVACY_USAGE = {
-    "prompt_tokens": 1300,
-    "completion_tokens": 40,
-    "total_tokens": 1340,
-    "cost": 0.00009,
 }
 
 # The embedding requests that loading the seed sends: one for the items, and one for the
@@ -151,28 +140,6 @@ def chat_completion(content: str, *, usage: object = USAGE) -> dict[str, Any]:
 
 def model_output(*items: dict[str, Any], safety_block: object = None) -> dict[str, Any]:
     return {"items": list(items), "safetyBlock": safety_block}
-
-
-def privacy_answer(*categories: str, decision: str | None = None) -> dict[str, Any]:
-    """A completion of the privacy check: a rejection with `categories`, or an acceptance
-    without. `decision` overrides the one that the categories make."""
-    if decision is None:
-        decision = "reject" if categories else "accept"
-    return completion({"categories": list(categories), "decision": decision}, usage=PRIVACY_USAGE)
-
-
-def privacy_route() -> respx.Route:
-    """The route of the privacy check's requests alone, told apart by their schema's name,
-    because the recognition calls the same model. A route of the chat completions mocked after
-    it answers the recognition."""
-    return respx.post(OPENROUTER_URL, json__response_format__json_schema__name=PRIVACY_SCHEMA_NAME)
-
-
-def privacy_check(*categories: str, decision: str | None = None) -> respx.Route:
-    """Mock the privacy check with `privacy_answer()` on `privacy_route()`."""
-    return privacy_route().mock(
-        return_value=httpx.Response(200, json=privacy_answer(*categories, decision=decision))
-    )
 
 
 def vector(marker: float, dimension: int = EMBEDDING_DIMENSION) -> list[float]:

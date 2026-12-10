@@ -23,7 +23,6 @@ UsageKind = Literal[
     "before_you_buy",
     "functions",
     "transcription",
-    "privacy",
 ]
 
 
@@ -85,8 +84,7 @@ def _usage_totals(count: int, tokens: int, cents: float) -> UsageTotals:
 
 
 async def summarize_usage(session: AsyncSession, account_id: uuid.UUID) -> UsageResponse:
-    """The totals of all the account's records, with those of the transcriptions and of the
-    privacy checks apart."""
+    """The totals of all the account's records, with those of the transcriptions apart."""
     row = (
         await session.execute(
             select(
@@ -96,7 +94,6 @@ async def summarize_usage(session: AsyncSession, account_id: uuid.UUID) -> Usage
                 func.min(UsageRecord.created_at),
                 func.max(UsageRecord.created_at),
                 *_totals_of("transcription"),
-                *_totals_of("privacy"),
             ).where(UsageRecord.account_id == account_id)
         )
     ).one()
@@ -108,5 +105,4 @@ async def summarize_usage(session: AsyncSession, account_id: uuid.UUID) -> Usage
         first_request_at=None if first is None else unix_ms(first),
         last_request_at=None if last is None else unix_ms(last),
         transcription=_usage_totals(*row[5:8]),
-        privacy=_usage_totals(*row[8:11]),
     )
