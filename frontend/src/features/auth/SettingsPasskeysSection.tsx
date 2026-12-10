@@ -105,7 +105,8 @@ const SettingsPasskeysSection: React.FC = () => {
     <div data-test-id="settings-passkeys-section" className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
         A passkey signs you in with your device's unlock instead of the password, and syncs through
-        your password manager.
+        your password manager. If you forget the password, a passkey sets a new one on the sign-in
+        screen.
       </p>
 
       {data ? (

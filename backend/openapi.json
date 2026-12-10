@@ -2198,6 +2198,29 @@
         "title": "PasskeyResponse",
         "type": "object"
       },
+      "PasswordResetRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "assertion": {
+            "additionalProperties": true,
+            "description": "The `PublicKeyCredential` of the `get()` with the options of `POST /api/password-resets/options`, as a sign-in's",
+            "title": "Assertion",
+            "type": "object"
+          },
+          "newPassword": {
+            "maxLength": 128,
+            "minLength": 12,
+            "title": "Newpassword",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assertion",
+          "newPassword"
+        ],
+        "title": "PasswordResetRequest",
+        "type": "object"
+      },
       "PasswordSignInRequest": {
         "additionalProperties": false,
         "properties": {
@@ -5557,6 +5580,134 @@
           }
         ],
         "summary": "Delete Passkey"
+      }
+    },
+    "/api/password-resets": {
+      "post": {
+        "description": "Set a new password in place of a forgotten one, which a passkey of the account confirms\nwith a gesture that verifies the person (ADR-0042). Every sign-in of the account ends, the\npasskeys stay, and this device signs in, with the secret in the response's `loot_sign_in`\ncookie, as a sign-in's. The name's wrong passwords no longer count.\n\n401 `unauthorized` for a passkey the server does not know or a signature that does not\nverify; 400 `invalid_request` for a challenge that is unknown, spent or expired, or a new\npassword out of bounds, which spends no challenge.",
+        "operationId": "reset_password",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "summary": "Reset Password"
+      }
+    },
+    "/api/password-resets/options": {
+      "post": {
+        "description": "The options of a forgotten password's reset, for `navigator.credentials.get()`, as a\nsign-in's are, with a challenge that only `POST /api/password-resets` spends. It needs no\nsign-in: the passkey names the account. The challenge lasts five minutes (ADR-0042).",
+        "operationId": "password_reset_options",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "summary": "Password Reset Options"
       }
     },
     "/api/profile": {

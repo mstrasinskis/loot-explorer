@@ -4,6 +4,15 @@ What each release changes for the people who run the app and use it. The format 
 
 ## [Unreleased]
 
+### Added
+
+- *Forgot your password?* on the start screen sets a new password with a passkey of the catalog: the new password twice, then the device's unlock. Every other device signs out, and the passkeys stay. Without a passkey, whoever runs the instance still sets it with `python -m app.auth.reset_password NAME`, and [docs/running.md](docs/running.md#a-forgotten-password) now shows the command on Railway, Render and Fly.io.
+- A new catalog offers a passkey right after *Create catalog*, where the browser can make one, with *Not now* beside it.
+
+### Changed
+
+- The image holds root's `~/.ssh`, which Render's shell and SSH need.
+
 ## [0.2.0] - 2026-12-10
 
 ### Upgrading

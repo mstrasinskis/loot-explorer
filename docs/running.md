@@ -73,7 +73,9 @@ with `sudo` where `data/` is not yours, and remove `data.before-restore` once th
 
 ## A forgotten password
 
-There is no administrator and no mail: whoever runs the instance sets a new password for the person, who then changes it in Settings with *Change password*.
+A person who added a passkey sets a new password on the start screen: *Forgot your password?*, the new password twice, then *Confirm with a passkey* and the device's unlock. Every other device signs out, and the catalog opens ([ADR-0042](adr/0042-a-passkey-resets-a-forgotten-password.md)). A new catalog offers a passkey right after its creation, and Settings adds one later.
+
+Without a passkey, or in a browser that cannot use one, such as one on plain HTTP beyond `localhost`, there is no administrator and no mail: whoever runs the instance sets a new password for the person, who then changes it in Settings with *Change password*.
 
 ```bash
 docker compose exec loot-explorer python -m app.auth.reset_password NAME
@@ -87,9 +89,26 @@ The names, each with the day its catalog was created:
 docker compose exec loot-explorer python -m app.auth.accounts
 ```
 
-After five wrong passwords in a row, a name waits before it takes the next one, a minute at first and up to fifteen, the new password too. The server keeps that count in memory: the wait ends by itself, and `docker compose restart` ends it at once.
+After five wrong passwords in a row, a name waits before it takes the next one, a minute at first and up to fifteen, the new password too. The server keeps that count in memory: the wait ends by itself, and `docker compose restart` ends it at once. A reset with a passkey ends it too.
 
-On a host in the cloud, the same two commands run in a shell of the service, which each host's documentation describes. Nobody has run them there yet.
+### On a host in the cloud
+
+The same two commands run in a shell of the service's container. Nobody has run them there yet, so a first try may find what the hosts' documentation leaves unsaid, such as a shell without the image's working directory or settings.
+
+- **Railway:** its command line, signed in with `railway login` and linked to the project with `railway link`, registers an SSH key at the first use. From a terminal, so that the prompt hides the password:
+
+  ```bash
+  railway ssh -- python -m app.auth.reset_password NAME
+  ```
+
+- **Render:** the service's *Shell* page in the dashboard, or `render ssh` with its command line, on a paid instance type, which a disk needs anyway. Then the command as it is, without `docker compose exec loot-explorer`. Render asks the image for the running user's `~/.ssh`, which the images after 0.2.0 have.
+- **Fly.io:** a command gets a terminal only with `--pty`, which the prompt needs:
+
+  ```bash
+  fly ssh console --pty -C "python -m app.auth.reset_password NAME"
+  ```
+
+The shell may open as root: the command runs as the image's user all the same, so the files it writes stay the server's.
 
 ## Logs
 
@@ -135,7 +154,7 @@ Every feature that calls a model says that it "is unavailable right now", such a
 
 ### Signing in and creating a catalog
 
-- **"The name or the password isn't right."** The app does not say which. Look the name up with `python -m app.auth.accounts`, and set a new password as [above](#a-forgotten-password).
+- **"The name or the password isn't right."** The app does not say which. Look the name up with `python -m app.auth.accounts`, and set a new password with a passkey or the command, as [above](#a-forgotten-password).
 - **"Too many wrong passwords in a row. Wait a few minutes and try again."** The name waits, up to fifteen minutes, or until a restart.
 - **"This Loot Explorer server already holds its catalog and creates no more. Sign in to it instead."** Sign-up closed with the first catalog. Set `SIGNUP_PASSWORD` for more ([install.md](install.md#the-first-catalog)).
 - **"This isn't the server's sign-up password. Check it and try again."** The field *Sign-up password*, which appears once *Create catalog* is pressed on a server that has one, asks for the value of `SIGNUP_PASSWORD`, not a password of a catalog.

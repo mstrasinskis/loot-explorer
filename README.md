@@ -82,7 +82,7 @@ A photo of a thing you may buy, or a purchase you mention in the chat, opens a t
 ### And
 
 - **Dictation** in both chats, the assistant's and a Before you buy session's: the transcription joins your draft for you to edit, and nothing stores the recording or the text ([Dictation](docs/architecture.md#dictation)).
-- **Accounts with a name and a password,** with no email, the password hashed with Argon2id, and a passkey as an optional quicker way in, added in Settings. The current password confirms a new password, a passkey's change and the deletion, guesses are limited by the name, and deleting the catalog deletes everything it owns ([ADR-0034](docs/adr/0034-password-accounts-and-an-instance-key.md)).
+- **Accounts with a name and a password,** with no email, the password hashed with Argon2id, and a passkey as an optional quicker way in, offered after the creation and added in Settings, which also sets a new password when it is forgotten ([ADR-0042](docs/adr/0042-a-passkey-resets-a-forgotten-password.md)). The current password confirms a new password, a passkey's change and the deletion, guesses are limited by the name, and deleting the catalog deletes everything it owns ([ADR-0034](docs/adr/0034-password-accounts-and-an-instance-key.md)).
 - **Export and import:** Settings saves the catalog as a ZIP of its things, notes, functions and photos, unencrypted, and adds such a file's things to a catalog on this instance or another, embedded again ([Export and import](docs/architecture.md#export-and-import)).
 - **What the AI costs:** every billed model call writes a record, each answer shows its price, and Settings the totals ([Models](docs/architecture.md#models)).
 
@@ -91,7 +91,7 @@ A photo of a thing you may buy, or a purchase you mention in the chat, opens a t
 - **No AI of its own.** Every model runs on OpenRouter, with the key of whoever runs the instance and at their cost; there are no local models and no mode without AI ([backlog](docs/backlog.md#another-provider-or-local-models)).
 - **No work offline.** The catalog lives on the server, and the browser keeps only the pictures it has shown.
 - **No catalog shared between people.** A household shares one account, each person with a passkey of their own ([backlog](docs/backlog.md#a-catalog-shared-by-a-household)).
-- **No mail, no administrator, no second factor.** A password alone opens a catalog, and whoever runs the instance sets a new one with a command when it is forgotten ([running.md](docs/running.md#a-forgotten-password)).
+- **No mail, no administrator, no second factor.** A password alone opens a catalog. A forgotten one without a passkey takes whoever runs the instance, who sets a new one with a command ([running.md](docs/running.md#a-forgotten-password)).
 - **No public service.** It is for yourself and a few people you trust: one process on one machine, which limits the pace of the AI requests, not what they cost.
 - **English only,** in its screens, in the functions of things and in the full-text search, though the assistant answers in the language you write in. Prices are in US dollars ([backlog](docs/backlog.md#prices-in-another-currency)).
 - **No import from other apps.** *Import* reads the app's own export alone.

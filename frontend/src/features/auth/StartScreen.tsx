@@ -2,6 +2,7 @@ import type React from 'react';
 import { useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
 import NewCatalogForm from './NewCatalogForm';
+import ResetPasswordForm from './ResetPasswordForm';
 import SignInForm from './SignInForm';
 import StartLayout from './StartLayout';
 
@@ -10,9 +11,12 @@ type StartScreenProps = {
   signInExpired: boolean;
 };
 
-/** The start screen: *Sign in* to a catalog, or *Create a new catalog*. */
+/**
+ * The start screen: *Sign in* to a catalog, *Create a new catalog*, or set a new password with a
+ * passkey after *Forgot your password?*.
+ */
 const StartScreen: React.FC<StartScreenProps> = ({ signInExpired }) => {
-  const [view, setView] = useState<'signIn' | 'newCatalog'>('signIn');
+  const [view, setView] = useState<'signIn' | 'newCatalog' | 'resetPassword'>('signIn');
 
   return (
     <StartLayout>
@@ -22,11 +26,14 @@ const StartScreen: React.FC<StartScreenProps> = ({ signInExpired }) => {
           <AlertDescription>Sign in again with your password or a passkey.</AlertDescription>
         </Alert>
       )}
-      {view === 'signIn' ? (
-        <SignInForm onCreate={() => setView('newCatalog')} />
-      ) : (
-        <NewCatalogForm onSignIn={() => setView('signIn')} />
+      {view === 'signIn' && (
+        <SignInForm
+          onCreate={() => setView('newCatalog')}
+          onForgot={() => setView('resetPassword')}
+        />
       )}
+      {view === 'newCatalog' && <NewCatalogForm onSignIn={() => setView('signIn')} />}
+      {view === 'resetPassword' && <ResetPasswordForm onSignIn={() => setView('signIn')} />}
     </StartLayout>
   );
 };

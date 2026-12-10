@@ -620,6 +620,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/password-resets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Password
+         * @description Set a new password in place of a forgotten one, which a passkey of the account confirms
+         *     with a gesture that verifies the person (ADR-0042). Every sign-in of the account ends, the
+         *     passkeys stay, and this device signs in, with the secret in the response's `loot_sign_in`
+         *     cookie, as a sign-in's. The name's wrong passwords no longer count.
+         *
+         *     401 `unauthorized` for a passkey the server does not know or a signature that does not
+         *     verify; 400 `invalid_request` for a challenge that is unknown, spent or expired, or a new
+         *     password out of bounds, which spends no challenge.
+         */
+        post: operations["reset_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/password-resets/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Password Reset Options
+         * @description The options of a forgotten password's reset, for `navigator.credentials.get()`, as a
+         *     sign-in's are, with a challenge that only `POST /api/password-resets` spends. It needs no
+         *     sign-in: the passkey names the account. The challenge lasts five minutes (ADR-0042).
+         */
+        post: operations["password_reset_options"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profile": {
         parameters: {
             query?: never;
@@ -1832,6 +1881,18 @@ export interface components {
              * @description Unix milliseconds of the last sign-in, or null
              */
             lastUsedAt: number | null;
+        };
+        /** PasswordResetRequest */
+        PasswordResetRequest: {
+            /**
+             * Assertion
+             * @description The `PublicKeyCredential` of the `get()` with the options of `POST /api/password-resets/options`, as a sign-in's
+             */
+            assertion: {
+                [key: string]: unknown;
+            };
+            /** Newpassword */
+            newPassword: string;
         };
         /** PasswordSignInRequest */
         PasswordSignInRequest: {
@@ -3906,6 +3967,92 @@ export interface operations {
             };
             /** @description rate_limited */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reset_password: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInResponse"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    password_reset_options: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInOptions"];
+                };
+            };
+            /** @description forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

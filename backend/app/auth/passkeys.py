@@ -1,14 +1,15 @@
-"""Passkeys: adding one in Settings, and the sign-in with one (ADR-0034).
+"""Passkeys: adding one in Settings, the sign-in with one (ADR-0034), and the new password of a
+person who forgot theirs, which a passkey confirms (ADR-0042).
 
 A passkey signs challenges, which py_webauthn verifies against the public key that the server
 keeps. Adding one verifies the creation's response alone, and a sign-in verifies the passkey's
 signature and opens a sign-in of the device. A passkey is a quicker way in beside the
-password.
+password, and the way back in when the password is forgotten.
 """
 
 import uuid
 from datetime import datetime, timedelta
-from typing import Literal
+from typing import Any, Literal
 
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -56,8 +57,10 @@ RP_NAME = "Loot Explorer"
 CHALLENGE_SECONDS = 300
 
 # Which ceremony a challenge belongs to, so that no response spends another ceremony's: adding a
-# passkey to an account, or signing in.
-ChallengePurpose = Literal["registration", "sign_in"]
+# passkey to an account, signing in, or confirming a forgotten password's new one.
+ChallengePurpose = Literal["registration", "sign_in", "password_reset"]
+# The ceremonies of a passkey that names the account, which is not known before it answers
+AssertionPurpose = Literal["sign_in", "password_reset"]
 
 
 async def _new_challenge(
@@ -234,18 +237,46 @@ async def delete_passkey(session: AsyncSession, account: Account, passkey_id: uu
 
 
 async def sign_in_options(
-    session: AsyncSession, settings: Settings, now: datetime
+    session: AsyncSession, settings: Settings, now: datetime, purpose: AssertionPurpose
 ) -> SignInOptions:
-    """The options of a sign-in by any passkey of the site. The account is not known yet, so
-    the challenge names none."""
+    """The options of a ceremony with any passkey of the site, a sign-in or a password's reset.
+    The account is not known yet, so the challenge names none."""
     request = generate_authentication_options(
         rp_id=settings.passkey_rp_id,
-        challenge=await _new_challenge(session, "sign_in", now),
+        challenge=await _new_challenge(session, purpose, now),
         timeout=CHALLENGE_SECONDS * 1000,
         user_verification=UserVerificationRequirement.REQUIRED,
     )
     await session.commit()
     return SignInOptions(request=options_to_json_dict(request))
+
+
+async def _verified_passkey(
+    session: AsyncSession,
+    settings: Settings,
+    assertion_json: dict[str, Any],
+    purpose: AssertionPurpose,
+    now: datetime,
+) -> Passkey:
+    """The passkey that signed a challenge of the ceremony, with its new sign count and its use
+    in the session, uncommitted. A passkey the server does not know, or a signature that does
+    not verify, gets 401."""
+    try:
+        assertion = parse_authentication_credential_json(assertion_json)
+    except InvalidJSONStructure:
+        raise ApiError("invalid_request", "The WebAuthn response is not well-formed.") from None
+    client_data = parse_client_data_json(assertion.response.client_data_json)
+    await _take_challenge(session, client_data.challenge, purpose, now)
+
+    passkey = await session.scalar(select(Passkey).where(Passkey.credential_id == assertion.raw_id))
+    if passkey is None:
+        raise ApiError("unauthorized", "The passkey is not known.")
+    sign_count = _verify_assertion(settings, assertion, client_data.challenge, passkey)
+    if sign_count is None:
+        raise ApiError("unauthorized", "The passkey's signature did not verify.")
+    passkey.sign_count = sign_count
+    passkey.last_used_at = now
+    return passkey
 
 
 async def sign_in(
@@ -254,23 +285,20 @@ async def sign_in(
     """Open a sign-in of the device with the passkey that signed the challenge, and return it
     with its secret. A passkey the server does not know, or a signature that does not verify,
     gets 401, and nothing is opened."""
-    try:
-        assertion = parse_authentication_credential_json(body.assertion)
-    except InvalidJSONStructure:
-        raise ApiError("invalid_request", "The WebAuthn response is not well-formed.") from None
-    client_data = parse_client_data_json(assertion.response.client_data_json)
-    await _take_challenge(session, client_data.challenge, "sign_in", now)
-
-    passkey = await session.scalar(select(Passkey).where(Passkey.credential_id == assertion.raw_id))
-    if passkey is None:
-        raise ApiError("unauthorized", "The passkey is not known.")
-    sign_count = _verify_assertion(settings, assertion, client_data.challenge, passkey)
-    if sign_count is None:
-        raise ApiError("unauthorized", "The passkey's signature did not verify.")
-
-    passkey.sign_count = sign_count
-    passkey.last_used_at = now
+    passkey = await _verified_passkey(session, settings, body.assertion, "sign_in", now)
     await delete_expired_sign_ins(session, passkey.account_id, now)
     opened, secret = create_sign_in(session, passkey.account_id, "passkey", now)
     await session.commit()
     return opened, secret
+
+
+async def confirm_reset(
+    session: AsyncSession, settings: Settings, assertion: dict[str, Any], now: datetime
+) -> uuid.UUID:
+    """The account whose passkey signed a challenge of a password's reset (ADR-0042), with the
+    passkey's use committed. A passkey the server does not know, or a signature that does not
+    verify, gets 401."""
+    passkey = await _verified_passkey(session, settings, assertion, "password_reset", now)
+    account_id = passkey.account_id
+    await session.commit()
+    return account_id

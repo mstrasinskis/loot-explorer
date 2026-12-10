@@ -164,3 +164,11 @@ class SignInRequest(StrictApiModel):
         description="The `PublicKeyCredential` of the `get()` as JSON: `id`, `rawId`, `type` and "
         "`response` with `clientDataJSON`, `authenticatorData`, `signature` and `userHandle`"
     )
+
+
+class PasswordResetRequest(StrictApiModel):
+    assertion: WebAuthnJson = Field(
+        description="The `PublicKeyCredential` of the `get()` with the options of "
+        "`POST /api/password-resets/options`, as a sign-in's"
+    )
+    new_password: NewPassword

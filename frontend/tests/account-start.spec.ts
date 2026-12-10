@@ -18,6 +18,7 @@ type ItemListResponse = components['schemas']['ItemListResponse'];
 type PasskeyList = components['schemas']['PasskeyList'];
 type PasskeyRegistrationOptions = components['schemas']['PasskeyRegistrationOptions'];
 type PasskeyResponse = components['schemas']['PasskeyResponse'];
+type PasswordResetRequest = components['schemas']['PasswordResetRequest'];
 type Profile = components['schemas']['Profile'];
 type RegisterPasskeyRequest = components['schemas']['RegisterPasskeyRequest'];
 type SignInOptions = components['schemas']['SignInOptions'];
@@ -147,6 +148,32 @@ const addVirtualAuthenticator = async (page: Page): Promise<void> => {
   });
 };
 
+/** The options of adding a passkey for the user handle `userId`, as the server makes them. */
+const passkeyOptions = (userId: string): PasskeyRegistrationOptions => ({
+  creation: {
+    rp: { id: 'localhost', name: 'Loot Explorer' },
+    user: { id: userId, name: NAME, displayName: NAME },
+    challenge: base64Url(randomBytes(32)),
+    pubKeyCredParams: [
+      { type: 'public-key', alg: -7 },
+      { type: 'public-key', alg: -257 },
+    ],
+    authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+    timeout: 300000,
+    attestation: 'none',
+  },
+});
+
+/** The options of a ceremony with any passkey of the site: a sign-in, or a password's reset. */
+const assertionOptions = (): SignInOptions => ({
+  request: {
+    challenge: base64Url(randomBytes(32)),
+    timeout: 300000,
+    rpId: 'localhost',
+    userVerification: 'required',
+  },
+});
+
 const fillNewCatalog = async (page: Page, name: string, password: string, again = password) => {
   await page.getByTestId('account-new-name-input').fill(name);
   await page.getByTestId('account-new-password-input').fill(password);
@@ -180,6 +207,9 @@ test('creates a catalog with a name and a password, and opens it signed in', asy
     'new-password',
   );
   await fillNewCatalog(page, `  ${NAME} `, ` ${PASSWORD} `);
+  // The browser can make passkeys, so the catalog offers one first.
+  await expect(page.getByTestId('account-passkey-offer')).toBeVisible();
+  await page.getByTestId('account-passkey-offer-skip-button').click();
 
   await expect(page.getByTestId('assistant-input')).toBeVisible();
   const request = await sentRequest;
@@ -326,21 +356,9 @@ test('adds a passkey with the password, after a wrong one, and signs in with it'
   const passkeys: PasskeyResponse[] = [];
   await mockAccount(page, secret, passkeys);
   const userId = base64Url(randomBytes(16));
-  const options: PasskeyRegistrationOptions = {
-    creation: {
-      rp: { id: 'localhost', name: 'Loot Explorer' },
-      user: { id: userId, name: NAME, displayName: NAME },
-      challenge: base64Url(randomBytes(32)),
-      pubKeyCredParams: [
-        { type: 'public-key', alg: -7 },
-        { type: 'public-key', alg: -257 },
-      ],
-      authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
-      timeout: 300000,
-      attestation: 'none',
-    },
-  };
-  await page.route('**/api/passkeys/options', (route) => route.fulfill({ json: options }));
+  await page.route('**/api/passkeys/options', (route) =>
+    route.fulfill({ json: passkeyOptions(userId) }),
+  );
   const added: PasskeyResponse = {
     id: 'passkey-1',
     label: 'This Mac',
@@ -388,16 +406,10 @@ test('adds a passkey with the password, after a wrong one, and signs in with it'
   await expect(page.getByTestId('account-sign-in-form')).toBeVisible();
   expect(await storedSignIn(page)).toBeNull();
 
-  const signInOptions: SignInOptions = {
-    request: {
-      challenge: base64Url(randomBytes(32)),
-      timeout: 300000,
-      rpId: 'localhost',
-      userVerification: 'required',
-    },
-  };
   const next = makeSignInSecret();
-  await page.route('**/api/sign-ins/options', (route) => route.fulfill({ json: signInOptions }));
+  await page.route('**/api/sign-ins/options', (route) =>
+    route.fulfill({ json: assertionOptions() }),
+  );
   const signIns = await answerInTurn(page, '/api/sign-ins', 'POST', [signedIn(next)]);
   await mockAccount(page, next, passkeys, 'passkey');
 
@@ -410,6 +422,87 @@ test('adds a passkey with the password, after a wrong one, and signs in with it'
     response: { signature: expect.any(String), userHandle: userId },
   });
   expect(signIns[0].authorization).toBeUndefined();
+});
+
+test('offers a passkey to a new catalog, and sets a new password with it once forgotten', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', "Chromium's virtual authenticator, over CDP");
+  await addVirtualAuthenticator(page);
+  const secret = makeSignInSecret();
+  await answerInTurn(page, '/api/accounts', 'POST', [signedIn(secret)]);
+  const passkeys: PasskeyResponse[] = [];
+  await mockAccount(page, secret, passkeys);
+  const userId = base64Url(randomBytes(16));
+  await page.route('**/api/passkeys/options', (route) =>
+    route.fulfill({ json: passkeyOptions(userId) }),
+  );
+  const added: PasskeyResponse = {
+    id: 'passkey-1',
+    label: 'Work laptop',
+    createdAt: CREATED_AT,
+    lastUsedAt: null,
+  };
+  const registrations = await answerInTurn(
+    page,
+    '/api/passkeys',
+    'POST',
+    [{ status: 201, json: added }],
+    () => passkeys.push(added),
+  );
+
+  await page.goto('/');
+  await page.getByTestId('account-create-button').click();
+  await fillNewCatalog(page, NAME, PASSWORD);
+  await page.getByTestId('account-passkey-offer-label-input').fill(' Work laptop ');
+  await page.getByTestId('account-passkey-offer-add-button').click();
+
+  await expect(page.getByTestId('assistant-input')).toBeVisible();
+  // The password just typed confirms the passkey, as Settings asks for it.
+  const [registration] = registrations.map(({ body }) => body as RegisterPasskeyRequest);
+  expect(registration).toMatchObject({ label: 'Work laptop', password: PASSWORD });
+
+  await page.goto('/settings');
+  await expect(page.getByTestId('settings-passkey-label')).toHaveText(['Work laptop']);
+  await page.route('**/api/sign-ins/current', (route) => route.fulfill({ status: 204 }));
+  await page.getByTestId('settings-sign-out-button').click();
+  await expect(page.getByTestId('account-sign-in-form')).toBeVisible();
+
+  const next = makeSignInSecret();
+  await page.route('**/api/password-resets/options', (route) =>
+    route.fulfill({ json: assertionOptions() }),
+  );
+  const resets = await answerInTurn(page, '/api/password-resets', 'POST', [
+    { status: 401, json: apiError('unauthorized') },
+    signedIn(next),
+  ]);
+  await mockAccount(page, next, passkeys, 'passkey');
+  const newPassword = 'a new pass phrase';
+
+  await page.getByTestId('account-forgot-password-button').click();
+  await page.getByTestId('account-reset-password-input').fill(newPassword);
+  await page.getByTestId('account-reset-password-again-input').fill('another pass phrase');
+  await page.getByTestId('account-reset-button').click();
+  await expect(page.getByTestId('account-reset-form')).toContainText(
+    "The two passwords don't match.",
+  );
+  expect(resets).toHaveLength(0);
+  await page.getByTestId('account-reset-password-again-input').fill(newPassword);
+  await page.getByTestId('account-reset-button').click();
+  await expect(page.getByTestId('account-reset-error')).toContainText(
+    "The server doesn't know this passkey.",
+  );
+  await page.getByTestId('account-reset-button').click();
+
+  await expect(page.getByTestId('assistant-input')).toBeVisible();
+  const { assertion, newPassword: sent } = resets[1].body as PasswordResetRequest;
+  expect(sent).toBe(newPassword);
+  expect(assertion).toMatchObject({
+    rawId: registration.registration.rawId,
+    response: { signature: expect.any(String), userHandle: userId },
+  });
+  expect(resets.map(({ authorization }) => authorization)).toEqual([undefined, undefined]);
 });
 
 test('changes the password, confirmed by the current one', async ({ page }) => {

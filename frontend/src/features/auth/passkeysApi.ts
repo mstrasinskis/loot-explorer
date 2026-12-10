@@ -5,6 +5,7 @@ import type { components } from '../../api/schema.gen';
 type PasskeyList = components['schemas']['PasskeyList'];
 type PasskeyRegistrationOptions = components['schemas']['PasskeyRegistrationOptions'];
 type PasskeyResponse = components['schemas']['PasskeyResponse'];
+type PasswordResetRequest = components['schemas']['PasswordResetRequest'];
 type RegisterPasskeyRequest = components['schemas']['RegisterPasskeyRequest'];
 type SignInOptions = components['schemas']['SignInOptions'];
 type SignInRequest = components['schemas']['SignInRequest'];
@@ -46,3 +47,21 @@ export const readSignInOptions = (): Promise<SignInOptions> =>
  */
 export const signInWithPasskey = (body: SignInRequest): Promise<SignInResponse> =>
   apiRequest<SignInResponse>('/api/sign-ins', { method: 'POST', json: body, withoutSignIn: true });
+
+/** The options of a forgotten password's reset by any passkey of the site. */
+export const readResetOptions = (): Promise<SignInOptions> =>
+  apiRequest<SignInOptions>('/api/password-resets/options', {
+    method: 'POST',
+    withoutSignIn: true,
+  });
+
+/**
+ * Set a new password in place of a forgotten one, confirmed by a passkey's assertion. Every other
+ * sign-in of the catalog ends, and this device signs in, with the secret in the answer's cookie.
+ */
+export const resetPassword = (body: PasswordResetRequest): Promise<SignInResponse> =>
+  apiRequest<SignInResponse>('/api/password-resets', {
+    method: 'POST',
+    json: body,
+    withoutSignIn: true,
+  });
