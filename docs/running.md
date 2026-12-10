@@ -90,9 +90,9 @@ docker compose logs -f
 
 The first shows the last hundred lines, and the second follows the log as it grows, until Ctrl-C. What it holds:
 
-- **The start:** `settings` with the settings in effect, without a secret; the migrations; the ingestion of the library, with its counts and cost; then `Uvicorn running on http://0.0.0.0:8000`, the port inside the container.
+- **The start:** `settings` with the settings in effect, without a secret; the migrations; the ingestion of the library, with its counts and cost; `photo sweep` with how many leftover photos, folders of deleted accounts and temporary files it deleted, when it found any; then `Uvicorn running on http://0.0.0.0:8000`, the port inside the container.
 - **A line for each request,** such as `app.main request {"request_id": "4952d4d5…", "method": "GET", "path": "/api/health", "status": 200, "latency_ms": 36}`, after Uvicorn's own line. A failure adds `error_code`, such as `signup_closed` or `provider_error`, and a call to OpenRouter for a photo or a recording adds `upstream_status`, the status that OpenRouter answered. Docker's health check asks `/api/health` every 30 seconds, so a pair of lines comes that often.
-- **Warnings and errors** of the start and of the periodic job, each by its type.
+- **Warnings and errors** of the start, and of a photo that could not be deleted, which the next start deletes, each by its type.
 
 It never holds a key, a password, a sign-in's secret, an account's ID, a photo, a recording, a location, or what a model wrote or read: the names and notes of things stay out. A failed request's line can be found from the browser: its console logs the failure with the request's ID, the `request_id` of its line.
 

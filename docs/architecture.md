@@ -120,7 +120,7 @@ flowchart TB
     chunks ~~~ crop
 ```
 
-Twelve tables hold the app's data. A fourteenth, `alembic_version`, is Alembic's own, and holds the migration that the database is at, and `knowledge_chunks_fts`, an FTS5 table with the shadow tables of its index, holds the full text of the knowledge chunks. Every column holds its value in the clear ([Content in the clear](#content-in-the-clear)).
+Twelve tables hold the app's data. A thirteenth, `alembic_version`, is Alembic's own, and holds the migration that the database is at, and `knowledge_chunks_fts`, an FTS5 table with the shadow tables of its index, holds the full text of the knowledge chunks. Every column holds its value in the clear ([Content in the clear](#content-in-the-clear)).
 
 | Table | What it holds | Written by | Read by |
 |-------|---------------|------------|---------|
@@ -136,9 +136,8 @@ Twelve tables hold the app's data. A fourteenth, `alembic_version`, is Alembic's
 | `before_you_buy_sessions` | One row per session: the thing as the recognition or the chat described it and the 256 px JPEG thumbnail of its crop when it came from a photo, the IDs of the account's items nearest to it, its status, `open` or `closed`, its outcome once closed, `skip` or `buy`, and its messages, each the person's text, the agent's turn and what its request billed, as the API returns them | `POST /api/before-you-buy/sessions`, which creates it with its opening turn, `…/messages`, which appends an exchange, and `…/close`, which keeps the first outcome. Only an account's deletion deletes it. | `GET /api/before-you-buy/sessions/{id}`, which the session page shows, and the next turn, which replays the last ten exchanges and reads the nearest items as the catalog holds them then |
 | `assistant_messages` | The assistant's conversation, one row per exchange, at most 40 per account and about 20 to 30 while the folds succeed: the person's message and the answer as the run returned it, under the ID that the chat made, with when it was stored ([ADR-0024](adr/0024-assistant-conversation-on-the-server.md)) | `POST /api/assistant/messages`, once its run has answered, which deletes the exchanges beyond the last 40; the fold after its response, which deletes the exchanges it put into the summary. `DELETE /api/assistant/messages`, Clear chat, deletes them all. | `GET /api/assistant/messages`, which the chat shows after a reload, the next request, which replays them as its history, and a message sent again under its ID, which gets its stored answer |
 | `assistant_summaries` | The summary of an account's older exchanges, one row per account: the text, at most 4,000 characters, which names the items with their handles, and a revision that each write raises ([ADR-0024](adr/0024-assistant-conversation-on-the-server.md)) | the fold after a response whose exchange passed the window, unless another fold or Clear chat came first. `DELETE /api/assistant/messages` deletes it. | the next request, which puts it into the assistant's prompt, and the next fold, which writes it anew with the exchanges leaving |
-| `photo_deletions` | The queue of the photos to delete from the store: one row per photo that no row names any more, with its account's ID and its name, or with no name for the whole folder of a deleted account. It has no foreign key, since it outlives its account ([ADR-0027](adr/0027-periodic-jobs.md)) | The deletion of an item, the replacement of its photo and the deletion of an account, each in its own transaction | The request's background task, for its account, and the periodic job, for every account, which delete each photo from the store, then its row |
 
-`items`, `notes`, `usage_records`, `assistant_messages`, `assistant_summaries`, `pair_verdicts` and `before_you_buy_sessions` hold the account's ID, every query on them filters by it, and their foreign keys cascade: deleting an account deletes its rows in all seven, and queues its photos ([Account deletion](#account-deletion)). The foreign keys of `passkeys`, `sign_ins` and `passkey_challenges` cascade too, but a sign-in with a passkey finds the passkey by the credential's ID, a sign-in with the password the account by its name, and a request its sign-in by the secret's hash, before the account is known.
+`items`, `notes`, `usage_records`, `assistant_messages`, `assistant_summaries`, `pair_verdicts` and `before_you_buy_sessions` hold the account's ID, every query on them filters by it, and their foreign keys cascade: deleting an account deletes its rows in all seven, and its photos go after the commit ([Account deletion](#account-deletion)). The foreign keys of `passkeys`, `sign_ins` and `passkey_challenges` cascade too, but a sign-in with a passkey finds the passkey by the credential's ID, a sign-in with the password the account by its name, and a request its sign-in by the secret's hash, before the account is known.
 
 ```mermaid
 erDiagram
@@ -248,11 +247,6 @@ erDiagram
         int revision "raised by each write"
         text text "the summary of the older exchanges"
     }
-    photo_deletions {
-        bigint id PK
-        uuid account_id "no FK, it outlives the account"
-        text photo_file "null for the account's whole folder"
-    }
     pair_verdicts {
         uuid id PK
         uuid account_id "FK to accounts, cascade"
@@ -299,7 +293,7 @@ flowchart TB
     subgraph features["Feature packages, one router each"]
         auth["auth/<br/>accounts, passwords and their guesses,<br/>sign-ins, sign-up password,<br/>passkeys over py_webauthn"]
         recognition["recognition/<br/>prompt, JSON schema, validation"]
-        catalog["catalog/<br/>items, notes, their content,<br/>validation, PhotoStore,<br/>the queue of photo deletions"]
+        catalog["catalog/<br/>items, notes, their content,<br/>validation, PhotoStore,<br/>the sweep of the photos"]
         profile["profile/<br/>the notes about the person"]
         archive["archive/<br/>the export and the import<br/>of a catalog"]
         search["search/<br/>embedding template, the items' vectors,<br/>catalog search, duplicates,<br/>the pairs by the functions, backfill"]
@@ -314,12 +308,10 @@ flowchart TB
     subgraph infra["Infrastructure"]
         llm["llm/<br/>chat model, embeddings client,<br/>LangSmith tracing"]
         db["db.py + models.py<br/>SQLAlchemy async, Alembic migrations"]
-        periodic["periodic.py<br/>the periodic jobs"]
     end
     main --> deps --> features
     main --> frontend
-    main -- "the lifespan runs the jobs" --> periodic
-    periodic -- "the photo deletions" --> catalog
+    main -- "the lifespan sweeps the photos" --> catalog
     profile -- "the notes module" --> catalog
     archive -- "the items' payload, the notes module,<br/>PhotoStore and the thumbnails" --> catalog
     archive -- "the imported items' embeddings" --> search
@@ -352,7 +344,7 @@ flowchart TB
 |---------|----------------|
 | `auth/` | who a request is: the accounts, with their names and passwords, their creation under the rules of sign-up, the check of a sign-in on every route, the confirmation by the current password, a new password, and the deletion of an account with everything it owns; the passwords' Argon2id hashes and the limit of the wrong guesses per name; the sign-ins, which the password or a passkey opens and which end one, all but one, or all at once; the passkeys: the options and the challenges of their two ceremonies, each with its purpose, adding one, listing and removing them, and signing in with one, each response verified by py_webauthn ([Passwords, passkeys and sign-ins](#passwords-passkeys-and-sign-ins)); and the commands `reset_password` and `accounts` ([Commands](#commands)) |
 | `recognition/` | the two recognition prompts, the capture's and that of Before you buy, the strict JSON schema the model must fill, the call, and the validation that repairs or drops what comes back |
-| `catalog/` | the item API, the item rules, the item's content, which every reader reads once per item, the thumbnails, `PhotoStore`, the files of the photos, and the queue of the photos to delete ([Photo deletions](#photo-deletions)) |
+| `catalog/` | the item API, the item rules, the item's content, which every reader reads once per item, the thumbnails, `PhotoStore`, the files of the photos, their deletion after the commit and the sweep at the start ([Photo deletions](#photo-deletions)) |
 | `search/` | the text an item is embedded from, the item's vectors and their freshness, its embedding and its functions', the catalog search, the duplicate check, the pairs of items with functions that lie near each other, which the search for replaceable things judges, each comparing the account's vectors in numpy, and the backfill command, for one account by its name or for every account |
 | `knowledge/` | the knowledge base: chunking, with the kind of each chunk, advice or help, the store over `knowledge_chunks` and its FTS5 index, the ingest command and the hybrid search, within one kind |
 | `assistant/` | the LangChain agent: its eight tools, six that only read, among them `search_help` over the help with the app, with the Open-Meteo client of `get_weather`, `find_replaceable`, which runs the search for replaceable things of `decluttering/` and stores only its verdicts, and `update_item`, which changes an item, its system prompt, the call limits, the grounding check, `POST /api/assistant/messages` with the progress of a search in its stream, and what Before you buy shares with it: the trace, the tool runner, the usage middleware, three of the tools and the grounding helpers |
@@ -363,7 +355,6 @@ flowchart TB
 | `usage/` | one record per billed model call, and the totals of `GET /api/usage`, with the transcriptions' part apart |
 | `transcription/` | the dictation of the chats, `POST /api/transcribe`: the checks of a recording, by its size and its first bytes, and the call that transcribes it, with nothing stored |
 | `llm/` | what every OpenRouter call shares, the chat model, the tunings by model, our own embeddings client and the LangSmith tracing |
-| `periodic.py` | the periodic jobs, which the lifespan runs at startup and at each interval while the app runs ([Periodic jobs](#periodic-jobs)) |
 | `evals/` | the smoke checks, the recognition eval, the vectors eval and the replaceable eval, with their committed results |
 
 `frontend/src/` is a set of features over one data layer. Every request that the code sends goes through `api/client.ts`, `apiRequest()` for JSON and `apiRequestEvents()` for the assistant's stream of server-sent events, and the catalog only through the query hooks in `item/itemQueries.ts`. The pictures and the export are URLs that the browser loads itself, an `<img>` and a link. The API types are generated from `backend/openapi.json`, the API contract. [frontend/AGENTS.md](../frontend/AGENTS.md) has the details.
@@ -815,11 +806,11 @@ sequenceDiagram
 ### Account deletion
 
 1. Settings asks for the current password in a dialog that names the item count, then sends `DELETE /api/accounts/me` with it in its body. A wrong password gets 403 `invalid_password`, and the dialog stays open.
-2. In one transaction, the backend deletes the account's row, and the foreign keys delete the rest: its passkeys, its sign-ins and its open challenges, its items, with the functions and the vectors that their rows hold, and their notes, the notes about the person, its usage records, the verdicts of its searches for replaceable things, its Before you buy sessions and its exchanges with the assistant. The same transaction queues the account's photo folder ([Photo deletions](#photo-deletions)).
-3. The response is 204, and its background task deletes the folder from the store, then the folder's row of the queue. The store removes the account's directory.
+2. In one transaction, the backend deletes the account's row, and the foreign keys delete the rest: its passkeys, its sign-ins and its open challenges, its items, with the functions and the vectors that their rows hold, and their notes, the notes about the person, its usage records, the verdicts of its searches for replaceable things, its Before you buy sessions and its exchanges with the assistant.
+3. The response is 204, and the account's photo folder goes once the transaction has committed: the store removes the account's directory ([Photo deletions](#photo-deletions)).
 4. The response expires the cookie and clears the browser's cache, as signing out does, and the app shows the start screen. The next request with a sign-in of another device gets 401, because every request looks its hash up, and the name and the password open nothing: there is no grace period and no way back.
 
-A failure of the store leaves the folder queued, and the periodic job deletes it at its next run that reaches the store, while the person sees the deletion done. A request of another tab cannot store a photo of the deleted account: the upload writes its file, then takes the write lock and reads its item again, so it either commits before the deletion, whose folder takes the photo, or finds the item gone and deletes its file, which can leave the deleted account's folder behind, empty.
+A failure of the store is logged by its type, and the next start deletes the folder, while the person sees the deletion done. A request of another tab cannot store a photo of the deleted account: the upload writes its file, then takes the write lock and reads its item again, so it either commits before the deletion, whose folder takes the photo, or finds the item gone and deletes its file, which can leave the deleted account's folder behind, empty, until the next start.
 
 ### Export and import
 
@@ -845,32 +836,23 @@ A catalog leaves the app as a file and enters another catalog from one, in `app/
 2. `BodyLimit` lets the import's path, and no other, take a body of up to `MAX_IMPORT_BYTES`, 512 MiB by default. The route has no body parameter, so the client header, the sign-in and the request limit come before a byte of the body is read; the route then writes the body into a temporary file that has no name on the disk and goes with the request.
 3. **The checks,** in a worker thread, before anything is written: the end of the central directory, the count of the entries and their unpacked size as the directory declares them, within `MAX_ENTRIES` and `MAX_IMPORT_BYTES` beside the document, and no ZIP64 end record, which no archive within those limits needs; a `catalog.json` at the root, or in the one folder that holds it, as a folder packed again holds it; the version; the document, within 32 MiB, as a save checks each item and the profile; and the links within the archive, each ID once, each container and related item an item of the archive and not the item itself, and each photo an entry of the archive within `MAX_UPLOAD_BYTES`, no two items' the same. An entry is found by its name in the archive and read up to its declared size, so a name never becomes a path, and an entry that is encrypted or packed in another way than stored or deflated fails. The notes about the person are counted with the catalog's: more than 100 together refuse an import that adds. A failed check refuses the whole archive, and its details give each problem's place in the document, such as `items.3.storedIn`.
 4. **The photos:** each is read, checked by its magic bytes and decoded for its thumbnail, as `PUT /api/items/{id}/photo` does, and written to the store, one at a time in memory. A photo that is no image refuses the import, and a failure deletes the photos written so far.
-5. **The rows,** made before the write lock, then written in one transaction under it: the items under new IDs, numbered after the catalog's in the archive's order, each with its creation time, or the import's when the archive's is later, with its notes and functions, and the notes about the person that the catalog lacks, by text and related item, after its own. A replacing import first deletes the catalog's items in that transaction, which takes their notes, the notes linked to them and the verdicts on them and queues their photos, and makes the archive's notes about the person the catalog's; the numbers go on after the deleted items', as after a deletion, and the conversation and the Before you buy sessions stay, their links to the old items opening nothing. A failure here deletes the photos too, so a refused or failed import changes nothing.
+5. **The rows,** made before the write lock, then written in one transaction under it: the items under new IDs, numbered after the catalog's in the archive's order, each with its creation time, or the import's when the archive's is later, with its notes and functions, and the notes about the person that the catalog lacks, by text and related item, after its own. A replacing import first deletes the catalog's items in that transaction, which takes their notes, the notes linked to them and the verdicts on them, and their photos go once the transaction has committed ([Photo deletions](#photo-deletions)). It also makes the archive's notes about the person the catalog's; the numbers go on after the deleted items', as after a deletion, and the conversation and the Before you buy sessions stay, their links to the old items opening nothing. A failure here deletes the imported photos too, so a refused or failed import changes nothing.
 6. **The embeddings,** after the commit: the items' texts, then their functions, up to 100 texts a request, as the backfill does, each request committed and recorded as an `embedding`, so no transaction is open during a request. A failed request ends them: the items stay, the answer says `embedded: false`, and the items and functions without a vector wait for their next save or the backfill, as after a save's failed embedding. The import counts once against the limit of the requests that call a model, however many embedding requests it makes.
-7. **The answer** gives the counts of the items and of the notes about the person added, all of the archive's after a replacing import, whether everything got its embedding, and what the embeddings cost in all; a replacing import then empties the photo queue of its account in a background task. The log line holds the counts, the deleted items' among them, and an embedding's error code, never the content or a photo's name. The app reads the items, the profile, the account and the usage again, so that the catalog, its count and the notes show the import without a reload.
+7. **The answer** gives the counts of the items and of the notes about the person added, all of the archive's after a replacing import, whether everything got its embedding, and what the embeddings cost in all. The log line holds the counts, the deleted items' among them, and an embedding's error code, never the content or a photo's name. The app reads the items, the profile, the account and the usage again, so that the catalog, its count and the notes show the import without a reload.
 
 ### Photo deletions
 
-The photos that no row names any more go through a queue, `photo_deletions` ([ADR-0027](adr/0027-periodic-jobs.md)):
+A photo that no row names any more is deleted after the commit that lets go of it, and one sweep at the start deletes what a failure left ([ADR-0041](adr/0041-photos-deleted-after-the-commit.md)):
 
-- **Queued** in the transaction that lets go of them: the deletion of an item queues its photo, the replacement of a photo the old one, a replacing import the photos of the items it deletes, and the deletion of an account its whole folder. A row never names a missing photo, and the commit cannot lose a photo to delete.
-- **Deleted** by `delete_queued_photos()`, from the store first and from the queue after, so a failure leaves the row for the next run. The request runs it for its account, in a background task after its response, and the periodic job runs it for every account. No transaction stays open while the store answers.
-- **Logged** only on a failure, by the count and the types of the errors, because a message can hold the path, and the path the account ID.
-- **Left behind:** a replacement whose commit fails deletes its new photo directly. When that deletion fails too, the photo has neither a row nor a queue entry.
-
-### Periodic jobs
-
-`app/periodic.py` runs the work that the backend does on its own ([ADR-0027](adr/0027-periodic-jobs.md)):
-
-- **A job** is a name, an interval and a function without arguments, which the lifespan builds over the app's state.
-- **Its runs:** each job has an asyncio task of its own, which runs it at startup and then at each interval, and which the lifespan cancels when the app stops.
-- **A failed run** is logged by its type alone, as `periodic job {"job": …, "error": …}`, and the job runs again at its next interval.
-- **`PERIODIC_JOBS=false`** turns the jobs off, as the tests do. They then run a job themselves.
-- **What a job must allow:** another run after a failure halfway, and a request that does the same work beside it. With several processes, each runs every job.
-
-| Job | Interval | What it does |
-|-----|----------|--------------|
-| `photo deletions` | 5 minutes | deletes the queued photos of every account ([Photo deletions](#photo-deletions)) |
+- **After the commit:** the deletion of an item deletes its photo, the replacement of a photo the old one, once the commit names the new one, a replacing import the photos of the items it deleted, and the deletion of an account its whole folder. No transaction stays open while the store answers.
+- **At best effort:** a failed deletion is logged by its type alone, because a message can hold the path, and the path the account ID. It never fails the request: the rows are gone, and the file waits for the next start.
+- **The sweep at the start:** the lifespan runs it once the database is reachable and before the first request, so it runs in development too, where `app.start` does not. It reads the names of every account's photos in one query, compares them with the photo directory, and deletes, in a worker thread:
+  - the files that no `items.photo_file` of their account names
+  - the folders of the accounts that no longer exist
+  - the `*.tmp` files of a write that stopped halfway
+- **Its log:** how many it deleted, never a path. A missing or empty photo directory is no error, and a failure is logged by its type and does not stop the start.
+- **What it covers:** a deletion that failed or that a stop cut off, a replacement whose commit failed, which leaves its new photo without a row, and a crash between an import's photos and its commit.
+- **One process:** the sweep ends before the first request, so no upload is between its file and its commit. A second process that started while another served could delete such a photo ([Scalability](#scalability-one-process-and-what-sqlite-allows)).
 
 ### Commands
 
@@ -1294,7 +1276,7 @@ The image of an instance comes from the root `Dockerfile`, in two stages, and `c
   3. It logs the settings in effect: the data directory, the address, the directory of the frontend, the port, the source's address, the models, and whether a sign-up password is set and tracing is on, with no secret.
   4. It applies the migrations, and a failure stops it.
   5. It makes the knowledge base match the library in the image. A failure leaves the knowledge base behind the library and says so in the log, the server starts all the same, and the next start tries again.
-  6. It serves with uvicorn, one worker on `0.0.0.0` and `PORT`.
+  6. It serves with uvicorn, one worker on `0.0.0.0` and `PORT`. The app's lifespan first deletes the photos that a failure left, before the first request ([Photo deletions](#photo-deletions)).
 
   The migrations and the ingestion run in processes of their own, because Alembic's setup of the logging would silence the app's loggers.
 - **The user,** `loot-explorer`, with the IDs 1000, owns nothing in the image. The container starts as root only so that the start, and every command through `open_command()`, can give the user the data directory, since some hosts mount a volume as root's, and both drop root before they open anything. On Linux the directory beside `compose.yaml` stays readable and copyable by the machine's first user, whose IDs these usually are.
@@ -1351,8 +1333,8 @@ With `STATIC_DIR` set, as in the image, the backend serves the built frontend be
 
 What would have to change first, in the order it would bite:
 
-1. **A second process.** SQLite serves the processes of one machine, but the requests of an account's minute are counted in the process, and so are the wrong passwords of a name, and the periodic job would run in each, which the photo deletions allow. Two machines cannot share the file: SQLite's locks do not hold over a network disk, so a second machine needs a database server and a photo store that both reach.
-2. **The embedding after a save** runs as a background task in the process that took the save. A server stopped in the middle of one leaves the item without an embedding until its next save, or until `python -m app.search.backfill` runs. Nothing schedules the backfill yet, though a periodic job could run it ([Periodic jobs](#periodic-jobs)).
+1. **A second process.** SQLite serves the processes of one machine, but the requests of an account's minute are counted in the process, and so are the wrong passwords of a name, and the sweep of the photos at a process's start could delete a photo that another process wrote and has not committed yet ([Photo deletions](#photo-deletions)). Two machines cannot share the file: SQLite's locks do not hold over a network disk, so a second machine needs a database server and a photo store that both reach.
+2. **The embedding after a save** runs as a background task in the process that took the save. A server stopped in the middle of one leaves the item without an embedding until its next save, or until `python -m app.search.backfill` runs. Nothing schedules the backfill.
 3. **Spending.** More people spend the same key. The app bounds an account's pace, 20 requests that call a model a minute, and nothing bounds a day's spending: the daily limit is designed and waits in the [backlog](backlog.md#a-daily-limit-per-account), and the key's credit limit is the only cap.
 
 ```mermaid
@@ -1570,7 +1552,7 @@ The composer shows the error above the message field, in the destructive colour,
 
 ### Freshness
 
-- Until its next save or a backfill, an item whose embedding failed is missing from the vector channel and the duplicate check. Nothing runs the backfill on a schedule yet, though a periodic job could.
+- Until its next save or a backfill, an item whose embedding failed is missing from the vector channel and the duplicate check. Nothing runs the backfill on a schedule.
 - Just after a save, the item's new embedding lags by one embedding request.
 
 ### Knowledge base
@@ -1640,7 +1622,7 @@ The composer shows the error above the message field, in the destructive colour,
 - **Nothing matches the items of an archive with the catalog's:** an archive imported twice adds its items twice, and the person deletes the copies one by one.
 - **The refresh reads the imported items again:** the archive carries no hash of the text that the refresh read, so the next *Refresh functions* asks the model about each imported item once, and the functions that the person wrote stay.
 - **A large import holds the write lock while it writes its rows,** made beforehand, and every other write of the instance waits for up to five seconds meanwhile. Thousands of items take a moment.
-- **A crash between the photos and the commit,** such as the process killed, leaves the photos written in the store with no row and no queue entry, which nothing deletes.
+- **A crash between the photos and the commit,** such as the process killed, leaves the photos written in the store with no row, until the next start deletes them ([Photo deletions](#photo-deletions)).
 - **The upload passes through a temporary file** in the system's temporary directory, the container's in the image, which has no name on the disk and goes with the request, but holds the archive in the clear while the request runs, and the file system does not wipe its blocks.
 - **Memory:** the export and the import hold one photo at a time and the document, up to 32 MiB with its parsed form, on the server. The browser saves the export to the disk as it streams, and holds none of it in the page.
 - **A body over the limit can look like a failed connection:** the server answers 413 before the browser has sent the whole body, and a browser that sees the connection close before it reads the answer says the server is unreachable.
@@ -1686,7 +1668,7 @@ The composer shows the error above the message field, in the destructive colour,
 - **The sign-in's options need no sign-in,** and each request writes a challenge, with no limit on their pace. The five-minute expiry bounds the table to the challenges of the last five minutes.
 - **No grace period:** the current password in the dialog is the only safeguard against deleting the wrong catalog.
 - **Two devices, one item:** two devices that edit the same item overwrite each other, and the last save wins without a warning ([backlog.md](backlog.md#edit-conflicts-between-devices)).
-- **Photos after a failure:** a photo that the store fails to delete stays queued until a run of the periodic job reaches the store, at most five minutes later while the server runs, and at the next start after a stop ([Photo deletions](#photo-deletions)). Nothing tells the person or the operator how long it waits, apart from the warning in the log. A replacement whose commit fails and whose new photo cannot be deleted either leaves that photo without a row or a queue entry.
+- **Photos after a failure:** a photo that the store fails to delete after its commit, or that a stop cut off, stays on the disk until the next start, which deletes it with every file that no item names ([Photo deletions](#photo-deletions)). An instance that runs for months keeps such a photo for months. Nothing tells the person, and the operator sees only the warning in the log.
 
 ### Before going live
 

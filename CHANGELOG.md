@@ -61,6 +61,7 @@ What each release changes for the people who run the app and use it. The format 
 - The browser's tab names the page, such as "Your things · Loot Explorer", and the open thing by its name.
 - The browser keeps the sign-in in a cookie that no script on the page can read, where the page kept its secret in its own storage. The pictures of things load and stay in the browser's cache as ordinary images, which signing out and deleting the catalog clear, and *Export catalog* streams the file to the disk, where the browser held the whole file in memory first. A device signed in before signs in once more. With `BASE_URL` on `https`, a browser keeps the sign-in over HTTPS alone, so open the app at that address. A script reads the sign-in's secret from the `loot_sign_in` cookie of the response that opens it, since no response body holds it, and sends it as the Bearer.
 - The assistant cites the knowledge base's advice and help by short codes, such as C1, in place of long IDs, which a model can copy wrong.
+- A deleted thing's photo, a replaced photo, the photos of the things that *Replace catalog* replaced and the photos of a deleted catalog leave the disk as soon as the change is saved, and each start of the server deletes, before it serves, what a failure left: the photos that no thing names, the folders of deleted catalogs and the files of a photo's write that stopped halfway. Before, such a photo went through a queue that the server emptied every five minutes, and the new photo of a replacement that failed could stay on the disk for good.
 
 ### Fixed
 
@@ -83,6 +84,7 @@ What each release changes for the people who run the app and use it. The format 
 - The API's pages at `/docs` and `/redoc` while the backend serves the frontend, since they load scripts that the site's policy refuses. `/openapi.json` stays.
 - The encryption at rest of the catalogs: the things, the notes, the conversation, the Before you buy sessions, the verdicts of the search for replaceable things and the photos are stored in the clear in the data directory, under no key of the app, where 0.1.0 sealed them under each account's key. The settings `ENCRYPTION_KEY` and `ENCRYPTION_KEY_PREVIOUS` go with it: a value of either left in `.env` is ignored, and `OPENROUTER_API_KEY` is the one setting that the server requires.
 - The privacy check of photos. On an instance of your own you decide what your catalog holds, so a photo now goes to the recognition, and a new photo into a thing's photo editor, without a check for personal data first, and each recognition makes one AI request fewer. The route `POST /api/photos/check`, the error code `personal_data`, *Privacy checks* in Settings' AI use and the setting `PRIVACY_MODEL` go with it; a `PRIVACY_MODEL` left in `.env` is ignored.
+- The setting `PERIODIC_JOBS`, which turned off the server's deletion of left photos every five minutes: the start deletes them now. A `PERIODIC_JOBS` left in `.env` is ignored.
 
 ## [0.1.0] - 2026-11-20
 

@@ -5,7 +5,7 @@ The modules at the top of `app/`, and its two small packages, `profile/` and `us
 ## Code map
 
 - `app/main.py`: `create_app()`, the application factory. There is no module-level app, so imports have no side effects. There is no CORS: the app has one origin.
-  - The lifespan builds the app's resources on `app.state`, the chats' models for each ID of `chat_model_ids()` among them, and runs the periodic jobs unless `PERIODIC_JOBS` is off.
+  - The lifespan builds the app's resources on `app.state`, the chats' models for each ID of `chat_model_ids()` among them, and sweeps the photo directory before the first request (`app/catalog/photo_sweep.py`).
   - `RequestLog` sets `request.state.request_id` and writes the log line once the response has ended, a stream's too.
   - `BodyLimit` refuses a body over `max_upload_bytes`, or over `max_import_bytes` on the import's path, with 413 `request_too_large`. It is a middleware because FastAPI reads the body before the dependencies check the client header and the sign-in.
   - `GET /api/health` needs no sign-in, and gives the status, the version and `SOURCE_URL`.
@@ -14,7 +14,6 @@ The modules at the top of `app/`, and its two small packages, `profile/` and `us
 - `app/start.py`: the image's start, `python -m app.start`. `prepare()` reads the settings, drops to the image's user, logs the settings without a secret, and runs `MIGRATE` and `INGEST`, each in a process of its own, because Alembic's logging setup would silence the app's loggers. A failed migration stops the start; a failed ingestion only logs that the knowledge base is behind. Then uvicorn serves with one worker.
   - `StartSettings` requires the OpenRouter key, which `Settings` leaves optional, so one start logs a missing key and every wrong value together, by name, never by value.
   - The kernel drops a signal without a handler for the container's first process, so the start handles SIGTERM itself until uvicorn serves, and exits with 143. Its handler is set before the imports, which is why Ruff's E402 is off for this file.
-- `app/periodic.py`: the periodic jobs ([ADR-0027](../../docs/adr/0027-periodic-jobs.md)), each run at start and then at its interval. A new job must be safe to run again after a failure halfway, and beside a request that does the same work. Add it to the lifespan's list in `app/main.py`.
 - `app/responses.py`: `AsciiJSONResponse` and `ascii_event()`, JSON with every non-ASCII character escaped, because model output can hold lone surrogates, which UTF-8 cannot encode.
 - `app/errors.py`: `ApiError`, `ErrorCode`, `FieldError`, `invalid_request()` for a validation that a route does itself, and `error_responses()`.
 - `app/schemas.py`: `ApiModel`, the base of the API models, with camelCase JSON keys, `StrictApiModel`, `Usage`, `IsoDate` and `unix_ms()`. The API's times are Unix milliseconds.
@@ -36,7 +35,6 @@ The modules at the top of `app/`, and its two small packages, `profile/` and `us
   - A JSON column notices only a value that is set, never one changed in place, so a write sets a new dict or list.
   - The foreign keys of `Note` and of `PairVerdict`, a judge's verdict on a pair ([ADR-0036](../../docs/adr/0036-decluttering-in-the-chat.md)), to `items` include the account, so a row never points into another account, and an item's deletion takes them.
   - `AssistantMessage` is keyed by the account and the client's ID. `AssistantSummary`'s revision rises with each write, so a fold that another overtook writes nothing.
-  - `PhotoDeletion` has no foreign key, because it outlives its account, and never reuses an ID, because the queue deletes its rows by ID.
 - `app/profile/`: `GET` and `PUT` on `/api/profile`, the notes about the person, over `read_notes()` and `replace_notes()` of `app/catalog/notes.py` with no item. There is no service.
 - `app/usage/`: `GET /api/usage`. `record_usage()` writes one row per billed call under its `UsageKind`, a failed call's too. `with_usage()` hands a call's usage to a recorder, on success and on a billed failure.
 - `app/commands.py`: what the five commands share. `open_command()` opens a run's resources after `run_as_image_user()`, which as root in the image gives the data directory to the image's user and drops to it, so a command run with `docker compose exec` writes nothing that the server cannot. `report_failure()` words a stopped run.

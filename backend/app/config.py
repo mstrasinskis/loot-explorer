@@ -147,9 +147,6 @@ class Settings(BaseSettings):
     langsmith_api_key: SecretStr | None = None
     langsmith_project: str = "loot-explorer"
     langsmith_endpoint: str = "https://eu.api.smith.langchain.com"
-    # Whether the app runs its periodic jobs (app/periodic.py) while it runs. The tests turn them
-    # off and run a job themselves.
-    periodic_jobs: bool = True
 
     @property
     def database_file(self) -> Path:

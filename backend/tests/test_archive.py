@@ -31,7 +31,7 @@ from tests.helpers import EMBEDDING_MODEL, EMBEDDING_USAGE, embed_each_text, loa
 from tests.items import ITEM, function, list_items, new_id, note, put_item
 from tests.photos import encode, get_photo, get_thumbnail, jpeg, put_photo
 from tests.test_items import now_ms
-from tests.test_photos import photo_files
+from tests.test_photos import FAILED_DELETION, deletion_logs, fail_to_unlink, photo_files
 from tests.vectors import account_of, stored_vectors
 
 pytestmark = pytest.mark.anyio
@@ -412,11 +412,35 @@ async def test_a_replacing_import_restores_the_catalog_in_place_of_its_items(
     # Numbered after the deleted items, as after a deletion
     assert sorted((await numbers(db_connection, token)).values()) == [5, 6, 7]
     assert (await get_photo(api, token, ids["Desk lamp"])).content == LAMP_PHOTO
-    # The old photos left the store after the response, and the other catalog's stayed: the
-    # files are the other's lamp and the new lamp.
+    # The old photos left the store after the commit, and the other catalog's stayed: the files
+    # are the other's lamp and the new lamp.
     after = set(photo_files(tmp_path))
     assert (len(files), len(after), len(after & files)) == (3, 2, 1)
     assert await comparable_catalog(api, other) == others
+
+
+async def test_a_replacing_import_whose_old_photos_cannot_be_deleted_still_restores(
+    api: httpx.AsyncClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = await create_account(api)
+    await build_catalog(api, token)
+    exported = await comparable_catalog(api, token)
+    archive = (await export(api, token)).content
+    [old_file] = photo_files(tmp_path)
+
+    monkeypatch.setattr(Path, "unlink", fail_to_unlink)
+    response = await import_archive(api, token, archive, replace=True)
+    monkeypatch.undo()
+
+    # The restore stands, and the old lamp's file waits for the sweep at the next start.
+    assert response.status_code == 200, response.text
+    assert await comparable_catalog(api, token) == exported
+    assert old_file in photo_files(tmp_path)
+    assert len(photo_files(tmp_path)) == 2
+    assert deletion_logs(caplog) == [FAILED_DELETION]
 
 
 async def test_an_archive_restored_twice_leaves_one_copy_and_an_empty_one_empties_the_catalog(

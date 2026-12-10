@@ -6,7 +6,6 @@ The code map of `tests/`, and the rules of writing a test. [backend/AGENTS.md](.
 
 - `test_*.py`: one per module or route, named after it, such as `test_search_index.py` for `app/search/index.py`. `test_passkeys.py` covers the sign-ins too, and `test_eval_*.py` the evals and the smoke checks. Read the file of the feature you change before adding a test.
 - `conftest.py`: the fixtures.
-  - `make_settings` turns the periodic jobs off, because a job would run beside the test.
   - `client`, through `without_accounts()`, serves the routes that store nothing, with no sign-in and no database.
   - `db_engine` is the test's copy of `migrated_database`. `db_connection` runs the test's own statements, each committed, and `db_session()` opens a session as the app does.
   - `app` and `api` run the app on the test's database, with `create_account()`, `bearer()` and `cookie()`. `api` keeps no cookie, so a request carries only the sign-in that the test sends. A module overrides `app_settings` for other settings. A request through `api` returns only after its background tasks.

@@ -36,7 +36,7 @@ from app.auth.sign_ins import (
     find_sign_in,
 )
 from app.auth.tokens import is_well_formed
-from app.catalog.photo_deletions import queue_photo_deletion
+from app.catalog.photos import PhotoStore, discard_account_photos
 from app.config import Settings
 from app.db import lock_database
 from app.errors import ApiError
@@ -236,13 +236,12 @@ async def set_chat_mode(session: AsyncSession, account_id: uuid.UUID, mode: str)
     await session.commit()
 
 
-async def delete_account(session: AsyncSession, account_id: uuid.UUID) -> None:
-    """Delete the account, with every row of it through the cascades, and queue its photos, in one
-    commit. Its sign-ins stop working at once, and the photos go with the queue
-    (app/catalog/photo_deletions.py), so a failure of the store leaves them queued, not lost."""
-    queue_photo_deletion(session, account_id, None)
+async def delete_account(session: AsyncSession, photos: PhotoStore, account_id: uuid.UUID) -> None:
+    """Delete the account, with every row of it through the cascades, in one commit, then its
+    photos' folder. Its sign-ins stop working at once."""
     await session.execute(delete(Account).where(Account.id == account_id))
     await session.commit()
+    await discard_account_photos(photos, account_id)
 
 
 async def list_accounts(session: AsyncSession) -> list[tuple[str, datetime]]:

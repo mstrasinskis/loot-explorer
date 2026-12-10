@@ -7,16 +7,15 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from anyio import to_thread
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 
 from app.archive.export import archive_chunks, read_catalog
 from app.archive.imports import import_catalog
 from app.archive.schemas import CatalogImport
 from app.auth.dependencies import CurrentAccount, current_account, require_client_header
-from app.catalog.photo_deletions import delete_queued_photos
 from app.catalog.photos import PhotoStoreDep
-from app.db import SessionDep, SessionmakerDep
+from app.db import SessionDep
 from app.dependencies import SettingsDep, UsageRecorder
 from app.errors import ErrorCode, error_responses
 from app.llm.embeddings import EmbeddingsDep
@@ -120,8 +119,6 @@ async def import_archive(
     embeddings: EmbeddingsDep,
     settings: SettingsDep,
     record_usage: UsageRecorder,
-    background_tasks: BackgroundTasks,
-    open_session: SessionmakerDep,
     replace: Annotated[
         bool,
         Query(
@@ -165,8 +162,6 @@ async def import_archive(
             log,
             replace=replace,
         )
-    if replace:
-        background_tasks.add_task(delete_queued_photos, open_session, photos, account.id)
     return CatalogImport(
         items=imported.items,
         person_notes=imported.person_notes,

@@ -51,13 +51,13 @@ from app.auth.tokens import (
 )
 from app.before_you_buy.sessions import new_session
 from app.before_you_buy.thing import BeforeYouBuyThing
-from app.catalog.photo_deletions import delete_queued_photos
+from app.catalog.photo_sweep import sweep_photos
 from app.config import Settings
 from app.db import Base
 from app.decluttering.judgment import Verdict
 from app.decluttering.verdicts import StoredVerdict, store_verdicts
 from app.main import create_app
-from app.models import Account, PhotoDeletion, SignIn
+from app.models import Account, SignIn
 from tests.assistant import plain_answer
 from tests.commands import run_on
 from tests.conftest import (
@@ -82,6 +82,7 @@ from tests.helpers import (
 )
 from tests.items import ITEM, function, new_id, note, put_item
 from tests.passkeys import FakeAuthenticator, add_passkey, sign_in_with
+from tests.test_photos import FAILED_DELETION, deletion_logs
 from tests.vectors import account_of
 
 pytestmark = pytest.mark.anyio
@@ -872,10 +873,9 @@ async def test_deleting_the_account_removes_its_records_and_files_and_rejects_it
     columns = [Account.id] + [table.c.account_id for table in account_tables()]
     for column in columns:
         assert set(await db_connection.scalars(select(column))) == {other_id}, column
-    # The request's background task deleted the photos that it queued.
+    # The request deleted the account's folder after its commit.
     assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]
     assert not (tmp_path / "data" / "photos" / str(account_id)).exists()
-    assert (await db_connection.scalars(select(PhotoDeletion))).all() == []
     # The sign-ins stop working at once, and so do the name and the password.
     response = await api.get("/api/accounts/me", headers=bearer(token))
     assert response.status_code == 401
@@ -920,13 +920,8 @@ async def test_deleting_an_account_without_photos_is_no_error(api: httpx.AsyncCl
 
 
 def account_tables() -> list[Table]:
-    """The tables that hold an account's rows, but the queue of photo deletions, whose rows outlive
-    their account until its photos are gone."""
-    return [
-        table
-        for table in Base.metadata.sorted_tables
-        if "account_id" in table.c and table is not PhotoDeletion.__table__
-    ]
+    """The tables that hold an account's rows."""
+    return [table for table in Base.metadata.sorted_tables if "account_id" in table.c]
 
 
 async def account_rows(db_connection: AsyncConnection, account_id: uuid.UUID) -> dict[str, int]:
@@ -940,9 +935,9 @@ async def account_rows(db_connection: AsyncConnection, account_id: uuid.UUID) ->
     return counts
 
 
-async def test_a_failed_photo_removal_leaves_the_photos_queued_for_the_next_run(
+async def test_a_failed_removal_of_the_photos_leaves_them_for_the_sweep_and_logs_no_path(
     api: httpx.AsyncClient,
-    app: FastAPI,
+    app_settings: Settings,
     db_connection: AsyncConnection,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -962,27 +957,23 @@ async def test_a_failed_photo_removal_leaves_the_photos_queued_for_the_next_run(
         raise OSError(errno.EACCES, os.strerror(errno.EACCES), str(path))
 
     monkeypatch.setattr(shutil, "rmtree", fail)
-    with caplog.at_level(logging.WARNING, logger="app.catalog.photo_deletions"):
-        response = await delete_account(api, token)
+    response = await delete_account(api, token)
     monkeypatch.undo()
 
-    # The deletion stands, and its photos wait in the queue.
+    # The deletion stands, and its photos wait on the disk.
     assert response.status_code == 204
+    assert response.headers["clear-site-data"] == '"cache"'
     assert (await api.get("/api/accounts/me", headers=bearer(token))).status_code == 401
     assert await db_connection.scalar(select(Account.id).where(Account.id == account_id)) is None
     assert set((await account_rows(db_connection, account_id)).values()) == {0}
     assert [path for path in photo_files(tmp_path) if path.parent == files[0].parent] == files
-    rows = await db_connection.execute(select(PhotoDeletion.account_id, PhotoDeletion.photo_file))
-    assert rows.all() == [(account_id, None)]
     # The log names the error's type, and neither the path nor the account ID.
-    assert '"errors": ["PermissionError"]' in caplog.text
-    assert str(account_id) not in caplog.text
+    assert deletion_logs(caplog) == [FAILED_DELETION]
 
-    # The periodic job's next run
-    await delete_queued_photos(partial(db_session, db_connection), app.state.photos)
+    # The sweep of the next start
+    await sweep_photos(partial(db_session, db_connection), app_settings.photo_dir)
 
     assert not (tmp_path / "data" / "photos" / str(account_id)).exists()
-    assert (await db_connection.scalars(select(PhotoDeletion))).all() == []
     assert await account_rows(db_connection, other_id) == others
     assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]
 

@@ -60,8 +60,6 @@ def make_settings(tmp_path: Path) -> Callable[..., Settings]:
             # Sign-up stays open to every account that a test creates (ADR-0033).
             "signup_password": TEST_SIGNUP_PASSWORD,
             "data_dir": tmp_path / "data",
-            # A job would run beside the test, and most tests' data directory has no database.
-            "periodic_jobs": False,
             **overrides,
         }
         return Settings(_env_file=None, **values)

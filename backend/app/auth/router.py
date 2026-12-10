@@ -3,7 +3,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Response
+from fastapi import APIRouter, Depends, Response
 
 from app.auth import accounts, passkeys
 from app.auth.cookie import end_sign_in_cookie, set_sign_in_cookie
@@ -31,11 +31,10 @@ from app.auth.schemas import (
     SignInResponse,
 )
 from app.auth.sign_ins import delete_sign_in, delete_sign_ins
-from app.catalog.photo_deletions import delete_queued_photos
 from app.catalog.photos import PhotoStoreDep
 from app.catalog.service import count_items
 from app.config import Settings
-from app.db import SessionDep, SessionmakerDep
+from app.db import SessionDep
 from app.dependencies import SettingsDep
 from app.errors import error_responses
 from app.llm.chat import offers_chat_modes
@@ -162,8 +161,6 @@ async def delete_account(
     guesses: PasswordGuessesDep,
     session: SessionDep,
     photos: PhotoStoreDep,
-    background_tasks: BackgroundTasks,
-    open_session: SessionmakerDep,
     response: Response,
     settings: SettingsDep,
     body: ConfirmedRequest | None = None,
@@ -176,9 +173,8 @@ async def delete_account(
     pictures.
     """
     await accounts.confirm_password(guesses, account, body.password if body else None)
-    await accounts.delete_account(session, account.id)
+    await accounts.delete_account(session, photos, account.id)
     end_sign_in_cookie(response, settings)
-    background_tasks.add_task(delete_queued_photos, open_session, photos, account.id)
 
 
 def passkey_response(passkey: Passkey) -> PasskeyResponse:

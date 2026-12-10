@@ -1,6 +1,6 @@
 # ADR-0027: Periodic jobs run in the backend's process, and the photos to delete go through a queue
 
-**Status:** Accepted · 2026-10-20
+**Status:** Superseded by [ADR-0041](0041-photos-deleted-after-the-commit.md) · 2026-12-10
 
 ## Context
 

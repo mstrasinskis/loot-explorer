@@ -4,9 +4,9 @@ a new one (ADR-0033), added to the catalog's or, with `replace`, in place of the
 Every check of the archive comes before a write. The photos go to the store before the database's
 write lock, and the rows in one transaction, so that a refused or failed import adds nothing, and
 deletes the photos it wrote; a replacing one deletes the catalog's items in that transaction too,
-so the catalog is either the one before or the archive's. The embeddings come after the commit, with no transaction open during
-a request, and a failed request leaves the items without some of their vectors, as a save's failed
-embedding does.
+so the catalog is either the one before or the archive's, and their photos after the commit. The
+embeddings come after the commit, with no transaction open during a request, and a failed request
+leaves the items without some of their vectors, as a save's failed embedding does.
 """
 
 import uuid
@@ -35,8 +35,7 @@ from app.archive.reading import Archive, open_archive, read_document, read_entry
 from app.catalog.content import OpenNote, dump_content
 from app.catalog.fields import MAX_NOTES_PER_PERSON
 from app.catalog.notes import new_note, read_notes, replace_notes
-from app.catalog.photo_deletions import queue_photo_deletion
-from app.catalog.photos import PhotoStore, make_thumbnail
+from app.catalog.photos import PhotoStore, discard_photos, make_thumbnail
 from app.catalog.schemas import NoteInput
 from app.catalog.service import item_content
 from app.config import Settings
@@ -269,19 +268,15 @@ def _item_row(
     }
 
 
-async def delete_items(session: AsyncSession, account_id: uuid.UUID) -> int:
+async def delete_items(session: AsyncSession, account_id: uuid.UUID) -> list[str | None]:
     """Delete every item of the account, which takes their notes, the notes linked to them and
-    the verdicts on them, queue their photos (app/catalog/photo_deletions.py), and return how many
-    items went. The caller commits."""
-    photo_files = (
+    the verdicts on them, and return each one's photo, None for an item without one. The caller
+    commits, then deletes the photos."""
+    return list(
         await session.scalars(
             delete(Item).where(Item.account_id == account_id).returning(Item.photo_file)
         )
-    ).all()
-    for photo_file in photo_files:
-        if photo_file is not None:
-            queue_photo_deletion(session, account_id, photo_file)
-    return len(photo_files)
+    )
 
 
 async def write_catalog(
@@ -292,13 +287,14 @@ async def write_catalog(
     photos: dict[int, StoredPhoto],
     *,
     replace: bool = False,
-) -> tuple[int, int]:
+) -> tuple[int, list[str | None]]:
     """Add the archive's items under `new_ids`, numbered after the catalog's, with their notes
     and `photos`, and the notes about the person that the catalog lacks, in one transaction, and
-    return how many of those, with how many items went. With `replace`, the transaction deletes
-    the catalog's items first, and the archive's notes about the person take the place of the
-    catalog's, all of them counted. The numbers go on after the deleted items', as after a
-    deletion. The rows are made before the write lock, which every other write waits on."""
+    return how many of those, with the photo of each item that went, as `delete_items()` returns
+    them. With `replace`, the transaction deletes the catalog's items first, and the archive's
+    notes about the person take the place of the catalog's, all of them counted. The numbers go
+    on after the deleted items', as after a deletion. The rows are made before the write lock,
+    which every other write waits on."""
     now = datetime.now(UTC)
     now_ms = unix_ms(now)
     rows = []
@@ -317,7 +313,7 @@ async def write_catalog(
         removed = await delete_items(session, account_id)
         merged, added = person_notes, len(person_notes)
     else:
-        removed = 0
+        removed = []
         stored = await read_notes(session, account_id, None)
         merged, added = _with_person_notes(stored, person_notes)
     if rows:
@@ -435,7 +431,8 @@ async def import_catalog(
         raise
     log["import_items"] = len(new_ids)
     if replace:
-        log["import_removed_items"] = removed
+        log["import_removed_items"] = len(removed)
+        await discard_photos(photos, account_id, [name for name in removed if name is not None])
     embedded = True
     try:
         await embed_imported(session, embeddings, account_id, list(new_ids.values()), record)
