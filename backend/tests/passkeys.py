@@ -147,6 +147,23 @@ async def sign_in_with(api: httpx.AsyncClient, authenticator: FakeAuthenticator)
     return await api.post("/api/sign-ins", json=body)
 
 
+async def sign_in_with_code(
+    api: httpx.AsyncClient,
+    name: str,
+    code: str,
+    authenticator: FakeAuthenticator | None = None,
+    *,
+    label: str = "This iPhone",
+) -> tuple[httpx.Response, FakeAuthenticator]:
+    """Sign in with a one-time code, as the start screen's *Use a code* does: the options with
+    the name and the code, the creation, then the request with the passkey's label."""
+    authenticator = authenticator or FakeAuthenticator()
+    options = await api.post("/api/sign-ins/code/options", json={"name": name, "code": code})
+    assert options.status_code == 200, options.text
+    body = {"label": label, "registration": authenticator.register(options.json()["creation"])}
+    return await api.post("/api/sign-ins/code", json=body), authenticator
+
+
 async def reset_with(
     api: httpx.AsyncClient, authenticator: FakeAuthenticator, new_password: str
 ) -> httpx.Response:

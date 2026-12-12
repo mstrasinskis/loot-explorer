@@ -5,6 +5,7 @@ import NewCatalogForm from './NewCatalogForm';
 import ResetPasswordForm from './ResetPasswordForm';
 import SignInForm from './SignInForm';
 import StartLayout from './StartLayout';
+import UseCodeForm from './UseCodeForm';
 
 type StartScreenProps = {
   // The stored sign-in expired, or the server answered 401 to it.
@@ -12,11 +13,11 @@ type StartScreenProps = {
 };
 
 /**
- * The start screen: *Sign in* to a catalog, *Create a new catalog*, or set a new password with a
- * passkey after *Forgot your password?*.
+ * The start screen: *Sign in* to a catalog, *Create a new catalog*, set a new password with a
+ * passkey after *Forgot your password?*, or sign in with a one-time code after *Use a code*.
  */
 const StartScreen: React.FC<StartScreenProps> = ({ signInExpired }) => {
-  const [view, setView] = useState<'signIn' | 'newCatalog' | 'resetPassword'>('signIn');
+  const [view, setView] = useState<'signIn' | 'newCatalog' | 'resetPassword' | 'useCode'>('signIn');
 
   return (
     <StartLayout>
@@ -30,10 +31,12 @@ const StartScreen: React.FC<StartScreenProps> = ({ signInExpired }) => {
         <SignInForm
           onCreate={() => setView('newCatalog')}
           onForgot={() => setView('resetPassword')}
+          onUseCode={() => setView('useCode')}
         />
       )}
       {view === 'newCatalog' && <NewCatalogForm onSignIn={() => setView('signIn')} />}
       {view === 'resetPassword' && <ResetPasswordForm onSignIn={() => setView('signIn')} />}
+      {view === 'useCode' && <UseCodeForm onSignIn={() => setView('signIn')} />}
     </StartLayout>
   );
 };

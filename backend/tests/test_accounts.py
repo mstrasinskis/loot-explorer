@@ -32,6 +32,7 @@ from starlette.routing import Route
 from app.assistant.history import append_message, fold_into_summary
 from app.auth import accounts as accounts_service
 from app.auth import passwords
+from app.auth.one_time_codes import set_recovery_code
 from app.auth.passwords import (
     FIRST_WAIT_SECONDS,
     SIGN_IN_CHECKS,
@@ -107,6 +108,8 @@ PUBLIC_ROUTES = {
     ("POST", "/api/sign-ins/password"),
     ("POST", "/api/sign-ins/options"),
     ("POST", "/api/sign-ins"),
+    ("POST", "/api/sign-ins/code/options"),
+    ("POST", "/api/sign-ins/code"),
     ("POST", "/api/password-resets/options"),
     ("POST", "/api/password-resets"),
 }
@@ -231,8 +234,8 @@ async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, t
     """Give the account of the sign-in `token` a row in every table that holds an account's rows:
     an item with its note and its function, a photo, a note about the person, a usage record, a
     second item with the verdict of the pair, a Before you buy session, an exchange of the
-    assistant chat with the summary of the conversation, a passkey, a second sign-in and the
-    challenge of a registration not finished."""
+    assistant chat with the summary of the conversation, a passkey, a second sign-in, the
+    challenge of a registration not finished and a one-time code."""
     item_id, second_id = sorted([new_id(), new_id()])
     authenticator = FakeAuthenticator()
     added, _ = await add_passkey(api, token, authenticator)
@@ -283,6 +286,7 @@ async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, t
         summary = "They asked what they own."
         assert await fold_into_summary(session, account_id, summary, None, [])
         await session.commit()
+        await set_recovery_code(session, account_id, now)
 
 
 def photo_files(tmp_path: Path) -> list[Path]:

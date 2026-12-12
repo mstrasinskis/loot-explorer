@@ -1,11 +1,12 @@
-"""The routes of the accounts, the passwords, the passkeys and the sign-ins (ADR-0034)."""
+"""The routes of the accounts, the passwords, the passkeys and the sign-ins (ADR-0034), and of
+the sign-in with a one-time code (ADR-0043)."""
 
 import uuid
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Response
 
-from app.auth import accounts, passkeys
+from app.auth import accounts, one_time_codes, passkeys
 from app.auth.cookie import end_sign_in_cookie, set_sign_in_cookie
 from app.auth.dependencies import (
     CurrentAccount,
@@ -19,6 +20,8 @@ from app.auth.schemas import (
     AccountResponse,
     ChangePasswordRequest,
     ChatModeRequest,
+    CodeSignInOptionsRequest,
+    CodeSignInRequest,
     ConfirmedRequest,
     CreateAccountRequest,
     PasskeyList,
@@ -37,7 +40,7 @@ from app.catalog.service import count_items
 from app.config import Settings
 from app.db import SessionDep
 from app.dependencies import SettingsDep
-from app.errors import error_responses
+from app.errors import ApiError, error_responses
 from app.llm.chat import offers_chat_modes
 from app.models import Passkey, SignIn
 from app.schemas import unix_ms
@@ -325,6 +328,51 @@ async def sign_in(
     """
     now = datetime.now(UTC)
     opened, secret = await passkeys.sign_in(session, settings, body, now)
+    return sign_in_response(response, settings, opened, secret, now)
+
+
+@router.post(
+    "/api/sign-ins/code/options",
+    responses=error_responses("invalid_request", "unauthorized", "forbidden"),
+    dependencies=[Depends(require_client_header)],
+)
+async def code_sign_in_options(
+    body: CodeSignInOptionsRequest, settings: SettingsDep, session: SessionDep
+) -> PasskeyRegistrationOptions:
+    """The options of the passkey that this device makes as it signs in with the account's
+    one-time code, such as a recovery code that whoever runs the instance printed (ADR-0043), for
+    `navigator.credentials.create()`, as adding a passkey's are. It needs no sign-in, and spends
+    no code: `POST /api/sign-ins/code` does. The challenge lasts five minutes.
+
+    401 `unauthorized` for an unknown name and for a code that is wrong or expired alike.
+    """
+    now = datetime.now(UTC)
+    found = await one_time_codes.find_code(session, body.name, body.code, now)
+    if found is None:
+        raise ApiError("unauthorized", "The name or the code is wrong, or the code expired.")
+    account, code_hash = found
+    return await passkeys.code_sign_in_options(session, settings, account, code_hash, now)
+
+
+@router.post(
+    "/api/sign-ins/code",
+    status_code=201,
+    responses=error_responses("invalid_request", "unauthorized", "forbidden"),
+    dependencies=[Depends(require_client_header)],
+)
+async def sign_in_with_code(
+    body: CodeSignInRequest, response: Response, settings: SettingsDep, session: SessionDep
+) -> SignInResponse:
+    """Sign in with a one-time code (ADR-0043): add the passkey that the creation made, by its
+    label, spend the code, end every sign-in of the account and open one of this device, whose
+    secret the response's `loot_sign_in` cookie holds, as a sign-in's.
+
+    400 `invalid_request` for a challenge that is unknown, spent or expired, a response that does
+    not verify, or a passkey already added, which spend no code; 401 `unauthorized` for a code
+    spent, replaced or expired since the options.
+    """
+    now = datetime.now(UTC)
+    opened, secret = await passkeys.sign_in_with_code(session, settings, body, now)
     return sign_in_response(response, settings, opened, secret, now)
 
 

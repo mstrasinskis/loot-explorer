@@ -75,13 +75,23 @@ with `sudo` where `data/` is not yours, and remove `data.before-restore` once th
 
 A person who added a passkey sets a new password on the start screen: *Forgot your password?*, the new password twice, then *Confirm with a passkey* and the device's unlock. Every other device signs out, and the catalog opens ([ADR-0042](adr/0042-a-passkey-resets-a-forgotten-password.md)). A new catalog offers a passkey right after its creation, and Settings adds one later.
 
-Without a passkey, or in a browser that cannot use one, such as one on plain HTTP beyond `localhost`, there is no administrator and no mail: whoever runs the instance sets a new password for the person, who then changes it in Settings with *Change password*.
+Without a passkey there is no administrator and no mail: whoever runs the instance gives the person a recovery code, or sets a new password.
+
+**A recovery code** brings the person's device in with a passkey of its own, and asks them for no new password ([ADR-0043](adr/0043-accounts-with-passkeys-alone.md)):
+
+```bash
+docker compose exec loot-explorer python -m app.auth.recovery_code NAME
+```
+
+It prints `A recovery code for NAME, which lives an hour:` and the code, sixteen letters and digits in four groups, such as `7KQ2-M9XD-4TWB-PH3R`, and says `No account has this name.` to a name that no catalog has. Give the code to the person by a way that only they read. On the start screen, *Use a code* takes the name and the code, the device makes a passkey and the catalog opens; every other device signs out then. A code serves once and lasts an hour, a new one replaces the last, and printing one ends no sign-in. It needs a browser that makes passkeys, over HTTPS or on `localhost`. The command prints the code once and keeps only its hash, and neither the logs nor the secret scan of [AGENTS.md](../AGENTS.md#secrets) can find it.
+
+**A new password** serves a browser that cannot make a passkey, such as one on plain HTTP beyond `localhost`. The person then changes it in Settings with *Change password*.
 
 ```bash
 docker compose exec loot-explorer python -m app.auth.reset_password NAME
 ```
 
-It asks for the new password twice, without showing it, and says `Set a new password for NAME. Every device signs in again.` The catalog stays as it was, and so do its passkeys; every device that was signed in signs in again. A password has 12 to 128 characters, and the command says `A password has 12 to 128 characters.` to a shorter one and `No account has this name.` to a name that no catalog has. The name matches whatever its case.
+It asks for the new password twice, without showing it, and says `Set a new password for NAME. Every device signs in again.` The catalog stays as it was, and so do its passkeys; every device that was signed in signs in again. A password has 12 to 128 characters, and the command says `A password has 12 to 128 characters.` to a shorter one and `No account has this name.` to a name that no catalog has. The name matches whatever its case, in both commands.
 
 The names, each with the day its catalog was created:
 
@@ -93,7 +103,7 @@ After five wrong passwords in a row, a name waits before it takes the next one, 
 
 ### On a host in the cloud
 
-The same two commands run in a shell of the service's container. Nobody has run them there yet, so a first try may find what the hosts' documentation leaves unsaid, such as a shell without the image's working directory or settings.
+The same commands run in a shell of the service's container, `python -m app.auth.recovery_code NAME` as the password's below. Nobody has run them there yet, so a first try may find what the hosts' documentation leaves unsaid, such as a shell without the image's working directory or settings.
 
 - **Railway:** its command line, signed in with `railway login` and linked to the project with `railway link`, registers an SSH key at the first use. From a terminal, so that the prompt hides the password:
 

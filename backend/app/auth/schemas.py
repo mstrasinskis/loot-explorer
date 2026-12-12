@@ -166,6 +166,32 @@ class SignInRequest(StrictApiModel):
     )
 
 
+# The longest one-time code that a person may type: its sixteen characters, with a space or two
+# between its groups (app/auth/one_time_codes.py)
+MAX_TYPED_CODE_LENGTH = 40
+
+
+class CodeSignInOptionsRequest(StrictApiModel):
+    name: str = Field(
+        max_length=MAX_NAME_LENGTH, description="The account's name, whatever its case"
+    )
+    code: str = Field(
+        max_length=MAX_TYPED_CODE_LENGTH,
+        description="The account's one-time code as the person typed it: either case, with or "
+        "without the spaces or hyphens between its groups",
+    )
+
+
+class CodeSignInRequest(StrictApiModel):
+    label: PasskeyLabel = Field(
+        description="What the person calls the new passkey, such as the device"
+    )
+    registration: WebAuthnJson = Field(
+        description="The `PublicKeyCredential` of the creation with the options of "
+        "`POST /api/sign-ins/code/options`, as JSON"
+    )
+
+
 class PasswordResetRequest(StrictApiModel):
     assertion: WebAuthnJson = Field(
         description="The `PublicKeyCredential` of the `get()` with the options of "

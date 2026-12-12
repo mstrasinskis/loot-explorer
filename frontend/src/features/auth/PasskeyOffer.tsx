@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { userMessage } from '../../api/errors';
 import { TextField } from '../../components/fields/TextField';
 import { Button } from '../../components/ui/button';
+import { deviceLabel } from './deviceLabel';
 import { readPasskeyOptions, registerPasskey } from './passkeysApi';
 import { createPasskey, isCeremonyCancelled } from './webauthn';
 
@@ -10,20 +11,6 @@ import { createPasskey, isCeremonyCancelled } from './webauthn';
 const MAX_LABEL_LENGTH = 40;
 
 const ADD_FAILED_MESSAGE = "Couldn't add a passkey right now. Settings can add one later.";
-
-/** A name for the passkey from the kind of device, which the person may change. */
-const deviceLabel = (): string => {
-  const agent = navigator.userAgent;
-  if (/iPhone/.test(agent)) return 'iPhone';
-  if (/iPad/.test(agent)) return 'iPad';
-  if (/Android/.test(agent)) return 'Android';
-  // An iPad asks for the Mac's site, with touch.
-  if (/Macintosh/.test(agent)) return navigator.maxTouchPoints > 1 ? 'iPad' : 'Mac';
-  if (/Windows/.test(agent)) return 'Windows';
-  if (/CrOS/.test(agent)) return 'Chromebook';
-  if (/Linux/.test(agent)) return 'Linux';
-  return 'This device';
-};
 
 type PasskeyOfferProps = {
   // The new catalog's password, which confirms the addition as Settings asks for it.
