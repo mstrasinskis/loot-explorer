@@ -9,6 +9,7 @@ import { cn } from '../../lib/utils';
 import { routes } from '../../routes';
 import { useUserStore } from '../../store';
 import { formatAiCost } from '../../utils/aiUtils';
+import { photoAsTaken } from '../../utils/capturePhoto';
 import { things as countThings } from '../../utils/formatUtils';
 import { cropImage, resizeImage } from '../../utils/imageUtils';
 import { isAboutPhoto } from '../../utils/photoErrors';
@@ -23,8 +24,9 @@ type Thing = DetectedThing & { photo: string };
 /** The things on the photo, and what their recognition cost. */
 type Found = { things: Thing[]; costCents: number };
 
-const findThings = async (photoPreview: string, sourcePhoto: string): Promise<Found> => {
+const findThings = async (photoPreview: string): Promise<Found> => {
   const { things, usage } = await recognizeThings(photoPreview);
+  const sourcePhoto = photoAsTaken(photoPreview);
   return {
     things: await Promise.all(
       things.map(async (thing) => ({
@@ -64,7 +66,7 @@ const BeforeYouBuy: React.FC = () => {
   const recognition = useQuery({
     // A photo is recognized once per history entry, a billed call, and going back reads the cache.
     queryKey: ['before-you-buy', 'recognition', location.key],
-    queryFn: photo === null ? skipToken : () => findThings(photo.photoPreview, photo.sourcePhoto),
+    queryFn: photo === null ? skipToken : () => findThings(photo.photoPreview),
     retry: false,
     staleTime: Infinity,
   });

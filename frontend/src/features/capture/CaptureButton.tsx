@@ -4,8 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { routes } from '../../routes';
-import { capturePhoto, PHOTO_CAPTURE_FAILED_ALERT } from '../../utils/capturePhoto';
-import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
+import { capturePhoto, PHOTO_CAPTURE_FAILED_ALERT, readTakenPhoto } from '../../utils/capturePhoto';
 import type { CaptureLocationState } from './preview/types';
 
 type CaptureButtonProps = {
@@ -32,9 +31,7 @@ const CaptureButton: React.FC<CaptureButtonProps> = ({
       const file = await capturePhoto();
       if (!file) return;
 
-      const sourcePhoto = await fileToDataUrl(file);
-      const photoPreview = await resizeImage(sourcePhoto);
-      const state: CaptureLocationState = { photoPreview, sourcePhoto };
+      const state: CaptureLocationState = { photoPreview: await readTakenPhoto(file) };
       navigate(routes.capture, { state });
     } catch (err) {
       console.error('Capture start error:', err);

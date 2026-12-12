@@ -15,13 +15,13 @@ export interface CaptureRecognition {
 }
 
 /**
- * What the review's history entry carries in `location.state`: the photo, and once the photo has
- * its answer, the answer too, so that coming back to the entry, or loading it again, sends the
- * photo to no model a second time.
+ * What the review's history entry carries in `location.state`: the photo resized, and once the
+ * photo has its answer, the answer too, so that coming back to the entry, or loading it again,
+ * sends the photo to no model a second time. The photo as taken stays in memory, through
+ * `photoAsTaken()`.
  */
 export interface CaptureLocationState {
   photoPreview?: string;
-  sourcePhoto?: string;
   recognition?: CaptureRecognition;
   /** The text of an answer about the photo itself, such as personal data on it. */
   refusal?: string;

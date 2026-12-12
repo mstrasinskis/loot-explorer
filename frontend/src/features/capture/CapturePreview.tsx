@@ -4,8 +4,12 @@ import type { Item } from '../../item/itemTypes';
 import { useAllItems, useDuplicateCheck, useSaveItemWithPhoto } from '../../item/itemQueries';
 import { userMessage } from '../../api/errors';
 import { analyzeImage } from './recognitionApi';
-import { capturePhoto, PHOTO_CAPTURE_FAILED_ALERT } from '../../utils/capturePhoto';
-import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
+import {
+  capturePhoto,
+  PHOTO_CAPTURE_FAILED_ALERT,
+  photoAsTaken,
+  readTakenPhoto,
+} from '../../utils/capturePhoto';
 import { isAboutPhoto } from '../../utils/photoErrors';
 import AppHeader from '../../components/app/AppHeader';
 import PendingItemRow from './preview/PendingItemRow';
@@ -41,9 +45,13 @@ const CapturePreview: React.FC = () => {
   const existingItemsRef = useRef<Item[]>([]);
   const { mutateAsync: saveItem } = useSaveItemWithPhoto();
   const { dialogNode, showAlert, showConfirm } = useAppDialog();
-  // The photo is the history entry's, and a new photo takes the entry.
+  // The photo is the history entry's, and a new photo takes the entry. The items are cut from the
+  // photo as taken, while the page holds it.
   const photoPreview = locationState?.photoPreview || null;
-  const sourcePhoto = locationState?.sourcePhoto || photoPreview;
+  const sourcePhoto = React.useMemo(
+    () => (photoPreview === null ? null : photoAsTaken(photoPreview)),
+    [photoPreview],
+  );
   const [isAnalyzing, setIsAnalyzing] = useState(photoPreview !== null);
   const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
   // Whether the person changed a row since the photo's answer
@@ -127,17 +135,13 @@ const CapturePreview: React.FC = () => {
     try {
       const file = await capturePhoto();
       if (file) {
-        const originalPhoto = await fileToDataUrl(file);
-        const resizedForRecognition = await resizeImage(originalPhoto);
+        const newPhotoPreview = await readTakenPhoto(file);
         hasStartedAnalysis.current = false;
         setIsAnalyzing(true);
         setAnalysisError(null);
         setPendingItems([]);
         setIsEdited(false);
-        const state: CaptureLocationState = {
-          photoPreview: resizedForRecognition,
-          sourcePhoto: originalPhoto,
-        };
+        const state: CaptureLocationState = { photoPreview: newPhotoPreview };
         navigate(routes.capture, { replace: true, state });
       }
     } catch (error) {
@@ -167,15 +171,10 @@ const CapturePreview: React.FC = () => {
   /** Put the photo's answer in its history entry, unless the person has left the review. */
   const keepAnswer = (
     analysisPhoto: string,
-    originalPhoto: string,
     answer: Pick<CaptureLocationState, 'recognition' | 'refusal'>,
   ) => {
     if (!isOpen.current) return;
-    const state: CaptureLocationState = {
-      photoPreview: analysisPhoto,
-      sourcePhoto: originalPhoto,
-      ...answer,
-    };
+    const state: CaptureLocationState = { photoPreview: analysisPhoto, ...answer };
     try {
       navigate(routes.capture, { replace: true, state });
     } catch (error) {
@@ -193,7 +192,7 @@ const CapturePreview: React.FC = () => {
       const { items, totalCents } = await analyzeImage(analysisPhoto);
       const recognition: CaptureRecognition = { items, totalCents };
       await showRecognition(recognition, originalPhoto);
-      keepAnswer(analysisPhoto, originalPhoto, { recognition });
+      keepAnswer(analysisPhoto, { recognition });
     } catch (error) {
       console.error('Analysis error:', error);
       const message = error instanceof Error ? error.message : 'Failed to analyze photo.';
@@ -203,7 +202,7 @@ const CapturePreview: React.FC = () => {
       setAnalysisError(message);
       setCanRetryAnalysis(!isRefusal);
       // A photo turned away is not sent again, on a load of the page either.
-      if (isRefusal) keepAnswer(analysisPhoto, originalPhoto, { refusal: message });
+      if (isRefusal) keepAnswer(analysisPhoto, { refusal: message });
     } finally {
       setIsAnalyzing(false);
     }

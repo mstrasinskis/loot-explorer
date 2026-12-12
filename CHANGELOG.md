@@ -13,6 +13,10 @@ What each release changes for the people who run the app and use it. The format 
 
 - The image holds root's `~/.ssh`, which Render's shell and SSH need.
 
+### Fixed
+
+- A photo taken to add things, or for *Before you buy*, opens its page in Safari and in every browser on an iPhone or iPad. After a few photos left without *Keep N things* or *Cancel*, such as by going back, the page loaded anew without the photo, an empty *Adding from a photo*: each photo as taken went into the browser's history, which WebKit allows 64 MB in all. The history now keeps the photo resized, and the page keeps the photo as taken until the next photo. A review or a *Before you buy* photo loaded again cuts its things' photos from the resized photo.
+
 ## [0.2.0] - 2026-12-10
 
 ### Upgrading
