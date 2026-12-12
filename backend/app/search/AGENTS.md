@@ -12,4 +12,4 @@ The code map of `app/search/`. [backend/AGENTS.md](../../AGENTS.md) holds the ba
 - `replacements.py`: `find_pairs()`, the pairs of items with a function each that reach the caller's threshold ([ADR-0036](../../../docs/adr/0036-decluttering-in-the-chat.md)). A `Pair`'s first item is the one whose ID sorts first. It works in blocks of rows, to bound a large catalog's memory. Similarity proposes a pair and proves nothing.
 - `catalog.py`: `search_catalog()`, which has no endpoint, over `rank_catalog()`, which the vectors eval reads too.
 - `duplicates.py`: `find_duplicates()` with `DUPLICATE_THRESHOLD`. A test fails when `TEMPLATE_VERSION` changes, until the threshold is calibrated again.
-- `router.py`: `POST /api/items/duplicates`. It records the usage after its queries, because a record that fails leaves the session unusable.
+- `router.py`: `POST /api/items/duplicates`. It records the usage after its queries, because a record that fails leaves the session unusable, and gives it in its answer, which the capture review adds to what the capture cost.

@@ -8,6 +8,7 @@ What each release changes for the people who run the app and use it. The format 
 
 - *Forgot your password?* on the start screen sets a new password with a passkey of the catalog: the new password twice, then the device's unlock. Every other device signs out, and the passkeys stay. Without a passkey, whoever runs the instance still sets it with `python -m app.auth.reset_password NAME`, and [docs/running.md](docs/running.md#a-forgotten-password) now shows the command on Railway, Render and Fly.io.
 - A new catalog offers a passkey right after *Create catalog*, where the browser can make one, with *Not now* beside it.
+- After *Keep N things*, the chat shows under the added things what adding them cost in all, the recognition of each photo and the checks for things already in the catalog, when Settings shows the costs.
 
 ### Changed
 

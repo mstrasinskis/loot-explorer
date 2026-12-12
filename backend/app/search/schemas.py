@@ -7,7 +7,7 @@ from pydantic_core import PydanticCustomError
 
 from app.catalog.fields import MAX_NOTES_PER_ITEM, Category, Colors, Name, NoteText, ShortText
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST
-from app.schemas import ApiModel, StrictApiModel
+from app.schemas import ApiModel, StrictApiModel, Usage
 
 
 class UnsavedItem(StrictApiModel):
@@ -46,3 +46,6 @@ class Duplicates(ApiModel):
 
 class DuplicatesResponse(ApiModel):
     results: list[Duplicates] = Field(description="One for each item, in the request's order")
+    usage: Usage | None = Field(
+        description="What the embedding request billed. Null when the provider reported no usage"
+    )

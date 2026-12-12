@@ -15,8 +15,9 @@ export type ToolCallRow = ToolCall & { id: number };
 export type Turn =
   | { id: string; role: 'user'; content: string }
   | { id: string; role: 'assistant'; answer: AssistantResponse; toolCalls: ToolCallRow[] }
-  // The items that the capture review saved, which the chat shows and the assistant never reads
-  | { id: string; role: 'added'; items: AddedItem[] };
+  // The items that the capture review saved, which the chat shows and the assistant never reads,
+  // with what the capture cost, null when unknown
+  | { id: string; role: 'added'; items: AddedItem[]; costCents: number | null };
 
 type AssistantMessageProps = {
   turn: Turn;
@@ -91,6 +92,13 @@ const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) 
           Added {count} {count === 1 ? 'thing' : 'things'} to your catalog.
         </p>
         <ItemCards items={turn.items} itemsById={itemsById} />
+        {showAiCosts && turn.costCents !== null && (
+          <div className="flex text-sm text-muted-foreground">
+            <p data-test-id="assistant-added-price" className="ml-auto">
+              {formatAiCost(turn.costCents)}
+            </p>
+          </div>
+        )}
       </div>
     );
   }

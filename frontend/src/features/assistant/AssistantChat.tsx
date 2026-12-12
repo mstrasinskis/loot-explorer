@@ -77,8 +77,11 @@ const turnsOf = (exchanges: Exchange[]): Turn[] =>
 const AssistantChat: React.FC = () => {
   const routerLocation = useLocation();
   const navigate = useNavigate();
-  // The items that the capture review saved, shown once: a reload of the page forgets them.
-  const [addedItems] = useState(() => readAddedItems(routerLocation.state));
+  // The items that the capture review saved, with what the capture cost, shown once: a reload of
+  // the page forgets them.
+  const [{ items: addedItems, costCents: captureCostCents }] = useState(() =>
+    readAddedItems(routerLocation.state),
+  );
   const [draft, setDraft] = useState('');
   // The person's location, once they shared it in this conversation. Every later request carries it.
   const [location, setLocation] = useState<Location | null>(null);
@@ -170,7 +173,9 @@ const AssistantChat: React.FC = () => {
     const stored = exchanges ?? [];
     const sent = sentIds.current;
     const added: Turn[] =
-      addedItems.length > 0 ? [{ id: 'added', role: 'added', items: addedItems }] : [];
+      addedItems.length > 0
+        ? [{ id: 'added', role: 'added', items: addedItems, costCents: captureCostCents }]
+        : [];
     const onItsWay: Turn[] =
       sending === undefined
         ? []
@@ -181,7 +186,7 @@ const AssistantChat: React.FC = () => {
       ...turnsOf(stored.filter((exchange) => sent.has(exchange.id))),
       ...onItsWay,
     ];
-  }, [exchanges, addedItems, sending]);
+  }, [exchanges, addedItems, captureCostCents, sending]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when a turn or a step arrives, a request or a start begins or ends, or a notice shows
   useEffect(() => {

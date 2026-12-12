@@ -1323,10 +1323,22 @@
             },
             "title": "Results",
             "type": "array"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the embedding request billed. Null when the provider reported no usage"
           }
         },
         "required": [
-          "results"
+          "results",
+          "usage"
         ],
         "title": "DuplicatesResponse",
         "type": "object"
@@ -4518,7 +4530,7 @@
     },
     "/api/items/duplicates": {
       "post": {
-        "description": "Find the stored items that unsaved items may duplicate, for a warning.\n\nThe check compares the items' text, not their photos, so two identical T-shirts look like\nduplicates too. A stored item without an embedding yet is missed. The embedding request counts in\n`GET /api/usage` when the provider billed it, a failed one included.",
+        "description": "Find the stored items that unsaved items may duplicate, for a warning.\n\nThe check compares the items' text, not their photos, so two identical T-shirts look like\nduplicates too. A stored item without an embedding yet is missed. The embedding request counts in\n`GET /api/usage` when the provider billed it, a failed one included, and the answer gives its\nusage, which the capture review adds to what the capture cost.",
         "operationId": "check_duplicates",
         "parameters": [
           {

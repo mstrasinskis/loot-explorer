@@ -224,8 +224,16 @@ async def test_the_check_embeds_the_items_as_documents_in_one_billed_request(
         notes=["An adjustable  desk\nlamp ", "Made of metal"],
     )
 
-    await candidates(api, token, unsaved("Canvas tote bag"), lamp)
+    response = await post_check(api, token, unsaved("Canvas tote bag"), lamp)
 
+    assert response.status_code == 200
+    assert response.json()["usage"] == {
+        "model": EMBEDDING_MODEL,
+        "promptTokens": 12,
+        "completionTokens": 0,
+        "totalTokens": 12,
+        "costCents": 0.000024,
+    }
     assert embeddings_route.call_count == 1
     assert json.loads(embeddings_route.calls.last.request.content) == {
         "model": EMBEDDING_MODEL,

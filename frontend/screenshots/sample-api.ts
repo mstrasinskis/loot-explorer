@@ -45,6 +45,7 @@ const answer = (route: Route): Promise<void> | null => {
     const { items } = request.postDataJSON() as DuplicatesRequest;
     const response: DuplicatesResponse = {
       results: items.map(({ key, name }) => ({ key, candidates: DUPLICATES.get(name) ?? [] })),
+      usage: null,
     };
     return route.fulfill({ json: response });
   }

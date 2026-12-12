@@ -458,7 +458,8 @@ export interface paths {
          *
          *     The check compares the items' text, not their photos, so two identical T-shirts look like
          *     duplicates too. A stored item without an embedding yet is missed. The embedding request counts in
-         *     `GET /api/usage` when the provider billed it, a failed one included.
+         *     `GET /api/usage` when the provider billed it, a failed one included, and the answer gives its
+         *     usage, which the capture review adds to what the capture cost.
          */
         post: operations["check_duplicates"];
         delete?: never;
@@ -1461,6 +1462,8 @@ export interface components {
              * @description One for each item, in the request's order
              */
             results: components["schemas"]["Duplicates"][];
+            /** @description What the embedding request billed. Null when the provider reported no usage */
+            usage: components["schemas"]["Usage"] | null;
         };
         /** ErrorDetail */
         ErrorDetail: {

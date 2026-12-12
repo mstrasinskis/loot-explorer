@@ -23,16 +23,29 @@ export const readItemIds = (state: unknown): string[] => {
 /** An item that the capture review saved, named as it was saved. */
 export type AddedItem = { id: string; name: string };
 
-/** What the way home from the capture review carries in `location.state`: the items it saved. */
-export type HomeLocationState = { addedItems: AddedItem[] };
+/**
+ * What the way home from the capture review carries in `location.state`: the items it saved, and
+ * what the capture's billed requests cost in cents.
+ */
+export type HomeLocationState = { addedItems: AddedItem[]; costCents: number };
 
-export const homeLocationState = (addedItems: AddedItem[]): HomeLocationState => ({ addedItems });
+export const homeLocationState = (
+  addedItems: AddedItem[],
+  costCents: number,
+): HomeLocationState => ({ addedItems, costCents });
 
-/** The items that the capture review saved, or none when home was opened otherwise. */
-export const readAddedItems = (state: unknown): AddedItem[] => {
-  const addedItems = (state as Partial<HomeLocationState> | null | undefined)?.addedItems;
-  return Array.isArray(addedItems) &&
+/**
+ * The items that the capture review saved, none when home was opened otherwise, and what the
+ * capture cost, null when the state does not say.
+ */
+export const readAddedItems = (
+  state: unknown,
+): { items: AddedItem[]; costCents: number | null } => {
+  const { addedItems, costCents } = (state as Partial<HomeLocationState> | null | undefined) ?? {};
+  const items =
+    Array.isArray(addedItems) &&
     addedItems.every((item) => typeof item?.id === 'string' && typeof item?.name === 'string')
-    ? addedItems
-    : [];
+      ? addedItems
+      : [];
+  return { items, costCents: typeof costCents === 'number' ? costCents : null };
 };

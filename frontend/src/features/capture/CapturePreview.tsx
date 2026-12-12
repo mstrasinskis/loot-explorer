@@ -57,6 +57,10 @@ const CapturePreview: React.FC = () => {
   // Whether the person changed a row since the photo's answer
   const [isEdited, setIsEdited] = useState(false);
   const [totalCostCents, setTotalCostCents] = useState<number | null>(null);
+  // What the review's billed requests cost, which the chat shows with the saved items: each photo's
+  // recognition and each duplicate check. The saved items' embeddings come after the save's answer,
+  // so Settings counts them and this sum does not.
+  const [spentCents, setSpentCents] = useState(0);
   const showAiCosts = useUserStore((state) => state.showAiCosts);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   // False after an answer about the photo itself, such as personal data on it
@@ -85,7 +89,9 @@ const CapturePreview: React.FC = () => {
   const unsavedItems = React.useMemo(() => pendingItems.map(toUnsavedItem), [pendingItems]);
   // Off while saving: each save refreshes the item queries, and a check would then repeat its
   // billed request and find the items just saved.
-  const duplicateCheck = useDuplicateCheck(unsavedItems, !isSaving);
+  const duplicateCheck = useDuplicateCheck(unsavedItems, !isSaving, (costCents) =>
+    setSpentCents((spent) => spent + costCents),
+  );
   const similarItemsByPendingId = React.useMemo(() => {
     const candidatesByKey = duplicateCheck.data;
     if (!candidatesByKey || !existingItems) {
@@ -158,6 +164,8 @@ const CapturePreview: React.FC = () => {
   };
 
   const showKeptRecognition = async (recognition: CaptureRecognition, originalPhoto: string) => {
+    // The photo's recognition, billed when the entry was made, is part of what the capture cost.
+    setSpentCents((spent) => spent + recognition.totalCents);
     try {
       await showRecognition(recognition, originalPhoto);
     } catch (error) {
@@ -190,6 +198,7 @@ const CapturePreview: React.FC = () => {
       setTotalCostCents(null);
 
       const { items, totalCents } = await analyzeImage(analysisPhoto);
+      setSpentCents((spent) => spent + totalCents);
       const recognition: CaptureRecognition = { items, totalCents };
       await showRecognition(recognition, originalPhoto);
       keepAnswer(analysisPhoto, { recognition });
@@ -235,7 +244,10 @@ const CapturePreview: React.FC = () => {
       // going back never shows the saved things as found ones again.
       navigate(routes.home, {
         replace: true,
-        state: homeLocationState(itemsToSave.map(({ id, name }) => ({ id, name }))),
+        state: homeLocationState(
+          itemsToSave.map(({ id, name }) => ({ id, name })),
+          spentCents,
+        ),
       });
     } catch (error) {
       setIsSaving(false);

@@ -1,16 +1,13 @@
-from functools import partial
-
 from fastapi import APIRouter, Depends, Request
 
 from app.auth.dependencies import CurrentAccount, require_client_header
 from app.db import SessionDep
 from app.dependencies import UsageRecorder
-from app.errors import error_responses
+from app.errors import ApiError, error_responses
 from app.llm.embeddings import EmbeddingsDep
 from app.request_limit import within_request_limit
 from app.search.duplicates import find_duplicates
 from app.search.schemas import Duplicates, DuplicatesRequest, DuplicatesResponse
-from app.usage.service import with_usage
 
 router = APIRouter()
 
@@ -40,19 +37,25 @@ async def check_duplicates(
 
     The check compares the items' text, not their photos, so two identical T-shirts look like
     duplicates too. A stored item without an embedding yet is missed. The embedding request counts in
-    `GET /api/usage` when the provider billed it, a failed one included.
+    `GET /api/usage` when the provider billed it, a failed one included, and the answer gives its
+    usage, which the capture review adds to what the capture cost.
     """
     log: dict[str, object] = request.state.log_fields
     log["item_count"] = len(body.items)
     # The record comes after the queries, because a record that fails leaves the session unusable.
-    candidates = await with_usage(
-        find_duplicates(session, account.id, body.items, embeddings),
-        partial(record_usage, "embedding"),
-    )
+    try:
+        candidates, usage = await find_duplicates(session, account.id, body.items, embeddings)
+    except ApiError as error:
+        if error.usage is not None:
+            await record_usage("embedding", error.usage, error.code)
+        raise
+    if usage is not None:
+        await record_usage("embedding", usage, None)
     log["candidate_count"] = sum(map(len, candidates))
     return DuplicatesResponse(
         results=[
             Duplicates(key=item.key, candidates=found)
             for item, found in zip(body.items, candidates, strict=True)
-        ]
+        ],
+        usage=usage,
     )

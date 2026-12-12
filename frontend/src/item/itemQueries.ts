@@ -47,12 +47,21 @@ export const useItemById = (itemId: string) =>
  * stays until the new one arrives.
  *
  * A duplicate check is a billed model call. It stays fresh until a catalog write invalidates it,
- * because with the default `staleTime` a window that regains focus would repeat it.
+ * because with the default `staleTime` a window that regains focus would repeat it. `onBilled`
+ * gets the cost in cents of each check that the server answered, and none for a cached result.
  */
-export const useDuplicateCheck = (items: UnsavedItem[], enabled: boolean) =>
+export const useDuplicateCheck = (
+  items: UnsavedItem[],
+  enabled: boolean,
+  onBilled: (costCents: number) => void,
+) =>
   useQuery({
     queryKey: itemQueryKeys.duplicates(items),
-    queryFn: () => findDuplicates(items),
+    queryFn: async () => {
+      const { candidates, costCents } = await findDuplicates(items);
+      onBilled(costCents);
+      return candidates;
+    },
     enabled: enabled && items.length > 0,
     staleTime: Infinity,
     placeholderData: keepPreviousData,
