@@ -1,6 +1,36 @@
 {
   "components": {
     "schemas": {
+      "AccountOptionsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The person's choice, unique on the instance whatever its case. No email address: nothing sends mail.",
+            "maxLength": 40,
+            "minLength": 3,
+            "title": "Name",
+            "type": "string"
+          },
+          "signupPassword": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The instance's sign-up password, if it has one. An instance without one ignores it.",
+            "title": "Signuppassword"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "AccountOptionsRequest",
+        "type": "object"
+      },
       "AccountResponse": {
         "properties": {
           "chatMode": {
@@ -31,22 +61,12 @@
           "name": {
             "title": "Name",
             "type": "string"
-          },
-          "signedInBy": {
-            "description": "What opened the request's sign-in: the password or a passkey",
-            "enum": [
-              "password",
-              "passkey"
-            ],
-            "title": "Signedinby",
-            "type": "string"
           }
         },
         "required": [
           "name",
           "createdAt",
           "itemCount",
-          "signedInBy",
           "chatMode"
         ],
         "title": "AccountResponse",
@@ -1028,35 +1048,6 @@
         "title": "CatalogImport",
         "type": "object"
       },
-      "ChangePasswordRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "newPassword": {
-            "maxLength": 128,
-            "minLength": 12,
-            "title": "Newpassword",
-            "type": "string"
-          },
-          "password": {
-            "anyOf": [
-              {
-                "maxLength": 128,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The account's current password, whichever way the sign-in opened. Without it, or with a wrong one, the request gets 403 `invalid_password`.",
-            "title": "Password"
-          }
-        },
-        "required": [
-          "newPassword"
-        ],
-        "title": "ChangePasswordRequest",
-        "type": "object"
-      },
       "ChatModeRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1142,20 +1133,21 @@
       },
       "ConfirmedRequest": {
         "additionalProperties": false,
-        "description": "A request that outlives a sign-in: it carries the current password.",
+        "description": "A request that changes what outlives a sign-in: a passkey of the account confirms it.",
         "properties": {
-          "password": {
+          "confirmation": {
             "anyOf": [
               {
-                "maxLength": 128,
-                "type": "string"
+                "additionalProperties": true,
+                "description": "WebAuthn's JSON, as the browser makes it",
+                "type": "object"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The account's current password, whichever way the sign-in opened. Without it, or with a wrong one, the request gets 403 `invalid_password`.",
-            "title": "Password"
+            "description": "The `PublicKeyCredential` of a `get()` with the options of `POST /api/confirmations/options`, as JSON. Without it, or with a passkey that is not the account's, the request gets 403 `unconfirmed`.",
+            "title": "Confirmation"
           }
         },
         "title": "ConfirmedRequest",
@@ -1164,36 +1156,22 @@
       "CreateAccountRequest": {
         "additionalProperties": false,
         "properties": {
-          "name": {
-            "description": "The person's choice, unique on the instance whatever its case. No email address: nothing sends mail.",
+          "label": {
+            "description": "What the person calls the catalog's first passkey, such as the device",
             "maxLength": 40,
-            "minLength": 3,
-            "title": "Name",
+            "title": "Label",
             "type": "string"
           },
-          "password": {
-            "maxLength": 128,
-            "minLength": 12,
-            "title": "Password",
-            "type": "string"
-          },
-          "signupPassword": {
-            "anyOf": [
-              {
-                "maxLength": 128,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The instance's sign-up password, if it has one. An instance without one ignores it.",
-            "title": "Signuppassword"
+          "registration": {
+            "additionalProperties": true,
+            "description": "The `PublicKeyCredential` of the creation with the options of `POST /api/accounts/options`, as JSON",
+            "title": "Registration",
+            "type": "object"
           }
         },
         "required": [
-          "name",
-          "password"
+          "label",
+          "registration"
         ],
         "title": "CreateAccountRequest",
         "type": "object"
@@ -1398,9 +1376,10 @@
               "forbidden",
               "invalid_signup_password",
               "signup_closed",
-              "invalid_password",
+              "unconfirmed",
               "not_found",
               "name_taken",
+              "last_passkey",
               "unsupported_image",
               "image_too_large",
               "unsupported_audio",
@@ -2188,6 +2167,32 @@
         "title": "NoteInput",
         "type": "object"
       },
+      "OneTimeCodeResponse": {
+        "properties": {
+          "code": {
+            "description": "The code, in four groups of four characters",
+            "title": "Code",
+            "type": "string"
+          },
+          "expiresAt": {
+            "description": "Unix milliseconds",
+            "title": "Expiresat",
+            "type": "integer"
+          },
+          "name": {
+            "description": "The account's name, which the new device types with the code",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "expiresAt"
+        ],
+        "title": "OneTimeCodeResponse",
+        "type": "object"
+      },
       "PasskeyList": {
         "properties": {
           "passkeys": {
@@ -2221,6 +2226,11 @@
       },
       "PasskeyResponse": {
         "properties": {
+          "backedUp": {
+            "description": "Whether its authenticator reported, at its last use, that it is backed up, as a passkey that syncs to the person's other devices is",
+            "title": "Backedup",
+            "type": "boolean"
+          },
           "createdAt": {
             "description": "Unix milliseconds",
             "title": "Createdat",
@@ -2243,61 +2253,18 @@
                 "type": "null"
               }
             ],
-            "description": "Unix milliseconds of the last sign-in, or null",
+            "description": "Unix milliseconds of its last sign-in or confirmation, or null",
             "title": "Lastusedat"
           }
         },
         "required": [
           "id",
           "label",
+          "backedUp",
           "createdAt",
           "lastUsedAt"
         ],
         "title": "PasskeyResponse",
-        "type": "object"
-      },
-      "PasswordResetRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "assertion": {
-            "additionalProperties": true,
-            "description": "The `PublicKeyCredential` of the `get()` with the options of `POST /api/password-resets/options`, as a sign-in's",
-            "title": "Assertion",
-            "type": "object"
-          },
-          "newPassword": {
-            "maxLength": 128,
-            "minLength": 12,
-            "title": "Newpassword",
-            "type": "string"
-          }
-        },
-        "required": [
-          "assertion",
-          "newPassword"
-        ],
-        "title": "PasswordResetRequest",
-        "type": "object"
-      },
-      "PasswordSignInRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "name": {
-            "maxLength": 40,
-            "title": "Name",
-            "type": "string"
-          },
-          "password": {
-            "maxLength": 128,
-            "title": "Password",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "password"
-        ],
-        "title": "PasswordSignInRequest",
         "type": "object"
       },
       "Profile": {
@@ -2368,24 +2335,25 @@
       "RegisterPasskeyRequest": {
         "additionalProperties": false,
         "properties": {
-          "label": {
-            "description": "What the person calls it, such as the device",
-            "maxLength": 40,
-            "title": "Label",
-            "type": "string"
-          },
-          "password": {
+          "confirmation": {
             "anyOf": [
               {
-                "maxLength": 128,
-                "type": "string"
+                "additionalProperties": true,
+                "description": "WebAuthn's JSON, as the browser makes it",
+                "type": "object"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The account's current password, whichever way the sign-in opened. Without it, or with a wrong one, the request gets 403 `invalid_password`.",
-            "title": "Password"
+            "description": "The `PublicKeyCredential` of a `get()` with the options of `POST /api/confirmations/options`, as JSON. Without it, or with a passkey that is not the account's, the request gets 403 `unconfirmed`.",
+            "title": "Confirmation"
+          },
+          "label": {
+            "description": "What the person calls it, such as the device",
+            "maxLength": 40,
+            "title": "Label",
+            "type": "string"
           },
           "registration": {
             "additionalProperties": true,
@@ -2853,7 +2821,7 @@
     },
     "securitySchemes": {
       "SignIn": {
-        "description": "The secret of a sign-in, which the password or a passkey opened, as a script sends it. It wins over the cookie.",
+        "description": "The secret of a sign-in, which a passkey opened, as a script sends it. It wins over the cookie.",
         "scheme": "bearer",
         "type": "http"
       },
@@ -2873,7 +2841,7 @@
   "paths": {
     "/api/accounts": {
       "post": {
-        "description": "Create a catalog with a name and a password: the account and a sign-in of this device,\nwhose secret the response's `loot_sign_in` cookie holds, so the catalog opens. It needs no\nsign-in.\n\nSign-up closes once the instance has a catalog: without a sign-up password, a creation after\nthe first gets 403 `signup_closed`; with one, every creation sends it, or gets 403\n`invalid_signup_password`. 409 `name_taken` for a name that the instance has, whatever its\ncase.",
+        "description": "Create a catalog with the passkey that the options of `POST /api/accounts/options` made,\nunder the name that they took: the account, its first passkey, by its label, and a sign-in of\nthis device, whose secret the response's `loot_sign_in` cookie holds, so the catalog opens.\nIt needs no sign-in.\n\nThe rules of sign-up and the name are checked again: 403 `signup_closed` or\n`invalid_signup_password` as for the options, and 409 `name_taken` for a name taken since,\nafter which the device's passkey stays unused. 400 `invalid_request` for a challenge that is\nunknown, spent or expired, or a response that does not verify.",
         "operationId": "create_account",
         "parameters": [
           {
@@ -2952,7 +2920,7 @@
     },
     "/api/accounts/me": {
       "delete": {
-        "description": "Delete the account with its items, notes, photos, vectors, sessions and usage records, with\nthe current password in `password`, or 403 `invalid_password`.\n\nThe password, the passkeys and the sign-ins stop working at once. There is no way back. The\nresponse expires the sign-in's cookie, and has the browser clear its cache, which holds the\npictures.",
+        "description": "Delete the account with its items, notes, photos, vectors, sessions and usage records,\nconfirmed by a passkey of the account in `confirmation`, or 403 `unconfirmed`.\n\nThe passkeys and the sign-ins stop working at once. There is no way back. The response\nexpires the sign-in's cookie, and has the browser clear its cache, which holds the pictures.",
         "operationId": "delete_account",
         "parameters": [
           {
@@ -3023,17 +2991,7 @@
                 }
               }
             },
-            "description": "forbidden, invalid_password"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "rate_limited"
+            "description": "forbidden, unconfirmed"
           }
         },
         "security": [
@@ -3047,7 +3005,7 @@
         "summary": "Delete Account"
       },
       "get": {
-        "description": "The account that the sign-in belongs to, what opened the sign-in, and the mode of the\naccount's chats while the instance offers a choice of it.",
+        "description": "The account that the sign-in belongs to, and the mode of the account's chats while the\ninstance offers a choice of it.",
         "operationId": "read_account",
         "parameters": [
           {
@@ -3192,10 +3150,10 @@
         "summary": "Set Chat Mode"
       }
     },
-    "/api/accounts/me/password": {
-      "put": {
-        "description": "Set a new password, with the current one in `password`, and end every other sign-in of\nthe account. This device stays signed in, with its cookie as it is. 403 `invalid_password`\nwithout the current password or with a wrong one, which counts against the name's limit of\nwrong passwords.",
-        "operationId": "change_password",
+    "/api/accounts/options": {
+      "post": {
+        "description": "The options of the passkey that creates a catalog, for `navigator.credentials.create()`,\nwith a resident key and user verification required, the ID that the account will get as the\nuser handle and the name as the user's name. It needs no sign-in, and creates nothing:\n`POST /api/accounts` does. The challenge lasts five minutes.\n\nSign-up closes once the instance has a catalog: without a sign-up password, a creation after\nthe first gets 403 `signup_closed`; with one, every creation sends it here, or gets 403\n`invalid_signup_password`. 409 `name_taken` for a name that the instance has, whatever its\ncase.",
+        "operationId": "account_options",
         "parameters": [
           {
             "description": "Must be `loot-explorer`. Requests without it get 403.",
@@ -3220,14 +3178,21 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ChangePasswordRequest"
+                "$ref": "#/components/schemas/AccountOptionsRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyRegistrationOptions"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "400": {
@@ -3240,16 +3205,6 @@
             },
             "description": "invalid_request"
           },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
           "403": {
             "content": {
               "application/json": {
@@ -3258,9 +3213,9 @@
                 }
               }
             },
-            "description": "forbidden, invalid_password"
+            "description": "forbidden, invalid_signup_password, signup_closed"
           },
-          "429": {
+          "409": {
             "content": {
               "application/json": {
                 "schema": {
@@ -3268,18 +3223,10 @@
                 }
               }
             },
-            "description": "rate_limited"
+            "description": "name_taken"
           }
         },
-        "security": [
-          {
-            "SignIn": []
-          },
-          {
-            "SignInCookie": []
-          }
-        ],
-        "summary": "Change Password"
+        "summary": "Account Options"
       }
     },
     "/api/assistant/messages": {
@@ -4360,6 +4307,73 @@
         "summary": "Import Archive"
       }
     },
+    "/api/confirmations/options": {
+      "post": {
+        "description": "The options of a confirmation by a passkey of the account, for `navigator.credentials.\nget()` with only the account's passkeys allowed, under a challenge that one confirmation\nspends: a passkey's adding or removal, a code for a new device or the catalog's deletion\ncarries the assertion as its `confirmation`. The challenge lasts five minutes.",
+        "operationId": "confirmation_options",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          },
+          {
+            "SignInCookie": []
+          }
+        ],
+        "summary": "Confirmation Options"
+      }
+    },
     "/api/functions/refresh": {
       "post": {
         "description": "Refresh the functions of the account's items, and follow the run as server-sent events.\n\nOne call to the chat model per item, with the item's text as its embedding reads it, and\none embedding request per item whose functions lack a vector. An item whose functions the\nmodel read from its current text already is skipped. The model's functions replace the\nitem's, but the functions the person wrote stay, and an item edited during its call keeps\nits functions until the next refresh.\n\nEach event's data is a JSON object with its `type`: an `item` for each item once it is\ndone, with its outcome, then one last event, the `done`, with the counts and what the run\nbilled, or an `error` with the API's error body and the code `invalid_model_output`,\n`provider_error`, `provider_timeout` or `sensitive_content`, which ends the run: the items\nbefore it keep their new functions, and the next refresh goes on from them. The response\nis 200 once the run starts; without an OpenRouter key it is 503 `not_configured` before\nany work. A comment line keeps the connection alive every 15 seconds. Each call that the\nprovider billed counts in `GET /api/usage`, under `functions` or `embedding`, in a failed\nrun too, and so does each one that ended before the client left, which cancels the run.",
@@ -5294,6 +5308,100 @@
         "summary": "Read Thumbnail"
       }
     },
+    "/api/one-time-codes": {
+      "post": {
+        "description": "A one-time code that brings in a new device, which types it with the account's name on the\nstart screen and makes a passkey of its own (ADR-0043). It lives ten minutes, serves once and\nreplaces the account's last code, and ends no sign-in. A passkey of the account confirms the\nrequest in `confirmation`, or it gets 403 `unconfirmed`. Nothing stores the code but its\nhash, and the response alone holds it.",
+        "operationId": "create_one_time_code",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfirmedRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneTimeCodeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden, unconfirmed"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          },
+          {
+            "SignInCookie": []
+          }
+        ],
+        "summary": "Create One Time Code"
+      }
+    },
     "/api/passkeys": {
       "get": {
         "description": "The account's passkeys, oldest first.",
@@ -5361,7 +5469,7 @@
         "summary": "List Passkeys"
       },
       "post": {
-        "description": "Add a passkey to the account, from the creation's response and a label, with the current\npassword in `password`, or 403 `invalid_password`.\n\n400 `invalid_request` for a challenge that is unknown, spent or expired, a response that\ndoes not verify, or a passkey already added.",
+        "description": "Add a passkey to the account, from the creation's response and a label, confirmed by\nanother passkey of the account in `confirmation`, or 403 `unconfirmed`.\n\n400 `invalid_request` for a challenge that is unknown, spent or expired, a response that\ndoes not verify, or a passkey already added.",
         "operationId": "register_passkey",
         "parameters": [
           {
@@ -5432,17 +5540,7 @@
                 }
               }
             },
-            "description": "forbidden, invalid_password"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "rate_limited"
+            "description": "forbidden, unconfirmed"
           }
         },
         "security": [
@@ -5525,7 +5623,7 @@
     },
     "/api/passkeys/{passkey_id}": {
       "delete": {
-        "description": "Remove a passkey, the last one included, with the current password in `password`, or\n403 `invalid_password`. The sign-ins it opened stay until they expire or are ended.",
+        "description": "Remove a passkey, confirmed by a passkey of the account in `confirmation`, the one removed\nincluded, or 403 `unconfirmed`. 409 `last_passkey` for the account's last: its deletion is\nhow an account ends. The sign-ins it opened stay until they expire or are ended.",
         "operationId": "delete_passkey",
         "parameters": [
           {
@@ -5606,7 +5704,7 @@
                 }
               }
             },
-            "description": "forbidden, invalid_password"
+            "description": "forbidden, unconfirmed"
           },
           "404": {
             "content": {
@@ -5618,7 +5716,7 @@
             },
             "description": "not_found"
           },
-          "429": {
+          "409": {
             "content": {
               "application/json": {
                 "schema": {
@@ -5626,7 +5724,7 @@
                 }
               }
             },
-            "description": "rate_limited"
+            "description": "last_passkey"
           }
         },
         "security": [
@@ -5638,134 +5736,6 @@
           }
         ],
         "summary": "Delete Passkey"
-      }
-    },
-    "/api/password-resets": {
-      "post": {
-        "description": "Set a new password in place of a forgotten one, which a passkey of the account confirms\nwith a gesture that verifies the person (ADR-0042). Every sign-in of the account ends, the\npasskeys stay, and this device signs in, with the secret in the response's `loot_sign_in`\ncookie, as a sign-in's. The name's wrong passwords no longer count.\n\n401 `unauthorized` for a passkey the server does not know or a signature that does not\nverify; 400 `invalid_request` for a challenge that is unknown, spent or expired, or a new\npassword out of bounds, which spends no challenge.",
-        "operationId": "reset_password",
-        "parameters": [
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PasswordResetRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SignInResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          }
-        },
-        "summary": "Reset Password"
-      }
-    },
-    "/api/password-resets/options": {
-      "post": {
-        "description": "The options of a forgotten password's reset, for `navigator.credentials.get()`, as a\nsign-in's are, with a challenge that only `POST /api/password-resets` spends. It needs no\nsign-in: the passkey names the account. The challenge lasts five minutes (ADR-0042).",
-        "operationId": "password_reset_options",
-        "parameters": [
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SignInOptions"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          }
-        },
-        "summary": "Password Reset Options"
       }
     },
     "/api/profile": {
@@ -6079,7 +6049,7 @@
     },
     "/api/sign-ins": {
       "delete": {
-        "description": "End every sign-in of the account, this one included: sign out everywhere. The password and\nthe passkeys stay. The response expires this device's cookie, and has the browser clear its\ncache, which holds the pictures; the other devices' cookies open nothing any more.",
+        "description": "End every sign-in of the account, this one included: sign out everywhere. The passkeys\nstay. The response expires this device's cookie, and has the browser clear its\ncache, which holds the pictures; the other devices' cookies open nothing any more.",
         "operationId": "end_sign_ins",
         "parameters": [
           {
@@ -6137,7 +6107,7 @@
         "summary": "End Sign Ins"
       },
       "post": {
-        "description": "Sign in with a passkey: open a sign-in of this device, whose secret the response's\n`loot_sign_in` cookie holds, as the sign-in with the password does.\n\n401 `unauthorized` for a passkey the server does not know or a signature that does not\nverify; 400 `invalid_request` for a challenge that is unknown, spent or expired.",
+        "description": "Sign in with a passkey: open a sign-in of this device, whose secret the response's\n`loot_sign_in` cookie holds, which the browser then sends with every request to `/api` until\nthe sign-in expires or is ended. A script sends the secret as the Bearer.\n\n401 `unauthorized` for a passkey the server does not know or a signature that does not\nverify; 400 `invalid_request` for a challenge that is unknown, spent or expired.",
         "operationId": "sign_in",
         "parameters": [
           {
@@ -6216,7 +6186,7 @@
     },
     "/api/sign-ins/code": {
       "post": {
-        "description": "Sign in with a one-time code (ADR-0043): add the passkey that the creation made, by its\nlabel, spend the code, end every sign-in of the account and open one of this device, whose\nsecret the response's `loot_sign_in` cookie holds, as a sign-in's.\n\n400 `invalid_request` for a challenge that is unknown, spent or expired, a response that does\nnot verify, or a passkey already added, which spend no code; 401 `unauthorized` for a code\nspent, replaced or expired since the options.",
+        "description": "Sign in with a one-time code (ADR-0043): add the passkey that the creation made, by its\nlabel, spend the code, and open a sign-in of this device, whose secret the response's\n`loot_sign_in` cookie holds, as a sign-in's. A recovery code ends every other sign-in of the\naccount, so that a recovery by someone else is seen at once; a code from Settings ends none.\n\n400 `invalid_request` for a challenge that is unknown, spent or expired, a response that does\nnot verify, or a passkey already added, which spend no code; 401 `unauthorized` for a code\nspent, replaced or expired since the options.",
         "operationId": "sign_in_with_code",
         "parameters": [
           {
@@ -6479,95 +6449,6 @@
           }
         },
         "summary": "Sign In Options"
-      }
-    },
-    "/api/sign-ins/password": {
-      "post": {
-        "description": "Sign in with the name and the password: open a sign-in of this device, whose secret the\nresponse's `loot_sign_in` cookie holds, which the browser then sends with every request to\n`/api` until the sign-in expires or is ended. A script sends the secret as the Bearer.\n\n401 `unauthorized` for an unknown name and for a wrong password alike. After five wrong\npasswords in a row for a name, the next ones get 429 `rate_limited` for a minute, and twice\nas long after each further one, up to fifteen minutes, until a right password. While the\nserver checks four other sign-ins with a password, the next get 429 `rate_limited` too, with\n`Retry-After: 1`, and count as no wrong password.",
-        "operationId": "sign_in_with_password",
-        "parameters": [
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PasswordSignInRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SignInResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "rate_limited"
-          }
-        },
-        "summary": "Sign In With Password"
       }
     },
     "/api/transcribe": {

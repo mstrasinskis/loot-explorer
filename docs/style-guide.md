@@ -274,7 +274,7 @@ Buttons are pills: `rounded-full text-base font-medium`, with a `size-5` icon be
 
 - **Sizes:** `h-11 px-5` by default; `h-12 px-6` for the main action at the foot of a phone screen; `h-9 px-4` for a compact button on the desktop; `size-11` for an icon button.
 - **By role:**
-  - **Heather:** `bg-heather text-heather-foreground`, the one main action of a screen: *Keep 23 things*, *Sign in*, *I don't need it*.
+  - **Heather:** `bg-heather text-heather-foreground`, the one main action of a screen: *Keep 23 things*, *Sign in with a passkey*, *I don't need it*.
   - **Primary:** `bg-primary text-primary-foreground`, a chosen state, such as the pressed answer of *Same one, skip it* or *Keep both*, and the main action where heather is taken on the screen, such as the composer's send button.
   - **Outline:** `border border-input bg-background`, a secondary action on the page: *Sign out*.
   - **On a muted surface:** `bg-background` with no border, the secondary action inside a card, a panel or a menu, and the composer's camera and microphone buttons.
@@ -466,7 +466,7 @@ The renders show a decluttering page, with the start, the trials and the session
 | <a href="style-guide/settings-phone-light.png"><img src="style-guide/settings-phone-light.png" width="240" alt="Settings on the phone, light"></a> | <a href="style-guide/settings-phone-dark.png"><img src="style-guide/settings-phone-dark.png" width="240" alt="Settings on the phone, dark"></a> |
 | <a href="style-guide/settings-desktop-light.png"><img src="style-guide/settings-desktop-light.png" width="400" alt="Settings on the desktop, light"></a> | <a href="style-guide/settings-desktop-dark.png"><img src="style-guide/settings-desktop-dark.png" width="400" alt="Settings on the desktop, dark"></a> |
 
-The account with its name, *Change password* and the sign-outs, the passkeys, the notes about the person, the AI use, which ends with the checkbox that shows what each request cost, and the functions: *Refresh functions*, a secondary button, with the run's progress and then its result under it in Small. The renders show an account token and a Currency section with an exchange rate, which the app does not have: an account has a name and a password, and the prices are in US dollars. They predate the Passkeys and Functions sections. The notes keep a *Save* button, which the renders leave out, because the list is saved as a whole; it waits until the list changes.
+The account with its name, the sign-outs and *Delete catalog*, the passkeys, each marked *Syncs* or *Stays on one device*, with *Add a passkey* and *Add a device*, the notes about the person, the AI use, which ends with the checkbox that shows what each request cost, and the functions: *Refresh functions*, a secondary button, with the run's progress and then its result under it in Small. The renders show an account token and a Currency section with an exchange rate, which the app does not have: an account has a name and passkeys, and no password, and the prices are in US dollars. They predate the Passkeys and Functions sections. The notes keep a *Save* button, which the renders leave out, because the list is saved as a whole; it waits until the list changes.
 
 ### The logo
 

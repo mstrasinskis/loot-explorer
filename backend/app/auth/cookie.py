@@ -27,8 +27,8 @@ def _write_sign_in_cookie(
         secret,
         max_age=max_age,
         path=SIGN_IN_COOKIE_PATH,
-        # Only over HTTPS, as BASE_URL says, so that an instance on a LAN over plain HTTP keeps
-        # its sign-ins: a browser stores no Secure cookie from such an origin.
+        # Only over HTTPS, as BASE_URL says, so that an instance at http://localhost keeps its
+        # sign-ins in a browser that stores no Secure cookie from a plain origin.
         secure=urlsplit(settings.base_url).scheme == "https",
         httponly=True,
         samesite="lax",

@@ -45,7 +45,6 @@ const mockServer = async (
       createdAt: Date.UTC(2026, 8, 24, 12),
       itemCount: 3,
       name: 'Sam',
-      signedInBy: 'password',
       chatMode: server.chatMode,
     };
     return route.fulfill({ json: account });

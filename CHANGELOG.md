@@ -4,16 +4,30 @@ What each release changes for the people who run the app and use it. The format 
 
 ## [Unreleased]
 
+### Upgrading
+
+- **The password goes: a catalog opens with a passkey alone.** The start's migration drops the passwords' hashes. A person whose catalog has a passkey signs in with it as before. One without a passkey, or whose passkeys no longer answer, gets a recovery code from whoever runs the instance, `python -m app.auth.recovery_code NAME`, and *Use a code* on the start screen adds a passkey of the device. `python -m app.auth.reset_password` is gone.
+- **`BASE_URL` is an HTTPS address, or `localhost`.** Browsers make and use passkeys nowhere else, so the start stops, and says why, on a `BASE_URL` whose host is an IP address, or that is plain `http` with a host other than `localhost`. An instance opened over plain HTTP on a local network needs HTTPS in front ([docs/install.md](docs/install.md)). With the frontend's dev server, `BASE_URL` is `http://localhost:5173`.
+- **After a change of `BASE_URL`,** the passkeys of the old address answer no more, and each account needs a recovery code printed after the change ([docs/running.md](docs/running.md)).
+
 ### Added
 
-- *Forgot your password?* on the start screen sets a new password with a passkey of the catalog: the new password twice, then the device's unlock. Every other device signs out, and the passkeys stay. Without a passkey, whoever runs the instance still sets it with `python -m app.auth.reset_password NAME`, and [docs/running.md](docs/running.md#a-forgotten-password) now shows the command on Railway, Render and Fly.io.
-- A new catalog offers a passkey right after *Create catalog*, where the browser can make one, with *Not now* beside it.
-- A recovery code brings in a device that holds no passkey of the catalog: whoever runs the instance prints one with `python -m app.auth.recovery_code NAME`, and *Use a code* on the start screen takes the name and the code, makes a passkey of the device and opens the catalog. Every other device signs out then. A code serves once and lasts an hour, and the database holds only its hash. The database gains a table for the codes, which the start's migration adds.
+- *Create a new catalog* makes the catalog's first passkey on the device, from the name, and the sign-up password where the server asks for one. When the name was taken meanwhile, the app tells the browser to forget the passkey it just made, where the browser can.
+- A one-time code brings in a device that holds no passkey of the catalog. *Add a device* in Settings shows one that lasts ten minutes and signs no device out; whoever runs the instance prints a recovery code with `python -m app.auth.recovery_code NAME`, which lasts an hour and signs every other device out when used. *Use a code* on the start screen takes the name and the code, makes a passkey of the device and opens the catalog. A code serves once, and the database holds only its hash.
+- Settings shows whether each passkey syncs or stays on one device, and asks for a second passkey when the only one stays on one device.
 - After *Keep N things*, the chat shows under the added things what adding them cost in all, the recognition of each photo and the checks for things already in the catalog, when Settings shows the costs.
 
 ### Changed
 
+- A passkey of the catalog, in place of the password, confirms adding a passkey, removing one, *Add a device* and *Delete catalog*. Adding a passkey takes two presses: the confirmation, then the new passkey.
+- The catalog's last passkey stays: Settings offers *Remove* on the others only.
+- The start screen offers *Sign in with a passkey*, *Use a code* and *Create a new catalog*. On plain HTTP beyond `localhost` it offers no way in, and names the address at which the app opens.
+- `python -m app.seed` asks for the catalog's name alone, and prints a recovery code for it.
 - The image holds root's `~/.ssh`, which Render's shell and SSH need.
+
+### Removed
+
+- The password, with *Change password* in Settings, the sign-in with a name and a password and its wait after wrong passwords, and *Forgot your password?*.
 
 ### Fixed
 

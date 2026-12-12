@@ -63,11 +63,7 @@ async def load_seed_account(db_connection: AsyncConnection, settings: Settings) 
     async with db_session(db_connection) as session, httpx.AsyncClient() as http_client:
         embeddings = OpenRouterEmbeddings(http_client, settings)
         account = await seed.load_seed(
-            session,
-            PhotoStore(settings.photo_dir),
-            embeddings,
-            new_name(),
-            "",
+            session, PhotoStore(settings.photo_dir), embeddings, new_name()
         )
         return AccountRef(account.id)
 

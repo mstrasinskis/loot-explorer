@@ -45,15 +45,12 @@ def test_defaults() -> None:
     [
         ("http://localhost:8000", "http://localhost:8000", "localhost"),
         ("http://localhost:5173/", "http://localhost:5173", "localhost"),
+        ("http://LocalHost:80", "http://localhost", "localhost"),
         (" HTTPS://Loot.Example.com:443/ ", "https://loot.example.com", "loot.example.com"),
-        ("http://loot.example.com:80", "http://loot.example.com", "loot.example.com"),
         ("https://my-mac.local:5173", "https://my-mac.local:5173", "my-mac.local"),
-        ("http://192.168.1.20:8000", "http://192.168.1.20:8000", "192.168.1.20"),
-        ("http://[::1]:8000", "http://[::1]:8000", "::1"),
-        ("http://[0:0:0:0:0:0:0:1]", "http://[::1]", "::1"),
         # A browser writes an international name in its IDNA form, and compares the relying
         # party in it too.
-        ("http://пример.рф", "http://xn--e1afmkfd.xn--p1ai", "xn--e1afmkfd.xn--p1ai"),
+        ("https://пример.рф", "https://xn--e1afmkfd.xn--p1ai", "xn--e1afmkfd.xn--p1ai"),
         ("https://ПРИМЕР.рф:8443", "https://xn--e1afmkfd.xn--p1ai:8443", "xn--e1afmkfd.xn--p1ai"),
         ("https://xn--e1afmkfd.xn--p1ai", "https://xn--e1afmkfd.xn--p1ai", "xn--e1afmkfd.xn--p1ai"),
         # Without transitional processing, as browsers map it: ß stays, rather than becoming ss.
@@ -115,6 +112,29 @@ def test_base_url_whose_host_is_no_name_and_no_address_is_refused(
     make_settings: Callable[..., Settings], value: str
 ) -> None:
     with pytest.raises(ValidationError, match="must be the address that people open"):
+        make_settings(base_url=value)
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["https://192.168.1.20", "http://127.0.0.1:8000", "https://[::1]:8443", "http://[::1]"],
+)
+def test_base_url_whose_host_is_an_ip_address_is_refused(
+    make_settings: Callable[..., Settings], value: str
+) -> None:
+    """An IP address is no passkey's relying party, so nobody could sign in (ADR-0043)."""
+    with pytest.raises(ValidationError, match="an IP address has no passkeys"):
+        make_settings(base_url=value)
+
+
+@pytest.mark.parametrize(
+    "value", ["http://loot.example.com", "http://my-mac.local:5173", "http://пример.рф"]
+)
+def test_base_url_over_plain_http_beyond_localhost_is_refused(
+    make_settings: Callable[..., Settings], value: str
+) -> None:
+    """A browser makes no passkey on such a page, which has no secure context (ADR-0043)."""
+    with pytest.raises(ValidationError, match="plain http has passkeys on localhost alone"):
         make_settings(base_url=value)
 
 

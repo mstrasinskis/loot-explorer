@@ -88,7 +88,7 @@ flowchart TB
     env ~~~ lib
 ```
 
-Each table of an account's content holds the account's ID, every query filters by it, and the foreign keys between an account's rows include it, so a deletion cascades through them all ([backend/app/AGENTS.md](../backend/app/AGENTS.md)). The content is stored in the clear, and only the passwords and the sign-ins' secrets are hashed ([ADR-0039](adr/0039-no-encryption-at-rest.md)). Whoever holds the data directory, or a copy, reads every catalog, so the disk's encryption guards it ([install.md](install.md#keep-the-data-safe)).
+Each table of an account's content holds the account's ID, every query filters by it, and the foreign keys between an account's rows include it, so a deletion cascades through them all ([backend/app/AGENTS.md](../backend/app/AGENTS.md)). The content is stored in the clear, and only the sign-ins' secrets and the one-time codes are hashed ([ADR-0039](adr/0039-no-encryption-at-rest.md)). Whoever holds the data directory, or a copy, reads every catalog, so the disk's encryption guards it ([install.md](install.md#keep-the-data-safe)).
 
 ```mermaid
 erDiagram
@@ -101,7 +101,7 @@ erDiagram
     accounts ||--o{ before_you_buy_sessions : owns
     accounts ||--o{ passkeys : "signs in with"
     accounts ||--o{ sign_ins : "is opened on a device by"
-    accounts |o--o{ passkey_challenges : "adds a passkey with"
+    accounts |o--o{ passkey_challenges : "confirms or adds a passkey with"
     items ||--o{ pair_verdicts : "is judged in"
     items ||--o{ notes : "is described by"
     items ||--o{ notes : "is linked by related_item_id"
@@ -110,7 +110,6 @@ erDiagram
     accounts {
         uuid id PK
         text name_key UK "the name, whatever its case"
-        text password_hash "Argon2id"
         text chat_mode "quick or thorough"
     }
     sign_ins {
@@ -232,26 +231,25 @@ flowchart TB
 
 ### API
 
-The contract, with each route's error codes, is [backend/openapi.json](../backend/openapi.json), and the frontend's types are generated from it. Every route needs a sign-in but the health check, the creation, the three sign-ins, the two of a sign-in with a one-time code and the two of a password's reset ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md), [ADR-0042](adr/0042-a-passkey-resets-a-forgotten-password.md), [ADR-0043](adr/0043-accounts-with-passkeys-alone.md)). The searches have no endpoint: the assistant's tools run them.
+The contract, with each route's error codes, is [backend/openapi.json](../backend/openapi.json), and the frontend's types are generated from it. Every route needs a sign-in but the health check, the creation with its options, the passkey's sign-in with its options, and the two of a sign-in with a one-time code ([ADR-0043](adr/0043-accounts-with-passkeys-alone.md)). The searches have no endpoint: the assistant's tools run them.
 
 | Method | Path | What it does |
 |--------|------|--------------|
 | `GET` | `/api/health` | the status and the version |
-| `POST` | `/api/accounts` | creates a catalog, and signs the device in |
-| `GET`, `DELETE` | `/api/accounts/me` | the account; deletes the catalog, with the password |
+| `POST` | `/api/accounts/options` | the options of a new catalog's first passkey, with the name and the sign-up password |
+| `POST` | `/api/accounts` | creates the catalog with that passkey, and signs the device in |
+| `GET`, `DELETE` | `/api/accounts/me` | the account; deletes the catalog, confirmed by a passkey |
 | `PUT` | `/api/accounts/me/chat-mode` | sets *Quick* or *Thorough* |
-| `PUT` | `/api/accounts/me/password` | a new password, with the current one |
+| `POST` | `/api/confirmations/options` | the options of a confirmation by a passkey of the account |
+| `POST` | `/api/one-time-codes` | a code for a new device, confirmed by a passkey |
 | `POST` | `/api/passkeys/options` | the options of adding a passkey |
-| `GET`, `POST` | `/api/passkeys` | the passkeys; adds one, with the password |
-| `DELETE` | `/api/passkeys/{passkey_id}` | removes one, with the password |
-| `POST` | `/api/sign-ins/password` | signs in with the name and the password |
+| `GET`, `POST` | `/api/passkeys` | the passkeys; adds one, confirmed by a passkey |
+| `DELETE` | `/api/passkeys/{passkey_id}` | removes one but the last, confirmed by a passkey |
 | `POST` | `/api/sign-ins/options` | the options of a passkey's sign-in |
 | `POST`, `DELETE` | `/api/sign-ins` | signs in with a passkey; ends every sign-in |
 | `DELETE` | `/api/sign-ins/current` | ends this device's sign-in |
 | `POST` | `/api/sign-ins/code/options` | the options of the passkey that a one-time code makes, with the name and the code |
-| `POST` | `/api/sign-ins/code` | makes the passkey, spends the code, ends the other sign-ins, and signs this device in |
-| `POST` | `/api/password-resets/options` | the options of a forgotten password's reset by a passkey |
-| `POST` | `/api/password-resets` | sets a new password with a passkey, and signs this device in |
+| `POST` | `/api/sign-ins/code` | makes the passkey, spends the code, and signs this device in; a recovery code ends the other sign-ins |
 | `GET` | `/api/items` | the whole catalog, without the pictures |
 | `GET`, `PUT`, `DELETE` | `/api/items/{id}` | one item: read, create or replace, delete |
 | `GET`, `PUT` | `/api/items/{id}/photo` | the photo, loaded by its URL; replaces it |
@@ -280,7 +278,7 @@ The contract, with each route's error codes, is [backend/openapi.json](../backen
 ```mermaid
 flowchart TD
     open(["Open the app"]) --> gate{"Signed in<br/>on this device?"}
-    gate -- no --> start["Start screen: Sign in, a passkey,<br/>or Create a new catalog"]
+    gate -- no --> start["Start screen: Sign in with a passkey,<br/>Use a code, or Create a new catalog"]
     start -- "a sign-in for 30 days" --> home
     gate -- yes --> home["Home: the assistant chat"]
     home -- "the camera" --> capture["Capture: the recognition, then the review"]
@@ -437,9 +435,9 @@ sequenceDiagram
     A-->>B: the text, usage
 ```
 
-### Passwords, passkeys and sign-ins
+### Passkeys and sign-ins
 
-A catalog opens with its name and password, or with a passkey, offered after the creation and added in Settings, and either opens a sign-in, a device's credential, for 30 days ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)). An unknown name and a wrong password get the same 401 after the same work, and five wrong passwords in a row make a name wait, up to fifteen minutes. The current password confirms each change that outlives a sign-in. Sign-up closes with the first catalog, unless `SIGNUP_PASSWORD` is set ([ADR-0014](adr/0014-signup-password.md)), and a passkey sets a forgotten password anew, or else the operator does, or gives a recovery code, a one-time code with which *Use a code* makes a passkey of the device and signs it in ([ADR-0042](adr/0042-a-passkey-resets-a-forgotten-password.md), [ADR-0043](adr/0043-accounts-with-passkeys-alone.md), [running.md](running.md#a-forgotten-password)). [auth](../backend/app/auth/AGENTS.md) holds the detail.
+A passkey is an account's only key ([ADR-0043](adr/0043-accounts-with-passkeys-alone.md)). The creation makes the catalog's first, a passkey signs in, and either opens a sign-in, a device's credential, for 30 days. A passkey of the account confirms each change that outlives a sign-in: a passkey's adding and removal, a code for a new device and the catalog's deletion. The last passkey stays, and Settings marks a passkey that does not sync. Sign-up closes with the first catalog, unless `SIGNUP_PASSWORD` is set ([ADR-0014](adr/0014-signup-password.md)). A device without a passkey of the account comes in with a one-time code: *Add a device* in Settings gives one for ten minutes, or the operator prints a recovery code for an hour, and *Use a code* makes a passkey of the device and signs it in ([running.md](running.md#a-lost-passkey)). The app opens over HTTPS or on `localhost` alone, where browsers make passkeys. [auth](../backend/app/auth/AGENTS.md) holds the detail.
 
 ```mermaid
 sequenceDiagram
@@ -449,14 +447,12 @@ sequenceDiagram
     participant D as SQLite
 
     Note over B,D: Creating a catalog
-    B->>A: POST /api/accounts: name, password
-    A->>A: the Argon2id hash, outside the write lock
-    A->>D: under the write lock, the account and a sign-in
-    A-->>B: 201, and the sign-in's cookie
-    Note over B,D: Signing in with the password
-    B->>A: POST /api/sign-ins/password: name, password
-    A->>D: the account by its name, then commit
-    A->>A: verify, against a dummy hash for an unknown name
+    B->>A: POST /api/accounts/options: name, sign-up password
+    A->>D: the rules of sign-up and the name, then a challenge that holds them
+    B->>B: navigator.credentials.create()
+    B->>A: POST /api/accounts: the passkey's response, its label
+    A->>A: verify the response, outside the write lock
+    A->>D: under the write lock, the rules again, the account, its passkey and a sign-in
     A-->>B: 201, and the sign-in's cookie
     Note over B,D: Signing in with a passkey
     B->>A: POST /api/sign-ins/options
@@ -666,7 +662,7 @@ A version, `MAJOR.MINOR.PATCH`, names the whole app, and `GET /api/health` and S
 
 ### One origin
 
-With `STATIC_DIR` set, as in the image, the backend serves the built frontend beside the API, every response with a Content Security Policy that lets the page run only its own scripts and reach only its own origin ([ADR-0033](adr/0033-one-image-with-sqlite.md)). There is no CORS. `BASE_URL`, the address that people open, names the passkeys' relying party, and `https` there makes the cookie `Secure`. In development the Vite dev server proxies `/api`.
+With `STATIC_DIR` set, as in the image, the backend serves the built frontend beside the API, every response with a Content Security Policy that lets the page run only its own scripts and reach only its own origin ([ADR-0033](adr/0033-one-image-with-sqlite.md)). There is no CORS. `BASE_URL`, the address that people open, names the passkeys' relying party, and `https` there makes the cookie `Secure`. The start refuses one under which no browser makes a passkey: an IP address, or plain `http` on a host other than `localhost`. In development the Vite dev server proxies `/api`.
 
 ### Scalability: one process, and what SQLite allows
 
@@ -719,8 +715,8 @@ An error has the body `{"error": {"code", "message", "details"}, "usage"}`. Its 
 
 ### Accounts and backups
 
-- **A sign-in is the device's whole access** for up to 30 days, short of the password, the passkeys and the deletion.
-- **A password alone opens a catalog,** and a flood of sign-ins can hold the password sign-in busy ([security-review.md](security-review.md#o-10--medium--anyone-who-reaches-the-api-can-hold-the-password-sign-in-busy)).
+- **A sign-in is the device's whole access** for up to 30 days, short of the passkeys, a code for a new device and the deletion.
+- **A device that makes no passkeys has no way in,** and neither has a browser on plain HTTP beyond `localhost` ([ADR-0043](adr/0043-accounts-with-passkeys-alone.md)).
 - **A restored backup** brings each account back as it was, a deleted one too ([backlog](backlog.md#privacy-and-legal-terms-d3)).
 - **No real device has run a passkey** ([backlog](backlog.md#passkeys-on-real-devices)).
 - **Safari may keep the pictures** after a sign-out ([backlog](backlog.md#the-pictures-after-a-sign-out-in-safari)).

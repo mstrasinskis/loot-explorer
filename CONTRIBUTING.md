@@ -35,4 +35,4 @@ The code is under the [GNU Affero General Public License, version 3](LICENSE), `
 
 ## Reporting a bug
 
-Open an issue with the version that *Version* at the end of Settings names, what you did, what happened and what you expected. Leave out your photos, your catalog's contents and any key or password. A vulnerability goes through [SECURITY.md](SECURITY.md) instead, never a public issue.
+Open an issue with the version that *Version* at the end of Settings names, what you did, what happened and what you expected. Leave out your photos, your catalog's contents and any key, password or one-time code. A vulnerability goes through [SECURITY.md](SECURITY.md) instead, never a public issue.

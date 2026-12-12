@@ -4,10 +4,10 @@ import type { components } from '../../api/schema.gen';
 
 type CodeSignInOptionsRequest = components['schemas']['CodeSignInOptionsRequest'];
 type CodeSignInRequest = components['schemas']['CodeSignInRequest'];
+type OneTimeCodeResponse = components['schemas']['OneTimeCodeResponse'];
 type PasskeyList = components['schemas']['PasskeyList'];
 type PasskeyRegistrationOptions = components['schemas']['PasskeyRegistrationOptions'];
-type PasskeyResponse = components['schemas']['PasskeyResponse'];
-type PasswordResetRequest = components['schemas']['PasswordResetRequest'];
+export type PasskeyResponse = components['schemas']['PasskeyResponse'];
 type RegisterPasskeyRequest = components['schemas']['RegisterPasskeyRequest'];
 type SignInOptions = components['schemas']['SignInOptions'];
 type SignInRequest = components['schemas']['SignInRequest'];
@@ -18,9 +18,9 @@ export const readPasskeyOptions = (): Promise<PasskeyRegistrationOptions> =>
   apiRequest<PasskeyRegistrationOptions>('/api/passkeys/options', { method: 'POST' });
 
 /**
- * Add the passkey that the creation made, confirmed by the catalog's password, or
- * `invalid_password`. A wrong password leaves the challenge unspent, so the same creation may go
- * again with the right one.
+ * Add the passkey that the creation made, confirmed by a passkey of the account in
+ * `confirmation`, or `unconfirmed`. The confirmation is spent first, so a failure of the new
+ * passkey needs another.
  */
 export const registerPasskey = (body: RegisterPasskeyRequest): Promise<PasskeyResponse> =>
   apiRequest<PasskeyResponse>('/api/passkeys', { method: 'POST', json: body });
@@ -30,13 +30,32 @@ export const usePasskeys = () =>
   useQuery({ queryKey: ['passkeys'], queryFn: () => apiRequest<PasskeyList>('/api/passkeys') });
 
 /**
- * Remove a passkey, the last one included, confirmed by the catalog's password. The devices that
- * it signed in stay signed in until they sign out.
+ * Remove a passkey, confirmed by a passkey of the account, the one removed included. The last one
+ * stays, with `last_passkey`. The devices that it signed in stay signed in until they sign out.
  */
-export const deletePasskey = (id: string, password: string): Promise<void> =>
+export const deletePasskey = (id: string, confirmation: Record<string, unknown>): Promise<void> =>
   apiRequest<void>(`/api/passkeys/${encodeURIComponent(id)}`, {
     method: 'DELETE',
-    json: { password },
+    json: { confirmation },
+  });
+
+/**
+ * The options of a confirmation by a passkey of the account, which allow its passkeys alone. One
+ * confirmation spends the challenge, which lasts five minutes.
+ */
+export const readConfirmationOptions = (): Promise<SignInOptions> =>
+  apiRequest<SignInOptions>('/api/confirmations/options', { method: 'POST' });
+
+/**
+ * A one-time code for a new device, confirmed by a passkey of the account, with the account's
+ * name and the code's expiry, ten minutes on. It serves once and ends no sign-in.
+ */
+export const createDeviceCode = (
+  confirmation: Record<string, unknown>,
+): Promise<OneTimeCodeResponse> =>
+  apiRequest<OneTimeCodeResponse>('/api/one-time-codes', {
+    method: 'POST',
+    json: { confirmation },
   });
 
 /** The options of a sign-in by any passkey of the site. */
@@ -64,29 +83,12 @@ export const readCodeSignInOptions = (
   });
 
 /**
- * Sign in with the passkey that the code's options made: the code is spent, every other sign-in
- * of the catalog ends, and this device signs in, with the secret in the answer's cookie.
+ * Sign in with the passkey that the code's options made: the code is spent, and this device signs
+ * in, with the secret in the answer's cookie. A recovery code ends every other sign-in of the
+ * catalog; a code from Settings ends none.
  */
 export const signInWithCode = (body: CodeSignInRequest): Promise<SignInResponse> =>
   apiRequest<SignInResponse>('/api/sign-ins/code', {
-    method: 'POST',
-    json: body,
-    withoutSignIn: true,
-  });
-
-/** The options of a forgotten password's reset by any passkey of the site. */
-export const readResetOptions = (): Promise<SignInOptions> =>
-  apiRequest<SignInOptions>('/api/password-resets/options', {
-    method: 'POST',
-    withoutSignIn: true,
-  });
-
-/**
- * Set a new password in place of a forgotten one, confirmed by a passkey's assertion. Every other
- * sign-in of the catalog ends, and this device signs in, with the secret in the answer's cookie.
- */
-export const resetPassword = (body: PasswordResetRequest): Promise<SignInResponse> =>
-  apiRequest<SignInResponse>('/api/password-resets', {
     method: 'POST',
     json: body,
     withoutSignIn: true,

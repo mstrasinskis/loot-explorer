@@ -6,7 +6,6 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev-host": "npm run dev -- --host",
     "dev-https": "vite --mode https",
     "build": "tsc -b && vite build",
     "lint": "biome check .",

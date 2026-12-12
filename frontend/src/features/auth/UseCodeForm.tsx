@@ -7,7 +7,7 @@ import { Button } from '../../components/ui/button';
 import type { SignInResponse } from './accountApi';
 import { deviceLabel } from './deviceLabel';
 import { readCodeSignInOptions, signInWithCode } from './passkeysApi';
-import { MAX_NAME_LENGTH } from './passwords';
+import { MAX_NAME_LENGTH } from './names';
 import {
   createPasskey,
   isCeremonyCancelled,
@@ -20,15 +20,16 @@ const MAX_CODE_LENGTH = 40;
 
 const SIGN_IN_FAILED_MESSAGE = "Couldn't sign in with the code right now. Try again later.";
 const WRONG_CODE_MESSAGE =
-  "The name or the code isn't right, or the code has expired. Whoever runs this server can give you a new one.";
+  "The name or the code isn't right, or the code has expired. Get a new one from Add a device in Settings on a device that's signed in, or from whoever runs this server.";
 const PASSKEY_EXPIRED_MESSAGE = 'The passkey prompt timed out. Try again.';
 const ALREADY_HERE_MESSAGE =
   'This device already holds a passkey for this catalog. Go back and sign in with it.';
 
 /**
- * *Use a code*: the catalog's name and a one-time code, such as a recovery code that whoever runs
- * the server printed, then the device's prompt, which makes a passkey of this device. The catalog
- * opens with this device signed in, and every other device signs out (ADR-0043).
+ * *Use a code*: the catalog's name and a one-time code, from *Add a device* in Settings on a
+ * device that is signed in, or a recovery code that whoever runs the server printed, then the
+ * device's prompt, which makes a passkey of this device. The catalog opens with this device
+ * signed in, and a recovery code signs every other device out (ADR-0043).
  */
 const UseCodeForm: React.FC<{ onSignIn: () => void }> = ({ onSignIn }) => {
   const [name, setName] = useState('');
@@ -75,7 +76,7 @@ const UseCodeForm: React.FC<{ onSignIn: () => void }> = ({ onSignIn }) => {
         <h2 className="font-heading text-2xl font-medium">Use a code</h2>
         <p className="mt-2 text-muted-foreground">
           {passkeySupported
-            ? 'Type the name of your catalog and the code that whoever runs this server gave you. This device then makes a passkey of its own and signs in, and every other device signs out.'
+            ? "Type the name of your catalog and its code, from Add a device in Settings on a device that's signed in, or from whoever runs this server. This device then makes a passkey of its own and signs in. A code from whoever runs the server also signs every other device out."
             : "This browser can't make a passkey here, which a code needs. Open the app at its HTTPS address, or try a browser that can."}
         </p>
       </div>

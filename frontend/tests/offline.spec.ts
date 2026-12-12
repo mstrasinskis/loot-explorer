@@ -109,7 +109,6 @@ test('says that the server cannot be reached on a page opened without a network,
     createdAt: Date.UTC(2026, 8, 24, 12),
     itemCount: 0,
     name: 'Sam',
-    signedInBy: 'password',
     chatMode: 'quick',
   };
   const usage: UsageResponse = {

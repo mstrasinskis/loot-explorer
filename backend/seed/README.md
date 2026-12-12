@@ -1,6 +1,6 @@
 # Seed catalog
 
-Synthetic items for a demo account, for the smoke checks and the tests, and for the search for things that could replace each other and its eval, whose planted targets and traps the answer key below describes. `uv run python -m app.seed` asks for a name and a password, creates a new account with them, loads the items, the photos and the notes about the person into it through the service functions of the item API and the profile API, and embeds the items and their functions. The [backend README](../README.md) shows how to use it.
+Synthetic items for a demo account, for the smoke checks and the tests, and for the search for things that could replace each other and its eval, whose planted targets and traps the answer key below describes. `uv run python -m app.seed` asks for a name, creates a new account under it, prints a recovery code for it, loads the items, the photos and the notes about the person into it through the service functions of the item API and the profile API, and embeds the items and their functions. The [backend README](../README.md) shows how to use it.
 
 ## Files
 

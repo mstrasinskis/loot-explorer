@@ -176,7 +176,6 @@ test('shows the usage that the server recorded, with dictation apart', async ({ 
     createdAt: Date.now(),
     itemCount: 0,
     name: 'Sam',
-    signedInBy: 'password',
     chatMode: 'quick',
   };
   const usage: UsageResponse = {

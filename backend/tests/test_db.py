@@ -80,7 +80,6 @@ def new_account(created_at: datetime) -> Account:
         id=account_id,
         name=str(account_id),
         name_key=str(account_id),
-        password_hash="",
         created_at=created_at,
     )
 
@@ -245,8 +244,8 @@ async def test_a_database_with_a_sealed_catalog_is_refused_and_left_as_it_was(
         # Nor does a catalog in the clear go back to the version before.
         await connection.execute(
             text(
-                "insert into accounts (id, name, name_key, password_hash, created_at)"
-                " values (:id, 'ana', 'ana', 'hash', '2026-12-10 12:00:00')"
+                "insert into accounts (id, name, name_key, created_at)"
+                " values (:id, 'ana', 'ana', '2026-12-10 12:00:00')"
             ),
             {"id": uuid.uuid4().hex},
         )

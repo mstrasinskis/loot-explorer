@@ -1,6 +1,6 @@
 # Running an instance
 
-What comes after [the install](install.md): upgrades, backups, a forgotten password, the logs and the first errors. The commands run in the directory of `compose.yaml`, on the machine that runs the app. [settings.md](settings.md) lists the settings.
+What comes after [the install](install.md): upgrades, backups, a lost passkey, the logs and the first errors. The commands run in the directory of `compose.yaml`, on the machine that runs the app. [settings.md](settings.md) lists the settings.
 
 ## Upgrading
 
@@ -71,27 +71,19 @@ with `sudo` where `data/` is not yours, and remove `data.before-restore` once th
 
 **Each person can keep a second line of their own** with *Export catalog* in Settings: a ZIP file of their things with their marks, notes, functions and photos and the notes about them, not encrypted, which *Import* adds to a catalog on this instance or another, and *Replace catalog* puts in place of a catalog's things and notes, a restore without duplicates. It leaves out the conversation with the assistant, what the search for things that could replace each other compared, the Before you buy sessions, the AI use, the passkeys and the account itself ([architecture.md](architecture.md#export-and-import)).
 
-## A forgotten password
+## A lost passkey
 
-A person who added a passkey sets a new password on the start screen: *Forgot your password?*, the new password twice, then *Confirm with a passkey* and the device's unlock. Every other device signs out, and the catalog opens ([ADR-0042](adr/0042-a-passkey-resets-a-forgotten-password.md)). A new catalog offers a passkey right after its creation, and Settings adds one later.
+A catalog opens with a passkey alone, and has no password ([ADR-0043](adr/0043-accounts-with-passkeys-alone.md)). A device that reaches no passkey of it, a new one or one whose passkey is gone, comes in with a one-time code: on the start screen, *Use a code* takes the catalog's name and the code, the device makes a passkey of its own, and the catalog opens. It needs a browser that makes passkeys, over HTTPS or on `localhost`.
 
-Without a passkey there is no administrator and no mail: whoever runs the instance gives the person a recovery code, or sets a new password.
+**From a device that is signed in,** *Add a device* in Settings, confirmed with a passkey of the catalog, shows the name and a code that serves once, for ten minutes, and signs no device out. A passkey that syncs, through iCloud Keychain, Google Password Manager or another password manager, reaches the person's other devices by itself. Settings marks each passkey *Syncs* or *Stays on one device*, asks for a second passkey when the only one stays on one device, and never removes the last.
 
-**A recovery code** brings the person's device in with a passkey of its own, and asks them for no new password ([ADR-0043](adr/0043-accounts-with-passkeys-alone.md)):
+**Without one, there is no administrator and no mail:** whoever runs the instance gives the person a recovery code.
 
 ```bash
 docker compose exec loot-explorer python -m app.auth.recovery_code NAME
 ```
 
-It prints `A recovery code for NAME, which lives an hour:` and the code, sixteen letters and digits in four groups, such as `7KQ2-M9XD-4TWB-PH3R`, and says `No account has this name.` to a name that no catalog has. Give the code to the person by a way that only they read. On the start screen, *Use a code* takes the name and the code, the device makes a passkey and the catalog opens; every other device signs out then. A code serves once and lasts an hour, a new one replaces the last, and printing one ends no sign-in. It needs a browser that makes passkeys, over HTTPS or on `localhost`. The command prints the code once and keeps only its hash, and neither the logs nor the secret scan of [AGENTS.md](../AGENTS.md#secrets) can find it.
-
-**A new password** serves a browser that cannot make a passkey, such as one on plain HTTP beyond `localhost`. The person then changes it in Settings with *Change password*.
-
-```bash
-docker compose exec loot-explorer python -m app.auth.reset_password NAME
-```
-
-It asks for the new password twice, without showing it, and says `Set a new password for NAME. Every device signs in again.` The catalog stays as it was, and so do its passkeys; every device that was signed in signs in again. A password has 12 to 128 characters, and the command says `A password has 12 to 128 characters.` to a shorter one and `No account has this name.` to a name that no catalog has. The name matches whatever its case, in both commands.
+It prints `A recovery code for NAME, which lives an hour:` and the code, sixteen letters and digits in four groups, such as `7KQ2-M9XD-4TWB-PH3R`, and says `No account has this name.` to a name that no catalog has, whatever its case. Give the code to the person by a way that only they read. Once *Use a code* takes it, every other device signs out, since the lost passkey may be in other hands. A code serves once and lasts an hour, an account has one code at a time, so a new one, from the command or from *Add a device*, replaces the last, and printing one ends no sign-in. The command prints the code once and keeps only its hash, and neither the logs nor the secret scan of [AGENTS.md](../AGENTS.md#secrets) can find it.
 
 The names, each with the day its catalog was created:
 
@@ -99,23 +91,21 @@ The names, each with the day its catalog was created:
 docker compose exec loot-explorer python -m app.auth.accounts
 ```
 
-After five wrong passwords in a row, a name waits before it takes the next one, a minute at first and up to fifteen, the new password too. The server keeps that count in memory: the wait ends by itself, and `docker compose restart` ends it at once. A reset with a passkey ends it too.
-
 ### On a host in the cloud
 
-The same commands run in a shell of the service's container, `python -m app.auth.recovery_code NAME` as the password's below. Nobody has run them there yet, so a first try may find what the hosts' documentation leaves unsaid, such as a shell without the image's working directory or settings.
+The same commands run in a shell of the service's container, without `docker compose exec loot-explorer`. Nobody has run them there yet, so a first try may find what the hosts' documentation leaves unsaid, such as a shell without the image's working directory or settings.
 
-- **Railway:** its command line, signed in with `railway login` and linked to the project with `railway link`, registers an SSH key at the first use. From a terminal, so that the prompt hides the password:
+- **Railway:** its command line, signed in with `railway login` and linked to the project with `railway link`, registers an SSH key at the first use:
 
   ```bash
-  railway ssh -- python -m app.auth.reset_password NAME
+  railway ssh -- python -m app.auth.recovery_code NAME
   ```
 
-- **Render:** the service's *Shell* page in the dashboard, or `render ssh` with its command line, on a paid instance type, which a disk needs anyway. Then the command as it is, without `docker compose exec loot-explorer`. Render asks the image for the running user's `~/.ssh`, which the images after 0.2.0 have.
-- **Fly.io:** a command gets a terminal only with `--pty`, which the prompt needs:
+- **Render:** the service's *Shell* page in the dashboard, or `render ssh` with its command line, on a paid instance type, which a disk needs anyway. Render asks the image for the running user's `~/.ssh`, which the images after 0.2.0 have.
+- **Fly.io:**
 
   ```bash
-  fly ssh console --pty -C "python -m app.auth.reset_password NAME"
+  fly ssh console -C "python -m app.auth.recovery_code NAME"
   ```
 
 The shell may open as root: the command runs as the image's user all the same, so the files it writes stay the server's.
@@ -133,7 +123,7 @@ The first shows the last hundred lines, and the second follows the log as it gro
 - **A line for each request,** such as `app.main request {"request_id": "4952d4d5…", "method": "GET", "path": "/api/health", "status": 200, "latency_ms": 36}`. A failure adds `error_code`, such as `signup_closed` or `provider_error`, and a call to OpenRouter for a photo or a recording adds `upstream_status`, the status that OpenRouter answered. Docker's health check asks `/api/health` every 30 seconds, so a pair of lines comes that often.
 - **Warnings and errors** of the start, and of a photo that could not be deleted, which the next start deletes, each by its type.
 
-It never holds a key, a password, a sign-in's secret, an account's ID, a photo, a recording, a location, or what a model wrote or read: the names and notes of things stay out. A failed request's line can be found from the browser: its console logs the failure with the request's ID, the `request_id` of its line.
+It never holds a key, the sign-up password, a sign-in's secret, a one-time code, an account's ID, a photo, a recording, a location, or what a model wrote or read: the names and notes of things stay out. A failed request's line can be found from the browser: its console logs the failure with the request's ID, the `request_id` of its line.
 
 The log is one level, in that format; a setting for its level waits in the [backlog](backlog.md#the-conventions-of-home-servers).
 
@@ -164,22 +154,19 @@ Every feature that calls a model says that it "is unavailable right now", such a
 
 ### Signing in and creating a catalog
 
-- **"The name or the password isn't right."** The app does not say which. Look the name up with `python -m app.auth.accounts`, and set a new password with a passkey or the command, as [above](#a-forgotten-password).
-- **"Too many wrong passwords in a row. Wait a few minutes and try again."** The name waits, up to fifteen minutes, or until a restart.
+- **"This server doesn't know this passkey. Use a code from Settings on a device that's signed in, or from whoever runs this server."** The passkey chosen belongs to no catalog of this server: to one deleted, to a database emptied or restored from before the passkey was made, or to another server under the same host name. A code brings the device in, as [above](#a-lost-passkey).
+- **"The name or the code isn't right, or the code has expired. …"** The app does not say which. Look the name up with `python -m app.auth.accounts`. A code serves once, and a newer one replaces it: print a new one, or make one with *Add a device*.
+- **"This browser can't use passkeys, which sign you in to Loot Explorer. Try another browser, or another device."** The browser has no WebAuthn, and nothing else opens a catalog.
 - **"This Loot Explorer server already holds its catalog and creates no more. Sign in to it instead."** Sign-up closed with the first catalog. Set `SIGNUP_PASSWORD` for more ([install.md](install.md#the-first-catalog)).
 - **"This isn't the server's sign-up password. Check it and try again."** The field *Sign-up password*, which appears once *Create catalog* is pressed on a server that has one, asks for the value of `SIGNUP_PASSWORD`, not a password of a catalog.
 
 ### Over plain HTTP from another device
 
-`compose.yaml` publishes the port to the machine alone, so this address answers only once its `ports:` line is `"8000:8000"` ([install.md](install.md#other-devices-and-https)). A browser gives passkeys, the location and the microphone only to `localhost` and HTTPS, so on an address such as `http://192.168.1.20:8000`:
+A browser gives passkeys, the location and the microphone only to `localhost` and HTTPS. On a plain address such as `http://192.168.1.20:8000`, the start screen says *Open the secure address* and offers no way in, and the server does not start with such an address as its `BASE_URL`: `BASE_URL must be the address that people open, such as https://loot.example.com, with a domain name: an IP address has no passkeys`, or `…, with https: plain http has passkeys on localhost alone` for a name. HTTPS in front fixes it ([install.md](install.md#other-devices-and-https)).
 
-- *Add a passkey* gives way to "This browser can't make passkeys.", and *Sign in with a passkey* does not show.
-- A weather question gets "This browser cannot share your location here, so the assistant cannot answer this. Open the app over HTTPS and allow location access, or name a place in your question."
-- *Dictate* says "This browser can't record audio here. Type your message instead."
+A passkey made under one address works under that one alone. After a change of `BASE_URL`, each person brings their devices in again with a recovery code, as [above](#a-lost-passkey), and the passkeys of the old address stay in their password managers until they delete them.
 
-HTTPS in front fixes all three ([install.md](install.md#other-devices-and-https)). A passkey made under one address works under that one alone: after a change of `BASE_URL`, sign in with the password and add the passkey again.
-
-Once `BASE_URL` is an `https` address, the plain address keeps no sign-in: the sign-in's cookie is then secure, and a browser keeps it over HTTPS alone, so a sign-in there returns to the start screen at once. Open the HTTPS address ([settings.md](settings.md#the-address-and-sign-up)).
+Once `BASE_URL` is an `https` address, the plain address keeps no sign-in: the sign-in's cookie is then secure, and a browser keeps it over HTTPS alone ([settings.md](settings.md#the-address-and-sign-up)).
 
 ### The page does not open
 

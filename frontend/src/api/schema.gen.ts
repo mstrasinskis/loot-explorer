@@ -15,14 +15,15 @@ export interface paths {
         put?: never;
         /**
          * Create Account
-         * @description Create a catalog with a name and a password: the account and a sign-in of this device,
-         *     whose secret the response's `loot_sign_in` cookie holds, so the catalog opens. It needs no
-         *     sign-in.
+         * @description Create a catalog with the passkey that the options of `POST /api/accounts/options` made,
+         *     under the name that they took: the account, its first passkey, by its label, and a sign-in of
+         *     this device, whose secret the response's `loot_sign_in` cookie holds, so the catalog opens.
+         *     It needs no sign-in.
          *
-         *     Sign-up closes once the instance has a catalog: without a sign-up password, a creation after
-         *     the first gets 403 `signup_closed`; with one, every creation sends it, or gets 403
-         *     `invalid_signup_password`. 409 `name_taken` for a name that the instance has, whatever its
-         *     case.
+         *     The rules of sign-up and the name are checked again: 403 `signup_closed` or
+         *     `invalid_signup_password` as for the options, and 409 `name_taken` for a name taken since,
+         *     after which the device's passkey stays unused. 400 `invalid_request` for a challenge that is
+         *     unknown, spent or expired, or a response that does not verify.
          */
         post: operations["create_account"];
         delete?: never;
@@ -40,20 +41,19 @@ export interface paths {
         };
         /**
          * Read Account
-         * @description The account that the sign-in belongs to, what opened the sign-in, and the mode of the
-         *     account's chats while the instance offers a choice of it.
+         * @description The account that the sign-in belongs to, and the mode of the account's chats while the
+         *     instance offers a choice of it.
          */
         get: operations["read_account"];
         put?: never;
         post?: never;
         /**
          * Delete Account
-         * @description Delete the account with its items, notes, photos, vectors, sessions and usage records, with
-         *     the current password in `password`, or 403 `invalid_password`.
+         * @description Delete the account with its items, notes, photos, vectors, sessions and usage records,
+         *     confirmed by a passkey of the account in `confirmation`, or 403 `unconfirmed`.
          *
-         *     The password, the passkeys and the sign-ins stop working at once. There is no way back. The
-         *     response expires the sign-in's cookie, and has the browser clear its cache, which holds the
-         *     pictures.
+         *     The passkeys and the sign-ins stop working at once. There is no way back. The response
+         *     expires the sign-in's cookie, and has the browser clear its cache, which holds the pictures.
          */
         delete: operations["delete_account"];
         options?: never;
@@ -85,7 +85,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/accounts/me/password": {
+    "/api/accounts/options": {
         parameters: {
             query?: never;
             header?: never;
@@ -93,15 +93,20 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
         /**
-         * Change Password
-         * @description Set a new password, with the current one in `password`, and end every other sign-in of
-         *     the account. This device stays signed in, with its cookie as it is. 403 `invalid_password`
-         *     without the current password or with a wrong one, which counts against the name's limit of
-         *     wrong passwords.
+         * Account Options
+         * @description The options of the passkey that creates a catalog, for `navigator.credentials.create()`,
+         *     with a resident key and user verification required, the ID that the account will get as the
+         *     user handle and the name as the user's name. It needs no sign-in, and creates nothing:
+         *     `POST /api/accounts` does. The challenge lasts five minutes.
+         *
+         *     Sign-up closes once the instance has a catalog: without a sign-up password, a creation after
+         *     the first gets 403 `signup_closed`; with one, every creation sends it here, or gets 403
+         *     `invalid_signup_password`. 409 `name_taken` for a name that the instance has, whatever its
+         *     case.
          */
-        put: operations["change_password"];
-        post?: never;
+        post: operations["account_options"];
         delete?: never;
         options?: never;
         head?: never;
@@ -366,6 +371,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/confirmations/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirmation Options
+         * @description The options of a confirmation by a passkey of the account, for `navigator.credentials.
+         *     get()` with only the account's passkeys allowed, under a challenge that one confirmation
+         *     spends: a passkey's adding or removal, a code for a new device or the catalog's deletion
+         *     carries the assertion as its `confirmation`. The challenge lasts five minutes.
+         */
+        post: operations["confirmation_options"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/functions/refresh": {
         parameters: {
             query?: never;
@@ -550,6 +578,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/one-time-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create One Time Code
+         * @description A one-time code that brings in a new device, which types it with the account's name on the
+         *     start screen and makes a passkey of its own (ADR-0043). It lives ten minutes, serves once and
+         *     replaces the account's last code, and ends no sign-in. A passkey of the account confirms the
+         *     request in `confirmation`, or it gets 403 `unconfirmed`. Nothing stores the code but its
+         *     hash, and the response alone holds it.
+         */
+        post: operations["create_one_time_code"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/passkeys": {
         parameters: {
             query?: never;
@@ -565,8 +617,8 @@ export interface paths {
         put?: never;
         /**
          * Register Passkey
-         * @description Add a passkey to the account, from the creation's response and a label, with the current
-         *     password in `password`, or 403 `invalid_password`.
+         * @description Add a passkey to the account, from the creation's response and a label, confirmed by
+         *     another passkey of the account in `confirmation`, or 403 `unconfirmed`.
          *
          *     400 `invalid_request` for a challenge that is unknown, spent or expired, a response that
          *     does not verify, or a passkey already added.
@@ -612,59 +664,11 @@ export interface paths {
         post?: never;
         /**
          * Delete Passkey
-         * @description Remove a passkey, the last one included, with the current password in `password`, or
-         *     403 `invalid_password`. The sign-ins it opened stay until they expire or are ended.
+         * @description Remove a passkey, confirmed by a passkey of the account in `confirmation`, the one removed
+         *     included, or 403 `unconfirmed`. 409 `last_passkey` for the account's last: its deletion is
+         *     how an account ends. The sign-ins it opened stay until they expire or are ended.
          */
         delete: operations["delete_passkey"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/password-resets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reset Password
-         * @description Set a new password in place of a forgotten one, which a passkey of the account confirms
-         *     with a gesture that verifies the person (ADR-0042). Every sign-in of the account ends, the
-         *     passkeys stay, and this device signs in, with the secret in the response's `loot_sign_in`
-         *     cookie, as a sign-in's. The name's wrong passwords no longer count.
-         *
-         *     401 `unauthorized` for a passkey the server does not know or a signature that does not
-         *     verify; 400 `invalid_request` for a challenge that is unknown, spent or expired, or a new
-         *     password out of bounds, which spends no challenge.
-         */
-        post: operations["reset_password"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/password-resets/options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Password Reset Options
-         * @description The options of a forgotten password's reset, for `navigator.credentials.get()`, as a
-         *     sign-in's are, with a challenge that only `POST /api/password-resets` spends. It needs no
-         *     sign-in: the passkey names the account. The challenge lasts five minutes (ADR-0042).
-         */
-        post: operations["password_reset_options"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -728,7 +732,8 @@ export interface paths {
         /**
          * Sign In
          * @description Sign in with a passkey: open a sign-in of this device, whose secret the response's
-         *     `loot_sign_in` cookie holds, as the sign-in with the password does.
+         *     `loot_sign_in` cookie holds, which the browser then sends with every request to `/api` until
+         *     the sign-in expires or is ended. A script sends the secret as the Bearer.
          *
          *     401 `unauthorized` for a passkey the server does not know or a signature that does not
          *     verify; 400 `invalid_request` for a challenge that is unknown, spent or expired.
@@ -736,8 +741,8 @@ export interface paths {
         post: operations["sign_in"];
         /**
          * End Sign Ins
-         * @description End every sign-in of the account, this one included: sign out everywhere. The password and
-         *     the passkeys stay. The response expires this device's cookie, and has the browser clear its
+         * @description End every sign-in of the account, this one included: sign out everywhere. The passkeys
+         *     stay. The response expires this device's cookie, and has the browser clear its
          *     cache, which holds the pictures; the other devices' cookies open nothing any more.
          */
         delete: operations["end_sign_ins"];
@@ -758,8 +763,9 @@ export interface paths {
         /**
          * Sign In With Code
          * @description Sign in with a one-time code (ADR-0043): add the passkey that the creation made, by its
-         *     label, spend the code, end every sign-in of the account and open one of this device, whose
-         *     secret the response's `loot_sign_in` cookie holds, as a sign-in's.
+         *     label, spend the code, and open a sign-in of this device, whose secret the response's
+         *     `loot_sign_in` cookie holds, as a sign-in's. A recovery code ends every other sign-in of the
+         *     account, so that a recovery by someone else is seen at once; a code from Settings ends none.
          *
          *     400 `invalid_request` for a challenge that is unknown, spent or expired, a response that does
          *     not verify, or a passkey already added, which spend no code; 401 `unauthorized` for a code
@@ -839,34 +845,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sign-ins/password": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Sign In With Password
-         * @description Sign in with the name and the password: open a sign-in of this device, whose secret the
-         *     response's `loot_sign_in` cookie holds, which the browser then sends with every request to
-         *     `/api` until the sign-in expires or is ended. A script sends the secret as the Bearer.
-         *
-         *     401 `unauthorized` for an unknown name and for a wrong password alike. After five wrong
-         *     passwords in a row for a name, the next ones get 429 `rate_limited` for a minute, and twice
-         *     as long after each further one, up to fifteen minutes, until a right password. While the
-         *     server checks four other sign-ins with a password, the next get 429 `rate_limited` too, with
-         *     `Retry-After: 1`, and count as no wrong password.
-         */
-        post: operations["sign_in_with_password"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/transcribe": {
         parameters: {
             query?: never;
@@ -915,6 +893,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountOptionsRequest */
+        AccountOptionsRequest: {
+            /**
+             * Name
+             * @description The person's choice, unique on the instance whatever its case. No email address: nothing sends mail.
+             */
+            name: string;
+            /**
+             * Signuppassword
+             * @description The instance's sign-up password, if it has one. An instance without one ignores it.
+             */
+            signupPassword?: string | null;
+        };
         /** AccountResponse */
         AccountResponse: {
             /**
@@ -931,12 +922,6 @@ export interface components {
             itemCount: number;
             /** Name */
             name: string;
-            /**
-             * Signedinby
-             * @description What opened the request's sign-in: the password or a passkey
-             * @enum {string}
-             */
-            signedInBy: "password" | "passkey";
         };
         /**
          * AssistantAnswerEvent
@@ -1394,16 +1379,6 @@ export interface components {
             /** @description What the embedding requests billed in all, or null when nothing was billed */
             usage: components["schemas"]["Usage"] | null;
         };
-        /** ChangePasswordRequest */
-        ChangePasswordRequest: {
-            /** Newpassword */
-            newPassword: string;
-            /**
-             * Password
-             * @description The account's current password, whichever way the sign-in opened. Without it, or with a wrong one, the request gets 403 `invalid_password`.
-             */
-            password?: string | null;
-        };
         /** ChatModeRequest */
         ChatModeRequest: {
             /**
@@ -1452,29 +1427,31 @@ export interface components {
         };
         /**
          * ConfirmedRequest
-         * @description A request that outlives a sign-in: it carries the current password.
+         * @description A request that changes what outlives a sign-in: a passkey of the account confirms it.
          */
         ConfirmedRequest: {
             /**
-             * Password
-             * @description The account's current password, whichever way the sign-in opened. Without it, or with a wrong one, the request gets 403 `invalid_password`.
+             * Confirmation
+             * @description The `PublicKeyCredential` of a `get()` with the options of `POST /api/confirmations/options`, as JSON. Without it, or with a passkey that is not the account's, the request gets 403 `unconfirmed`.
              */
-            password?: string | null;
+            confirmation?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** CreateAccountRequest */
         CreateAccountRequest: {
             /**
-             * Name
-             * @description The person's choice, unique on the instance whatever its case. No email address: nothing sends mail.
+             * Label
+             * @description What the person calls the catalog's first passkey, such as the device
              */
-            name: string;
-            /** Password */
-            password: string;
+            label: string;
             /**
-             * Signuppassword
-             * @description The instance's sign-up password, if it has one. An instance without one ignores it.
+             * Registration
+             * @description The `PublicKeyCredential` of the creation with the options of `POST /api/accounts/options`, as JSON
              */
-            signupPassword?: string | null;
+            registration: {
+                [key: string]: unknown;
+            };
         };
         /** DetectedItem */
         DetectedItem: {
@@ -1550,7 +1527,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "invalid_request" | "unauthorized" | "forbidden" | "invalid_signup_password" | "signup_closed" | "invalid_password" | "not_found" | "name_taken" | "unsupported_image" | "image_too_large" | "unsupported_audio" | "audio_too_large" | "request_too_large" | "not_an_archive" | "missing_catalog" | "invalid_catalog" | "unsupported_catalog_version" | "archive_too_large" | "too_many_notes" | "sensitive_content" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "call_limit_exceeded" | "rate_limited" | "provider_error" | "provider_timeout" | "not_configured";
+            code: "invalid_request" | "unauthorized" | "forbidden" | "invalid_signup_password" | "signup_closed" | "unconfirmed" | "not_found" | "name_taken" | "last_passkey" | "unsupported_image" | "image_too_large" | "unsupported_audio" | "audio_too_large" | "request_too_large" | "not_an_archive" | "missing_catalog" | "invalid_catalog" | "unsupported_catalog_version" | "archive_too_large" | "too_many_notes" | "sensitive_content" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "call_limit_exceeded" | "rate_limited" | "provider_error" | "provider_timeout" | "not_configured";
             /**
              * Details
              * @description The problems of a failed validation, with `invalid_request`, or of an archive's catalog, with `invalid_catalog`. Null otherwise.
@@ -1932,6 +1909,24 @@ export interface components {
              */
             text: string;
         };
+        /** OneTimeCodeResponse */
+        OneTimeCodeResponse: {
+            /**
+             * Code
+             * @description The code, in four groups of four characters
+             */
+            code: string;
+            /**
+             * Expiresat
+             * @description Unix milliseconds
+             */
+            expiresAt: number;
+            /**
+             * Name
+             * @description The account's name, which the new device types with the code
+             */
+            name: string;
+        };
         /** PasskeyList */
         PasskeyList: {
             /** Passkeys */
@@ -1950,6 +1945,11 @@ export interface components {
         /** PasskeyResponse */
         PasskeyResponse: {
             /**
+             * Backedup
+             * @description Whether its authenticator reported, at its last use, that it is backed up, as a passkey that syncs to the person's other devices is
+             */
+            backedUp: boolean;
+            /**
              * Createdat
              * @description Unix milliseconds
              */
@@ -1960,28 +1960,9 @@ export interface components {
             label: string;
             /**
              * Lastusedat
-             * @description Unix milliseconds of the last sign-in, or null
+             * @description Unix milliseconds of its last sign-in or confirmation, or null
              */
             lastUsedAt: number | null;
-        };
-        /** PasswordResetRequest */
-        PasswordResetRequest: {
-            /**
-             * Assertion
-             * @description The `PublicKeyCredential` of the `get()` with the options of `POST /api/password-resets/options`, as a sign-in's
-             */
-            assertion: {
-                [key: string]: unknown;
-            };
-            /** Newpassword */
-            newPassword: string;
-        };
-        /** PasswordSignInRequest */
-        PasswordSignInRequest: {
-            /** Name */
-            name: string;
-            /** Password */
-            password: string;
         };
         /**
          * Profile
@@ -2012,15 +1993,17 @@ export interface components {
         /** RegisterPasskeyRequest */
         RegisterPasskeyRequest: {
             /**
+             * Confirmation
+             * @description The `PublicKeyCredential` of a `get()` with the options of `POST /api/confirmations/options`, as JSON. Without it, or with a passkey that is not the account's, the request gets 403 `unconfirmed`.
+             */
+            confirmation?: {
+                [key: string]: unknown;
+            } | null;
+            /**
              * Label
              * @description What the person calls it, such as the device
              */
             label: string;
-            /**
-             * Password
-             * @description The account's current password, whichever way the sign-in opened. Without it, or with a wrong one, the request gets 403 `invalid_password`.
-             */
-            password?: string | null;
             /**
              * Registration
              * @description The `PublicKeyCredential` of the creation as JSON: `id`, `rawId`, `type` and `response` with `clientDataJSON` and `attestationObject`
@@ -2428,17 +2411,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description forbidden, invalid_password */
+            /** @description forbidden, unconfirmed */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description rate_limited */
-            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2500,7 +2474,7 @@ export interface operations {
             };
         };
     };
-    change_password: {
+    account_options: {
         parameters: {
             query?: never;
             header?: {
@@ -2512,16 +2486,18 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ChangePasswordRequest"];
+                "application/json": components["schemas"]["AccountOptionsRequest"];
             };
         };
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PasskeyRegistrationOptions"];
+                };
             };
             /** @description invalid_request */
             400: {
@@ -2532,16 +2508,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description forbidden, invalid_password */
+            /** @description forbidden, invalid_signup_password, signup_closed */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2550,8 +2517,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description rate_limited */
-            429: {
+            /** @description name_taken */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3262,6 +3229,47 @@ export interface operations {
             };
         };
     };
+    confirmation_options: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInOptions"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     refresh_item_functions: {
         parameters: {
             query?: never;
@@ -3841,6 +3849,60 @@ export interface operations {
             };
         };
     };
+    create_one_time_code: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmedRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneTimeCodeResponse"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden, unconfirmed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_passkeys: {
         parameters: {
             query?: never;
@@ -3925,17 +3987,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description forbidden, invalid_password */
+            /** @description forbidden, unconfirmed */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description rate_limited */
-            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4029,7 +4082,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description forbidden, invalid_password */
+            /** @description forbidden, unconfirmed */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4047,94 +4100,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description rate_limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    reset_password: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Must be `loot-explorer`. Requests without it get 403. */
-                "x-requested-with"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PasswordResetRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignInResponse"];
-                };
-            };
-            /** @description invalid_request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    password_reset_options: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Must be `loot-explorer`. Requests without it get 403. */
-                "x-requested-with"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignInOptions"];
-                };
-            };
-            /** @description forbidden */
-            403: {
+            /** @description last_passkey */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4619,69 +4586,6 @@ export interface operations {
             };
             /** @description forbidden */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    sign_in_with_password: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Must be `loot-explorer`. Requests without it get 403. */
-                "x-requested-with"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PasswordSignInRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignInResponse"];
-                };
-            };
-            /** @description invalid_request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description rate_limited */
-            429: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -4,9 +4,15 @@ import { ApiRequestError } from '../../api/errors';
 import LoadError from '../../components/app/LoadError';
 import { TextField } from '../../components/fields/TextField';
 import { Button } from '../../components/ui/button';
-import { deletePasskey, readPasskeyOptions, registerPasskey, usePasskeys } from './passkeysApi';
-import { confirmedChangeMessage } from './passwords';
-import { usePasswordDialog } from './usePasswordDialog';
+import AddDevice from './AddDevice';
+import {
+  deletePasskey,
+  type PasskeyResponse,
+  readPasskeyOptions,
+  registerPasskey,
+  usePasskeys,
+} from './passkeysApi';
+import { confirmationMessage, usePasskeyConfirmation } from './usePasskeyConfirmation';
 import {
   createPasskey,
   isCeremonyCancelled,
@@ -21,6 +27,8 @@ const UNSUPPORTED_MESSAGE = "This browser can't make passkeys.";
 const ALREADY_ADDED_MESSAGE = 'This device already holds a passkey for this catalog.';
 const ADD_REFUSED_MESSAGE = 'The passkey could not be added. Try again.';
 const ADD_FAILED_MESSAGE = "Couldn't add a passkey right now.";
+const LAST_PASSKEY_MESSAGE =
+  "The catalog's last passkey stays, or nothing would sign in. Add another one first.";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
@@ -30,47 +38,46 @@ const addFailureMessage = (failure: unknown): string | null => {
   if (isCeremonyRefusal(failure, 'NotSupportedError')) return UNSUPPORTED_MESSAGE;
   // The creation's options exclude the account's passkeys, and the device holds one of them.
   if (isCeremonyRefusal(failure, 'InvalidStateError')) return ALREADY_ADDED_MESSAGE;
-  return confirmedChangeMessage(failure, ADD_FAILED_MESSAGE, {
+  return confirmationMessage(failure, ADD_FAILED_MESSAGE, {
     invalid_request: ADD_REFUSED_MESSAGE,
   });
 };
 
-const isAboutThePassword = (failure: unknown): boolean =>
-  failure instanceof ApiRequestError &&
-  (failure.code === 'invalid_password' || failure.code === 'rate_limited');
+/**
+ * Whether every passkey of the account stays on one device: a single passkey whose authenticator
+ * syncs it nowhere. Two never share an authenticator, whose creation excludes the account's.
+ */
+const staysOnOneDevice = (passkeys: PasskeyResponse[]): boolean =>
+  passkeys.length === 1 && !passkeys[0].backedUp;
 
 /**
- * The account's passkeys: the list, each with its removal, and the addition of one by the name
- * the person gives it. The catalog's password confirms both.
+ * The account's passkeys: the list, each with the days it was added and used and whether it
+ * syncs, the removal of each but the last, the addition of one by the name the person gives it,
+ * and *Add a device*. A passkey of the account confirms each change.
  */
 const SettingsPasskeysSection: React.FC = () => {
   const { data, error, isError, isFetching, refetch } = usePasskeys();
-  const { confirmWithPassword, passwordDialogNode } = usePasswordDialog();
+  const { confirmWithPasskey, confirmationDialogNode } = usePasskeyConfirmation();
   const [label, setLabel] = useState('');
   const supported = isPasskeySupported();
 
-  // The password first, then the browser's prompt. A wrong password sends the same passkey again
-  // with the next try, because the server checks the password before it spends the challenge.
+  // Two presses, because a browser may give one prompt per press: the confirmation by a passkey
+  // of the account, then the new passkey.
   const handleAdd = async (event: React.FormEvent) => {
     event.preventDefault();
     const name = label.trim();
     if (name === '') return;
-    let registration: Record<string, unknown> | null = null;
-    const added = await confirmWithPassword({
+    const added = await confirmWithPasskey({
       title: 'Add a passkey?',
-      message: `Enter your password, then make the passkey "${name}" with this device's unlock.`,
-      confirmLabel: 'Add a passkey',
-      run: async (password) => {
-        if (registration === null) {
-          registration = await createPasskey((await readPasskeyOptions()).creation);
-        }
-        try {
-          await registerPasskey({ label: name, registration, password });
-        } catch (failure) {
-          // Any other failure spent the challenge, or the passkey can't be added.
-          if (!isAboutThePassword(failure)) registration = null;
-          throw failure;
-        }
+      message: `First confirm with a passkey of this catalog. Then make the passkey "${name}".`,
+      confirmLabel: 'Confirm',
+      nextStep: {
+        message: `Confirmed. Now make the passkey "${name}" with this device's unlock, or with the phone or security key that will hold it.`,
+        confirmLabel: 'Make the passkey',
+      },
+      run: async (confirmation) => {
+        const registration = await createPasskey((await readPasskeyOptions()).creation);
+        await registerPasskey({ confirmation, label: name, registration });
       },
       failureMessage: addFailureMessage,
     });
@@ -79,16 +86,15 @@ const SettingsPasskeysSection: React.FC = () => {
     void refetch();
   };
 
-  const handleRemove = async (id: string) => {
-    const removed = await confirmWithPassword({
+  const handleRemove = async (passkey: PasskeyResponse) => {
+    const removed = await confirmWithPasskey({
       title: 'Remove this passkey?',
-      message:
-        "It won't sign in any more. Devices already signed in with it stay signed in until they sign out. Enter your password to confirm.",
+      message: `"${passkey.label}" won't sign in any more. Devices already signed in with it stay signed in until they sign out. Confirm with a passkey of this catalog.`,
       variant: 'danger',
       confirmLabel: 'Remove',
-      run: async (password) => {
+      run: async (confirmation) => {
         try {
-          await deletePasskey(id, password);
+          await deletePasskey(passkey.id, confirmation);
         } catch (failure) {
           // Gone already, which is what the person asked for.
           if (failure instanceof ApiRequestError && failure.code === 'not_found') return;
@@ -96,7 +102,9 @@ const SettingsPasskeysSection: React.FC = () => {
         }
       },
       failureMessage: (failure) =>
-        confirmedChangeMessage(failure, 'The passkey could not be removed. Please try again.'),
+        confirmationMessage(failure, 'The passkey could not be removed. Please try again.', {
+          last_passkey: LAST_PASSKEY_MESSAGE,
+        }),
     });
     if (removed) void refetch();
   };
@@ -104,17 +112,12 @@ const SettingsPasskeysSection: React.FC = () => {
   return (
     <div data-test-id="settings-passkeys-section" className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        A passkey signs you in with your device's unlock instead of the password, and syncs through
-        your password manager. If you forget the password, a passkey sets a new one on the sign-in
-        screen.
+        A passkey signs you in with your device's unlock. Your password manager can sync it to your
+        other devices.
       </p>
 
       {data ? (
-        data.passkeys.length === 0 ? (
-          <p data-test-id="settings-passkeys-empty" className="text-sm text-muted-foreground">
-            No passkeys yet.
-          </p>
-        ) : (
+        <>
           <ul
             data-test-id="settings-passkeys-list"
             className="divide-y divide-border border-y border-border"
@@ -136,21 +139,32 @@ const SettingsPasskeysSection: React.FC = () => {
                       ? 'Not used yet'
                       : `Last used ${dateFormat.format(passkey.lastUsedAt)}`}
                   </p>
+                  <p className="text-sm text-muted-foreground" data-test-id="settings-passkey-sync">
+                    {passkey.backedUp ? 'Syncs' : 'Stays on one device'}
+                  </p>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void handleRemove(passkey.id)}
-                  aria-label={`Remove ${passkey.label}`}
-                  data-test-id="settings-passkey-remove-button"
-                >
-                  Remove
-                </Button>
+                {data.passkeys.length > 1 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleRemove(passkey)}
+                    aria-label={`Remove ${passkey.label}`}
+                    data-test-id="settings-passkey-remove-button"
+                  >
+                    Remove
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
-        )
+          {staysOnOneDevice(data.passkeys) && (
+            <p className="text-sm" data-test-id="settings-passkeys-second-notice">
+              Your only passkey stays on one device. Add a second one, on another device or a
+              security key, so that losing this one doesn't lock you out.
+            </p>
+          )}
+        </>
       ) : isError && !isFetching ? (
         <LoadError
           error={error}
@@ -199,7 +213,8 @@ const SettingsPasskeysSection: React.FC = () => {
           {UNSUPPORTED_MESSAGE}
         </p>
       )}
-      {passwordDialogNode}
+      <AddDevice />
+      {confirmationDialogNode}
     </div>
   );
 };

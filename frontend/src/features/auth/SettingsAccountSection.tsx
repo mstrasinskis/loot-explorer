@@ -9,23 +9,19 @@ import { useAppDialog } from '../../hooks/useAppDialog';
 import { routes } from '../../routes';
 import { things } from '../../utils/formatUtils';
 import { deleteAccount, endAllSignIns, signOut, useAccount } from './accountApi';
-import ChangePasswordForm from './ChangePasswordForm';
-import { confirmedChangeMessage } from './passwords';
-import { usePasswordDialog } from './usePasswordDialog';
+import { confirmationMessage, usePasskeyConfirmation } from './usePasskeyConfirmation';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 /**
  * The Account section of Settings: the catalog's name, when it was created and how many things
- * it holds, *Change password*, *Sign out*, *Sign out everywhere* and *Delete catalog*.
+ * it holds, *Sign out*, *Sign out everywhere* and *Delete catalog*, which a passkey confirms.
  */
 const SettingsAccountSection: React.FC = () => {
   const { data: account, error, isError, isFetching, refetch } = useAccount();
-  const [changingPassword, setChangingPassword] = useState(false);
-  const [passwordChanged, setPasswordChanged] = useState(false);
   const [endingSignIns, setEndingSignIns] = useState(false);
   const { dialogNode, showAlert, showConfirm } = useAppDialog();
-  const { confirmWithPassword, passwordDialogNode } = usePasswordDialog();
+  const { confirmWithPasskey, confirmationDialogNode } = usePasskeyConfirmation();
   const navigate = useNavigate();
 
   // The URL goes to the home page, so that the catalog opens there next time rather than in
@@ -39,7 +35,7 @@ const SettingsAccountSection: React.FC = () => {
     const confirmed = await showConfirm({
       title: 'Sign out everywhere?',
       message:
-        'Every device signed in to this catalog is signed out, this one too. The password and the passkeys sign in again.',
+        'Every device signed in to this catalog is signed out, this one too. The passkeys sign in again.',
       variant: 'danger',
       confirmLabel: 'Sign out everywhere',
     });
@@ -60,14 +56,14 @@ const SettingsAccountSection: React.FC = () => {
   };
 
   const handleDelete = async () => {
-    const deleted = await confirmWithPassword({
+    const deleted = await confirmWithPasskey({
       title: 'Delete this catalog?',
-      message: `This permanently deletes the catalog with its ${things(account?.itemCount ?? 0)}, their photos and the AI statistics. Every device is signed out at once. Enter your password to confirm.`,
+      message: `This permanently deletes the catalog with its ${things(account?.itemCount ?? 0)}, their photos, the AI statistics and the passkeys. Every device is signed out at once. Confirm with a passkey of the catalog.`,
       variant: 'danger',
       confirmLabel: 'Delete catalog',
       run: deleteAccount,
       failureMessage: (failure) =>
-        confirmedChangeMessage(failure, 'The catalog could not be deleted. Please try again.'),
+        confirmationMessage(failure, 'The catalog could not be deleted. Please try again.'),
     });
     // The sign-ins went with the account.
     if (deleted) leave();
@@ -105,41 +101,7 @@ const SettingsAccountSection: React.FC = () => {
         </div>
       )}
 
-      {changingPassword ? (
-        <ChangePasswordForm
-          onDone={() => {
-            setChangingPassword(false);
-            setPasswordChanged(true);
-          }}
-          onCancel={() => setChangingPassword(false)}
-        />
-      ) : (
-        passwordChanged && (
-          <p
-            role="status"
-            className="text-sm text-muted-foreground"
-            data-test-id="settings-password-changed"
-          >
-            Password changed. Your other devices sign in again with the new one.
-          </p>
-        )
-      )}
-
       <div className="flex flex-wrap gap-3">
-        {!changingPassword && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setPasswordChanged(false);
-              setChangingPassword(true);
-            }}
-            data-test-id="settings-change-password-button"
-          >
-            Change password
-          </Button>
-        )}
         <Button
           type="button"
           variant="outline"
@@ -171,7 +133,7 @@ const SettingsAccountSection: React.FC = () => {
         </Button>
       </div>
       {dialogNode}
-      {passwordDialogNode}
+      {confirmationDialogNode}
     </div>
   );
 };

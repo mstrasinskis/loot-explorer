@@ -1,4 +1,4 @@
-"""The API models of the account, password, passkey and sign-in routes (ADR-0034).
+"""The API models of the account, passkey, one-time code and sign-in routes (ADR-0043).
 
 The WebAuthn options and responses travel as the JSON that the browser's `PublicKeyCredential`
 makes and reads, with every byte string base64url-encoded, which py_webauthn parses and makes.
@@ -9,12 +9,7 @@ from typing import Annotated, Any, Literal
 from pydantic import AfterValidator, Field, StringConstraints
 from pydantic_core import PydanticCustomError
 
-from app.auth.passwords import (
-    MAX_NAME_LENGTH,
-    MAX_PASSWORD_LENGTH,
-    MIN_NAME_LENGTH,
-    MIN_PASSWORD_LENGTH,
-)
+from app.auth.names import MAX_NAME_LENGTH, MIN_NAME_LENGTH
 from app.catalog.fields import Storable
 from app.config import MAX_SIGNUP_PASSWORD_LENGTH
 from app.schemas import ApiModel, StrictApiModel
@@ -33,33 +28,19 @@ AccountName = Annotated[
     Storable,
     AfterValidator(_check_trimmed),
 ]
-# A password as a creation or a change sets it: no rule on what its characters are.
-NewPassword = Annotated[
-    str,
-    StringConstraints(min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH),
-    Storable,
-]
-# A password as a sign-in or a confirmation sends it: a wrong one is wrong, whatever its length.
-GivenPassword = Annotated[str, StringConstraints(max_length=MAX_PASSWORD_LENGTH), Storable]
 
 
-class CreateAccountRequest(StrictApiModel):
+class AccountOptionsRequest(StrictApiModel):
     name: AccountName = Field(
         description="The person's choice, unique on the instance whatever its case. No email "
         "address: nothing sends mail."
     )
-    password: NewPassword
     signup_password: str | None = Field(
         default=None,
         max_length=MAX_SIGNUP_PASSWORD_LENGTH,
         description="The instance's sign-up password, if it has one. An instance without one "
         "ignores it.",
     )
-
-
-class PasswordSignInRequest(StrictApiModel):
-    name: str = Field(max_length=MAX_NAME_LENGTH)
-    password: GivenPassword
 
 
 class SignInResponse(ApiModel):
@@ -77,9 +58,6 @@ class AccountResponse(ApiModel):
     name: str
     created_at: int = Field(description="Unix milliseconds")
     item_count: int
-    signed_in_by: Literal["password", "passkey"] = Field(
-        description="What opened the request's sign-in: the password or a passkey"
-    )
     chat_mode: ChatMode | None = Field(
         description="The mode of the assistant and the Before you buy sessions that the account "
         "chose, `thorough` by default, or null when the instance offers no choice"
@@ -88,20 +66,6 @@ class AccountResponse(ApiModel):
 
 class ChatModeRequest(StrictApiModel):
     chat_mode: ChatMode
-
-
-class ConfirmedRequest(StrictApiModel):
-    """A request that outlives a sign-in: it carries the current password."""
-
-    password: GivenPassword | None = Field(
-        default=None,
-        description="The account's current password, whichever way the sign-in opened. Without "
-        "it, or with a wrong one, the request gets 403 `invalid_password`.",
-    )
-
-
-class ChangePasswordRequest(ConfirmedRequest):
-    new_password: NewPassword
 
 
 MAX_LABEL_LENGTH = 40
@@ -133,6 +97,27 @@ class PasskeyRegistrationOptions(ApiModel):
     )
 
 
+class CreateAccountRequest(StrictApiModel):
+    label: PasskeyLabel = Field(
+        description="What the person calls the catalog's first passkey, such as the device"
+    )
+    registration: WebAuthnJson = Field(
+        description="The `PublicKeyCredential` of the creation with the options of "
+        "`POST /api/accounts/options`, as JSON"
+    )
+
+
+class ConfirmedRequest(StrictApiModel):
+    """A request that changes what outlives a sign-in: a passkey of the account confirms it."""
+
+    confirmation: WebAuthnJson | None = Field(
+        default=None,
+        description="The `PublicKeyCredential` of a `get()` with the options of "
+        "`POST /api/confirmations/options`, as JSON. Without it, or with a passkey that is not "
+        "the account's, the request gets 403 `unconfirmed`.",
+    )
+
+
 class RegisterPasskeyRequest(ConfirmedRequest):
     label: PasskeyLabel = Field(description="What the person calls it, such as the device")
     registration: WebAuthnJson = Field(
@@ -144,8 +129,14 @@ class RegisterPasskeyRequest(ConfirmedRequest):
 class PasskeyResponse(ApiModel):
     id: str
     label: str
+    backed_up: bool = Field(
+        description="Whether its authenticator reported, at its last use, that it is backed up, "
+        "as a passkey that syncs to the person's other devices is"
+    )
     created_at: int = Field(description="Unix milliseconds")
-    last_used_at: int | None = Field(description="Unix milliseconds of the last sign-in, or null")
+    last_used_at: int | None = Field(
+        description="Unix milliseconds of its last sign-in or confirmation, or null"
+    )
 
 
 class PasskeyList(ApiModel):
@@ -192,9 +183,7 @@ class CodeSignInRequest(StrictApiModel):
     )
 
 
-class PasswordResetRequest(StrictApiModel):
-    assertion: WebAuthnJson = Field(
-        description="The `PublicKeyCredential` of the `get()` with the options of "
-        "`POST /api/password-resets/options`, as a sign-in's"
-    )
-    new_password: NewPassword
+class OneTimeCodeResponse(ApiModel):
+    code: str = Field(description="The code, in four groups of four characters")
+    name: str = Field(description="The account's name, which the new device types with the code")
+    expires_at: int = Field(description="Unix milliseconds")

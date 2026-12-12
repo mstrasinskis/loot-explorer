@@ -24,11 +24,11 @@ In `.env`, set `OPENROUTER_API_KEY` to the key. Then:
 docker compose up -d
 ```
 
-and open <http://localhost:8000>, where *Create a new catalog* makes yours. Compose pulls the image that a release publishes, or builds it from the clone while none has. The catalogs live in `data/` beside it, in the clear, so encrypt the disk and the backups ([Keep the data safe](docs/install.md#keep-the-data-safe)).
+and open <http://localhost:8000>, where *Create a new catalog* makes yours with a passkey of the computer. A passkey belongs to its address, so for your phones, put HTTPS in front first, as below, and create the catalog there. Compose pulls the image that a release publishes, or builds it from the clone while none has. The catalogs live in `data/` beside it, in the clear, so encrypt the disk and the backups ([Keep the data safe](docs/install.md#keep-the-data-safe)).
 
 ### Deploy it for your phones
 
-The app is made for the phone, which photographs your things. Another device reaches it through HTTPS in front, which the passkeys, the location and the microphone need too. Two ways take the fewest steps ([The quickest way](docs/install.md#the-quickest-way)):
+The app is made for the phone, which photographs your things. Another device reaches it through HTTPS in front, which the passkeys, the only way in, the location and the microphone need too. Two ways take the fewest steps ([The quickest way](docs/install.md#the-quickest-way)):
 
 - **On your computer, with Tailscale.** Install [Tailscale](https://tailscale.com/download) on the computer and on each phone, run `tailscale serve --bg 8000`, put the `https://…ts.net` address that it prints in `.env` as `BASE_URL`, and run `docker compose up -d` again. Each phone opens that address wherever it is, while the computer is on, and the data stays on the computer ([Tailscale Serve](docs/install.md#tailscale-serve)).
 - **On Railway, in the cloud.** A service from the published image, a volume at `/data`, your key, a sign-up password and `BASE_URL` as its variables, and a domain that Railway makes: no command line, for a monthly bill ([Railway](docs/install.md#railway)).
@@ -82,7 +82,7 @@ A photo of a thing you may buy, or a purchase you mention in the chat, opens a t
 ### And
 
 - **Dictation** in both chats, the assistant's and a Before you buy session's: the transcription joins your draft for you to edit, and nothing stores the recording or the text ([Dictation](docs/architecture.md#dictation)).
-- **Accounts with a name and a password,** with no email, the password hashed with Argon2id, and a passkey as an optional quicker way in, offered after the creation and added in Settings, which also sets a new password when it is forgotten ([ADR-0042](docs/adr/0042-a-passkey-resets-a-forgotten-password.md)). The current password confirms a new password, a passkey's change and the deletion, guesses are limited by the name, and deleting the catalog deletes everything it owns ([ADR-0034](docs/adr/0034-password-accounts-and-an-instance-key.md)).
+- **Accounts with passkeys alone,** with a name, no password and no email. The creation makes the catalog's first passkey, *Add a device* in Settings gives a one-time code with which another device makes its own, a passkey of the catalog confirms a passkey's adding and removal, such a code and the deletion, and deleting the catalog deletes everything it owns ([ADR-0043](docs/adr/0043-accounts-with-passkeys-alone.md)).
 - **Export and import:** Settings saves the catalog as a ZIP of its things, notes, functions and photos, unencrypted, and adds such a file's things to a catalog on this instance or another, embedded again ([Export and import](docs/architecture.md#export-and-import)).
 - **What the AI costs:** every billed model call writes a record, each answer shows its price, and Settings the totals ([Models](docs/architecture.md#models)).
 
@@ -91,7 +91,7 @@ A photo of a thing you may buy, or a purchase you mention in the chat, opens a t
 - **No AI of its own.** Every model runs on OpenRouter, with the key of whoever runs the instance and at their cost; there are no local models and no mode without AI ([backlog](docs/backlog.md#another-provider-or-local-models)).
 - **No work offline.** The catalog lives on the server, and the browser keeps only the pictures it has shown.
 - **No catalog shared between people.** A household shares one account, each person with a passkey of their own ([backlog](docs/backlog.md#a-catalog-shared-by-a-household)).
-- **No mail, no administrator, no second factor.** A password alone opens a catalog. A forgotten one without a passkey takes whoever runs the instance, who sets a new one with a command ([running.md](docs/running.md#a-forgotten-password)).
+- **No mail, no administrator, no password.** A passkey alone opens a catalog, so a browser without passkeys, or on plain HTTP beyond `localhost`, has no way in. A device without a passkey of the catalog comes in with a one-time code, from *Add a device* on a device that is signed in, or from whoever runs the instance, who prints a recovery code with a command ([running.md](docs/running.md#a-lost-passkey)).
 - **No public service.** It is for yourself and a few people you trust: one process on one machine, which limits the pace of the AI requests, not what they cost.
 - **English only,** in its screens, in the functions of things and in the full-text search, though the assistant answers in the language you write in. Prices are in US dollars ([backlog](docs/backlog.md#prices-in-another-currency)).
 - **No import from other apps.** *Import* reads the app's own export alone.
@@ -102,7 +102,7 @@ The server calls three services, only for what someone is doing at that moment: 
 
 ## For readers of the code
 
-It is a React SPA over a FastAPI backend, with SQLite, with accounts that sign in with a name and a password or a passkey, two LangChain agents on a quick or a thorough chat model through OpenRouter, and a RAG knowledge base searched by vector and by full text, all its data in one directory on the machine that runs it. Each section below links to the document with the details.
+It is a React SPA over a FastAPI backend, with SQLite, with accounts that sign in with passkeys alone, two LangChain agents on a quick or a thorough chat model through OpenRouter, and a RAG knowledge base searched by vector and by full text, all its data in one directory on the machine that runs it. Each section below links to the document with the details.
 
 ### Architecture at a glance
 
@@ -185,7 +185,7 @@ flowchart LR
 ```
 
 - **The secrets live only in the backend's environment:** the OpenRouter and LangSmith keys and the sign-up password. The frontend's bundle holds none, and a scan before every commit looks for them.
-- **A password is stored as an Argon2id hash** and a sign-in as its SHA-256. The browser keeps a sign-in's secret in an `HttpOnly` cookie, which no script on the page reads, the logs redact it, no URL holds it, and after five wrong passwords in a row a name waits before the next guess. Every query filters by the account, and composite foreign keys keep a row from pointing into another account.
+- **A passkey is the only key:** bound to the site and unlocked on the device, it cannot be phished or guessed, and the server holds only its public key. A sign-in and a one-time code are stored as their SHA-256. The browser keeps a sign-in's secret in an `HttpOnly` cookie, which no script on the page reads, the logs redact it, and no URL holds it. Every query filters by the account, and composite foreign keys keep a row from pointing into another account.
 - **The data directory holds the catalogs in the clear:** whoever reads it, or a copy of it, reads every catalog, the person who runs the instance included. The disk's encryption and an encrypting backup tool, such as restic or borg, protect it and its copies, not a key of the app ([ADR-0039](docs/adr/0039-no-encryption-at-rest.md)).
 - **Sign-up closes** once the instance has a catalog, unless a sign-up password lets other people in ([ADR-0014](docs/adr/0014-signup-password.md)).
 - **The browser re-encodes each photo** before it leaves the device, which drops EXIF and GPS.
@@ -199,9 +199,9 @@ flowchart LR
 
 | Layer | What runs | Cost |
 |-------|-----------|------|
-| Backend tests | 1,406 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
-| Frontend checks | the type check, the lint, the build, and 110 Playwright tests in 12 specs, with the API mocked, in Desktop Chrome and in WebKit on a phone | free |
-| Built app | one Playwright test of the build on the real backend, with no provider reachable, in Desktop Chrome and in WebKit on a phone: the Content Security Policy, the sign-in's cookie, the pictures and the routes | free |
+| Backend tests | 1,383 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
+| Frontend checks | the type check, the lint, the build, and 114 Playwright tests in 12 specs, with the API mocked, in Desktop Chrome and in WebKit on a phone | free |
+| Built app | one Playwright test of the build on the real backend, with no provider reachable, in Desktop Chrome and in WebKit on a phone: the Content Security Policy, a catalog created and signed in to with a passkey of software, the sign-in's cookie, the pictures and the routes | free |
 | Checks workflow | the two rows above, the secret scan and the release script's 25 tests, on GitHub Actions on every push and pull request and before every release | free |
 | Smoke checks | 14 checks through the app's API on the real models, to tell a working app from a broken one | about $0.03 a run on `openai/gpt-5.6-luna`, the quick model that it runs on, and $0.06 to $0.08 on `openai/gpt-6.1-terra` |
 | Recognition eval | a candidate model beside the configured one on two synthetic photos, with an HTML report | about $0.08, plus the candidate's |
@@ -219,7 +219,7 @@ uv sync
 cp -n .env.example .env
 ```
 
-Set `OPENROUTER_API_KEY` in `.env`, and `BASE_URL` to `http://localhost:5173`, the frontend's dev server, for the passkeys, then create the database in `data/`, embed the knowledge base for under a tenth of a cent, and run the server, bound to `127.0.0.1` only, since anyone who reaches it can spend the key's credits:
+Set `OPENROUTER_API_KEY` in `.env`, and `BASE_URL` to `http://localhost:5173`, the frontend's dev server, under which the passkeys, the only way in, are made, then create the database in `data/`, embed the knowledge base for under a tenth of a cent, and run the server, bound to `127.0.0.1` only, since anyone who reaches it can spend the key's credits:
 
 ```bash
 uv run alembic upgrade head
@@ -251,7 +251,7 @@ In `frontend/`, run `npm ci` and `npm run dev`, and open <http://localhost:5173>
 
 - **A long chat keeps its gist, not its words:** past 30 exchanges, the older ones live on only in a summary that the chat model writes, which the assistant reads with the latest exchanges.
 - **The catalog page reads the whole catalog in one response,** with no pages, and searches it by words in the browser; a search by meaning is the assistant's.
-- **The catalogs lie in the clear in the data directory,** so its disk and its backups need encryption of their own, and no real device has checked the passkeys yet ([backlog](docs/backlog.md#passkeys-on-real-devices)).
+- **The catalogs lie in the clear in the data directory,** so its disk and its backups need encryption of their own, and the passkeys, the only way in, have run on one real device alone, the author's Mac ([backlog](docs/backlog.md#passkeys-on-real-devices)).
 - **Nothing measures the agents' judgment.** The smoke checks show that each feature works, not that an answer, the groups of a search or a purchase talk is good, the judge of a search matched three of the four pairs that the replaceable eval's answer key lets go, not the same three in its two runs on its current prompt, and the chat and embedding models are provisional ([D6](docs/backlog.md#provisional-chat-model-d6), [D4](docs/backlog.md#provisional-embedding-model-d4)).
 - **Nothing checks what a photo shows.** Every photo reaches Google through OpenRouter for its recognition, and the catalog keeps whatever its crops show: the person decides what goes in.
 - **Spending is bounded by pace, not by amount:** 20 model requests a minute per account, and only the key's credit limit caps the total ([backlog](docs/backlog.md#abuse-and-spending-limits)).

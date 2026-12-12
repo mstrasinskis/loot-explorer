@@ -66,6 +66,27 @@ export const isPasskeySupported = (): boolean =>
   typeof navigator.credentials?.get === 'function';
 
 /**
+ * Whether the page has the secure context that passkeys need: HTTPS, or `localhost`. Plain HTTP
+ * on another address has none, so the app offers no way in there.
+ */
+export const isSecureContext = (): boolean => window.isSecureContext;
+
+type SignalingCredential = {
+  signalUnknownCredential?: (options: { rpId: string; credentialId: string }) => Promise<void>;
+};
+
+/**
+ * Tell the device's password manager that the server does not know the passkey `credentialId`,
+ * so that it drops it, where the browser has the WebAuthn Signal API. Others keep it, unused.
+ */
+export const forgetPasskey = async (rpId: string, credentialId: string): Promise<void> => {
+  const signal = (window.PublicKeyCredential as SignalingCredential | undefined)
+    ?.signalUnknownCredential;
+  if (signal === undefined) return;
+  await signal.call(window.PublicKeyCredential, { rpId, credentialId }).catch(() => undefined);
+};
+
+/**
  * Whether the browser's passkey prompt ended without a passkey because the person dismissed it or
  * let it time out, which leaves the screen as it was, with nothing to say.
  */

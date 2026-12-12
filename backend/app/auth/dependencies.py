@@ -1,15 +1,14 @@
 """The dependencies that guard every route: the client header, the sign-in that the request's
-Bearer secret or cookie opens, its account, and the limit of the wrong passwords (ADR-0034)."""
+Bearer secret or cookie opens, and its account (ADR-0034)."""
 
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import Depends, Header, Request
+from fastapi import Depends, Header
 from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBearer
 
 from app.auth.accounts import Credential, find_credential
 from app.auth.cookie import SIGN_IN_COOKIE
-from app.auth.passwords import PasswordGuesses, SignInChecks
 from app.db import SessionDep
 from app.errors import ApiError
 from app.models import Account
@@ -20,8 +19,8 @@ CLIENT_HEADER_VALUE = "loot-explorer"
 # Declare the two schemes in openapi.json. The dependency below sends the 401 itself.
 bearer_token = HTTPBearer(
     scheme_name="SignIn",
-    description="The secret of a sign-in, which the password or a passkey opened, as a script "
-    "sends it. It wins over the cookie.",
+    description="The secret of a sign-in, which a passkey opened, as a script sends it. It wins "
+    "over the cookie.",
     auto_error=False,
 )
 cookie_token = APIKeyCookie(
@@ -80,19 +79,3 @@ async def current_account(credential: CurrentCredential) -> Account:
 
 
 CurrentAccount = Annotated[Account, Depends(current_account)]
-
-
-def get_password_guesses(request: Request) -> PasswordGuesses:
-    """The app's one count of the wrong passwords, from `create_app()`."""
-    return request.app.state.password_guesses
-
-
-PasswordGuessesDep = Annotated[PasswordGuesses, Depends(get_password_guesses)]
-
-
-def get_sign_in_checks(request: Request) -> SignInChecks:
-    """The app's one cap of the sign-ins with a password checked at once, from `create_app()`."""
-    return request.app.state.sign_in_checks
-
-
-SignInChecksDep = Annotated[SignInChecks, Depends(get_sign_in_checks)]

@@ -4,31 +4,34 @@ import { apiRequest } from '../../api/client';
 import type { components } from '../../api/schema.gen';
 
 export type AccountResponse = components['schemas']['AccountResponse'];
+type AccountOptionsRequest = components['schemas']['AccountOptionsRequest'];
 type CreateAccountRequest = components['schemas']['CreateAccountRequest'];
-type PasswordSignInRequest = components['schemas']['PasswordSignInRequest'];
+type PasskeyRegistrationOptions = components['schemas']['PasskeyRegistrationOptions'];
 export type SignInResponse = components['schemas']['SignInResponse'];
 export type ChatMode = components['schemas']['ChatModeRequest']['chatMode'];
 
 /**
- * Create a catalog with a name and a password, and this device's sign-in to it, whose secret the
- * answer's cookie carries. A server with a sign-up password answers `invalid_signup_password`
- * unless `signupPassword` is that password, a server without one `signup_closed` once it has its
- * catalog, and a name that another catalog has gets `name_taken`.
+ * The options of the passkey that creates a catalog under `name`. A server with a sign-up
+ * password answers `invalid_signup_password` unless `signupPassword` is that password, a server
+ * without one `signup_closed` once it has its catalog, and a name that another catalog has gets
+ * `name_taken`. Nothing is created yet.
  */
-export const createAccount = (body: CreateAccountRequest): Promise<SignInResponse> =>
-  apiRequest<SignInResponse>('/api/accounts', { method: 'POST', json: body, withoutSignIn: true });
-
-/**
- * Open a sign-in of this device with the catalog's name and password, whose secret the answer's
- * cookie carries. A wrong name or password gets `unauthorized`, and too many wrong guesses in a
- * row `rate_limited`.
- */
-export const signInWithPassword = (body: PasswordSignInRequest): Promise<SignInResponse> =>
-  apiRequest<SignInResponse>('/api/sign-ins/password', {
+export const readAccountOptions = (
+  body: AccountOptionsRequest,
+): Promise<PasskeyRegistrationOptions> =>
+  apiRequest<PasskeyRegistrationOptions>('/api/accounts/options', {
     method: 'POST',
     json: body,
     withoutSignIn: true,
   });
+
+/**
+ * Create the catalog with the passkey that its options made, and this device's sign-in to it,
+ * whose secret the answer's cookie carries. A name that another catalog took meanwhile gets
+ * `name_taken`, and the passkey stays unused.
+ */
+export const createAccount = (body: CreateAccountRequest): Promise<SignInResponse> =>
+  apiRequest<SignInResponse>('/api/accounts', { method: 'POST', json: body, withoutSignIn: true });
 
 // An import of a catalog invalidates it, because the account counts the things.
 export const ACCOUNT_QUERY_KEY = ['account'] as const;
@@ -69,21 +72,11 @@ export const useSetChatMode = () => {
 };
 
 /**
- * Set a new password, confirmed by the current one, or `invalid_password`. Every other sign-in of
- * the catalog ends; this device's stays.
+ * Delete the account, with everything it owns, confirmed by a passkey of the account, or
+ * `unconfirmed`. Its passkeys and sign-ins go with it.
  */
-export const changePassword = (password: string, newPassword: string): Promise<void> =>
-  apiRequest<void>('/api/accounts/me/password', {
-    method: 'PUT',
-    json: { password, newPassword },
-  });
-
-/**
- * Delete the account, with everything it owns, confirmed by its password, or
- * `invalid_password`. Its passkeys and sign-ins go with it.
- */
-export const deleteAccount = (password: string): Promise<void> =>
-  apiRequest<void>('/api/accounts/me', { method: 'DELETE', json: { password } });
+export const deleteAccount = (confirmation: Record<string, unknown>): Promise<void> =>
+  apiRequest<void>('/api/accounts/me', { method: 'DELETE', json: { confirmation } });
 
 /**
  * Sign out on this device: the sign-in is ended on the server first, as far as it can be, and the

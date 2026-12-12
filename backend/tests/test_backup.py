@@ -23,10 +23,12 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from app import backup
 from app.config import Settings
 from app.main import create_app
+from evals.authenticator import FakeAuthenticator
 from tests.commands import run_on
-from tests.conftest import TEST_PASSWORD, bearer, create_account, new_name
+from tests.conftest import bearer, create_account, new_name
 from tests.helpers import CLIENT_HEADERS, signed_in_secret
 from tests.items import ITEM, list_items, new_id, put_item
+from tests.passkeys import sign_in_with
 from tests.photos import create_item, get_photo, jpeg, put_photo
 from tests.vectors import account_of
 
@@ -58,11 +60,15 @@ def files_under(directory: Path) -> dict[str, bytes]:
 
 
 async def account_with_a_photo(
-    api: httpx.AsyncClient, db_connection: AsyncConnection, settings: Settings, name: str
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    settings: Settings,
+    name: str,
+    authenticator: FakeAuthenticator | None = None,
 ) -> tuple[str, str, Path]:
-    """A new account with an item and its photo: the sign-in's secret, the item's ID and the
-    photo's file."""
-    token = await create_account(api, name)
+    """A new account, with its passkey in `authenticator` if one is given, and an item with its
+    photo: the sign-in's secret, the item's ID and the photo's file."""
+    token = await create_account(api, name, authenticator)
     item_id, _ = await create_item(api, token)
     assert (await put_photo(api, token, item_id, jpeg(20, 10))).status_code == 200
     account = await account_of(db_connection, token)
@@ -254,8 +260,10 @@ async def test_the_restored_copy_starts_and_its_sweep_deletes_the_photo_no_row_n
     make_settings: Callable[..., Settings],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    name = new_name()
-    _, item_id, photo = await account_with_a_photo(api, db_connection, app_settings, name)
+    passkey = FakeAuthenticator()
+    _, item_id, photo = await account_with_a_photo(
+        api, db_connection, app_settings, new_name(), passkey
+    )
     # As a write that waited for the lock leaves it
     orphan = photo.parent / "0123456789abcdef0123456789abcdef.jpg"
     orphan.write_bytes(b"a photo whose commit came after the copy")
@@ -272,9 +280,7 @@ async def test_the_restored_copy_starts_and_its_sweep_deletes_the_photo_no_row_n
             headers=CLIENT_HEADERS,
         ) as client,
     ):
-        response = await client.post(
-            "/api/sign-ins/password", json={"name": name, "password": TEST_PASSWORD}
-        )
+        response = await sign_in_with(client, passkey)
         assert response.status_code == 201
         secret = signed_in_secret(response)
         items = await list_items(client, secret)

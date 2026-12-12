@@ -16,10 +16,10 @@ uv run ruff check        # lint
 uv run ruff format       # format; add --check to verify only
 uv run ty check          # type check app/, evals/, migrations/ and tests/
 uv run python -m app.openapi_export   # rewrite openapi.json after an API change
-uv run python -m app.seed             # a new account with the seed catalog, embedded, under the name and password it asks for
+uv run python -m app.seed             # a new account with the seed catalog, embedded, under the name it asks for, with a recovery code
 uv run python -m app.search.backfill  # embed the items and functions without a current vector, of one account by its name or of every account; spends credits
 uv run python -m app.auth.accounts    # list the accounts' names with the days they were made
-uv run python -m app.auth.reset_password NAME   # set a new password for an account, which ends its sign-ins
+uv run python -m app.auth.recovery_code NAME    # print a one-time code that brings an account's person back in, for an hour
 uv run python -m app.backup           # a copy of the data directory into its backup/, or the directory named, while the server runs
 uv run python -m app.knowledge.ingest # make the knowledge base match knowledge/, the help in knowledge/help/ included; spends credits
 uv run alembic revision --autogenerate -m "Add the items table"   # after a model change
@@ -30,7 +30,7 @@ uv run python -m app.start            # the image's start: the migrations, the i
 
 - Python 3.13, managed with uv. `uv.lock` is committed.
 - FastAPI on Starlette, served by uvicorn; pydantic-settings for configuration; httpx for outbound HTTP; Pillow for decoding photos and making thumbnails.
-- `cryptography` for the passwords' Argon2id hashes, `webauthn` for the passkeys, verified in the process with no external service ([ADR-0034](../docs/adr/0034-password-accounts-and-an-instance-key.md)), and `idna` for the host of `BASE_URL`.
+- `webauthn` for the passkeys, verified in the process with no external service ([ADR-0043](../docs/adr/0043-accounts-with-passkeys-alone.md)), and `idna` for the host of `BASE_URL`. `cryptography`, which `webauthn` brings, is a development dependency of its own for the tests' authenticator, `evals/authenticator.py`.
 - numpy for the vector searches: SQLite has no vector search, so the searches compare the stored vectors in the process.
 - **Database:** SQLite with FTS5, through SQLAlchemy 2 async with aiosqlite, and Alembic for the migrations ([ADR-0033](../docs/adr/0033-one-image-with-sqlite.md)). Development and the tests run nothing in Docker.
 - **LangChain** for the agents: `langchain-core`, `langchain-openrouter` and `langchain`, which brings `langgraph` as the agents' runtime.
@@ -49,7 +49,7 @@ uv run python -m app.start            # the image's start: the migrations, the i
 Each part of `app/`, the evals and the tests have an `AGENTS.md` beside them with their code map:
 
 - [app/AGENTS.md](app/AGENTS.md): the modules at the top of `app/`, the application factory, the image's start, the settings, the database and its models, the errors, the request limit, and the packages `profile/` and `usage/`
-- [app/auth/AGENTS.md](app/auth/AGENTS.md): who a request is, the accounts, the passwords, the passkeys, the sign-ins and the dependencies that guard every route
+- [app/auth/AGENTS.md](app/auth/AGENTS.md): who a request is, the accounts, the passkeys, the sign-ins, the one-time codes and the dependencies that guard every route
 - [app/catalog/AGENTS.md](app/catalog/AGENTS.md): the items, their content, notes, functions and photos, with the rules of the item's fields
 - [app/recognition/AGENTS.md](app/recognition/AGENTS.md): the recognition of a photo, with the rule of its output
 - [app/functions/AGENTS.md](app/functions/AGENTS.md): the functions of the items and their refresh
@@ -68,11 +68,11 @@ Each part of `app/`, the evals and the tests have an `AGENTS.md` beside them wit
 
 - **Configuration:** read settings only through `Settings`. Never read `os.environ` directly.
   - `npm run test:built` in `../frontend/` runs this backend on port 8011 over a temporary data directory, and `Settings` still reads `backend/.env` there, where an empty value unsets nothing. A new setting that a developer's `.env` could hold and that would change that run gets a value of its own in `frontend/playwright.built.config.ts`.
-- **Local only:** bind the server to `127.0.0.1` in development. `app.start` listens on every interface, as a container needs, so run it on the host only on a trusted network. Anyone who reaches the API can create the first catalog of an instance that has none, or another with `SIGNUP_PASSWORD`, guess at the passwords at the limit's pace, and once signed in spend the OpenRouter credits. Nothing plans the other limits of a public service.
+- **Local only:** bind the server to `127.0.0.1` in development. `app.start` listens on every interface, as a container needs, so run it on the host only on a trusted network. Anyone who reaches the API can create the first catalog of an instance that has none, or another with `SIGNUP_PASSWORD`, and once signed in spend the OpenRouter credits. Nothing plans the other limits of a public service.
 - **Dependencies:** what the app puts on `app.state` reaches a route through a `get_*()` dependency with a `*Dep` annotation, declared next to its type, such as `SessionDep`, `SettingsDep` or `PhotoStoreDep`. A route takes what it needs as parameters and never reads `request.app.state` itself, so that its signature says what it needs and a test can override it.
-- **Authentication:** every route but the seven public ones, the creation, the health check, the three sign-in routes and the two of a password's reset, depends on `current_account` or `current_credential`, through a `CurrentAccount` or `CurrentCredential` parameter or in `dependencies`. Both take only a sign-in that has not expired, from the `Authorization: Bearer` header when the request has one, else from the `loot_sign_in` cookie ([ADR-0040](../docs/adr/0040-the-sign-in-in-a-cookie.md)).
+- **Authentication:** every route but the seven public ones, the creation's options and the creation, the health check, the two of a sign-in with a passkey and the two of a sign-in with a one-time code, depends on `current_account` or `current_credential`, through a `CurrentAccount` or `CurrentCredential` parameter or in `dependencies`. Both take only a sign-in that has not expired, from the `Authorization: Bearer` header when the request has one, else from the `loot_sign_in` cookie ([ADR-0040](../docs/adr/0040-the-sign-in-in-a-cookie.md)).
   - A route that opens a sign-in sets the cookie with `set_sign_in_cookie()`, and one that ends a sign-in expires it with `end_sign_in_cookie()`, both of `app/auth/cookie.py`, because a browser replaces a cookie only under the same name and path. No body holds a sign-in's secret.
-  - A route that changes what outlives a sign-in, the password, the passkeys or the account itself, takes the current password through `ConfirmedRequest` and calls `confirm_password()` with `PasswordGuessesDep` before anything else ([ADR-0034](../docs/adr/0034-password-accounts-and-an-instance-key.md)). The one exception is the reset of a forgotten password, which a passkey's assertion confirms instead ([ADR-0042](../docs/adr/0042-a-passkey-resets-a-forgotten-password.md)).
+  - A route that changes what outlives a sign-in, the passkeys, a code for a new device or the account itself, takes a passkey's confirmation through `ConfirmedRequest` and calls the router's `confirm()` before anything else ([ADR-0043](../docs/adr/0043-accounts-with-passkeys-alone.md)).
   - List `require_client_header` first in the route's `dependencies`, so the client header is checked before the sign-in. Only the health check and the three GETs that the browser loads by their URL go without it, the thumbnail, the photo and the export, which `tests/test_accounts.py` lists in `LOADED_BY_URL`.
   - No GET changes state: another site's link opens a GET with the cookie.
   - `tests/test_accounts.py` fails for any route that answers without a valid sign-in, except those in its `PUBLIC_ROUTES`, and for any route outside the contract.
@@ -85,7 +85,7 @@ Each part of `app/`, the evals and the tests have an `AGENTS.md` beside them wit
 - **Errors:** raise `ApiError` with a code from `ErrorCode` in `app/errors.py`, so the response has the `{error: {code, message, details}, usage}` shape. A new code needs its status in `ERROR_STATUS`. A route lists every code it returns in `error_responses()`. A streaming route lists there the codes of its error statuses, and its docstring names the codes of its `error` event.
   - A failed validation returns 400 `invalid_request`, never FastAPI's 422, with a `FieldError` per problem whose `code` is the failed rule's. A validator of our own therefore raises `PydanticCustomError` with a code of its own, never `ValueError`, whose problems would all share `value_error`.
   - `message` is for developers and must hold no secret: redact anything that comes from upstream.
-- **Logging:** add fields to the request's log line through `request.state.log_fields`. Never log the API key, the sign-up password, the LangSmith key, the `Authorization` or `Cookie` header, an account's ID, a password, a sign-in's secret, image or audio bytes or base64 data, or the model's output, a transcription included. Log the output's length instead. The secrets' filter is the second line of defense, not a reason to log a sign-in's secret, and it cannot find a password or a key.
+- **Logging:** add fields to the request's log line through `request.state.log_fields`. Never log the API key, the sign-up password, the LangSmith key, the `Authorization` or `Cookie` header, an account's ID, a one-time code, a sign-in's secret, image or audio bytes or base64 data, or the model's output, a transcription included. Log the output's length instead. The secrets' filter is the second line of defense, not a reason to log a sign-in's secret, and it cannot find a one-time code or a key.
   - A photo's path holds the account ID, and the server logs the message of an unhandled exception. Photo operations therefore go through the store in `app/catalog/photos.py`, which raises a file's error again without the path.
 - **Database:**
   - SQLite locks the database, never a row. A transaction that reads what it will then write calls `lock_database()` before the read, in place of `SELECT ... FOR UPDATE`, and every other write waits for its commit, up to `BUSY_TIMEOUT_SECONDS`. A transaction that only writes needs no call: its first write takes the lock. Slow work, such as decoding an image or writing a file, comes before the lock.

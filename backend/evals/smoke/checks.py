@@ -7,7 +7,6 @@ route is checked the same way.
 """
 
 import json
-import secrets
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -19,6 +18,8 @@ import httpx
 
 from app import seed
 from app.auth.cookie import SIGN_IN_COOKIE
+from app.config import Settings
+from evals.authenticator import FakeAuthenticator
 
 FILES_DIR = Path(__file__).resolve().parent / "files"
 # A corner of the recognition eval's photo: a toaster, a kettle, a pan, a drill, a toolbox and a
@@ -70,13 +71,15 @@ class Failed(Exception):
 class Smoke:
     """What the checks share: a client for the app, which sends the secret of the seed account's
     sign-in, the date of today where the person is, the secrets of the sign-ins of every account
-    the checks use, whose spend the run counts, and the instance's sign-up password, with which a
-    check creates an account of its own."""
+    the checks use, whose spend the run counts, the instance's sign-up password, with which a
+    check creates an account of its own, and the instance's settings, whose `BASE_URL` a passkey
+    of software answers."""
 
     api: httpx.AsyncClient
     today: date
     secrets: list[str]
     signup_password: str
+    settings: Settings
 
 
 @dataclass
@@ -150,6 +153,24 @@ def signed_in_secret(response: httpx.Response) -> str:
     """The secret of the sign-in that the response opened, from the cookie that no body repeats.
     The checks send it as the Bearer, which wins over the cookie that the client keeps."""
     return response.cookies[SIGN_IN_COOKIE]
+
+
+def new_passkey(settings: Settings) -> FakeAuthenticator:
+    """A passkey of software for the instance of `settings`, which has no browser to make one."""
+    return FakeAuthenticator(rp_id=settings.passkey_rp_id, origin=settings.base_url)
+
+
+async def sign_in_with_code(
+    api: httpx.AsyncClient, settings: Settings, name: str, code: str
+) -> str:
+    """Sign in to the account of `name` with its one-time code, as *Use a code* does, with a new
+    passkey of software, and return the sign-in's secret."""
+    options = await call(
+        api, "POST", "/api/sign-ins/code/options", json={"name": name, "code": code}
+    )
+    registration = new_passkey(settings).register(options.json()["creation"])
+    body = {"label": "Smoke checks", "registration": registration}
+    return signed_in_secret(await call(api, "POST", "/api/sign-ins/code", expect=(201,), json=body))
 
 
 async def _recognize(smoke: Smoke, url: str) -> Outcome:
@@ -327,11 +348,13 @@ async def before_you_buy_session(smoke: Smoke) -> Outcome:
 async def functions_refresh(smoke: Smoke) -> Outcome:
     """The refresh in an account of its own with one item, because the seed's every item would
     take a call."""
-    created = {
+    asked = {
         "name": f"smoke-functions-{uuid.uuid4().hex[:8]}",
-        "password": secrets.token_urlsafe(24),
         "signupPassword": smoke.signup_password,
     }
+    options = await call(smoke.api, "POST", "/api/accounts/options", json=asked)
+    registration = new_passkey(smoke.settings).register(options.json()["creation"])
+    created = {"label": "Smoke checks", "registration": registration}
     account = await call(smoke.api, "POST", "/api/accounts", expect=(201,), json=created)
     secret = signed_in_secret(account)
     smoke.secrets.append(secret)

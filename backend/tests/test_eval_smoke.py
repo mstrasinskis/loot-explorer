@@ -17,7 +17,7 @@ import respx
 from pydantic import BaseModel
 
 from app.assistant.schemas import AssistantRequest
-from app.auth.schemas import CreateAccountRequest
+from app.auth.schemas import AccountOptionsRequest, CreateAccountRequest
 from app.before_you_buy.schemas import BeforeYouBuyMessageInput, BeforeYouBuySessionStart
 from app.catalog.schemas import ItemInput
 from app.config import Settings
@@ -124,9 +124,14 @@ class FakeApp:
             case "POST /api/before-you-buy/sessions/{id}/messages":
                 body(request, BeforeYouBuyMessageInput)
                 return httpx.Response(200, json={"reply": "Your yellow one keeps you dry."})
+            case "POST /api/accounts/options":
+                asked = body(request, AccountOptionsRequest)
+                assert asked.signup_password == SIGNUP_PASSWORD
+                creation = {"challenge": "Y2hhbGxlbmdl", "user": {"id": "dXNlcg"}}
+                return httpx.Response(200, json={"creation": creation})
             case "POST /api/accounts":
                 created = body(request, CreateAccountRequest)
-                assert created.signup_password == SIGNUP_PASSWORD
+                assert created.registration["type"] == "public-key"
                 cookie = f"loot_sign_in=loot_{secrets.token_hex(16)}; HttpOnly; Path=/api"
                 return httpx.Response(
                     201, json={"expiresAt": 1_790_000_000_000}, headers={"Set-Cookie": cookie}
@@ -189,7 +194,7 @@ class FakeApp:
 
 def smoke_on(app: FakeApp) -> Smoke:
     api = httpx.AsyncClient(transport=httpx.MockTransport(app), base_url="http://smoke")
-    return Smoke(api, date(2026, 10, 20), ["loot_seed"], SIGNUP_PASSWORD)
+    return Smoke(api, date(2026, 10, 20), ["loot_seed"], SIGNUP_PASSWORD, Settings(_env_file=None))
 
 
 @pytest.mark.parametrize("name", CHECKS)

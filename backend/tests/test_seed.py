@@ -2,7 +2,9 @@
 
 import json
 import logging
+import re
 from collections.abc import Callable
+from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 
@@ -10,18 +12,20 @@ import httpx
 import pytest
 import respx
 from pydantic import ValidationError
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app import seed
-from app.auth.passwords import hash_password
+from app.auth.one_time_codes import set_recovery_code
 from app.auth.tokens import REDACTED_TOKEN, redact_tokens
 from app.catalog.photos import PhotoStore
 from app.config import Settings
 from app.llm.embeddings import OpenRouterEmbeddings
 from tests.commands import run_on
-from tests.conftest import TEST_PASSWORD, bearer, create_account, db_session, new_name
+from tests.conftest import bearer, create_account, db_session, new_name
 from tests.helpers import EMBEDDING_USAGE, embed_each_text, signed_in_secret
 from tests.items import list_items
+from tests.passkeys import sign_in_with_code
 from tests.vectors import account_of, function_vectors, item_embeddings
 
 pytestmark = pytest.mark.anyio
@@ -30,15 +34,9 @@ SEED_ITEMS = json.loads((seed.SEED_DIR / "items.json").read_text(encoding="utf-8
 SEED_PROFILE = json.loads((seed.SEED_DIR / "profile.json").read_text(encoding="utf-8"))
 
 
-async def sign_in_response(
-    api: httpx.AsyncClient, name: str, password: str = TEST_PASSWORD
-) -> httpx.Response:
-    return await api.post("/api/sign-ins/password", json={"name": name, "password": password})
-
-
-async def sign_in(api: httpx.AsyncClient, name: str, password: str = TEST_PASSWORD) -> str:
-    """The secret of a new sign-in to the account of `name`."""
-    response = await sign_in_response(api, name, password)
+async def sign_in(api: httpx.AsyncClient, name: str, code: str) -> str:
+    """The secret of a new sign-in to the account of `name`, with its one-time code."""
+    response, _ = await sign_in_with_code(api, name, code)
     assert response.status_code == 201, response.text
     return signed_in_secret(response)
 
@@ -46,18 +44,14 @@ async def sign_in(api: httpx.AsyncClient, name: str, password: str = TEST_PASSWO
 async def load_seed(
     api: httpx.AsyncClient, db_connection: AsyncConnection, settings: Settings
 ) -> str:
-    """Load the seed into a new account, and return the secret of a sign-in to it."""
+    """Load the seed into a new account, and return the secret of a sign-in to it, with a recovery
+    code, since the account has no passkey."""
     name = new_name()
     async with db_session(db_connection) as session, httpx.AsyncClient() as http_client:
         embeddings = OpenRouterEmbeddings(http_client, settings)
-        await seed.load_seed(
-            session,
-            PhotoStore(settings.photo_dir),
-            embeddings,
-            name,
-            await hash_password(TEST_PASSWORD),
-        )
-    return await sign_in(api, name)
+        account = await seed.load_seed(session, PhotoStore(settings.photo_dir), embeddings, name)
+        code = await set_recovery_code(session, account.id, datetime.now(UTC))
+    return await sign_in(api, name, code)
 
 
 async def embedded_count(db_connection: AsyncConnection, secret: str) -> int:
@@ -157,48 +151,40 @@ async def test_seed_without_a_key_leaves_the_embeddings_to_the_backfill(
     assert await embedded_count(db_connection, secret) == 0
 
 
-async def test_the_command_creates_an_account_with_the_name_and_the_password_it_reads(
+async def test_the_command_creates_an_account_with_the_name_it_reads_and_prints_a_recovery_code(
     api: httpx.AsyncClient,
     db_engine: AsyncEngine,
     make_settings: Callable[..., Settings],
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """The account has no passkey, so the recovery code makes its first (ADR-0043)."""
     name = new_name()
-    # A password keeps the spaces at its ends.
-    password = f" {TEST_PASSWORD} "
-    run_on(monkeypatch, seed, make_settings(), db_engine, [], f"{name}\n{password}\n")
+    run_on(monkeypatch, seed, make_settings(), db_engine, [], f"{name}\n")
 
     assert await seed.main() == 0
 
-    assert capsys.readouterr().out == f"Created the account {name} with the seed catalog.\n"
-    secret = await sign_in(api, name, password)
+    out = capsys.readouterr().out
+    assert out.startswith(f"Created the account {name} with the seed catalog.\n")
+    found = re.search(rf"A recovery code for {name}, which lives an hour: (\S+)\n", out)
+    assert found is not None
+    secret = await sign_in(api, name, found[1])
     assert len(await list_items(api, secret)) == len(SEED_ITEMS)
 
 
-@pytest.mark.parametrize(
-    ("lines", "message"),
-    [
-        ("ab\n", "A name has 3 to 40 characters."),
-        ("a seed person\nshort\n", "A password has 12 to 128 characters."),
-        ("a seed person\n", "A password has 12 to 128 characters."),
-    ],
-)
-async def test_the_command_refuses_a_name_or_a_password_out_of_bounds(
-    api: httpx.AsyncClient,
+async def test_the_command_refuses_a_name_out_of_bounds(
     db_engine: AsyncEngine,
     make_settings: Callable[..., Settings],
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
-    lines: str,
-    message: str,
 ) -> None:
-    run_on(monkeypatch, seed, make_settings(), db_engine, [], lines)
+    run_on(monkeypatch, seed, make_settings(), db_engine, [], "ab\n")
 
     assert await seed.main() == 1
 
-    assert capsys.readouterr().err == f"{message}\n"
-    assert (await sign_in_response(api, "a seed person")).status_code == 401
+    assert capsys.readouterr().err == "A name has 3 to 40 characters.\n"
+    async with db_engine.connect() as connection:
+        assert await connection.scalar(text("SELECT count(*) FROM accounts")) == 0
 
 
 async def test_the_command_refuses_a_name_that_an_account_has_whatever_its_case(
@@ -210,7 +196,7 @@ async def test_the_command_refuses_a_name_that_an_account_has_whatever_its_case(
 ) -> None:
     name = new_name()
     secret = await create_account(api, name)
-    run_on(monkeypatch, seed, make_settings(), db_engine, [], f"{name.upper()}\n{TEST_PASSWORD}\n")
+    run_on(monkeypatch, seed, make_settings(), db_engine, [], f"{name.upper()}\n")
 
     assert await seed.main() == 1
 

@@ -1,6 +1,6 @@
 # Installing Loot Explorer
 
-Loot Explorer is for personal use: an instance holds your own catalog and those of the people you live with, and is not a service for other people. This guide is for whoever runs an instance of it: on their own computer, on a server at home or on a rented machine. One image runs the whole app, its data lives in one directory, and it needs one setting. [settings.md](settings.md) lists every setting, and [running.md](running.md) covers what comes after the start: upgrades, backups, a forgotten password, the logs and the first errors.
+Loot Explorer is for personal use: an instance holds your own catalog and those of the people you live with, and is not a service for other people. This guide is for whoever runs an instance of it: on their own computer, on a server at home or on a rented machine. One image runs the whole app, its data lives in one directory, and it needs one setting. [settings.md](settings.md) lists every setting, and [running.md](running.md) covers what comes after the start: upgrades, backups, a lost passkey, the logs and the first errors.
 
 ## What you need
 
@@ -15,7 +15,7 @@ The app is made for the phone, which photographs the things, so the quickest way
   1. Install Docker Desktop on the computer, and [Tailscale](https://tailscale.com/download) on it and on each phone, signed in to one Tailscale account. Docker Desktop's setting to start when you sign in brings the app back after a restart.
   2. Follow [Start it](#start-it): the clone, `.env` with your OpenRouter key, and `docker compose up -d`.
   3. Run `tailscale serve --bg 8000`, set `BASE_URL` in `.env` to the `https://…ts.net` address that it prints, and run `docker compose up -d` again ([Tailscale Serve](#tailscale-serve)).
-  4. Open that address on the phone, create your catalog, and add a passkey in Settings.
+  4. Open that address on the phone and create your catalog, which the phone's unlock makes a passkey for. A device that the passkey does not sync to comes in with a code from *Add a device* in Settings ([The first catalog](#the-first-catalog)).
 - **On Railway, in the cloud.** It runs without your computer and needs no command line, for a monthly bill, and whoever controls the Railway account can read the catalogs. [Railway](#railway) has the steps: a service from the image, a volume at `/data`, your key, a sign-up password and `BASE_URL` as its variables, and a domain that Railway makes.
 
 When unsure, start on your computer. A catalog moves to a host later with *Export catalog* and *Replace catalog* in Settings ([running.md](running.md#backup-and-restore)).
@@ -67,22 +67,23 @@ The line is pinned rather than `latest`, which moves with every release, those t
 
 ## The first catalog
 
-Open the address and choose *Create a new catalog*, under *No catalog on this server yet?*. Give it a *Name*, 3 to 40 characters, and a *Password*, 12 to 128, twice, then press *Create catalog*. Where the browser can make passkeys, it offers one, *Add a passkey?*, which signs in with the device's unlock and sets a new password if this one is forgotten; *Not now* skips it. The catalog opens. Each person has a catalog of their own, opened by its name and password, and there is no administrator: whoever runs the instance runs its commands ([running.md](running.md#a-forgotten-password)).
+Open the address and choose *Create a new catalog*, under *No catalog on this server yet?*. Give it a *Name*, 3 to 40 characters, and press *Create catalog*: the browser asks for the device's unlock, such as Touch ID or the phone's code, and makes the catalog's passkey, which a password manager such as iCloud Keychain or Google Password Manager may sync to the person's other devices. The catalog opens. There is no password and no email. Each person has a catalog of their own, opened by its passkeys, and there is no administrator: whoever runs the instance runs its commands ([running.md](running.md#a-lost-passkey)).
+
+- **Create it at the address you keep.** A passkey belongs to the host of `BASE_URL`, so one made on `localhost` does not sign in at an HTTPS address set later, and each device then comes in with a recovery code ([running.md](running.md#a-lost-passkey)). With HTTPS in front planned, set it up first ([Other devices and HTTPS](#other-devices-and-https)).
+- **Another device** signs in with a passkey that syncs to it, or with a code: *Add a device* in Settings, on a device that is signed in, shows one that serves once, for ten minutes, and *Use a code* on the new device's start screen takes it with the catalog's name and makes a passkey of the device.
 
 - **Until the first catalog exists, whoever reaches the address creates it.** Create yours right after the first start, or set `SIGNUP_PASSWORD` before it on an address that other people can reach.
 - **After the first catalog, sign-up closes.** Another try says "This Loot Explorer server already holds its catalog and creates no more. Sign in to it instead."
 - **For more people, set `SIGNUP_PASSWORD`** in `.env`, 16 to 128 characters, and run `docker compose up -d`, which starts a new container with the new settings (`docker compose restart` keeps the old ones). *Create a new catalog* then asks for it, the first catalog's too: the field *Sign-up password* appears once *Create catalog* is pressed, because the form learns from the server's answer that it is needed. Give it only to people you trust with the key's credit: anyone with it creates a catalog that spends it.
-- **A household shares one catalog by sharing one account,** each person with a passkey of their own, since nothing shares a catalog between accounts ([backlog](backlog.md#a-catalog-shared-by-a-household)).
+- **A household shares one catalog by sharing one account,** each person with a passkey of their own, added with *Add a device*, since nothing shares a catalog between accounts ([backlog](backlog.md#a-catalog-shared-by-a-household)).
 
 ## Other devices and HTTPS
 
 On the machine itself, `http://localhost:8000` has everything: browsers treat `localhost` as secure, so passkeys, the location for What to wear and the microphone for dictation all work there.
 
-`compose.yaml` publishes the port to the machine alone, so another device reaches nothing at first. HTTPS in front, either way below, reaches it on the machine and needs no change. To open the plain port to a network you trust instead, change the line under `ports:` to `"8000:8000"`, which publishes it on every network of the machine, and run `docker compose up -d`; in a clone, git keeps that as a change of yours.
+`compose.yaml` publishes the port to the machine alone, so another device reaches nothing at first. A plain address of the machine on a network, such as `http://192.168.1.20:8000`, would sign nobody in anyway: a browser makes passkeys only on `localhost` and over HTTPS, so the start screen there says *Open the secure address* and offers no way in. Another device needs HTTPS in front, either way below, which reaches the app on the machine and needs no change of `compose.yaml`.
 
-From another device, the plain address of the machine, such as `http://192.168.1.20:8000`, then opens the app, signs in with the password and does the rest, with three exceptions: a browser offers passkeys, the location and the microphone only on `localhost` or over HTTPS. **Plain HTTP also sends everything unencrypted:** the password, the sign-in, the photos and every answer cross the network as they are, readable by anyone who can listen on it, such as another device on a public Wi-Fi. Use it only on a network you trust, and put HTTPS in front for anything else.
-
-HTTPS comes from in front of the image, which speaks plain HTTP. Two ways follow. With either, set `BASE_URL` in `.env` to the HTTPS address, such as `https://loot.example.com`, and run `docker compose up -d`. `BASE_URL` is where passkeys belong: a passkey works only on the host it names, so a passkey made under one address does not work under another, and the password signs in meanwhile. An `https` address also makes the sign-in's cookie secure, which a browser keeps over HTTPS alone: from then on each device signs in at the HTTPS address, and the plain one keeps no sign-in.
+HTTPS comes from in front of the image, which speaks plain HTTP. Two ways follow. With either, set `BASE_URL` in `.env` to the HTTPS address, such as `https://loot.example.com`, and run `docker compose up -d`. `BASE_URL` is where passkeys belong: a passkey works only on the host it names, so a passkey made under one address does not work under another, and a device then comes in with a recovery code ([running.md](running.md#a-lost-passkey)). The start refuses a `BASE_URL` under which no browser makes a passkey: an IP address, or plain `http` on a host other than `localhost` ([settings.md](settings.md#the-address-and-sign-up)). An `https` address also makes the sign-in's cookie secure, which a browser keeps over HTTPS alone: from then on each device signs in at the HTTPS address, and the plain one keeps no sign-in.
 
 ### Tailscale Serve
 
@@ -146,7 +147,7 @@ Any host that runs an image with a persistent disk runs the app, once a release 
 - **The settings as the host's environment variables:**
   - `OPENROUTER_API_KEY`, the one that the start requires. A key of its own, with a credit limit at OpenRouter, keeps the host's spending apart and capped.
   - `SIGNUP_PASSWORD`, set before the first start, because the address is public from the first minute: without it, whoever opens the address first creates the first catalog. You enter it when you create yours.
-  - `BASE_URL`, the host's HTTPS address, such as `https://loot-explorer-production.up.railway.app`, without a slash at the end. The passkeys belong to its host, and the sign-in's cookie is secure under it.
+  - `BASE_URL`, the host's HTTPS address, such as `https://loot-explorer-production.up.railway.app`, without a slash at the end. The passkeys belong to its host, and the sign-in's cookie is secure under it. Create the catalogs once it is set: a passkey made under another address does not sign in under it.
   - Not `DATA_DIR` or `STATIC_DIR`: the image sets both, and a variable of either, even an empty one, replaces its value, so that the catalogs would land outside the volume ([settings.md](settings.md#set-by-the-image)). The other settings are optional, and [settings.md](settings.md) lists them.
 
   Whoever controls the host's account can read every catalog on the volume and in its snapshots.
@@ -176,7 +177,7 @@ On [Railway](https://docs.railway.com/), create a service from a *Docker Image*,
 
 Railway can back up a volume by hand and on a schedule, and its [image auto updates](https://docs.railway.com/deployments/image-auto-updates) can take a newer image of the tag.
 
-On Railway, the account is what guards the catalogs. The volume holds them in the clear ([Keep the data safe](#keep-the-data-safe)), and the account reads it with no password of the app: [`railway ssh`](https://docs.railway.com/cli/ssh) opens a shell in the container, and [`railway volume files download`](https://docs.railway.com/cli/volume) copies the volume's files. To keep the account to yourself:
+On Railway, the account is what guards the catalogs. The volume holds them in the clear ([Keep the data safe](#keep-the-data-safe)), and the account reads it without signing in to the app: [`railway ssh`](https://docs.railway.com/cli/ssh) opens a shell in the container, and [`railway volume files download`](https://docs.railway.com/cli/volume) copies the volume's files. To keep the account to yourself:
 
 - **Turn on [two-factor authentication](https://docs.railway.com/reference/accounts#two-factor-authentication)** on the *Account Security* page, and on whatever signs you in to Railway, a GitHub account, a Google account or a mailbox. Railway then asks for a code from an authenticator app at each sign-in and before a destructive action.
 - **Seal the secrets.** Under the service's *Variables*, the three-dot menu of `OPENROUTER_API_KEY`, of `SIGNUP_PASSWORD` and, where it is set, of `LANGSMITH_API_KEY` has *Seal*. A [sealed variable](https://docs.railway.com/guides/variables#sealed-variables) still reaches the app, and no page, API or `railway variables` shows its value again, so keep the value in a password manager first. It cannot be unsealed, and a shell in the container can still read it.
@@ -240,7 +241,7 @@ The data directory holds every catalog in the clear: the things with their notes
 
 - **Encrypt the disk** that holds `data/`: FileVault on a Mac, BitLocker on Windows, LUKS on Linux. A disk that is lost, stolen or sold then reads as noise.
 - **Encrypt the backups** with a tool that does it, such as [restic](https://restic.net/) or [borg](https://www.borgbackup.org/), under a password of the backup's own that you keep apart from it ([running.md](running.md#backup-and-restore)). A plain copy of `data/`, or of the backup that the app writes into `data/backup/`, in a cloud drive is every catalog in that drive.
-- **Keep the machine to yourself.** Whoever has a shell on it, or the account of a host in the cloud, reads the directory, with no password of the app. On a host in the cloud, protect that account, with two-factor authentication first ([Railway](#railway) lists the rest for its own). The volume and its snapshots are as safe as the host keeps them, and the host itself can read them.
+- **Keep the machine to yourself.** Whoever has a shell on it, or the account of a host in the cloud, reads the directory without signing in to the app. On a host in the cloud, protect that account, with two-factor authentication first ([Railway](#railway) lists the rest for its own). The volume and its snapshots are as safe as the host keeps them, and the host itself can read them.
 
 ## What leaves an instance
 

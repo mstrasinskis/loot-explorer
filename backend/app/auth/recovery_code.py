@@ -16,6 +16,14 @@ from app.auth.one_time_codes import set_recovery_code, show_code
 from app.commands import open_command
 
 
+def print_recovery_code(name: str, code: str) -> None:
+    print(f"A recovery code for {name}, which lives an hour: {show_code(code)}")
+    print(
+        "On the start screen, Use a code takes the name and this code, and adds a passkey of the "
+        "device. Every other device signs out then."
+    )
+
+
 async def main() -> int:
     parser = argparse.ArgumentParser(
         prog="python -m app.auth.recovery_code",
@@ -29,11 +37,7 @@ async def main() -> int:
             print("No account has this name.", file=sys.stderr)
             return 1
         code = await set_recovery_code(session, account.id, datetime.now(UTC))
-    print(f"A recovery code for {account.name}, which lives an hour: {show_code(code)}")
-    print(
-        "On the start screen, Use a code takes the name and this code, and adds a passkey of the "
-        "device. Every other device signs out then."
-    )
+    print_recovery_code(account.name, code)
     return 0
 
 

@@ -25,8 +25,8 @@ from app.archive import imports, reading
 from app.catalog.fields import MAX_NAME_LENGTH
 from app.catalog.photos import PhotoStore, get_photo_store
 from app.config import Settings
-from app.models import Account, Item
-from tests.conftest import TEST_PASSWORD, bearer, create_account
+from app.models import Item, Passkey
+from tests.conftest import bearer, create_account
 from tests.helpers import EMBEDDING_MODEL, EMBEDDING_USAGE, embed_each_text, load_by_url
 from tests.items import ITEM, function, list_items, new_id, note, put_item
 from tests.photos import encode, get_photo, get_thumbnail, jpeg, put_photo
@@ -267,16 +267,19 @@ async def test_a_download_link_fetches_the_export_with_the_cookie_alone(
         )
 
 
-async def test_the_export_holds_no_password_no_sign_in_and_no_vector(
+async def test_the_export_holds_no_passkey_no_sign_in_and_no_vector(
     api: httpx.AsyncClient, db_connection: AsyncConnection
 ) -> None:
     token = await create_account(api, "Ana Lee")
     await build_catalog(api, token)
     account = await account_of(db_connection, token)
-    password_hash = await db_connection.scalar(
-        select(Account.password_hash).where(Account.id == account.id)
-    )
-    assert password_hash is not None
+    [(credential_id, public_key)] = (
+        await db_connection.execute(
+            select(Passkey.credential_id, Passkey.public_key).where(
+                Passkey.account_id == account.id
+            )
+        )
+    ).all()
 
     response = await export(api, token)
 
@@ -284,13 +287,12 @@ async def test_the_export_holds_no_password_no_sign_in_and_no_vector(
         contents = response.content + b"".join(archive.read(name) for name in archive.namelist())
         document = json.loads(archive.read("catalog.json"))
     secrets = [
-        password_hash.encode(),
-        TEST_PASSWORD.encode(),
+        credential_id,
+        public_key,
         token.encode(),
         b"Ana Lee",
         str(account.id).encode(),
         account.id.hex.encode(),
-        b"$argon2",
     ]
     for secret in secrets:
         assert secret not in contents

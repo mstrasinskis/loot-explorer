@@ -1,6 +1,7 @@
-"""The rules of sign-up on `POST /api/accounts` (ADR-0033, ADR-0034): with a sign-up password,
-every creation sends it, the first included; without one, the instance takes its first catalog
-and no other. The bodies it rejects, and the passwords kept out of the logs."""
+"""The rules of sign-up on `POST /api/accounts/options` and `POST /api/accounts` (ADR-0033,
+ADR-0043): with a sign-up password, every creation sends it, the first included, to the options
+alone; without one, the instance takes its first catalog and no other. The creation checks the
+rules again. The bodies the options reject, and the passwords kept out of the logs."""
 
 import logging
 from collections.abc import Callable
@@ -14,8 +15,10 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.auth.tokens import is_well_formed
 from app.config import Settings
 from app.models import Account
-from tests.conftest import TEST_PASSWORD, TEST_SIGNUP_PASSWORD, bearer, new_name
+from evals.authenticator import FakeAuthenticator
+from tests.conftest import TEST_SIGNUP_PASSWORD, bearer, create_account, new_name
 from tests.helpers import signed_in_secret
+from tests.passkeys import confirmed
 
 pytestmark = pytest.mark.anyio
 
@@ -28,13 +31,23 @@ async def account_count(db_connection: AsyncConnection) -> int:
     return await db_connection.scalar(select(func.count()).select_from(Account)) or 0
 
 
-def creation(**fields: object) -> dict[str, object]:
-    return {"name": new_name(), "password": TEST_PASSWORD, **fields}
+async def options(api: httpx.AsyncClient, **fields: object) -> httpx.Response:
+    """The creation's options for a new name, with the fields given."""
+    return await api.post("/api/accounts/options", json={"name": new_name(), **fields})
+
+
+async def create(
+    api: httpx.AsyncClient, asked: httpx.Response, authenticator: FakeAuthenticator | None = None
+) -> httpx.Response:
+    """The creation with the passkey that the options of `asked` make."""
+    assert asked.status_code == 200, asked.text
+    registration = (authenticator or FakeAuthenticator()).register(asked.json()["creation"])
+    return await api.post("/api/accounts", json={"label": "Mac", "registration": registration})
 
 
 async def post_raw(api: httpx.AsyncClient, body: bytes) -> httpx.Response:
     return await api.post(
-        "/api/accounts", content=body, headers={"Content-Type": "application/json"}
+        "/api/accounts/options", content=body, headers={"Content-Type": "application/json"}
     )
 
 
@@ -64,7 +77,7 @@ async def test_a_creation_without_the_sign_up_password_is_refused_the_first_too(
     fields: dict[str, object],
     message: str,
 ) -> None:
-    response = await api.post("/api/accounts", json=creation(**fields))
+    response = await options(api, **fields)
 
     assert response.status_code == 403
     assert response.json() == error("invalid_signup_password", message)
@@ -75,15 +88,31 @@ async def test_the_sign_up_password_creates_every_catalog(
     api: httpx.AsyncClient, db_connection: AsyncConnection
 ) -> None:
     for _ in range(3):
-        response = await api.post(
-            "/api/accounts", json=creation(signupPassword=TEST_SIGNUP_PASSWORD)
-        )
+        secret = await create_account(api)
 
-        assert response.status_code == 201
-        assert is_well_formed(signed_in_secret(response))
-        me = await api.get("/api/accounts/me", headers=bearer(signed_in_secret(response)))
+        assert is_well_formed(secret)
+        me = await api.get("/api/accounts/me", headers=bearer(secret))
         assert me.status_code == 200
     assert await account_count(db_connection) == 3
+
+
+async def test_a_creation_whose_options_took_no_sign_up_password_is_refused(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    make_settings: Callable[..., Settings],
+    app_settings: Settings,
+) -> None:
+    """The options of an instance without a sign-up password, which gets one before the
+    creation, as a restart would give it."""
+    app_settings.signup_password = None
+    asked = await options(api)
+    app_settings.signup_password = make_settings().signup_password
+
+    response = await create(api, asked)
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "invalid_signup_password"
+    assert await account_count(db_connection) == 0
 
 
 class TestWithoutASignUpPassword:
@@ -95,11 +124,11 @@ class TestWithoutASignUpPassword:
         self, api: httpx.AsyncClient, db_connection: AsyncConnection
     ) -> None:
         # A sign-up password that the instance does not have is ignored.
-        first = await api.post("/api/accounts", json=creation(signupPassword="anything at all"))
+        first = await create(api, await options(api, signupPassword="anything at all"))
 
         assert first.status_code == 201
         for fields in ({}, {"signupPassword": TEST_SIGNUP_PASSWORD}):
-            response = await api.post("/api/accounts", json=creation(**fields))
+            response = await options(api, **fields)
             assert response.status_code == 403
             assert response.json() == error("signup_closed", CLOSED)
         assert await account_count(db_connection) == 1
@@ -107,14 +136,16 @@ class TestWithoutASignUpPassword:
     async def test_creations_sent_at_once_make_one_catalog(
         self, api: httpx.AsyncClient, db_connection: AsyncConnection
     ) -> None:
+        """Each creation's options found no catalog, so the creation's own check decides."""
+        asked = [await options(api) for _ in range(4)]
         statuses: list[int] = []
 
-        async def create() -> None:
-            statuses.append((await api.post("/api/accounts", json=creation())).status_code)
+        async def create_one(response: httpx.Response) -> None:
+            statuses.append((await create(api, response)).status_code)
 
         async with anyio.create_task_group() as group:
-            for _ in range(4):
-                group.start_soon(create)
+            for response in asked:
+                group.start_soon(create_one, response)
 
         assert sorted(statuses) == [201, 403, 403, 403]
         assert await account_count(db_connection) == 1
@@ -122,42 +153,37 @@ class TestWithoutASignUpPassword:
     async def test_the_catalogs_deletion_opens_sign_up_again(
         self, api: httpx.AsyncClient, db_connection: AsyncConnection
     ) -> None:
-        secret = signed_in_secret(await api.post("/api/accounts", json=creation()))
+        passkey = FakeAuthenticator()
+        secret = signed_in_secret(await create(api, await options(api), passkey))
         response = await api.request(
-            "DELETE", "/api/accounts/me", json={"password": TEST_PASSWORD}, headers=bearer(secret)
+            "DELETE",
+            "/api/accounts/me",
+            json=await confirmed(api, secret, passkey),
+            headers=bearer(secret),
         )
         assert response.status_code == 204
 
-        assert (await api.post("/api/accounts", json=creation())).status_code == 201
+        assert (await create(api, await options(api))).status_code == 201
 
 
 @pytest.mark.parametrize(
     ("body", "field", "code"),
     [
         (
-            b'{"name": "Ana Lee", "password": "correct horse battery", "signupPassword": "'
-            + b"x" * 129
-            + b'"}',
+            b'{"name": "Ana Lee", "signupPassword": "' + b"x" * 129 + b'"}',
             "body.signupPassword",
             "string_too_long",
         ),
         (
-            b'{"name": "Ana Lee", "password": "correct horse battery", '
-            b'"signupPassword": 12345678901234567}',
+            b'{"name": "Ana Lee", "signupPassword": 12345678901234567}',
             "body.signupPassword",
             "string_type",
         ),
-        (
-            b'{"name": "Ana Lee", "password": "correct horse battery", "token": "x"}',
-            "body.token",
-            "extra_forbidden",
-        ),
-        (b'{"password": "correct horse battery"}', "body.name", "missing"),
-        (b'{"name": "Ana Lee"}', "body.password", "missing"),
+        (b'{"name": "Ana Lee", "password": "correct horse"}', "body.password", "extra_forbidden"),
+        (b'{"signupPassword": "test-signup-password"}', "body.name", "missing"),
         (b'["test-signup-password"]', "body", "model_attributes_type"),
         (
-            b'{"name": "Ana Lee", "password": "correct horse battery", '
-            b'"signupPassword": "\\ud800"}',
+            b'{"name": "Ana Lee", "signupPassword": "\\ud800"}',
             "body.signupPassword",
             "string_unicode",
         ),
@@ -173,22 +199,20 @@ async def test_a_malformed_body_is_rejected_without_echoing_it(
     assert error["code"] == "invalid_request"
     assert [(detail["field"], detail["code"]) for detail in error["details"]] == [(field, code)]
     assert "xxxxxxxx" not in response.text
-    assert TEST_PASSWORD not in response.text
+    assert "correct horse" not in response.text
     assert await account_count(db_connection) == 0
 
 
-async def test_the_passwords_stay_out_of_the_logs(
+async def test_the_sign_up_passwords_stay_out_of_the_logs(
     api: httpx.AsyncClient, caplog: pytest.LogCaptureFixture
 ) -> None:
     wrong = "another-signup-password"
     with caplog.at_level(logging.DEBUG):
-        refused = await api.post("/api/accounts", json=creation(signupPassword=wrong))
-        created = await api.post(
-            "/api/accounts", json=creation(signupPassword=TEST_SIGNUP_PASSWORD)
-        )
+        refused = await options(api, signupPassword=wrong)
+        created = await create(api, await options(api, signupPassword=TEST_SIGNUP_PASSWORD))
 
     assert (refused.status_code, created.status_code) == (403, 201)
     # The refusal is in the request log, so the operator can see guesses.
     assert '"error_code": "invalid_signup_password"' in caplog.text
-    for secret in (TEST_SIGNUP_PASSWORD, wrong, TEST_PASSWORD):
+    for secret in (TEST_SIGNUP_PASSWORD, wrong):
         assert secret not in caplog.text

@@ -8,8 +8,7 @@ Run these in `frontend/`.
 
 ```bash
 npm run dev            # Vite dev server on :5173
-npm run dev-host       # same, exposed on the local network (phone camera testing)
-npm run dev-https      # same over HTTPS under the Mac's hostname (passkeys and dictation on a phone)
+npm run dev-https      # same over HTTPS under the Mac's hostname, exposed on the local network (a phone)
 npm run build          # tsc -b + vite build
 npx tsc -b             # type check only
 npm run lint           # biome check .
@@ -26,9 +25,9 @@ npx --yes knip      # unused files, exports and dependencies, which Biome does n
 
 Use `npx tsc -b` for type checks. `npx tsc --noEmit` checks nothing here, because `tsconfig.json` is a solution file with `"files": []`.
 
-The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm run dev-host` and `npm run dev-https` expose that proxy, and with it the backend's OpenRouter credits, to the local network. Use them only on a trusted network.
+The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm run dev-https` exposes that proxy, and with it the backend's OpenRouter credits, to the local network. Use it only on a trusted network.
 
-`npm run dev-https` serves over HTTPS under the Mac's `.local` name, or `DEV_HTTPS_HOST`, so that a phone gets the secure context that passkeys, dictation and the location need. It needs mkcert's certificate of that name in `.cert/`, which git ignores, and keeps its port strictly, because the backend's passkey origin names the port. The backend stays on HTTP behind the proxy, with the HTTPS address as its `BASE_URL`: [README.md](README.md#https-on-the-local-network) has the setup. Passkeys made under the `.local` name are not `localhost`'s. For passkeys on `npm run dev`, the backend's `BASE_URL` is `http://localhost:5173`.
+`npm run dev-https` serves over HTTPS under the Mac's `.local` name, or `DEV_HTTPS_HOST`, so that a phone gets the secure context that passkeys, dictation and the location need: on plain HTTP at a network address, the start screen offers no way in. It needs mkcert's certificate of that name in `.cert/`, which git ignores, and keeps its port strictly, because the backend's passkey origin names the port. The backend stays on HTTP behind the proxy, with the HTTPS address as its `BASE_URL`: [README.md](README.md#https-on-the-local-network) has the setup. Passkeys made under the `.local` name are not `localhost`'s. On `npm run dev`, the backend's `BASE_URL` is `http://localhost:5173`, or no passkey signs in.
 
 Without Touch ID, passkeys on `npm run dev` work with Chrome DevTools' WebAuthn panel: enable the virtual authenticator environment and add a `ctap2` authenticator on the `internal` transport with *Supports resident keys* and *Supports user verification*.
 

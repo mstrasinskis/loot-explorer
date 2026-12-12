@@ -1,4 +1,5 @@
-"""The sign-in with a one-time code (ADR-0043), `POST /api/sign-ins/code/options` and
+"""The one-time codes (ADR-0043): a recovery code, the code for a new device that Settings gives,
+`POST /api/one-time-codes`, the sign-in with either, `POST /api/sign-ins/code/options` and
 `POST /api/sign-ins/code`, and the codes of app/auth/one_time_codes.py."""
 
 from datetime import UTC, datetime, timedelta
@@ -9,10 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from webauthn.helpers import bytes_to_base64url
 
 from app.auth.accounts import find_account
-from app.auth.one_time_codes import read_code, set_recovery_code, show_code
-from tests.conftest import TEST_PASSWORD, bearer, create_account, new_name
+from app.auth.one_time_codes import read_code, set_device_code, set_recovery_code, show_code
+from tests.conftest import bearer, create_account, new_name
 from tests.helpers import signed_in_secret
-from tests.passkeys import FakeAuthenticator, add_passkey, sign_in_with, sign_in_with_code
+from tests.passkeys import FakeAuthenticator, confirmed, sign_in_with, sign_in_with_code
 
 pytestmark = pytest.mark.anyio
 
@@ -30,8 +31,13 @@ async def options_for(api: httpx.AsyncClient, name: str, code: str) -> httpx.Res
     return await api.post("/api/sign-ins/code/options", json={"name": name, "code": code})
 
 
-async def sign_in(api: httpx.AsyncClient, name: str) -> httpx.Response:
-    return await api.post("/api/sign-ins/password", json={"name": name, "password": TEST_PASSWORD})
+async def code_from_settings(
+    api: httpx.AsyncClient, secret: str, passkey: FakeAuthenticator | None
+) -> httpx.Response:
+    """*Add a device* in Settings: a code for a new device, confirmed by the passkey, or by none
+    for None."""
+    body = await confirmed(api, secret, passkey)
+    return await api.post("/api/one-time-codes", json=body, headers=bearer(secret))
 
 
 async def is_signed_in(api: httpx.AsyncClient, secret: str) -> bool:
@@ -65,11 +71,14 @@ def test_what_cannot_be_a_code_is_none(typed: str) -> None:
     assert read_code(typed) is None
 
 
-async def test_a_code_adds_a_passkey_ends_every_other_sign_in_and_signs_this_device_in(
+async def test_a_recovery_code_adds_a_passkey_ends_every_other_sign_in_and_signs_this_device_in(
     api: httpx.AsyncClient, db_engine: AsyncEngine
 ) -> None:
-    name = new_name()
-    signed_in = [await create_account(api, name), signed_in_secret(await sign_in(api, name))]
+    name, passkey = new_name(), FakeAuthenticator()
+    signed_in = [
+        await create_account(api, name, passkey),
+        signed_in_secret(await sign_in_with(api, passkey)),
+    ]
     other = await create_account(api)
     code = await give_code(db_engine, name)
 
@@ -84,10 +93,63 @@ async def test_a_code_adds_a_passkey_ends_every_other_sign_in_and_signs_this_dev
     assert await is_signed_in(api, secret)
     assert [await is_signed_in(api, earlier) for earlier in signed_in] == [False, False]
     assert await is_signed_in(api, other)
-    assert await passkey_labels(api, secret) == ["Kitchen iPad"]
+    assert await passkey_labels(api, secret) == ["This Mac", "Kitchen iPad"]
     assert (await sign_in_with(api, authenticator)).status_code == 201
-    # The password signs in beside the passkey until Stage 10 takes it away.
-    assert (await sign_in(api, name)).status_code == 201
+    assert (await sign_in_with(api, passkey)).status_code == 201
+
+
+async def test_settings_gives_a_code_for_a_new_device_which_ends_no_sign_in(
+    api: httpx.AsyncClient,
+) -> None:
+    name, passkey = new_name(), FakeAuthenticator()
+    signed_in = [
+        await create_account(api, name, passkey),
+        signed_in_secret(await sign_in_with(api, passkey)),
+    ]
+    before = datetime.now(UTC)
+
+    given = await code_from_settings(api, signed_in[0], passkey)
+
+    assert given.status_code == 201, given.text
+    assert set(given.json()) == {"code", "name", "expiresAt"}
+    assert given.json()["name"] == name
+    expires_at = datetime.fromtimestamp(given.json()["expiresAt"] / 1000, UTC)
+    assert timedelta(minutes=9) < expires_at - before <= timedelta(minutes=10, seconds=1)
+    assert read_code(given.json()["code"]) is not None
+    assert given.json()["code"] == show_code(read_code(given.json()["code"]) or "")
+    response, phone = await sign_in_with_code(api, name, given.json()["code"], label="Phone")
+    assert response.status_code == 201, response.text
+    assert [await is_signed_in(api, each) for each in signed_in] == [True, True]
+    assert await passkey_labels(api, signed_in[0]) == ["This Mac", "Phone"]
+    assert (await sign_in_with(api, phone)).status_code == 201
+
+
+async def test_a_code_from_settings_needs_the_confirmation_of_a_passkey_of_the_account(
+    api: httpx.AsyncClient,
+) -> None:
+    name, passkey, strangers = new_name(), FakeAuthenticator(), FakeAuthenticator()
+    secret = await create_account(api, name, passkey)
+    await create_account(api, authenticator=strangers)
+
+    for confirming in (None, strangers):
+        refused = await code_from_settings(api, secret, confirming)
+        assert refused.status_code == 403, refused.text
+        assert refused.json()["error"]["code"] == "unconfirmed"
+    assert (await code_from_settings(api, secret, passkey)).status_code == 201
+
+
+async def test_a_code_from_settings_expires_after_ten_minutes(
+    api: httpx.AsyncClient, db_engine: AsyncEngine
+) -> None:
+    name = new_name()
+    await create_account(api, name)
+    async with AsyncSession(db_engine, expire_on_commit=False) as session:
+        account = await find_account(session, name)
+        assert account is not None
+        made = datetime.now(UTC) - timedelta(minutes=10, seconds=1)
+        code, _ = await set_device_code(session, account.id, made)
+
+    assert (await options_for(api, name, code)).status_code == 401
 
 
 async def test_a_code_serves_once(api: httpx.AsyncClient, db_engine: AsyncEngine) -> None:
@@ -149,7 +211,7 @@ async def test_a_code_replaced_since_the_options_adds_nothing(
 
     assert response.status_code == 401, response.text
     assert await is_signed_in(api, signed_in)
-    assert await passkey_labels(api, signed_in) == []
+    assert await passkey_labels(api, signed_in) == ["This Mac"]
 
 
 async def test_a_registration_that_does_not_verify_spends_no_code(
@@ -169,8 +231,8 @@ async def test_a_registration_that_does_not_verify_spends_no_code(
 async def test_a_challenge_serves_once_and_only_its_own_ceremony(
     api: httpx.AsyncClient, db_engine: AsyncEngine
 ) -> None:
-    name = new_name()
-    signed_in = await create_account(api, name)
+    name, passkey = new_name(), FakeAuthenticator()
+    signed_in = await create_account(api, name, passkey)
     code_options = (await options_for(api, name, await give_code(db_engine, name))).json()
     settings_options = (await api.post("/api/passkeys/options", headers=bearer(signed_in))).json()
 
@@ -186,8 +248,8 @@ async def test_a_challenge_serves_once_and_only_its_own_ceremony(
         "/api/passkeys",
         headers=bearer(signed_in),
         json={
+            **await confirmed(api, signed_in, passkey),
             "label": "Phone",
-            "password": TEST_PASSWORD,
             "registration": FakeAuthenticator().register(code_options["creation"]),
         },
     )
@@ -202,9 +264,8 @@ async def test_a_challenge_serves_once_and_only_its_own_ceremony(
 async def test_the_options_name_the_account_and_exclude_its_passkeys(
     api: httpx.AsyncClient, db_engine: AsyncEngine
 ) -> None:
-    name = new_name()
-    added, authenticator = await add_passkey(api, await create_account(api, name))
-    assert added.status_code == 201, added.text
+    name, authenticator = new_name(), FakeAuthenticator()
+    await create_account(api, name, authenticator)
 
     creation = (await options_for(api, name, await give_code(db_engine, name))).json()["creation"]
 
@@ -220,6 +281,7 @@ async def test_the_code_routes_need_the_client_header(api: httpx.AsyncClient) ->
     for path, body in [
         ("/api/sign-ins/code/options", {"name": new_name(), "code": "ABCD-EFGH-JKMN-PQRS"}),
         ("/api/sign-ins/code", {"label": "Phone", "registration": {}}),
+        ("/api/one-time-codes", {}),
     ]:
         response = await api.post(path, json=body, headers={"X-Requested-With": "another"})
         assert response.status_code == 403, path

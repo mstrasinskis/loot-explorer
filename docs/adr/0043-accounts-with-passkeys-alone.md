@@ -2,7 +2,7 @@
 
 **Status:** Accepted · 2026-12-12
 
-Stage 10 builds it ([roadmap](../roadmap.md#stage-10-accounts-with-passkeys-alone)), and until then the code implements [ADR-0034](0034-password-accounts-and-an-instance-key.md) and [ADR-0042](0042-a-passkey-resets-a-forgotten-password.md). It supersedes ADR-0042 and revises ADR-0034: the password leaves with its hashes, its limit of guesses, its confirmation of changes and its command, and passkeys take each of its places. It also revises where the sign-up password travels ([ADR-0014](0014-signup-password.md)), and ends the app on a plain HTTP address beyond `localhost`, which [ADR-0033](0033-one-image-with-sqlite.md) and [ADR-0040](0040-the-sign-in-in-a-cookie.md) kept open. The name, the sign-ins with their cookie, the passkeys' ceremonies without the PRF, the relying party and the rules of sign-up stay as they are.
+Stage 10 builds it ([roadmap](../roadmap.md#stage-10-accounts-with-passkeys-alone)), and the code implements it since the stage's step 4. It supersedes ADR-0042 and revises ADR-0034: the password leaves with its hashes, its limit of guesses, its confirmation of changes and its command, and passkeys take each of its places. It also revises where the sign-up password travels ([ADR-0014](0014-signup-password.md)), and ends the app on a plain HTTP address beyond `localhost`, which [ADR-0033](0033-one-image-with-sqlite.md) and [ADR-0040](0040-the-sign-in-in-a-cookie.md) kept open. The name, the sign-ins with their cookie, the passkeys' ceremonies without the PRF, the relying party and the rules of sign-up stay as they are.
 
 ## Context
 
@@ -53,7 +53,7 @@ Stage 10 builds it ([roadmap](../roadmap.md#stage-10-accounts-with-passkeys-alon
 - **The password leaves:** `accounts.password_hash`, `PUT /api/accounts/me/password`, `POST /api/sign-ins/password`, the two routes of a password's reset, the hashes of `passwords.py` with their pool of threads, `PasswordGuesses`, `SignInChecks` and the unknown name's hash, the password of `ConfirmedRequest`, the error `invalid_password` and the command `app.auth.reset_password`. What opened a sign-in goes with it, `sign_ins.signed_in_by` and the `signedInBy` of `GET /api/accounts/me`, since a passkey opens every one. On the frontend, `ChangePasswordForm`, `ResetPasswordForm`, `PasskeyOffer`, `usePasswordDialog` and the password fields go. `cryptography` leaves the app's dependencies, since `passwords.py` alone imports it there: `webauthn` still installs it, and the `dev` group names it for the tests' authenticator, which signs with it.
 - **The scripts sign in with a passkey of software:**
   - **The smoke checks** use the software authenticator of the backend's tests, which moves to where the evals may import it, since they import nothing from `tests/`.
-  - **`npm run test:built`** creates its catalog on the start screen with Chromium's virtual authenticator. WebKit has none, so its `phone` project creates the catalog through the API with a passkey that the test makes, and opens the app signed in.
+  - **`npm run test:built`** creates its catalog on the start screen with Chromium's virtual authenticator. WebKit has none, so its `phone` project puts an authenticator of software in the page, in place of `navigator.credentials`, and creates the catalog on the start screen as well. Both then sign in again with the passkey.
   - **The demo of the security review** makes its catalogs with the tests' authenticator, where `curl` sent a password.
 
 ## Consequences
