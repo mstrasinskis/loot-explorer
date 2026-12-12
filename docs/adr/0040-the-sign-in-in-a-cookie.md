@@ -2,7 +2,7 @@
 
 **Status:** Accepted · 2026-12-10 · Updated 2026-12-12
 
-It supersedes [ADR-0029](0029-pictures-on-the-device.md), whose list without pictures, `photoVersion` and thumbnail route stand, and revises how the browser carries a sign-in in [ADR-0034](0034-password-accounts-and-an-instance-key.md), whose sign-ins stand. The [simplification review](../simplification-review.md) weighed it before the first public release. [ADR-0043](0043-accounts-with-passkeys-alone.md) opens the app over HTTPS or on `localhost` alone, so the cookie without `Secure` then serves `localhost` only, and the routes that open a sign-in become the creation, the sign-in with a passkey and a recovery. Stage 10 builds it ([roadmap](../roadmap.md#stage-10-accounts-with-passkeys-alone)), and until then the code implements this ADR.
+It supersedes [ADR-0029](0029-pictures-on-the-device.md), whose list without pictures, `photoVersion` and thumbnail route stand, and revises how the browser carries a sign-in in [ADR-0034](0034-password-accounts-and-an-instance-key.md), whose sign-ins stand. The [simplification review](../simplification-review.md) weighed it before the first public release. [ADR-0043](0043-accounts-with-passkeys-alone.md) opens the app over HTTPS or on `localhost` alone, so the cookie without `Secure` then serves `localhost` only, and the routes that open a sign-in become the creation and the sign-ins with a passkey and with a one-time code. Stage 10 builds it ([roadmap](../roadmap.md#stage-10-accounts-with-passkeys-alone)), and until then the code implements this ADR.
 
 ## Context
 
