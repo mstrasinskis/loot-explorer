@@ -332,6 +332,12 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **The domain:** an instance's passkeys belong to its host, that of its `BASE_URL`, and a move to another domain orphans every one of them. The password signs in, and a new passkey comes from Settings.
 - **Where to start:** on an instance served over HTTPS, from each of the author's devices: add a passkey in Settings with the password, sign out, sign in with the passkey, then sign in on another device through the synced passkey and through the QR code, set a new password with *Forgot your password?*, and remove a passkey.
 - **Locally:** `npm run dev-https` serves the dev server over HTTPS under the Mac's `.local` name, with a certificate of mkcert, so that a phone on the same network adds and uses passkeys against the local backend, with the HTTPS address as its `BASE_URL` ([frontend README](../frontend/README.md#https-on-the-local-network)). Nothing has run it from a real phone yet: the HTTPS server, its proxy and the backend's settings were checked from the Mac, and the ceremonies with the fake authenticator.
+- **When:** as step 2 of [Stage 10](roadmap.md#stage-10-accounts-with-passkeys-alone), before anything is built on the passkeys: [ADR-0043](adr/0043-accounts-with-passkeys-alone.md) makes them the only key, so a failure then costs the way in, where it costs the quicker one today. The stage's last step tries its new ceremonies, the creation, the confirmation and a recovery code.
+
+### A sign-in from another device
+
+- **Why:** once the password is gone ([ADR-0043](adr/0043-accounts-with-passkeys-alone.md)), a device that holds no passkey of the account, and reaches none through a password manager or the QR code, comes in only with a recovery code from whoever runs the instance, which signs the other devices out. A household that shares one account meets that with each new device. A device that makes no passkeys, and a browser on plain HTTP, do not come in at all.
+- **Where to start:** the device shows a short code that lives a few minutes, keeps the secret of its request in an `HttpOnly` cookie of its own, and asks the server until a device that is signed in types the code in Settings and confirms with its passkey. It needs an answer to a code typed for a stranger, who would get a sign-in: what the approving screen shows of the device that asks comes from that device, so it stops a mistake and no deceit. On plain HTTP it also needs `BASE_URL` and the sign-in's cookie to take such an address again.
 
 ### Dictation on real devices
 

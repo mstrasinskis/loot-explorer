@@ -1,8 +1,8 @@
 # ADR-0014: A shared password closes sign-up
 
-**Status:** Accepted · 2026-09-29 · Updated 2026-11-20
+**Status:** Accepted · 2026-09-29 · Updated 2026-12-12
 
-A server may ask for a password before it creates an account. The account itself has a name and a password of its own ([ADR-0034](0034-password-accounts-and-an-instance-key.md)), and the sign-up password only opens the way to one.
+A server may ask for a password before it creates an account. The account itself has a name and a password of its own ([ADR-0034](0034-password-accounts-and-an-instance-key.md)), and the sign-up password only opens the way to one. [ADR-0043](0043-accounts-with-passkeys-alone.md) creates a catalog with a passkey in place of the account's password, and sends the sign-up password once, with the creation's options, `POST /api/accounts/options`. Stage 10 builds it ([roadmap](../roadmap.md#stage-10-accounts-with-passkeys-alone)), and until then the code implements this ADR.
 
 ## Context
 
