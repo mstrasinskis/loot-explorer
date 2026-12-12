@@ -8,6 +8,12 @@ export const PHOTO_CAPTURE_FAILED_ALERT: AppDialogOptions = {
   variant: 'danger',
 };
 
+// The input whose camera is open. WebKit does not keep an input alive for its open camera or photo
+// picker, so an input that nothing else held could be collected meanwhile, and then the photo
+// taken came to nothing, with no change and no cancel: now and then the camera closed and nothing
+// followed.
+let openInput: HTMLInputElement | null = null;
+
 /**
  * Take a photo through a file input with `capture`, which mobile browsers answer with the camera,
  * without HTTPS on the author's machine. Resolves with the photo, or null when the user cancels.
@@ -21,11 +27,17 @@ export const capturePhoto = (): Promise<File | null> =>
     // The rear camera, and on iOS and Android the camera app itself instead of the
     // "Photo Library / Take Photo" menu.
     input.capture = 'environment';
-    input.onchange = () => resolve(input.files?.[0] ?? null);
-    input.oncancel = () => resolve(null);
+    const settle = (file: File | null) => {
+      if (openInput === input) openInput = null;
+      resolve(file);
+    };
+    input.onchange = () => settle(input.files?.[0] ?? null);
+    input.oncancel = () => settle(null);
+    openInput = input;
     try {
       input.click();
     } catch (error) {
+      openInput = null;
       reject(error instanceof Error ? error : new Error('Could not open the camera.'));
     }
   });
