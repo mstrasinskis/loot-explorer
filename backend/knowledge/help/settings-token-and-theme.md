@@ -1,6 +1,6 @@
 ---
 title: Settings, your account, your passkeys, the version and the theme
-tags: [help, settings, answers, quick, thorough, restore, replace catalog, account, name, password, change password, forgot password, passkey, sign in, create a catalog, sign out, sign out everywhere, delete catalog, costs, export, import, backup, zip, move catalog, version, source code, report a problem, theme]
+tags: [help, settings, answers, quick, thorough, restore, replace catalog, account, name, password, change password, forgot password, passkey, sign in, use a code, recovery code, new device, create a catalog, sign out, sign out everywhere, delete catalog, costs, export, import, backup, zip, move catalog, version, source code, report a problem, theme]
 ---
 
 *Settings* in the menu holds your account, your passkeys, the notes about you, how the chat answers, the statistics of the AI requests, the refresh of the functions, the export and import of your catalog, and the version of the app. The theme is in the menu itself.
@@ -9,7 +9,7 @@ tags: [help, settings, answers, quick, thorough, restore, replace catalog, accou
 
 A catalog has a name and a password, which you choose when you create it. The name has 3 to 40 characters and no other catalog on the server can have it, whatever its capitals; the password has 12 to 128 characters, and a password manager can make and keep it for you. There is no email: nothing is sent to you. Together they sign you in on every device, and a passkey can sign you in instead of them.
 
-If you forget the password, a passkey of your catalog sets a new one: see *Forgot your password?* below. Without a passkey, only whoever runs the server can set a new one: ask them. The server stores your things, photos, notes and chats as they are, so whoever runs it can read them.
+If you forget the password, a passkey of your catalog sets a new one: see *Forgot your password?* below. Without a passkey, ask whoever runs the server: they can give you a recovery code, which *Use a code* takes, or set a new password. The server stores your things, photos, notes and chats as they are, so whoever runs it can read them.
 
 ## Signing in and starting a catalog
 
@@ -20,6 +20,8 @@ The start screen opens on *Sign in*: type the catalog's *Name* and *Password* an
 Right after *Create catalog*, a browser that can make passkeys asks *Add a passkey?*. Keep or change the *Name of the passkey*, which comes from the kind of device, and press *Add a passkey*: the device asks for its unlock, and the catalog opens. *Not now* opens the catalog without one, and Settings can add one later.
 
 *Forgot your password?*, under *Sign in*, sets a new password with a passkey of your catalog: type the *New password* and the same under *New password again*, press *Confirm with a passkey*, and unlock the device. No name is needed: the passkey names the catalog. Every other device signs out, your passkeys stay, and the catalog opens on this device. A passkey that the catalog does not know says "The server doesn't know this passkey. Without a passkey of your catalog, whoever runs this server can set a new password." A browser that cannot use passkeys says so, and then only whoever runs the server can set a new password.
+
+*Use a code*, under *Sign in*, signs in with a recovery code that whoever runs the server gave you, when no device of yours has a passkey of the catalog. Type the catalog's *Name* and the *Code*, sixteen letters and digits in four groups, in capitals or not, press *Sign in with the code*, and unlock the device: it makes a passkey of its own, named after the kind of device, and the catalog opens. Every other device signs out, and each signs in again with your password or its passkey. A code serves once and lasts an hour, and a new code replaces the last. A wrong name or code, or one that has expired, says "The name or the code isn't right, or the code has expired. Whoever runs this server can give you a new one." A device that already holds a passkey of the catalog says so: sign in with it instead. A browser that cannot make passkeys cannot use a code either, and says so.
 
 A device stays signed in for 30 days; then the start screen says *Your sign-in expired*, and your password or a passkey signs you in again.
 

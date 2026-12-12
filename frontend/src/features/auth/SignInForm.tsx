@@ -19,13 +19,15 @@ const PASSKEY_EXPIRED_MESSAGE = 'The sign-in timed out. Try again.';
 type SignInFormProps = {
   onCreate: () => void;
   onForgot: () => void;
+  onUseCode: () => void;
 };
 
 /**
  * *Sign in*: the catalog's name and password, or beside them a passkey of the site, which the
- * browser lists, and *Forgot your password?*. The catalog opens once the sign-in is stored.
+ * browser lists, *Forgot your password?* and *Use a code*. The catalog opens once the sign-in is
+ * stored.
  */
-const SignInForm: React.FC<SignInFormProps> = ({ onCreate, onForgot }) => {
+const SignInForm: React.FC<SignInFormProps> = ({ onCreate, onForgot, onUseCode }) => {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [signingIn, setSigningIn] = useState<'password' | 'passkey' | null>(null);
@@ -140,6 +142,15 @@ const SignInForm: React.FC<SignInFormProps> = ({ onCreate, onForgot }) => {
           data-test-id="account-forgot-password-button"
         >
           Forgot your password?
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={onUseCode}
+          disabled={isBusy}
+          data-test-id="account-use-code-button"
+        >
+          Use a code
         </Button>
       </div>
       {error && (

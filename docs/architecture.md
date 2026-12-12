@@ -232,7 +232,7 @@ flowchart TB
 
 ### API
 
-The contract, with each route's error codes, is [backend/openapi.json](../backend/openapi.json), and the frontend's types are generated from it. Every route needs a sign-in but the health check, the creation, the three sign-ins and the two of a password's reset ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md), [ADR-0042](adr/0042-a-passkey-resets-a-forgotten-password.md)). The searches have no endpoint: the assistant's tools run them.
+The contract, with each route's error codes, is [backend/openapi.json](../backend/openapi.json), and the frontend's types are generated from it. Every route needs a sign-in but the health check, the creation, the three sign-ins, the two of a sign-in with a one-time code and the two of a password's reset ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md), [ADR-0042](adr/0042-a-passkey-resets-a-forgotten-password.md), [ADR-0043](adr/0043-accounts-with-passkeys-alone.md)). The searches have no endpoint: the assistant's tools run them.
 
 | Method | Path | What it does |
 |--------|------|--------------|
@@ -248,6 +248,8 @@ The contract, with each route's error codes, is [backend/openapi.json](../backen
 | `POST` | `/api/sign-ins/options` | the options of a passkey's sign-in |
 | `POST`, `DELETE` | `/api/sign-ins` | signs in with a passkey; ends every sign-in |
 | `DELETE` | `/api/sign-ins/current` | ends this device's sign-in |
+| `POST` | `/api/sign-ins/code/options` | the options of the passkey that a one-time code makes, with the name and the code |
+| `POST` | `/api/sign-ins/code` | makes the passkey, spends the code, ends the other sign-ins, and signs this device in |
 | `POST` | `/api/password-resets/options` | the options of a forgotten password's reset by a passkey |
 | `POST` | `/api/password-resets` | sets a new password with a passkey, and signs this device in |
 | `GET` | `/api/items` | the whole catalog, without the pictures |
@@ -437,7 +439,7 @@ sequenceDiagram
 
 ### Passwords, passkeys and sign-ins
 
-A catalog opens with its name and password, or with a passkey, offered after the creation and added in Settings, and either opens a sign-in, a device's credential, for 30 days ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)). An unknown name and a wrong password get the same 401 after the same work, and five wrong passwords in a row make a name wait, up to fifteen minutes. The current password confirms each change that outlives a sign-in. Sign-up closes with the first catalog, unless `SIGNUP_PASSWORD` is set ([ADR-0014](adr/0014-signup-password.md)), and a passkey sets a forgotten password anew, or else the operator does ([ADR-0042](adr/0042-a-passkey-resets-a-forgotten-password.md), [running.md](running.md#a-forgotten-password)). [auth](../backend/app/auth/AGENTS.md) holds the detail.
+A catalog opens with its name and password, or with a passkey, offered after the creation and added in Settings, and either opens a sign-in, a device's credential, for 30 days ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)). An unknown name and a wrong password get the same 401 after the same work, and five wrong passwords in a row make a name wait, up to fifteen minutes. The current password confirms each change that outlives a sign-in. Sign-up closes with the first catalog, unless `SIGNUP_PASSWORD` is set ([ADR-0014](adr/0014-signup-password.md)), and a passkey sets a forgotten password anew, or else the operator does, or gives a recovery code, a one-time code with which *Use a code* makes a passkey of the device and signs it in ([ADR-0042](adr/0042-a-passkey-resets-a-forgotten-password.md), [ADR-0043](adr/0043-accounts-with-passkeys-alone.md), [running.md](running.md#a-forgotten-password)). [auth](../backend/app/auth/AGENTS.md) holds the detail.
 
 ```mermaid
 sequenceDiagram

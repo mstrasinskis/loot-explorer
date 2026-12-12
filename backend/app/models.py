@@ -97,6 +97,22 @@ class PasskeyChallenge(Base):
     account_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("accounts.id", ondelete="CASCADE"), index=True
     )
+    # A sign-in with a code's: the code's SHA-256, so that a code spent or replaced meanwhile
+    # adds no passkey
+    code_hash: Mapped[bytes | None]
+    expires_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+class OneTimeCode(Base):
+    """An account's one-time code (ADR-0043), which brings in a device that reaches no passkey of
+    the account. An account has one at a time, and the database holds only its SHA-256."""
+
+    __tablename__ = "one_time_codes"
+
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    code_hash: Mapped[bytes]
     expires_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 

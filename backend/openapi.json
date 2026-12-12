@@ -1094,6 +1094,52 @@
         "title": "CitedItem",
         "type": "object"
       },
+      "CodeSignInOptionsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "The account's one-time code as the person typed it: either case, with or without the spaces or hyphens between its groups",
+            "maxLength": 40,
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "description": "The account's name, whatever its case",
+            "maxLength": 40,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "code"
+        ],
+        "title": "CodeSignInOptionsRequest",
+        "type": "object"
+      },
+      "CodeSignInRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "description": "What the person calls the new passkey, such as the device",
+            "maxLength": 40,
+            "title": "Label",
+            "type": "string"
+          },
+          "registration": {
+            "additionalProperties": true,
+            "description": "The `PublicKeyCredential` of the creation with the options of `POST /api/sign-ins/code/options`, as JSON",
+            "title": "Registration",
+            "type": "object"
+          }
+        },
+        "required": [
+          "label",
+          "registration"
+        ],
+        "title": "CodeSignInRequest",
+        "type": "object"
+      },
       "ConfirmedRequest": {
         "additionalProperties": false,
         "description": "A request that outlives a sign-in: it carries the current password.",
@@ -6166,6 +6212,164 @@
           }
         },
         "summary": "Sign In"
+      }
+    },
+    "/api/sign-ins/code": {
+      "post": {
+        "description": "Sign in with a one-time code (ADR-0043): add the passkey that the creation made, by its\nlabel, spend the code, end every sign-in of the account and open one of this device, whose\nsecret the response's `loot_sign_in` cookie holds, as a sign-in's.\n\n400 `invalid_request` for a challenge that is unknown, spent or expired, a response that does\nnot verify, or a passkey already added, which spend no code; 401 `unauthorized` for a code\nspent, replaced or expired since the options.",
+        "operationId": "sign_in_with_code",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeSignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "summary": "Sign In With Code"
+      }
+    },
+    "/api/sign-ins/code/options": {
+      "post": {
+        "description": "The options of the passkey that this device makes as it signs in with the account's\none-time code, such as a recovery code that whoever runs the instance printed (ADR-0043), for\n`navigator.credentials.create()`, as adding a passkey's are. It needs no sign-in, and spends\nno code: `POST /api/sign-ins/code` does. The challenge lasts five minutes.\n\n401 `unauthorized` for an unknown name and for a code that is wrong or expired alike.",
+        "operationId": "code_sign_in_options",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeSignInOptionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyRegistrationOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "summary": "Code Sign In Options"
       }
     },
     "/api/sign-ins/current": {

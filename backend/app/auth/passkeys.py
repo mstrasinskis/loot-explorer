@@ -1,5 +1,6 @@
-"""Passkeys: adding one in Settings, the sign-in with one (ADR-0034), and the new password of a
-person who forgot theirs, which a passkey confirms (ADR-0042).
+"""Passkeys: adding one in Settings, the sign-in with one (ADR-0034), the new password of a
+person who forgot theirs, which a passkey confirms (ADR-0042), and the sign-in with a one-time
+code, which makes a passkey of the device (ADR-0043).
 
 A passkey signs challenges, which py_webauthn verifies against the public key that the server
 keeps. Adding one verifies the creation's response alone, and a sign-in verifies the passkey's
@@ -37,17 +38,21 @@ from webauthn.helpers.structs import (
     AuthenticationCredential,
     AuthenticatorSelectionCriteria,
     PublicKeyCredentialDescriptor,
+    RegistrationCredential,
     ResidentKeyRequirement,
     UserVerificationRequirement,
 )
+from webauthn.registration.verify_registration_response import VerifiedRegistration
 
+from app.auth.one_time_codes import spend_code
 from app.auth.schemas import (
+    CodeSignInRequest,
     PasskeyRegistrationOptions,
     RegisterPasskeyRequest,
     SignInOptions,
     SignInRequest,
 )
-from app.auth.sign_ins import create_sign_in, delete_expired_sign_ins
+from app.auth.sign_ins import create_sign_in, delete_expired_sign_ins, delete_sign_ins
 from app.config import Settings
 from app.errors import ApiError
 from app.models import Account, Passkey, PasskeyChallenge, SignIn
@@ -57,8 +62,9 @@ RP_NAME = "Loot Explorer"
 CHALLENGE_SECONDS = 300
 
 # Which ceremony a challenge belongs to, so that no response spends another ceremony's: adding a
-# passkey to an account, signing in, or confirming a forgotten password's new one.
-ChallengePurpose = Literal["registration", "sign_in", "password_reset"]
+# passkey to an account, signing in, confirming a forgotten password's new one, or making the
+# passkey of a device that signs in with a one-time code.
+ChallengePurpose = Literal["registration", "sign_in", "password_reset", "code_sign_in"]
 # The ceremonies of a passkey that names the account, which is not known before it answers
 AssertionPurpose = Literal["sign_in", "password_reset"]
 
@@ -68,10 +74,12 @@ async def _new_challenge(
     purpose: ChallengePurpose,
     now: datetime,
     account_id: uuid.UUID | None = None,
+    code_hash: bytes | None = None,
 ) -> bytes:
     """A challenge that the response must carry, stored until it is spent or expires, bound to
-    its ceremony: a registration's to its account, a sign-in's to none. The expired ones go with
-    each new one, so the table holds no more than the open ceremonies."""
+    its ceremony: a registration's to its account, a sign-in with a code's to its account and the
+    code's hash, a sign-in's to none. The expired ones go with each new one, so the table holds
+    no more than the open ceremonies."""
     await session.execute(delete(PasskeyChallenge).where(PasskeyChallenge.expires_at <= now))
     challenge = generate_challenge()
     session.add(
@@ -79,10 +87,15 @@ async def _new_challenge(
             challenge=challenge,
             purpose=purpose,
             account_id=account_id,
+            code_hash=code_hash,
             expires_at=now + timedelta(seconds=CHALLENGE_SECONDS),
         )
     )
     return challenge
+
+
+def _challenge_refused() -> ApiError:
+    return ApiError("invalid_request", "The challenge is unknown, spent or expired. Start again.")
 
 
 async def _take_challenge(
@@ -110,11 +123,76 @@ async def _take_challenge(
         )
     ).first()
     if spent is None:
-        raise ApiError(
-            "invalid_request", "The challenge is unknown, spent or expired. Start again."
-        )
+        raise _challenge_refused()
     # The challenge is spent whatever the verification finds.
     await session.commit()
+
+
+async def _take_code_challenge(
+    session: AsyncSession, challenge: bytes, now: datetime
+) -> tuple[uuid.UUID, bytes]:
+    """Spend the challenge of a sign-in with a code that the response carries, and return the
+    account and the code's hash that it names. A challenge that is unknown, spent, expired or of
+    another ceremony is refused, and a spent one stays spent whatever the verification finds."""
+    spent = (
+        await session.execute(
+            delete(PasskeyChallenge)
+            .where(
+                PasskeyChallenge.challenge == challenge,
+                PasskeyChallenge.purpose == "code_sign_in",
+                PasskeyChallenge.expires_at > now,
+            )
+            .returning(PasskeyChallenge.account_id, PasskeyChallenge.code_hash)
+        )
+    ).first()
+    if spent is None or spent[0] is None or spent[1] is None:
+        await session.rollback()
+        raise _challenge_refused()
+    await session.commit()
+    return spent[0], spent[1]
+
+
+def _parse_registration(registration_json: dict[str, Any]) -> RegistrationCredential:
+    try:
+        return parse_registration_credential_json(registration_json)
+    except InvalidJSONStructure:
+        raise ApiError("invalid_request", "The WebAuthn response is not well-formed.") from None
+
+
+def _verify_registration(
+    settings: Settings, registration: RegistrationCredential, challenge: bytes
+) -> VerifiedRegistration:
+    """The passkey that a creation's response made, once it verifies against the challenge, with
+    the person verified."""
+    try:
+        return verify_registration_response(
+            credential=registration,
+            expected_challenge=challenge,
+            expected_rp_id=settings.passkey_rp_id,
+            expected_origin=settings.base_url,
+            require_user_verification=True,
+        )
+    except (InvalidRegistrationResponse, WebAuthnException):
+        raise ApiError("invalid_request", "The passkey's registration did not verify.") from None
+
+
+def _new_passkey(
+    account_id: uuid.UUID, verified: VerifiedRegistration, label: str, now: datetime
+) -> Passkey:
+    return Passkey(
+        id=uuid.uuid4(),
+        account_id=account_id,
+        credential_id=verified.credential_id,
+        public_key=verified.credential_public_key,
+        sign_count=verified.sign_count,
+        label=label,
+        created_at=now,
+        last_used_at=None,
+    )
+
+
+def _already_added() -> ApiError:
+    return ApiError("invalid_request", "This passkey is already added.")
 
 
 def _verify_assertion(
@@ -143,12 +221,13 @@ def _verify_assertion(
     return verified.new_sign_count
 
 
-async def registration_options(
-    session: AsyncSession, settings: Settings, account: Account, now: datetime
+async def _creation_options(
+    session: AsyncSession, settings: Settings, account: Account, challenge: bytes
 ) -> PasskeyRegistrationOptions:
-    """The options of adding a passkey to the account, with a resident key and user verification
-    required, its passkeys excluded, so that a device offers none it has, the account's ID as
-    the user handle and its name as the user's name, which the device's picker shows."""
+    """The options of making a passkey of the account under `challenge`, with a resident key and
+    user verification required, its passkeys excluded, so that a device offers none it has, the
+    account's ID as the user handle and its name as the user's name, which the device's picker
+    shows. It commits the challenge."""
     existing = await session.scalars(
         select(Passkey.credential_id).where(Passkey.account_id == account.id)
     )
@@ -158,7 +237,7 @@ async def registration_options(
         user_id=account.id.bytes,
         user_name=account.name,
         user_display_name=account.name,
-        challenge=await _new_challenge(session, "registration", now, account.id),
+        challenge=challenge,
         timeout=CHALLENGE_SECONDS * 1000,
         authenticator_selection=AuthenticatorSelectionCriteria(
             resident_key=ResidentKeyRequirement.REQUIRED,
@@ -170,6 +249,14 @@ async def registration_options(
     return PasskeyRegistrationOptions(creation=options_to_json_dict(creation))
 
 
+async def registration_options(
+    session: AsyncSession, settings: Settings, account: Account, now: datetime
+) -> PasskeyRegistrationOptions:
+    """The options of adding a passkey to the account in Settings."""
+    challenge = await _new_challenge(session, "registration", now, account.id)
+    return await _creation_options(session, settings, account, challenge)
+
+
 async def register(
     session: AsyncSession,
     settings: Settings,
@@ -179,39 +266,53 @@ async def register(
 ) -> Passkey:
     """Add the passkey that the creation made, once its response verifies against the
     account's challenge."""
-    try:
-        registration = parse_registration_credential_json(body.registration)
-    except InvalidJSONStructure:
-        raise ApiError("invalid_request", "The WebAuthn response is not well-formed.") from None
+    registration = _parse_registration(body.registration)
     client_data = parse_client_data_json(registration.response.client_data_json)
     await _take_challenge(session, client_data.challenge, "registration", now, account.id)
-    try:
-        verified = verify_registration_response(
-            credential=registration,
-            expected_challenge=client_data.challenge,
-            expected_rp_id=settings.passkey_rp_id,
-            expected_origin=settings.base_url,
-            require_user_verification=True,
-        )
-    except (InvalidRegistrationResponse, WebAuthnException):
-        raise ApiError("invalid_request", "The passkey's registration did not verify.") from None
-    passkey = Passkey(
-        id=uuid.uuid4(),
-        account_id=account.id,
-        credential_id=verified.credential_id,
-        public_key=verified.credential_public_key,
-        sign_count=verified.sign_count,
-        label=body.label,
-        created_at=now,
-        last_used_at=None,
-    )
+    verified = _verify_registration(settings, registration, client_data.challenge)
+    passkey = _new_passkey(account.id, verified, body.label, now)
     session.add(passkey)
     try:
         await session.commit()
     except IntegrityError:
         await session.rollback()
-        raise ApiError("invalid_request", "This passkey is already added.") from None
+        raise _already_added() from None
     return passkey
+
+
+async def code_sign_in_options(
+    session: AsyncSession, settings: Settings, account: Account, code_hash: bytes, now: datetime
+) -> PasskeyRegistrationOptions:
+    """The options of the passkey that a device makes as it signs in with the account's one-time
+    code, of the hash `code_hash`, which the challenge names with the account (ADR-0043)."""
+    challenge = await _new_challenge(session, "code_sign_in", now, account.id, code_hash)
+    return await _creation_options(session, settings, account, challenge)
+
+
+async def sign_in_with_code(
+    session: AsyncSession, settings: Settings, body: CodeSignInRequest, now: datetime
+) -> tuple[SignIn, str]:
+    """Add the passkey that the creation made under a challenge of a sign-in with a code, spend
+    the code, end every sign-in of the account and open one of this device, in one transaction,
+    and return it with its secret (ADR-0043). A code spent, replaced or expired since the options
+    gets 401, and nothing changes."""
+    registration = _parse_registration(body.registration)
+    client_data = parse_client_data_json(registration.response.client_data_json)
+    account_id, code_hash = await _take_code_challenge(session, client_data.challenge, now)
+    verified = _verify_registration(settings, registration, client_data.challenge)
+    # A write first, which takes the database's write lock for the rest of the transaction.
+    if not await spend_code(session, account_id, code_hash, now):
+        await session.rollback()
+        raise ApiError("unauthorized", "The code was used, replaced or has expired.")
+    session.add(_new_passkey(account_id, verified, body.label, now))
+    await delete_sign_ins(session, account_id)
+    opened, secret = create_sign_in(session, account_id, "passkey", now)
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise _already_added() from None
+    return opened, secret
 
 
 async def list_passkeys(session: AsyncSession, account_id: uuid.UUID) -> list[Passkey]:

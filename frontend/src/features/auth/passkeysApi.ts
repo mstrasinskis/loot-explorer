@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '../../api/client';
 import type { components } from '../../api/schema.gen';
 
+type CodeSignInOptionsRequest = components['schemas']['CodeSignInOptionsRequest'];
+type CodeSignInRequest = components['schemas']['CodeSignInRequest'];
 type PasskeyList = components['schemas']['PasskeyList'];
 type PasskeyRegistrationOptions = components['schemas']['PasskeyRegistrationOptions'];
 type PasskeyResponse = components['schemas']['PasskeyResponse'];
@@ -47,6 +49,30 @@ export const readSignInOptions = (): Promise<SignInOptions> =>
  */
 export const signInWithPasskey = (body: SignInRequest): Promise<SignInResponse> =>
   apiRequest<SignInResponse>('/api/sign-ins', { method: 'POST', json: body, withoutSignIn: true });
+
+/**
+ * The options of the passkey that this device makes as it signs in with the catalog's one-time
+ * code, or `unauthorized` for a name or a code that is wrong, or a code that expired.
+ */
+export const readCodeSignInOptions = (
+  body: CodeSignInOptionsRequest,
+): Promise<PasskeyRegistrationOptions> =>
+  apiRequest<PasskeyRegistrationOptions>('/api/sign-ins/code/options', {
+    method: 'POST',
+    json: body,
+    withoutSignIn: true,
+  });
+
+/**
+ * Sign in with the passkey that the code's options made: the code is spent, every other sign-in
+ * of the catalog ends, and this device signs in, with the secret in the answer's cookie.
+ */
+export const signInWithCode = (body: CodeSignInRequest): Promise<SignInResponse> =>
+  apiRequest<SignInResponse>('/api/sign-ins/code', {
+    method: 'POST',
+    json: body,
+    withoutSignIn: true,
+  });
 
 /** The options of a forgotten password's reset by any passkey of the site. */
 export const readResetOptions = (): Promise<SignInOptions> =>

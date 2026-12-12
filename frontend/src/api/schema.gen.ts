@@ -746,6 +746,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sign-ins/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign In With Code
+         * @description Sign in with a one-time code (ADR-0043): add the passkey that the creation made, by its
+         *     label, spend the code, end every sign-in of the account and open one of this device, whose
+         *     secret the response's `loot_sign_in` cookie holds, as a sign-in's.
+         *
+         *     400 `invalid_request` for a challenge that is unknown, spent or expired, a response that does
+         *     not verify, or a passkey already added, which spend no code; 401 `unauthorized` for a code
+         *     spent, replaced or expired since the options.
+         */
+        post: operations["sign_in_with_code"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sign-ins/code/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Code Sign In Options
+         * @description The options of the passkey that this device makes as it signs in with the account's
+         *     one-time code, such as a recovery code that whoever runs the instance printed (ADR-0043), for
+         *     `navigator.credentials.create()`, as adding a passkey's are. It needs no sign-in, and spends
+         *     no code: `POST /api/sign-ins/code` does. The challenge lasts five minutes.
+         *
+         *     401 `unauthorized` for an unknown name and for a code that is wrong or expired alike.
+         */
+        post: operations["code_sign_in_options"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sign-ins/current": {
         parameters: {
             query?: never;
@@ -1370,6 +1421,34 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** CodeSignInOptionsRequest */
+        CodeSignInOptionsRequest: {
+            /**
+             * Code
+             * @description The account's one-time code as the person typed it: either case, with or without the spaces or hyphens between its groups
+             */
+            code: string;
+            /**
+             * Name
+             * @description The account's name, whatever its case
+             */
+            name: string;
+        };
+        /** CodeSignInRequest */
+        CodeSignInRequest: {
+            /**
+             * Label
+             * @description What the person calls the new passkey, such as the device
+             */
+            label: string;
+            /**
+             * Registration
+             * @description The `PublicKeyCredential` of the creation with the options of `POST /api/sign-ins/code/options`, as JSON
+             */
+            registration: {
+                [key: string]: unknown;
+            };
         };
         /**
          * ConfirmedRequest
@@ -4349,6 +4428,114 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sign_in_with_code: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeSignInRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInResponse"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    code_sign_in_options: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeSignInOptionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyRegistrationOptions"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description unauthorized */
             401: {
