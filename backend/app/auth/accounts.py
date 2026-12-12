@@ -19,12 +19,12 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.names import name_key
 from app.auth.passwords import (
     SIGN_IN_RETRY_SECONDS,
     PasswordGuesses,
     SignInChecks,
     hash_password,
-    name_key,
     needs_new_hash,
     unknown_name_hash,
     verify_password,

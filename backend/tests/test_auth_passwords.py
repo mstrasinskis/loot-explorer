@@ -5,6 +5,7 @@ import time
 
 import pytest
 
+from app.auth.names import name_key
 from app.auth.passwords import (
     FIRST_WAIT_SECONDS,
     FORGET_AFTER_SECONDS,
@@ -15,7 +16,6 @@ from app.auth.passwords import (
     PasswordGuesses,
     SignInChecks,
     hash_password,
-    name_key,
     needs_new_hash,
     unknown_name_hash,
     verify_password,

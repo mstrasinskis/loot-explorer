@@ -5,7 +5,8 @@ The code map of `app/auth/`. [backend/AGENTS.md](../../AGENTS.md) holds the back
 ## Code map
 
 - `app/auth/`: who a request is: the accounts, the passwords, the passkeys, the sign-ins, the one-time codes and the dependencies that guard every route ([ADR-0034](../../../docs/adr/0034-password-accounts-and-an-instance-key.md), [ADR-0043](../../../docs/adr/0043-accounts-with-passkeys-alone.md)).
-  - `passwords.py`: the bounds of a name and a password, `name_key()`, the name as the instance compares it, and the Argon2id hashes, in `HASH_THREADS`, a pool of their own, so a flood of sign-ins takes no thread of the default pool.
+  - `names.py`: the bounds of a name, and `name_key()`, the name as the instance compares it.
+  - `passwords.py`: the bounds of a password, and the Argon2id hashes, in `HASH_THREADS`, a pool of their own, so a flood of sign-ins takes no thread of the default pool.
     - A sign-in with an unknown name verifies against `unknown_name_hash()`, so it takes the same work as a wrong password.
     - `PasswordGuesses` counts each name's wrong passwords in a row, in the process. After `WRONG_GUESSES`, the name takes no password for a while, twice as long after each further one up to a cap, until a right one. A guess counts before its check, so guesses sent at once cannot pass the limit together. A try's work does not grow with the names kept.
     - `SignInChecks` caps the sign-ins with a password checked at once. One beyond the cap gets 429 before its name's count, so it counts as no guess (`docs/security-review.md`, O-10).

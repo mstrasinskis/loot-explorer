@@ -17,7 +17,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.passwords import name_key
+from app.auth.names import name_key
 from app.models import Account, OneTimeCode
 
 # Crockford's base32, without I, L, O and U, so that a code copied by hand is not misread

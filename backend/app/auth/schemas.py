@@ -9,12 +9,8 @@ from typing import Annotated, Any, Literal
 from pydantic import AfterValidator, Field, StringConstraints
 from pydantic_core import PydanticCustomError
 
-from app.auth.passwords import (
-    MAX_NAME_LENGTH,
-    MAX_PASSWORD_LENGTH,
-    MIN_NAME_LENGTH,
-    MIN_PASSWORD_LENGTH,
-)
+from app.auth.names import MAX_NAME_LENGTH, MIN_NAME_LENGTH
+from app.auth.passwords import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 from app.catalog.fields import Storable
 from app.config import MAX_SIGNUP_PASSWORD_LENGTH
 from app.schemas import ApiModel, StrictApiModel

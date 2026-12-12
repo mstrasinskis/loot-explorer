@@ -1,4 +1,4 @@
-"""Passwords and names: their bounds, the Argon2id hashes of the passwords in threads of their
+"""Passwords: their bounds, the Argon2id hashes of the passwords in threads of their
 own, the limit of the wrong guesses per name (ADR-0034), and the cap of the sign-ins with a
 password that the instance checks at once."""
 
@@ -7,7 +7,6 @@ import math
 import os
 import re
 import time
-import unicodedata
 from collections import OrderedDict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -16,8 +15,6 @@ from dataclasses import dataclass
 from cryptography.exceptions import InvalidKey
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 
-MIN_NAME_LENGTH = 3
-MAX_NAME_LENGTH = 40
 MIN_PASSWORD_LENGTH = 12
 MAX_PASSWORD_LENGTH = 128
 
@@ -52,11 +49,6 @@ _hash_threads = ThreadPoolExecutor(HASH_THREADS, thread_name_prefix="argon2id")
 # hashes than these.
 SIGN_IN_CHECKS = 4
 SIGN_IN_RETRY_SECONDS = 1
-
-
-def name_key(name: str) -> str:
-    """The name as the instance compares it, whatever its case: `Ana` and `ana` are one name."""
-    return unicodedata.normalize("NFKC", name).casefold()
 
 
 def _hash(password: str) -> str:
