@@ -21,7 +21,7 @@ The plans of the stages before Stage 9 are in git's history, each with its stage
 
 ## Stages
 
-The ADRs, the backlog and the history name the stages by their numbers. Stages 1 to 9 are done:
+The ADRs, the backlog and the history name the stages by their numbers. Stages 1 to 9 are done, and Stage 10 is planned:
 
 - **1:** recognition on FastAPI
 - **2:** the recognition eval and the choice of its model
@@ -33,6 +33,7 @@ The ADRs, the backlog and the history name the stages by their numbers. Stages 1
 - **7:** the cloud deployment on Render and Supabase, which Stage 9 removed
 - **8:** decluttering, built from an implementation proposal that git keeps, and now the search for replaceable things in the chat, with the marks *Loved* and *Rethink* on the things ([ADR-0036](adr/0036-decluttering-in-the-chat.md)); no run has measured its judge ([backlog](backlog.md#the-search-for-replaceable-things-not-calibrated))
 - **9:** the self-hosted release, [below](#stage-9-the-self-hosted-release)
+- **10:** accounts with passkeys alone, [below](#stage-10-accounts-with-passkeys-alone)
 
 Going live waits for the gates in [backlog.md](backlog.md#gates).
 
@@ -54,9 +55,21 @@ The steps, in order. Each is a branch of its own that leaves the tests green and
 
 What still needs the author: the paid runs, which are the ingestion of the help after it changes and the smoke checks over the knowledge base's new ranking and the new accounts ([testing.md](testing.md#smoke-checks)), a try of the image on a real host, with the install guide's ways of HTTPS in front and its hosts ([testing.md](testing.md#what-nothing-checks)), and a try of the passkeys on real devices ([backlog](backlog.md#passkeys-on-real-devices)).
 
+## Stage 10: accounts with passkeys alone
+
+An account keeps its name and loses its password: a catalog is created with its first passkey, a passkey signs in and confirms each change of the keys, a device without one signs in from a device that is signed in, and whoever runs the instance gives a recovery code where it set a password ([ADR-0043](adr/0043-accounts-with-passkeys-alone.md)). No instance holds an account to carry over, so no data moves.
+
+The steps, in order. Each is a branch of its own that leaves the tests green and the documents true of what it changed. No release comes between them: after step 3, a device on plain HTTP has no way in until step 4, and the release after step 5 ships them together.
+
+1. **The decision,** which is done: ADR-0043.
+2. **Recovery codes,** beside the password: `python -m app.auth.recovery_code NAME`, and *Use a recovery code* on the start screen, which adds a passkey, ends every sign-in of the account and opens one of the device. [running.md](running.md) names the code beside the command that sets a password.
+3. **Passkeys in place of the password:** the creation with the first passkey, and the Signal API for the passkey of a refused one; the confirmation by a passkey; the last passkey kept, and Settings' mark of a passkey that does not sync; the password's routes, hashes, limits, reset, command and column removed, the column by a migration; the seed with a recovery code for its account; and the smoke checks and `npm run test:built` signed in with passkeys of software. The start screen, Settings, the help, the guides, the principles above and the security review follow.
+4. **Sign in from another device:** the device links with their cookie, *Sign in from another device* on the start screen and *Sign in another device* in Settings, the window in which a linked device adds its passkey, and the start screen on plain HTTP. The help and the install guide's local network follow.
+5. **A try on real devices and the release:** each ceremony on the author's devices, an iPhone, a Mac, an Android phone and a Windows computer, a device link and a recovery code among them ([backlog](backlog.md#passkeys-on-real-devices)); the README's pictures, the demo and the changelog; then a release, which is the author's.
+
 ## Next steps
 
-With [Stage 9](#stage-9-the-self-hosted-release) done, the [backlog](backlog.md) holds the candidates, in the order the author would take them:
+With [Stage 9](#stage-9-the-self-hosted-release) done and [Stage 10](#stage-10-accounts-with-passkeys-alone) planned, the [backlog](backlog.md) holds the other candidates, in the order the author would take them:
 
 1. **The quality of decluttering.** The judge of the search, which matches three of the four planted targets, not the same three from run to run, and misses one of the three traps in the replaceable eval's judged stage: its prompt and its settings, measured by runs of that stage on the seed, against the planted targets and traps, and from them the threshold of the function matches, the size of the judge's calls, its reasoning effort, the cap of a search and the chat's estimate ([backlog](backlog.md#the-search-for-replaceable-things-not-calibrated)); then a review on a real collection, which the privacy gate governs, and an LLM judge over the assistant's replies to a request to declutter ([backlog](backlog.md#an-llm-judge-over-the-decluttering-journey)).
 2. **An eval of the chat and its tool calls.** The smoke checks tell a broken agent from a working one. The next step is an eval that measures the answers: more conversations, follow-ups included, the tool the model should pick against the one it picked, a judge of the replies as the search eval measured retrieval, and a run per candidate chat model, so that D6 and D4 are settled by numbers. The LangSmith traces already hold every call of a run with its arguments, results and tokens, and the smoke checks trace into a project of their own, so the eval has its data ([ADR-0015](adr/0015-langsmith-tracing.md)).
@@ -114,10 +127,11 @@ The numbers are sequential, and a withdrawn ADR leaves a gap.
 - [ADR-0030](adr/0030-passkey-sign-in.md): a passkey signs in beside the token, through the PRF extension, whose bytes seal the account key once more; a sign-in is a device's credential for 30 days, in the token's format, ended one at a time or everywhere; the token stays the key of last resort, and its holder can replace it; superseded by [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)
 - [ADR-0031](adr/0031-passkeys-first.md): a new catalog starts with a passkey and no token, the token is an optional backup key, and a sign-in confirms a change of the keys with a passkey; superseded by [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)
 - [ADR-0033](adr/0033-one-image-with-sqlite.md): one image runs the whole app, with SQLite and the photos in one data directory; the backend serves the frontend, the knowledge base is compared in numpy with FTS5, sign-up closes once an instance has a catalog, and Render and Supabase leave; Stage 9 built it
-- [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md): an account has a name and a password, with passkeys as an addition without the PRF, and whoever runs the instance sets a forgotten password again; Stage 9 built it
+- [ADR-0034](adr/0034-password-accounts-and-an-instance-key.md): an account has a name and a password, with passkeys as an addition without the PRF, and whoever runs the instance sets a forgotten password again; Stage 9 built it, and [ADR-0043](adr/0043-accounts-with-passkeys-alone.md) replaces the password
 - [ADR-0035](adr/0035-releases-and-versions.md): a release is a semantic version, a changelog entry and a tag of the author's, which publishes the image through GitHub Actions to GitHub's container registry; the app shows its version and links to its source; Stage 9 built it
 - [ADR-0036](adr/0036-decluttering-in-the-chat.md): decluttering is the assistant's tool `find_replaceable`: the vectors of the functions propose pairs, the chat model judges each pair under a strict schema, the code forms the groups, and the verdicts are kept; the person marks a thing *Loved* or *Rethink*, which *Your things* filters by, and the sessions and the trials go
 - [ADR-0039](adr/0039-no-encryption-at-rest.md): the content is stored in the clear in the data directory, which the disk's encryption and an encrypting backup tool protect; the seal at rest and the instance key go, and a database with accounts from before is refused, its catalogs carried over by the export
 - [ADR-0040](adr/0040-the-sign-in-in-a-cookie.md): the browser carries the sign-in in an `HttpOnly` cookie, `SameSite=Lax`, and a script as the Bearer; the pictures are plain images by versioned URLs, which the browser's HTTP cache keeps until a sign-out clears it, and the export is a link that streams to the disk
 - [ADR-0041](adr/0041-photos-deleted-after-the-commit.md): a photo that no row names any more is deleted after the commit that lets go of it, at best effort, and one sweep at each start, before the app serves, deletes the photos that no item names, the folders of deleted accounts and the files of a write that stopped halfway; the queue and the periodic jobs go
-- [ADR-0042](adr/0042-a-passkey-resets-a-forgotten-password.md): a passkey of the account sets a new password in place of a forgotten one on the start screen, which ends every sign-in of the account; a new catalog offers a passkey right after its creation, and the command stays for a person without one
+- [ADR-0042](adr/0042-a-passkey-resets-a-forgotten-password.md): a passkey of the account sets a new password in place of a forgotten one on the start screen, which ends every sign-in of the account; a new catalog offers a passkey right after its creation, and the command stays for a person without one; superseded by [ADR-0043](adr/0043-accounts-with-passkeys-alone.md)
+- [ADR-0043](adr/0043-accounts-with-passkeys-alone.md): an account has a name and passkeys and no password: a catalog is created with its first passkey, a passkey confirms each change of the keys and the last one stays, a device without one signs in by a code that a signed-in device approves, and whoever runs the instance gives a recovery code that adds a passkey; Stage 10 builds it

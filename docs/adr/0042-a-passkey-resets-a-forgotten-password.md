@@ -1,6 +1,8 @@
 # ADR-0042: A passkey sets a new password in place of a forgotten one
 
-**Status:** Accepted · 2026-12-10
+**Status:** Superseded by [ADR-0043](0043-accounts-with-passkeys-alone.md) · 2026-12-12
+
+ADR-0043 takes the password away, and with it this reset. Stage 10 builds it ([roadmap](../roadmap.md#stage-10-accounts-with-passkeys-alone)), and until then the code implements this ADR.
 
 It revises [ADR-0034](0034-password-accounts-and-an-instance-key.md) on two points: the current password no longer confirms every change of what outlives a sign-in, and a forgotten password no longer needs whoever runs the instance.
 
