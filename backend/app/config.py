@@ -78,6 +78,14 @@ def _origin_host(hostname: str, *, bracketed: bool) -> str | None:
     return host if _HOST_NAME.fullmatch(host) else None
 
 
+def _is_ip_address(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host.removeprefix("[").removesuffix("]"))
+    except ValueError:
+        return False
+    return True
+
+
 class Settings(BaseSettings):
     """Configuration from environment variables and `backend/.env`.
 
@@ -124,7 +132,9 @@ class Settings(BaseSettings):
     # The address that people open, such as https://loot.example.com: a scheme, a host and a
     # port, with no path (docs/adr/0033-one-image-with-sqlite.md). It is stored as its origin,
     # the one origin that may answer a passkey's ceremony, and its host is the passkeys' relying
-    # party, to which every passkey belongs. In development it is the dev server's address.
+    # party, to which every passkey belongs. It is an https address, or http on localhost, since
+    # a browser makes passkeys nowhere else (docs/adr/0043-accounts-with-passkeys-alone.md). In
+    # development it is the dev server's address.
     base_url: str = "http://localhost:8000"
     # The data directory, which holds the database and the photos
     # (docs/adr/0033-one-image-with-sqlite.md). A relative path is relative to backend/.
@@ -192,7 +202,12 @@ class Settings(BaseSettings):
             raise ValueError(f"{problem}, with no path")
         host = _origin_host(parts.hostname, bracketed=parts.netloc.startswith("["))
         if host is None:
-            raise ValueError(f"{problem}, with a host that is a domain name or an IP address")
+            raise ValueError(f"{problem}, with a host that is a domain name")
+        # A browser makes passkeys nowhere else, so nobody could sign in (ADR-0043).
+        if _is_ip_address(host):
+            raise ValueError(f"{problem}, with a domain name: an IP address has no passkeys")
+        if parts.scheme == "http" and host != "localhost":
+            raise ValueError(f"{problem}, with https: plain http has passkeys on localhost alone")
         default_port = 443 if parts.scheme == "https" else 80
         return f"{parts.scheme}://{host}" + (f":{port}" if port not in (None, default_port) else "")
 

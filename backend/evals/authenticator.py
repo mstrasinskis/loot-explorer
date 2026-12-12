@@ -25,7 +25,8 @@ FLAG_ATTESTED_CREDENTIAL_DATA = 0x40
 
 class FakeAuthenticator:
     """One passkey. `sign_count` is 0 and stays, as a synced passkey's does, unless a test sets
-    it; `user_verified` says whether the person's gesture verified them."""
+    it; `user_verified` says whether the person's gesture verified them, and `backed_up` whether
+    the passkey syncs, as a password manager's does, or stays on its device."""
 
     def __init__(
         self,
@@ -33,10 +34,12 @@ class FakeAuthenticator:
         rp_id: str = RP_ID,
         origin: str = ORIGIN,
         user_verified: bool = True,
+        backed_up: bool = True,
     ) -> None:
         self.rp_id = rp_id
         self.origin = origin
         self.user_verified = user_verified
+        self.backed_up = backed_up
         self.sign_count = 0
         self.credential_id = os.urandom(16)
         self.user_handle: bytes | None = None
@@ -105,7 +108,9 @@ class FakeAuthenticator:
         return json.dumps(data).encode()
 
     def _authenticator_data(self, *flags: int) -> bytes:
-        combined = FLAG_USER_PRESENT | FLAG_BACKUP_ELIGIBLE | FLAG_BACKED_UP
+        combined = FLAG_USER_PRESENT
+        if self.backed_up:
+            combined |= FLAG_BACKUP_ELIGIBLE | FLAG_BACKED_UP
         if self.user_verified:
             combined |= FLAG_USER_VERIFIED
         for flag in flags:

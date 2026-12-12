@@ -21,7 +21,6 @@ from app.archive.router import IMPORT_PATH
 from app.archive.router import router as archive_router
 from app.assistant.agent import build_assistant_model
 from app.assistant.router import router as assistant_router
-from app.auth.passwords import PasswordGuesses, SignInChecks, unknown_name_hash
 from app.auth.router import router as auth_router
 from app.auth.tokens import REDACT_TOKENS
 from app.before_you_buy.agent import build_before_you_buy_model
@@ -276,13 +275,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Async sessions cannot lazy-load, so queries load what they need explicitly, and
         # loaded objects stay readable after a commit.
         app.state.sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
-        try:
-            # Made now, so that no sign-in with an unknown name waits for it, and none tells
-            # an unknown name by taking longer.
-            await unknown_name_hash()
-        except BaseException:
-            await engine.dispose()
-            raise
         app.state.knowledge_store = KnowledgeStore(engine)
         # With LANGSMITH_API_KEY, the client that the assistant's traces go through. It sends
         # from a thread of its own, and never fails a request (ADR-0015).
@@ -345,8 +337,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.request_limit = RequestLimit(settings.model_requests_per_minute)
-    app.state.password_guesses = PasswordGuesses()
-    app.state.sign_in_checks = SignInChecks()
     generate_openapi = app.openapi
 
     def openapi() -> dict[str, Any]:

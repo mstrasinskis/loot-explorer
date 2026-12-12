@@ -4,16 +4,10 @@ import { storeSignIn } from './authState';
 import { ApiRequestError, userMessage } from '../../api/errors';
 import { TextField } from '../../components/fields/TextField';
 import { Button } from '../../components/ui/button';
-import { createAccount, type SignInResponse } from './accountApi';
-import PasskeyOffer from './PasskeyOffer';
-import {
-  MAX_NAME_LENGTH,
-  MAX_PASSWORD_LENGTH,
-  nameProblem,
-  newPasswordProblem,
-  repeatProblem,
-} from './passwords';
-import { isPasskeySupported } from './webauthn';
+import { createAccount, readAccountOptions, type SignInResponse } from './accountApi';
+import { deviceLabel } from './deviceLabel';
+import { MAX_NAME_LENGTH, nameProblem } from './names';
+import { createPasskey, forgetPasskey, isCeremonyCancelled, isCeremonyRefusal } from './webauthn';
 
 const CREATE_FAILED_MESSAGE = "Couldn't create a catalog right now. Try again later.";
 const NAME_TAKEN_MESSAGE = 'Another catalog has this name. Choose another one.';
@@ -22,37 +16,55 @@ const SIGNUP_CLOSED_MESSAGE =
 const SIGNUP_PASSWORD_MISSING_MESSAGE = 'Enter the sign-up password.';
 const SIGNUP_PASSWORD_WRONG_MESSAGE =
   "This isn't the server's sign-up password. Check it and try again.";
+const PASSKEY_EXPIRED_MESSAGE = 'The passkey prompt timed out. Try again.';
+const UNSUPPORTED_MESSAGE = "This browser can't make the passkey that a catalog needs.";
 
-type Problems = { name: string; password: string; again: string; signupPassword: string };
+type Problems = { name: string; signupPassword: string };
 
-const NO_PROBLEMS: Problems = { name: '', password: '', again: '', signupPassword: '' };
+const NO_PROBLEMS: Problems = { name: '', signupPassword: '' };
 
 /**
- * *Create a new catalog*: its name and password, typed twice, and the server's sign-up password,
- * whose field appears once the server asks for it. A server without one never asks. Where the
- * browser can make passkeys, the catalog then offers one, and opens with this device signed in.
+ * *Create a new catalog*: its name, and the server's sign-up password, whose field appears once
+ * the server asks for it. A server without one never asks. The catalog's first passkey, which
+ * this device makes, signs in, and the catalog opens (ADR-0043).
  */
 const NewCatalogForm: React.FC<{ onSignIn: () => void }> = ({ onSignIn }) => {
   const [name, setName] = useState('');
-  const [password, setPassword] = useState('');
-  const [again, setAgain] = useState('');
   const [needsSignupPassword, setNeedsSignupPassword] = useState(false);
   const [signupPassword, setSignupPassword] = useState('');
   const [problems, setProblems] = useState<Problems>(NO_PROBLEMS);
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);
-  // The new catalog's sign-in, held while the passkey is offered
-  const [created, setCreated] = useState<SignInResponse | null>(null);
+
+  const refuse = (failure: unknown) => {
+    if (failure instanceof ApiRequestError && failure.code === 'invalid_signup_password') {
+      // The first refusal only asks for the password, because none was sent.
+      if (needsSignupPassword) {
+        setProblems({ ...NO_PROBLEMS, signupPassword: SIGNUP_PASSWORD_WRONG_MESSAGE });
+      }
+      setNeedsSignupPassword(true);
+    } else if (failure instanceof ApiRequestError && failure.code === 'name_taken') {
+      setProblems({ ...NO_PROBLEMS, name: NAME_TAKEN_MESSAGE });
+    } else if (isCeremonyRefusal(failure, 'NotSupportedError')) {
+      setError(UNSUPPORTED_MESSAGE);
+    } else if (!isCeremonyCancelled(failure)) {
+      // A dismissed prompt leaves the form as it was.
+      setError(
+        userMessage(failure, CREATE_FAILED_MESSAGE, {
+          signup_closed: SIGNUP_CLOSED_MESSAGE,
+          invalid_request: PASSKEY_EXPIRED_MESSAGE,
+        }),
+      );
+    }
+  };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    // The name is trimmed, as the server wants it; a password is sent as it was typed.
+    // The name is trimmed, as the server wants it.
     const trimmedName = name.trim();
     const sentSignupPassword = signupPassword.trim();
     const found: Problems = {
       name: nameProblem(trimmedName),
-      password: newPasswordProblem(password),
-      again: repeatProblem(password, again),
       signupPassword:
         needsSignupPassword && sentSignupPassword === '' ? SIGNUP_PASSWORD_MISSING_MESSAGE : '',
     };
@@ -62,37 +74,29 @@ const NewCatalogForm: React.FC<{ onSignIn: () => void }> = ({ onSignIn }) => {
 
     setCreating(true);
     let signIn: SignInResponse;
+    let registration: Record<string, unknown> | null = null;
+    let rpId = '';
     try {
-      signIn = await createAccount({
+      const options = await readAccountOptions({
         name: trimmedName,
-        password,
         signupPassword: needsSignupPassword ? sentSignupPassword : undefined,
       });
+      rpId = (options.creation.rp as { id: string }).id;
+      registration = await createPasskey(options.creation);
+      signIn = await createAccount({ label: deviceLabel(), registration });
     } catch (failure) {
       setCreating(false);
-      if (failure instanceof ApiRequestError && failure.code === 'invalid_signup_password') {
-        // The first refusal only asks for the password, because none was sent.
-        if (needsSignupPassword) {
-          setProblems({ ...NO_PROBLEMS, signupPassword: SIGNUP_PASSWORD_WRONG_MESSAGE });
-        }
-        setNeedsSignupPassword(true);
-      } else if (failure instanceof ApiRequestError && failure.code === 'name_taken') {
-        setProblems({ ...NO_PROBLEMS, name: NAME_TAKEN_MESSAGE });
-      } else {
-        setError(
-          userMessage(failure, CREATE_FAILED_MESSAGE, { signup_closed: SIGNUP_CLOSED_MESSAGE }),
-        );
+      // The server refused the passkey that the device made, as for a name taken meanwhile, so
+      // no catalog holds it. A 5xx might have come after the commit.
+      if (registration !== null && failure instanceof ApiRequestError && failure.status < 500) {
+        void forgetPasskey(rpId, String(registration.id));
       }
+      refuse(failure);
       return;
     }
     // The catalog opens once the sign-in is stored.
-    if (isPasskeySupported()) setCreated(signIn);
-    else storeSignIn(signIn);
+    storeSignIn(signIn);
   };
-
-  if (created !== null) {
-    return <PasskeyOffer password={password} onDone={() => storeSignIn(created)} />;
-  }
 
   return (
     <form
@@ -103,9 +107,9 @@ const NewCatalogForm: React.FC<{ onSignIn: () => void }> = ({ onSignIn }) => {
       <div>
         <h2 className="font-heading text-2xl font-medium">Create a new catalog</h2>
         <p className="mt-2 text-muted-foreground">
-          The name and the password sign you in on every device. No email: nothing is sent to you.
-          If you forget the password, a passkey of the catalog sets a new one, or whoever runs this
-          server does.
+          Give it a name, then make its passkey with this device's unlock. The passkey signs you in,
+          and your password manager can sync it to your other devices. No password and no email:
+          nothing is sent to you.
         </p>
       </div>
       <TextField
@@ -118,31 +122,6 @@ const NewCatalogForm: React.FC<{ onSignIn: () => void }> = ({ onSignIn }) => {
         invalid={Boolean(problems.name)}
         errorMessage={problems.name}
         testId="account-new-name-input"
-      />
-      <TextField
-        label="Password"
-        description="12 characters or more. A phrase of a few words is easy to remember."
-        type="password"
-        value={password}
-        onChange={setPassword}
-        autoComplete="new-password"
-        maxLength={MAX_PASSWORD_LENGTH}
-        disabled={creating}
-        invalid={Boolean(problems.password)}
-        errorMessage={problems.password}
-        testId="account-new-password-input"
-      />
-      <TextField
-        label="Password again"
-        type="password"
-        value={again}
-        onChange={setAgain}
-        autoComplete="new-password"
-        maxLength={MAX_PASSWORD_LENGTH}
-        disabled={creating}
-        invalid={Boolean(problems.again)}
-        errorMessage={problems.again}
-        testId="account-new-password-again-input"
       />
       {needsSignupPassword && (
         <TextField

@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-The dev server runs on http://localhost:5173 and proxies `/api` to the Loot Explorer backend at http://127.0.0.1:8000. For passkeys there, the backend's `BASE_URL` is `http://localhost:5173`, the dev server's address ([backend README](../backend/README.md#configuration)).
+The dev server runs on http://localhost:5173 and proxies `/api` to the Loot Explorer backend at http://127.0.0.1:8000. A catalog opens with a passkey alone, so the backend's `BASE_URL` is `http://localhost:5173`, the dev server's address, or no passkey signs in ([backend README](../backend/README.md#configuration)). Touch ID or a password manager that keeps passkeys makes them there. Without either, Chrome DevTools' WebAuthn panel does: enable the virtual authenticator environment and add a `ctap2` authenticator on the `internal` transport with *Supports resident keys* and *Supports user verification*.
 
 The app calls the API by its path alone, on the page's own origin: the dev server proxies `/api`, and an instance's backend serves the built app beside the API ([ADR-0033](../docs/adr/0033-one-image-with-sqlite.md)). Nothing configures another origin, and the backend allows none.
 
@@ -22,8 +22,7 @@ The app calls the API by its path alone, on the page's own origin: the dev serve
 | Script | Purpose |
 |--------|---------|
 | `npm run dev` | Vite dev server |
-| `npm run dev-host` | The same, exposed on the local network, for testing the camera on a phone. It exposes the `/api` proxy too, so use it only on a trusted network. A browser records only in a secure context, so dictation does not work over it. |
-| `npm run dev-https` | The same over HTTPS, under the Mac's hostname, for passkeys, dictation and the location on a phone, which need a secure context. It exposes the `/api` proxy too, so use it only on a trusted network. [HTTPS on the local network](#https-on-the-local-network) has its setup. |
+| `npm run dev-https` | The same over HTTPS, under the Mac's hostname, for a phone: its passkeys, camera, dictation and location, which need a secure context, since plain HTTP at a network address offers no way in. It exposes the `/api` proxy too, so use it only on a trusted network. [HTTPS on the local network](#https-on-the-local-network) has its setup. |
 | `npm run build` | Type check with `tsc -b`, then a production build into `dist/` |
 | `npm run lint` | Biome lint and format check |
 | `npm run format` | Apply Biome formatting |
@@ -59,13 +58,13 @@ The setup, once:
    BASE_URL=https://my-mac.local:5173
    ```
 
-Then run `npm run dev-https` and open `https://my-mac.local:5173` on the phone, on the same network, and on the Mac too: while `BASE_URL` names the Mac, the passkeys of `http://localhost:5173` stop working, because the passkeys belong to the host of `BASE_URL` and a browser refuses a relying party that is not the page's host. `BASE_URL=http://localhost:5173` brings them back. Nothing has added a passkey from a real phone this way yet ([backlog](../docs/backlog.md#passkeys-on-real-devices)).
+Then run `npm run dev-https` and open `https://my-mac.local:5173` on the phone, on the same network, and on the Mac too: while `BASE_URL` names the Mac, the passkeys of `http://localhost:5173` stop working, because the passkeys belong to the host of `BASE_URL` and a browser refuses a relying party that is not the page's host. `BASE_URL=http://localhost:5173` brings them back. A catalog whose passkeys belong to the other name comes in under this one with a recovery code, which `uv run python -m app.auth.recovery_code NAME` prints in `backend/`, and *Use a code*. Nothing has added a passkey from a real phone this way yet ([backlog](../docs/backlog.md#passkeys-on-real-devices)).
 
 ## Data
 
-- The app starts with an account. Its start screen creates one on the backend with a name and a password, signs in to one with them, or signs in with a passkey that Settings added. Each opens a sign-in of the device for 30 days.
-- The item catalog, photos included, lives on the backend, which the app reaches through `/api`. The sign-in's secret lives in the backend's HttpOnly cookie, which no script on the page reads. The settings, and when the device's sign-in expires, live in `localStorage`; the password never does. The browser keeps the pictures that it loaded in its HTTP cache, and signing out empties it.
-- Settings can delete the catalog, confirmed by its password. The backend removes the account with its items, photos and statistics, and every sign-in of it stops working at once.
+- The app starts with an account, which has a name and passkeys and no password. Its start screen creates one on the backend with a name and the passkey that the device makes, signs in with a passkey, or with *Use a code* takes a one-time code, from *Add a device* in Settings or from whoever runs the server, and makes a passkey of the device. Each opens a sign-in of the device for 30 days. Outside a secure context, where no browser makes a passkey, it offers no way in.
+- The item catalog, photos included, lives on the backend, which the app reaches through `/api`. The sign-in's secret lives in the backend's HttpOnly cookie, which no script on the page reads. The settings, and when the device's sign-in expires, live in `localStorage`, and no secret does. The browser keeps the pictures that it loaded in its HTTP cache, and signing out empties it.
+- Settings can delete the catalog, confirmed by a passkey of it. The backend removes the account with its items, photos and statistics, and every sign-in of it stops working at once.
 - Recognition goes through the Loot Explorer backend. The app posts the photo to `/api/recognize` and never contacts OpenRouter itself. The backend sends it to the recognition model as it is.
 - The photo editor keeps a new photo as its draft, and *Save* sends it to `/api/items/{id}/photo`.
 - The backend records every billed recognition request, including a failed one. Settings shows the totals.

@@ -20,7 +20,7 @@ const newSignInId = (): string =>
   Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) => part.toString(16)).join('-');
 
 /**
- * Store the sign-in that the password or a passkey opened, or that a new catalog came with. Its
+ * Store the sign-in that a passkey or a one-time code opened, or that a new catalog came with. Its
  * secret is the server's cookie, which the browser sends with every request until it expires or
  * is ended.
  */

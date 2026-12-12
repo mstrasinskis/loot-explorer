@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { type ConsoleMessage, expect, type Locator, test } from '@playwright/test';
+import { type ConsoleMessage, expect, type Locator, type Page, test } from '@playwright/test';
+import { installSoftwarePasskeys } from '../tests/utils/passkey-utils';
 
 /**
  * The built app on the real backend, which `playwright.built.config.ts` starts, with nothing
@@ -15,12 +16,36 @@ const SIGN_IN_COOKIE = 'loot_sign_in';
 const PHOTO = path.join(import.meta.dirname, '../tests/assets/demo-small-stuff-01.jpg');
 
 /**
- * The form asks for the server's sign-up password only once the server has refused a creation
- * without it, and that 403 is logged twice: by the browser, and by the app's client.
+ * The form asks for the server's sign-up password only once the server has refused the options
+ * of a creation without it, and that 403 is logged twice: by the browser, and by the app's
+ * client.
  */
 const isSignUpRefusal = (message: ConsoleMessage): boolean =>
-  message.text().startsWith('/api/accounts answered 403 invalid_signup_password') ||
-  (message.location().url.endsWith('/api/accounts') && message.text().includes('403'));
+  message.text().startsWith('/api/accounts/options answered 403 invalid_signup_password') ||
+  (message.location().url.endsWith('/api/accounts/options') && message.text().includes('403'));
+
+/**
+ * Give the page an authenticator that the real server verifies: Chromium's virtual one, over CDP,
+ * and in WebKit, which has none, the software authenticator of the specs.
+ */
+const addAuthenticator = async (page: Page, browserName: string): Promise<void> => {
+  if (browserName !== 'chromium') {
+    await installSoftwarePasskeys(page);
+    return;
+  }
+  const client = await page.context().newCDPSession(page);
+  await client.send('WebAuthn.enable');
+  await client.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+};
 
 /** Whether the `<img>` has loaded its picture. */
 const hasLoaded = (image: Locator): Promise<boolean> =>
@@ -29,6 +54,7 @@ const hasLoaded = (image: Locator): Promise<boolean> =>
 test('runs the built app under its policy, signed in by its cookie alone', async ({
   page,
   context,
+  browserName,
 }, testInfo) => {
   const problems: string[] = [];
   page.on('console', (message) => {
@@ -40,27 +66,18 @@ test('runs the built app under its policy, signed in by its cookie alone', async
       console.error(`securitypolicyviolation: ${event.violatedDirective} ${event.blockedURI}`);
     });
   });
+  await addAuthenticator(page, browserName);
   const name = `Smoke ${testInfo.project.name} ${randomUUID().slice(0, 8)}`;
-  const password = `a pass phrase ${randomUUID()}`;
   const signupPassword = process.env.LOOT_BUILT_SIGNUP_PASSWORD ?? '';
 
-  await test.step('creates a catalog on the start screen, under the policy', async () => {
+  await test.step('creates a catalog with its passkey on the start screen, under the policy', async () => {
     const response = await page.goto('/');
     expect(response?.headers()['content-security-policy']).toContain("script-src 'self'");
     await page.getByTestId('account-create-button').click();
     await page.getByTestId('account-new-name-input').fill(name);
-    await page.getByTestId('account-new-password-input').fill(password);
-    await page.getByTestId('account-new-password-again-input').fill(password);
     await page.getByTestId('account-new-catalog-button').click();
     await page.getByTestId('account-signup-password-input').fill(signupPassword);
     await page.getByTestId('account-new-catalog-button').click();
-    // Where the browser can make passkeys, the catalog offers one first: WebKit on Linux cannot.
-    const canMakePasskeys = await page.evaluate(
-      () =>
-        typeof window.PublicKeyCredential !== 'undefined' &&
-        typeof navigator.credentials?.create === 'function',
-    );
-    if (canMakePasskeys) await page.getByTestId('account-passkey-offer-skip-button').click();
     await expect(page.getByTestId('assistant-intro')).toBeVisible();
   });
 
@@ -139,6 +156,13 @@ test('runs the built app under its policy, signed in by its cookie alone', async
     expect(cookies.map(({ name }) => name)).not.toContain(SIGN_IN_COOKIE);
     const items = await page.request.get('/api/items', { headers: CLIENT_HEADER });
     expect(items.status()).toBe(401);
+  });
+
+  await test.step('signs in again with the passkey', async () => {
+    await page.getByTestId('account-passkey-button').click();
+    await expect(page.getByTestId('settings-account-name')).toHaveText(name);
+    const items = await page.request.get('/api/items', { headers: CLIENT_HEADER });
+    expect(items.status()).toBe(200);
   });
 
   expect(problems).toEqual([]);

@@ -1,9 +1,8 @@
 """What the commands share. `uv run python -m app.seed`, `app.search.backfill` and
 `app.knowledge.ingest` open the same resources, count their embedding requests the same way and
-report a failure in the same words, as `app.backup` does, and the commands that take a name or a
-password read them the same way. In the image, every command runs as the image's user."""
+report a failure in the same words, as `app.backup` does, and the seed reads a line of stdin as
+any command would. In the image, every command runs as the image's user."""
 
-import getpass
 import os
 import pwd
 import sqlite3
@@ -17,7 +16,6 @@ import httpx
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.auth.passwords import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 from app.config import Settings
 from app.db import create_engine
 from app.errors import ApiError
@@ -135,27 +133,3 @@ def read_line(prompt: str) -> str:
     if sys.stdin.isatty():
         return input(prompt).strip()
     return sys.stdin.readline().strip()
-
-
-def read_secret(prompt: str) -> str:
-    """A secret line from stdin: typed without an echo at a terminal, or piped. It keeps its
-    spaces, since a password may have them at its ends."""
-    if sys.stdin.isatty():
-        return getpass.getpass(prompt)
-    return sys.stdin.readline().removesuffix("\n")
-
-
-def read_new_password() -> str | None:
-    """A new password from stdin, typed twice without an echo at a terminal, or piped once, or
-    None, with the reason on stderr, when it is too short, too long or typed differently."""
-    password = read_secret("New password: ")
-    if sys.stdin.isatty() and read_secret("The same password again: ") != password:
-        print("The two passwords differ.", file=sys.stderr)
-        return None
-    if not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH:
-        print(
-            f"A password has {MIN_PASSWORD_LENGTH} to {MAX_PASSWORD_LENGTH} characters.",
-            file=sys.stderr,
-        )
-        return None
-    return password

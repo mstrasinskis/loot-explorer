@@ -9,8 +9,9 @@ in backend/:
 
 The run makes a temporary data directory and migrates a new database in it, loads the seed into
 an account and ingests the library, then serves the app in this process and sends each check of
-evals/smoke/checks.py its requests, signed in to the seed account with its name and password. The
-instance gets a sign-up password of its own, made for the run. Once the spend reaches the cap, it
+evals/smoke/checks.py its requests, signed in to the seed account with a recovery code and a
+passkey of software, since nothing else signs in (ADR-0043). The instance gets a sign-up password
+of its own, made for the run. Once the spend reaches the cap, it
 starts no further check. It writes results/<date>-<commit>.md.
 """
 
@@ -24,7 +25,7 @@ import tempfile
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import httpx
@@ -34,7 +35,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app import seed
 from app.auth.accounts import set_chat_mode
 from app.auth.dependencies import CLIENT_HEADER_VALUE
-from app.auth.passwords import hash_password
+from app.auth.one_time_codes import set_recovery_code
 from app.catalog.photos import PhotoStore
 from app.config import BACKEND_DIR, Settings
 from app.db import create_engine
@@ -44,7 +45,7 @@ from app.knowledge.ingest import IngestCounts, ingest
 from app.llm.embeddings import InputType, OpenRouterEmbeddings
 from app.main import create_app
 from app.schemas import Usage
-from evals.smoke.checks import CHECKS, Check, Failed, Outcome, Smoke, signed_in_secret
+from evals.smoke.checks import CHECKS, Check, Failed, Outcome, Smoke, sign_in_with_code
 from evals.smoke.database import migrate
 
 EVAL_DIR = Path(__file__).resolve().parent
@@ -93,9 +94,8 @@ class Results:
 
 async def prepare(settings: Settings) -> tuple[str, float]:
     """Migrate the database of `settings`, load the seed into the account of `SEED_NAME`, in the
-    quick mode, and ingest the library. Returns the account's password, made for the run, and what the
-    embeddings cost."""
-    password = secrets.token_urlsafe(24)
+    quick mode, and ingest the library. Returns a recovery code of the account, which signs the
+    run in, and what the embeddings cost."""
     engine = create_engine(settings)
     try:
         await migrate(engine)
@@ -109,16 +109,16 @@ async def prepare(settings: Settings) -> tuple[str, float]:
                     PhotoStore(settings.photo_dir),
                     embeddings,
                     SEED_NAME,
-                    await hash_password(password),
                 )
                 # The quick mode, so that the chats run on CHAT_MODEL, the model that the
                 # results name, and not on the thorough model of a new account
                 await set_chat_mode(session, account.id, "quick")
+                code = await set_recovery_code(session, account.id, datetime.now(UTC))
             chunks = chunk_library(LIBRARY_DIR, CHUNK_SETTING)
             await ingest(engine, embeddings, chunks, IngestCounts())
     finally:
         await engine.dispose()
-    return password, embeddings.cost_cents / 100
+    return code, embeddings.cost_cents / 100
 
 
 async def spent_usd(smoke: Smoke) -> float:
@@ -174,7 +174,7 @@ async def run_smoke(
 ) -> Results:
     """Prepare the database of `settings`, then serve the app on it, sign in to the seed account
     and run the checks."""
-    password, setup_usd = await prepare(settings)
+    code, setup_usd = await prepare(settings)
     report(f"Loaded the seed and the library for ${setup_usd:.4f}")
     app = create_app(settings)
     async with (
@@ -186,14 +186,12 @@ async def run_smoke(
             timeout=None,
         ) as api,
     ):
-        signed_in = await api.post(
-            "/api/sign-ins/password", json={"name": SEED_NAME, "password": password}
-        )
-        signed_in.raise_for_status()
-        secret = signed_in_secret(signed_in)
+        secret = await sign_in_with_code(api, settings, SEED_NAME, code)
         api.headers["Authorization"] = f"Bearer {secret}"
         assert settings.signup_password is not None
-        smoke = Smoke(api, date.today(), [secret], settings.signup_password.get_secret_value())
+        smoke = Smoke(
+            api, date.today(), [secret], settings.signup_password.get_secret_value(), settings
+        )
         return await run_all(smoke, CHECKS, setup_usd, max_cost_usd, report)
 
 

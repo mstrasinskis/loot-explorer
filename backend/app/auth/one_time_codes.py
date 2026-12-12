@@ -2,9 +2,11 @@
 device that reaches no passkey of the account. The device takes the account's name and the code,
 makes a passkey of its own and is signed in (`passkeys.sign_in_with_code()`).
 
-Whoever runs the instance prints one as a recovery code, `python -m app.auth.recovery_code NAME`,
-which lives an hour and ends every other sign-in of the account when it is used. An account has
-one code at a time, stored only as its SHA-256: a new code replaces its last.
+Settings gives one for a new device, which a passkey of the account confirms, lives ten minutes
+and ends no sign-in. Whoever runs the instance prints one as a recovery code,
+`python -m app.auth.recovery_code NAME`, which lives an hour and ends every other sign-in of the
+account when it is used. An account has one code at a time, stored only as its SHA-256: a new
+code replaces its last.
 """
 
 import hashlib
@@ -25,6 +27,7 @@ ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 CODE_LENGTH = 16
 GROUP_LENGTH = 4
 RECOVERY_CODE_SECONDS = 3600
+DEVICE_CODE_SECONDS = 600
 
 # What a person may type in place of a character, by Crockford's rules: I and L for 1, O for 0
 _READ_AS = str.maketrans("ILO", "110")
@@ -54,14 +57,13 @@ def code_hash(code: str) -> bytes:
     return hashlib.sha256(code.encode()).digest()
 
 
-async def set_recovery_code(session: AsyncSession, account_id: uuid.UUID, now: datetime) -> str:
-    """Make a recovery code for the account, in place of its last code, commit, and return it.
-    The database keeps only its hash."""
+async def _set_code(
+    session: AsyncSession, account_id: uuid.UUID, expires_at: datetime, *, recovery: bool
+) -> str:
+    """Make a code for the account, in place of its last code, commit, and return it. The
+    database keeps only its hash."""
     code = new_code()
-    values = {
-        "code_hash": code_hash(code),
-        "expires_at": now + timedelta(seconds=RECOVERY_CODE_SECONDS),
-    }
+    values = {"code_hash": code_hash(code), "expires_at": expires_at, "recovery": recovery}
     await session.execute(
         insert(OneTimeCode)
         .values(account_id=account_id, **values)
@@ -69,6 +71,20 @@ async def set_recovery_code(session: AsyncSession, account_id: uuid.UUID, now: d
     )
     await session.commit()
     return code
+
+
+async def set_recovery_code(session: AsyncSession, account_id: uuid.UUID, now: datetime) -> str:
+    """A recovery code for the account, which whoever runs the instance prints."""
+    expires_at = now + timedelta(seconds=RECOVERY_CODE_SECONDS)
+    return await _set_code(session, account_id, expires_at, recovery=True)
+
+
+async def set_device_code(
+    session: AsyncSession, account_id: uuid.UUID, now: datetime
+) -> tuple[str, datetime]:
+    """A code for a new device, which Settings shows, with its expiry."""
+    expires_at = now + timedelta(seconds=DEVICE_CODE_SECONDS)
+    return await _set_code(session, account_id, expires_at, recovery=False), expires_at
 
 
 async def find_code(
@@ -95,10 +111,10 @@ async def find_code(
 
 async def spend_code(
     session: AsyncSession, account_id: uuid.UUID, stored: bytes, now: datetime
-) -> bool:
+) -> bool | None:
     """Spend the account's code if it is still the one of the hash `stored` and has not expired,
-    in the session's transaction, which the caller commits. False for a code spent, replaced or
-    expired meanwhile."""
+    in the session's transaction, which the caller commits, and return whether it was a recovery
+    code. None for a code spent, replaced or expired meanwhile."""
     spent = await session.execute(
         delete(OneTimeCode)
         .where(
@@ -106,6 +122,7 @@ async def spend_code(
             OneTimeCode.code_hash == stored,
             OneTimeCode.expires_at > now,
         )
-        .returning(OneTimeCode.account_id)
+        .returning(OneTimeCode.recovery)
     )
-    return spent.first() is not None
+    row = spent.first()
+    return None if row is None else row[0]

@@ -25,17 +25,15 @@ EMBEDDING_DIMENSION = 1024
 
 
 class Account(Base):
-    """An account (ADR-0034): its name and the Argon2id hash of its password."""
+    """An account (ADR-0043): its name, and the passkeys that sign it in."""
 
     __tablename__ = "accounts"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     # The name as the person chose it, which Settings shows and a passkey carries
     name: Mapped[str]
-    # The name as the instance compares it, whatever its case (app/auth/passwords.py)
+    # The name as the instance compares it, whatever its case (app/auth/names.py)
     name_key: Mapped[str] = mapped_column(unique=True)
-    # A PHC string, with its parameters and its salt
-    password_hash: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     # The number of the item created last, from which `save_item()` counts on. A number is never
     # reused, so a deleted item's number stays free.
@@ -62,13 +60,16 @@ class Passkey(Base):
     sign_count: Mapped[int]
     # What the person named it, to tell it from the others in Settings
     label: Mapped[str]
+    # Whether its authenticator reported, at its last use, that it is backed up, which is how a
+    # passkey syncs to the person's other devices. Settings marks one that stays on its device.
+    backed_up: Mapped[bool]
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     last_used_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
 
 class SignIn(Base):
-    """A sign-in (ADR-0034): a device's credential, which the password or a passkey opened and
-    which expires. Its secret is stored only as a SHA-256 digest."""
+    """A sign-in (ADR-0034): a device's credential, which a passkey opened and which expires. Its
+    secret is stored only as a SHA-256 digest."""
 
     __tablename__ = "sign_ins"
 
@@ -77,8 +78,6 @@ class SignIn(Base):
         ForeignKey("accounts.id", ondelete="CASCADE"), index=True
     )
     secret_hash: Mapped[bytes] = mapped_column(unique=True)
-    # What opened it: `password` or `passkey`
-    signed_in_by: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     expires_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
@@ -86,8 +85,9 @@ class SignIn(Base):
 class PasskeyChallenge(Base):
     """A challenge that the server issued for a passkey ceremony, until the response spends it
     or it expires. Its purpose says which ceremony, so that no response spends another
-    ceremony's: a registration's names the account that asked for it, and a sign-in's names
-    none, because the account is not known before the passkey answers."""
+    ceremony's: a registration's and a confirmation's name the account that asked for it, a
+    creation's holds what the account will be, and a sign-in's names none, because the account
+    is not known before the passkey answers."""
 
     __tablename__ = "passkey_challenges"
 
@@ -100,6 +100,12 @@ class PasskeyChallenge(Base):
     # A sign-in with a code's: the code's SHA-256, so that a code spent or replaced meanwhile
     # adds no passkey
     code_hash: Mapped[bytes | None]
+    # A creation's: the name, the ID that the account will get, which is the passkey's user handle
+    # and names no row yet, and whether the sign-up password matched, so that the creation asks
+    # for it once
+    name: Mapped[str | None]
+    new_account_id: Mapped[uuid.UUID | None]
+    signup_password_matched: Mapped[bool | None]
     expires_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 
@@ -114,6 +120,9 @@ class OneTimeCode(Base):
     )
     code_hash: Mapped[bytes]
     expires_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    # Whether whoever runs the instance printed it, a recovery code, which ends every other
+    # sign-in of the account as it signs a device in; a code from Settings ends none.
+    recovery: Mapped[bool]
 
 
 class Item(Base):

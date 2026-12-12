@@ -13,7 +13,7 @@ Loot Explorer is a personal inventory. You photograph your belongings, the app r
 - **Decluttering:** ask the chat "Help me declutter", and it finds the things that could replace each other and shows them in groups. You mark a thing *Loved*, never to be let go, or *Rethink*, and *Your things* shows the things to rethink.
 - **Before you buy:** *Before you buy* in the menu takes a photo of something you are thinking of buying, and talks the purchase over against what you already own.
 - **Dictation:** the microphone in the message field of every chat turns what you say into text, which you edit and send.
-- **Settings:** your account, with its name and password, your passkeys, the notes about you, the statistics of the AI requests, the refresh of the functions, the export and import of your catalog, and the version of the app with a link to its source.
+- **Settings:** your account, with its name, your passkeys and a code for a new device, the notes about you, the statistics of the AI requests, the refresh of the functions, the export and import of your catalog, and the version of the app with a link to its source.
 
 ## What the assistant can and cannot do
 

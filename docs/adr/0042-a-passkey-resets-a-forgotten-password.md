@@ -2,7 +2,7 @@
 
 **Status:** Superseded by [ADR-0043](0043-accounts-with-passkeys-alone.md) · 2026-12-12
 
-ADR-0043 takes the password away, and with it this reset. Stage 10 builds it ([roadmap](../roadmap.md#stage-10-accounts-with-passkeys-alone)), and until then the code implements this ADR.
+ADR-0043 takes the password away, and with it this reset. Step 4 of Stage 10 built it ([roadmap](../roadmap.md#stage-10-accounts-with-passkeys-alone)), and the code no longer has the reset.
 
 It revises [ADR-0034](0034-password-accounts-and-an-instance-key.md) on two points: the current password no longer confirms every change of what outlives a sign-in, and a forgotten password no longer needs whoever runs the instance.
 
@@ -34,6 +34,6 @@ It revises [ADR-0034](0034-password-accounts-and-an-instance-key.md) on two poin
 - **A passkey opens everything.** Its holder can set a new password and then change what the password confirms: the passkeys and the catalog's deletion. Before, a passkey signed in, and only the password changed the keys. A passkey is guarded by the device's unlock and is the stronger credential, so the account is as safe as the weaker of the password and the devices that hold its passkeys.
 - **A passkey shared through a password manager** that another person can open, such as a family's vault, lets that person set a new password too.
 - **A reset ends every sign-in,** so a reset by someone else is seen at once on the person's devices, and the person's own passkey still signs in and sets a password again.
-- **A forgotten password without a passkey** still needs whoever runs the instance, through the command, on each host as [docs/running.md](../running.md#a-forgotten-password) shows.
+- **A forgotten password without a passkey** still needs whoever runs the instance, through the command, on each host as [docs/running.md](../running.md#a-lost-passkey) shows.
 - **The start screen has a third form and the creation a second step.** The API gains two public routes, which `tests/test_accounts.py` lists among the routes without a sign-in.
 - **No real device has run a reset yet,** as none has run the other ceremonies ([backlog](../backlog.md#passkeys-on-real-devices)). The tests run them on the backend's fake authenticator and on Chromium's virtual one.

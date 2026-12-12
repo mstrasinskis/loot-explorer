@@ -49,7 +49,7 @@ async def account_of(db: Database, secret: str) -> AccountRef:
 
 async def added_account(session: AsyncSession) -> AccountRef:
     """A new account, created as the seed creates one."""
-    account = add_account(session, f"person-{uuid.uuid4().hex[:12]}", "", datetime.now(UTC))
+    account = add_account(session, f"person-{uuid.uuid4().hex[:12]}", datetime.now(UTC))
     await session.commit()
     return AccountRef(account.id)
 

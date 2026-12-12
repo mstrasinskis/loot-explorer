@@ -70,16 +70,16 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 ### A catalog shared by a household
 
 - **Why:** each account has a catalog of its own, and nothing shares one. A household expects one inventory that several people open and edit.
-- **Where to start:** until it is built, a household shares one account, each person with a passkey of their own (ADR-0034). Sharing proper needs members of a catalog, and an answer to [edit conflicts between devices](#edit-conflicts-between-devices).
+- **Where to start:** until it is built, a household shares one account, each person with a passkey of their own ([ADR-0043](adr/0043-accounts-with-passkeys-alone.md)). Sharing proper needs members of a catalog, and an answer to [edit conflicts between devices](#edit-conflicts-between-devices).
 
 ### Managing the people of an instance
 
-- **Why:** ADR-0034 gives whoever runs an instance two commands, to list the accounts and to set a new password. Removing somebody's catalog takes a new password and a sign-in as them.
-- **Where to start:** a command that deletes an account by its name. A screen for it needs an administrator, which ADR-0034 gives an instance none of.
+- **Why:** whoever runs an instance has two commands, to list the accounts and to print a recovery code ([ADR-0043](adr/0043-accounts-with-passkeys-alone.md)). Removing somebody's catalog takes a recovery code, which signs their devices out, and a passkey made as them.
+- **Where to start:** a command that deletes an account by its name. A screen for it needs an administrator, which an instance has none of.
 
 ### Keys for scripts
 
-- **Why:** people automate what they host: a nightly export, a home automation that reads the catalog. With the token gone (ADR-0034), a script signs in with a person's password, and sends the secret of the sign-in's cookie as the Bearer ([ADR-0040](adr/0040-the-sign-in-in-a-cookie.md)). The image serves no interactive API pages, since `/docs` loads scripts that the site's policy refuses, and `/openapi.json` describes the API.
+- **Why:** people automate what they host: a nightly export, a home automation that reads the catalog. With the token and the password gone ([ADR-0043](adr/0043-accounts-with-passkeys-alone.md)), a script takes the secret of a sign-in that a browser opened, from its cookie, and sends it as the Bearer until it expires ([ADR-0040](adr/0040-the-sign-in-in-a-cookie.md)). The image serves no interactive API pages, since `/docs` loads scripts that the site's policy refuses, and `/openapi.json` describes the API.
 - **Where to start:** decide whether the API is for others to build on. If it is, named keys that Settings makes and revokes, and API pages that the policy allows; if not, nothing more.
 
 ### The conventions of home servers
@@ -176,8 +176,8 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 - **Blocks:** nothing. A screen or a state that no board draws is built from the guide's components alone, and its board then draws what the app shows.
 - **What:** these screens and states of the app are not drawn yet, in either theme:
-  - the start screen, with *Sign in*, *Create a new catalog* with the sign-up password, *Sign in with a passkey*, the wait after too many wrong passwords and *Your sign-in expired*
-  - Settings' *Account*, with the name, *Change password*, *Sign out* and *Sign out everywhere*, and *Passkeys*, with the list, *Add a passkey* and *Remove*, each change with the dialog that asks for the password
+  - the start screen, with *Sign in with a passkey*, *Use a code*, *Create a new catalog* with the sign-up password, *Your sign-in expired* and the notice on plain HTTP
+  - Settings' *Account*, with the name, *Sign out*, *Sign out everywhere* and *Delete catalog*, and *Passkeys*, with the list and whether each syncs, the ask for a second passkey, *Add a passkey* in its two steps, *Remove* and *Add a device* with its code, each change with the dialog that confirms it with a passkey
   - the item's editor and the photo's editor
   - the capture before its photo, while it analyses, after a failure and when it found nothing
   - the groups of a search for replaceable things under an answer of the chat, each thing with *Could go*, *Only this one:* or *No longer in your catalog*, and the buttons *Loved* and *Rethink*, the line under the groups, the chat's line while a search runs, and the two buttons on a thing's card; the decluttering renders show a page, a session and a trial that the app does not have ([style-guide.md](style-guide.md#decluttering))
@@ -328,15 +328,16 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### Passkeys on real devices
 
-- **Why:** a passkey's adding, in Settings and on the offer after a creation, its removal, the sign-in with it ([ADR-0034](adr/0034-password-accounts-and-an-instance-key.md)) and the reset of a forgotten password with it ([ADR-0042](adr/0042-a-passkey-resets-a-forgotten-password.md)) rest on tests with a fake authenticator and on one Playwright spec with Chromium's virtual authenticator. On the author's Mac they work. Nothing has run them on the author's other devices and password managers, an iPhone, an Android phone and a Windows computer, nor a passkey synced to another device, nor the sign-in by QR code from a phone. A passkey seals nothing, so any that signs serves, and a failure costs only the quicker way in and the reset: the password signs in all the same, and the command resets it.
-- **The domain:** an instance's passkeys belong to its host, that of its `BASE_URL`, and a move to another domain orphans every one of them. The password signs in, and a new passkey comes from Settings.
-- **Where to start:** on an instance served over HTTPS, from each of the author's devices: add a passkey in Settings with the password, sign out, sign in with the passkey, then sign in on another device through the synced passkey and through the QR code, set a new password with *Forgot your password?*, and remove a passkey.
+- **Why:** passkeys are an account's only key ([ADR-0043](adr/0043-accounts-with-passkeys-alone.md)): a catalog's creation with its first passkey, the sign-in, the confirmation of a change, a passkey's adding in Settings and its removal, and the passkey that a one-time code adds rest on tests with a fake authenticator, the specs' authenticator of software and Chromium's virtual one. On the author's Mac the passkeys of the release 0.2.0 work. Nothing has run them on the author's other devices and password managers, an iPhone, an Android phone and a Windows computer, nor a passkey synced to another device, nor the sign-in by QR code from a phone, nor the ceremonies that step 4 of Stage 10 added. A failure there costs the way in: a code from *Add a device* on a device still signed in, or a recovery code from whoever runs the instance, brings the person back.
+- **WebKit's prompts:** adding a passkey takes two presses, a confirmation and then the new passkey, because WebKit may give one prompt per press. That rests on WebKit's reported behaviour, not on a try in Safari.
+- **The domain:** an instance's passkeys belong to its host, that of its `BASE_URL`, and a move to another domain orphans every one of them. Each account then needs a recovery code, printed after the move ([running.md](running.md)).
+- **Where to start:** on an instance served over HTTPS, from each of the author's devices: create a catalog, sign out, sign in with the passkey, add a second passkey in Settings, give a code with *Add a device* and use it on another device, sign in there through the synced passkey and through the QR code, remove a passkey, and use a recovery code.
 - **Locally:** `npm run dev-https` serves the dev server over HTTPS under the Mac's `.local` name, with a certificate of mkcert, so that a phone on the same network adds and uses passkeys against the local backend, with the HTTPS address as its `BASE_URL` ([frontend README](../frontend/README.md#https-on-the-local-network)). Nothing has run it from a real phone yet: the HTTPS server, its proxy and the backend's settings were checked from the Mac, and the ceremonies with the fake authenticator.
-- **When:** as step 2 of [Stage 10](roadmap.md#stage-10-accounts-with-passkeys-alone), before step 4 takes the password away: [ADR-0043](adr/0043-accounts-with-passkeys-alone.md) makes them the only key, so a failure then costs the way in, where it costs the quicker one today. The stage's last step tries its new ceremonies, the creation, the confirmation and a one-time code.
+- **When:** step 5 of [Stage 10](roadmap.md#stage-10-accounts-with-passkeys-alone), before its release.
 
 ### A sign-in from another device
 
-- **Why:** once the password is gone ([ADR-0043](adr/0043-accounts-with-passkeys-alone.md)), a one-time code from Settings brings in only a device that then makes a passkey of its own. A device that makes no passkeys, and a browser on plain HTTP, do not come in at all.
+- **Why:** with the password gone ([ADR-0043](adr/0043-accounts-with-passkeys-alone.md)), a one-time code from Settings brings in only a device that then makes a passkey of its own. A device that makes no passkeys, and a browser on plain HTTP, do not come in at all.
 - **Where to start:** the device shows a short code that lives a few minutes, keeps the secret of its request in an `HttpOnly` cookie of its own, and asks the server until a device that is signed in types the code in Settings and confirms with its passkey. It needs an answer to a code typed for a stranger, who would get a sign-in: what the approving screen shows of the device that asks comes from that device, so it stops a mistake and no deceit. On plain HTTP it also needs `BASE_URL` and the sign-in's cookie to take such an address again.
 
 ### Dictation on real devices

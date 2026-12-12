@@ -1,50 +1,56 @@
 ---
 title: Settings, your account, your passkeys, the version and the theme
-tags: [help, settings, answers, quick, thorough, restore, replace catalog, account, name, password, change password, forgot password, passkey, sign in, use a code, recovery code, new device, create a catalog, sign out, sign out everywhere, delete catalog, costs, export, import, backup, zip, move catalog, version, source code, report a problem, theme]
+tags: [help, settings, answers, quick, thorough, restore, replace catalog, account, name, passkey, sign in, use a code, recovery code, new device, add a device, one-time code, syncs, create a catalog, sign out, sign out everywhere, delete catalog, costs, export, import, backup, zip, move catalog, version, source code, report a problem, theme]
 ---
 
 *Settings* in the menu holds your account, your passkeys, the notes about you, how the chat answers, the statistics of the AI requests, the refresh of the functions, the export and import of your catalog, and the version of the app. The theme is in the menu itself.
 
-## Your name and password
+## Your name and passkeys
 
-A catalog has a name and a password, which you choose when you create it. The name has 3 to 40 characters and no other catalog on the server can have it, whatever its capitals; the password has 12 to 128 characters, and a password manager can make and keep it for you. There is no email: nothing is sent to you. Together they sign you in on every device, and a passkey can sign you in instead of them.
+A catalog has a name, which you choose when you create it, and passkeys, which sign you in. There is no password and no email: nothing is sent to you. The name has 3 to 40 characters and no other catalog on the server can have it, whatever its capitals.
 
-If you forget the password, a passkey of your catalog sets a new one: see *Forgot your password?* below. Without a passkey, ask whoever runs the server: they can give you a recovery code, which *Use a code* takes, or set a new password. The server stores your things, photos, notes and chats as they are, so whoever runs it can read them.
+A passkey signs you in with your device's unlock, such as a fingerprint, a face or the device's PIN. Your password manager, such as iCloud Keychain or Google Password Manager, keeps it and can sync it to your other devices. Keep your passkeys in a password manager that only you can open: whoever opens it can open your catalog.
+
+The app opens only at the server's HTTPS address, or at localhost on the computer that runs it, because browsers give passkeys nowhere else. At another address the start screen says *Open the secure address* and offers no way in.
+
+The server stores your things, photos, notes and chats as they are, so whoever runs it can read them.
 
 ## Signing in and starting a catalog
 
-The start screen opens on *Sign in*: type the catalog's *Name* and *Password* and press *Sign in*. A wrong name or password says "The name or the password isn't right." After several wrong passwords in a row, the server waits a while before it takes the next one, and the screen says "Too many wrong passwords in a row. Wait a few minutes and try again."; a passkey still signs in meanwhile. In a browser that can use passkeys, *Sign in with a passkey* asks the device for its unlock instead.
+The start screen opens on *Sign in*. *Sign in with a passkey* asks the device for a passkey of the server and its unlock, and the catalog opens. A passkey that the server does not know says "This server doesn't know this passkey. Use a code from Settings on a device that's signed in, or from whoever runs this server." A browser that cannot use passkeys says so, and offers no way in: try another browser, or another device.
 
-*Create a new catalog*, under *No catalog on this server yet?*, asks for a *Name*, a *Password* and the same password again under *Password again*, then *Create catalog* opens your new catalog. A name that another catalog has says "Another catalog has this name. Choose another one." Some servers create catalogs only with a sign-up password, and the form then asks for it under *Sign-up password*: ask the server's owner for it. A server that already holds its catalog creates no more, and says to sign in instead. *Back to sign in* returns to *Sign in*.
+*Create a new catalog*, under *No catalog on this server yet?*, asks for a *Name*, then *Create catalog* asks the device to make the catalog's first passkey, named after the kind of device, and the catalog opens. A name that another catalog has says "Another catalog has this name. Choose another one." Some servers create catalogs only with a sign-up password, and the form then asks for it under *Sign-up password*: ask the server's owner for it. A server that already holds its catalog creates no more, and says to sign in instead. *Back to sign in* returns to *Sign in*.
 
-Right after *Create catalog*, a browser that can make passkeys asks *Add a passkey?*. Keep or change the *Name of the passkey*, which comes from the kind of device, and press *Add a passkey*: the device asks for its unlock, and the catalog opens. *Not now* opens the catalog without one, and Settings can add one later.
+*Use a code*, under *Sign in*, brings in a device that holds no passkey of your catalog. Type the catalog's *Name* and the *Code*, sixteen letters and digits in four groups, in capitals or not, press *Sign in with the code*, and unlock the device: it makes a passkey of its own, named after the kind of device, and the catalog opens.
 
-*Forgot your password?*, under *Sign in*, sets a new password with a passkey of your catalog: type the *New password* and the same under *New password again*, press *Confirm with a passkey*, and unlock the device. No name is needed: the passkey names the catalog. Every other device signs out, your passkeys stay, and the catalog opens on this device. A passkey that the catalog does not know says "The server doesn't know this passkey. Without a passkey of your catalog, whoever runs this server can set a new password." A browser that cannot use passkeys says so, and then only whoever runs the server can set a new password.
+- A code from *Add a device*, in Settings on a device that is signed in, lasts ten minutes and signs no other device out.
+- A recovery code from whoever runs the server, for when no device of yours has a passkey that the server knows, lasts an hour. It signs every other device out, and each signs in again with its passkey.
 
-*Use a code*, under *Sign in*, signs in with a recovery code that whoever runs the server gave you, when no device of yours has a passkey of the catalog. Type the catalog's *Name* and the *Code*, sixteen letters and digits in four groups, in capitals or not, press *Sign in with the code*, and unlock the device: it makes a passkey of its own, named after the kind of device, and the catalog opens. Every other device signs out, and each signs in again with your password or its passkey. A code serves once and lasts an hour, and a new code replaces the last. A wrong name or code, or one that has expired, says "The name or the code isn't right, or the code has expired. Whoever runs this server can give you a new one." A device that already holds a passkey of the catalog says so: sign in with it instead. A browser that cannot make passkeys cannot use a code either, and says so.
+A code serves once, and a new code replaces the last. A wrong name or code, or one that has expired, says "The name or the code isn't right, or the code has expired." with where to get a new one. A device that already holds a passkey of the catalog says so: sign in with it instead. A browser that cannot make passkeys cannot use a code either, and says so.
 
-A device stays signed in for 30 days; then the start screen says *Your sign-in expired*, and your password or a passkey signs you in again.
+A device stays signed in for 30 days; then the start screen says *Your sign-in expired*, and a passkey signs you in again.
 
 ## Account
 
 *Account* in Settings says *Signed in as* with the catalog's name, the day it was created and how many things it holds.
 
-- **Change password** asks for the *Current password*, then the *New password* twice, and *Save password* saves it. This device stays signed in, and every other device signs in again with the new password.
-- **Sign out** closes the catalog on this device at once and keeps it on the server: your name and password, or a passkey, open it again. The photos of your things stay on a device once they have shown there, so that they load at once, and signing out or deleting the catalog asks the browser to remove them.
-- **Sign out everywhere** signs out every device, this one too, after a confirmation. Your password and your passkeys sign in again.
-- **Delete catalog** deletes the catalog with all its things, photos and statistics. It asks for your password, and names how many things go. This cannot be undone, and nothing opens the catalog from then on.
+- **Sign out** closes the catalog on this device at once and keeps it on the server: a passkey opens it again. The photos of your things stay on a device once they have shown there, so that they load at once, and signing out or deleting the catalog asks the browser to remove them.
+- **Sign out everywhere** signs out every device, this one too, after a confirmation. Your passkeys sign in again.
+- **Delete catalog** deletes the catalog with all its things, photos, statistics and passkeys. It names how many things go, and asks for a passkey of the catalog. This cannot be undone, and nothing opens the catalog from then on.
 
-Deleting the catalog, adding a passkey and removing one each ask for your password under *Your password* before they happen. A wrong one says "This isn't the catalog's password.", and you can try again.
+Deleting the catalog, adding a passkey, removing one and *Add a device* each ask you to confirm with a passkey of the catalog before they happen: press the dialog's button, and the device asks for a passkey and its unlock. A passkey of another catalog says "This passkey isn't one of this catalog's. Choose one of the catalog's passkeys.", and you can try again. *Cancel* changes nothing.
 
-If you think someone else can open your catalog, change the password, remove the passkeys you do not know and press *Sign out everywhere*.
+If you think someone else can open your catalog, remove the passkeys you do not know and press *Sign out everywhere*.
 
 ## Passkeys
 
-A passkey signs you in with your device's unlock, such as a fingerprint, a face or the device's PIN, instead of your name and password. Your password manager, such as iCloud Keychain or Google Password Manager, keeps it and syncs it to your other devices. A passkey is optional: the password always signs in. A passkey also sets a new password if you forget yours, so keep one in a password manager that only you can open.
+*Passkeys* in Settings lists each passkey's name, when it was added and when it was last used, or *Not used yet*, and whether it *Syncs* through a password manager or *Stays on one device*, such as a security key's. If your only passkey stays on one device, the section asks you to add a second one, on another device or a security key, so that losing that device doesn't lock you out.
 
-To add one, open *Passkeys* in Settings, type a *Name*, such as the device's, and press *Add a passkey*. Enter your password, then the device asks for its unlock. A device that already holds a passkey for this catalog says so. A browser that cannot make passkeys says "This browser can't make passkeys.", and on the start screen it shows no *Sign in with a passkey*.
+To add one, type a *Name*, such as the device's, and press *Add a passkey*. The dialog takes two presses: *Confirm* asks for a passkey of the catalog, then *Make the passkey* asks the device, or the phone or security key that will hold it, to make the new one. A device that already holds a passkey for this catalog says so. A browser that cannot make passkeys says "This browser can't make passkeys."
 
-The list shows each passkey's name, when it was added and when it was last used, or *Not used yet*. **Remove**, beside a passkey, takes it off the list after your password: it no longer signs in, and the devices already signed in with it stay signed in until they sign out. Your password manager still holds it, and you can delete it there. A passkey that the catalog no longer knows says, on the start screen, "The server doesn't know this passkey. Sign in with your password, and check the passkeys in Settings."
+**Remove**, beside a passkey, takes it off the list once a passkey confirms it: it no longer signs in, and the devices already signed in with it stay signed in until they sign out. Your password manager still holds it, and you can delete it there. The last passkey has no *Remove*, because nothing else would sign in: add another one first.
+
+**Add a device** gives a code for a phone or computer that has no passkey of the catalog. Confirm with a passkey, and the dialog *A code for the new device* shows the catalog's *Name* and the *Code*, and until when it works. On the new device, open Loot Explorer, choose *Use a code*, and type both. Type it on your own device alone: whoever has the name and the code can sign in. The code works once, for ten minutes, and *Done* closes the dialog; nothing keeps the code after it.
 
 ## AI use
 

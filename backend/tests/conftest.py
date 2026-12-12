@@ -28,6 +28,7 @@ from app.main import create_app
 from app.models import Account
 from app.schemas import Usage
 from app.usage.service import UsageKind
+from evals.authenticator import FakeAuthenticator
 from tests.helpers import CLIENT_HEADERS, EMBEDDINGS_URL, embed_each_text, signed_in_secret
 from tests.transactions import transactions
 
@@ -35,8 +36,6 @@ from tests.transactions import transactions
 TEST_API_KEY = "test-openrouter-key"
 # The sign-up password of the tests' settings, which create_account() sends
 TEST_SIGNUP_PASSWORD = "test-signup-password"
-# The password of the accounts that create_account() makes
-TEST_PASSWORD = "correct horse battery"
 
 
 @pytest.fixture(autouse=True)
@@ -80,7 +79,6 @@ def without_accounts(app: FastAPI) -> FastAPI:
         id=uuid.UUID(int=1),
         name="test",
         name_key="test",
-        password_hash="",
         created_at=datetime(2026, 9, 23, tzinfo=UTC),
     )
     app.dependency_overrides[usage_recorder] = lambda: record_no_usage
@@ -225,17 +223,22 @@ def new_name() -> str:
 
 
 async def create_account(
-    api: httpx.AsyncClient, name: str | None = None, password: str = TEST_PASSWORD
+    api: httpx.AsyncClient,
+    name: str | None = None,
+    authenticator: FakeAuthenticator | None = None,
 ) -> str:
-    """Create an account through the API, with a new name and TEST_PASSWORD unless the test gives
-    them, and return the secret of the sign-in that its creation opened."""
+    """Create an account through the API, as the start screen does, with a new name unless the
+    test gives one and its first passkey in `authenticator`, or in a new one, and return the
+    secret of the sign-in that its creation opened."""
+    options = await api.post(
+        "/api/accounts/options",
+        json={"name": name or new_name(), "signupPassword": TEST_SIGNUP_PASSWORD},
+    )
+    assert options.status_code == 200, options.text
+    authenticator = authenticator or FakeAuthenticator()
+    registration = authenticator.register(options.json()["creation"])
     response = await api.post(
-        "/api/accounts",
-        json={
-            "name": name or new_name(),
-            "password": password,
-            "signupPassword": TEST_SIGNUP_PASSWORD,
-        },
+        "/api/accounts", json={"label": "This Mac", "registration": registration}
     )
     assert response.status_code == 201, response.text
     return signed_in_secret(response)
