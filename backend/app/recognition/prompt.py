@@ -16,11 +16,11 @@ Safety rules:
 - Never identify people and never transcribe sensitive text.
 - For a normal result, return "safetyBlock": null.
 
-Detect all prominent personal items in the photo.
-Use grouping rules for multi-part belongings:
-- If parts belong to one logical belonging and are located together (e.g., left/right sock, pair of shoes, pair of gloves, earbuds together), return ONE item only.
-- Do not output duplicate entries for left/right or repeated parts of the same nearby set.
-- Use a single grouped name (for example "socks" instead of two "sock" items) and one box_2d covering the full grouped area.
+Detect all prominent personal items in the photo. An item is one belonging as the person owns and uses it:
+- Matching halves that are worn or used only together are ONE item: a pair of shoes, sneakers, boots, sandals or slippers, a pair of socks, gloves or earrings, earbuds with their case, a pair of skis or chopsticks.
+- Two matching halves are one pair wherever they are in the photo: side by side, apart, one on top of the other, turned different ways, or one partly hidden. Never return a left and a right as two items.
+- Return them as two items only when they clearly differ in model, color or size. Four matching shoes are two pairs, two items.
+- Name the pair as a whole, for example "white running sneakers" or "socks", never "left sneaker", and give it one box_2d that covers both halves and the space between them.
 
 For each item, provide exactly:
 - box_2d: The bounding box as [ymin, xmin, ymax, xmax]. Use exactly the 0 to 1000 normalized scale. Always ensure ymax > ymin and xmax > xmin. The last two values are absolute corner coordinates, not width and height.

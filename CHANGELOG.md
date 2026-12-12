@@ -15,6 +15,7 @@ What each release changes for the people who run the app and use it. The format 
 
 ### Fixed
 
+- A pair of shoes, socks or gloves in a photo comes as one thing to add, not a left one and a right one, also when the two stand apart or turned different ways.
 - A photo taken to add things, or for *Before you buy*, opens its page in Safari and in every browser on an iPhone or iPad. After a few photos left without *Keep N things* or *Cancel*, such as by going back, the page loaded anew without the photo, an empty *Adding from a photo*: each photo as taken went into the browser's history, which WebKit allows 64 MB in all. The history now keeps the photo resized, and the page keeps the photo as taken until the next photo. A review or a *Before you buy* photo loaded again cuts its things' photos from the resized photo.
 - On an iPhone or iPad, the camera no longer closes now and then with nothing after it: the photo taken for the chat, the catalog page, *Before you buy* or an item came to nothing, and the page stayed as it was. Safari could let go of the camera's request while the camera was open, and the app now holds it until the photo comes back.
 
