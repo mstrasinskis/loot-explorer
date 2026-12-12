@@ -13,7 +13,7 @@ The code map of `tests/`, and the rules of writing a test. [backend/AGENTS.md](.
 - `transactions.py`: the watch for a transaction left open during a call out. `api` fails the test for any call, to a provider or to a scripted model, made while the app's engine had a connection out of its pool.
 - `helpers.py`, `items.py` and `photos.py`: request builders, bodies and images, `signed_in_secret()`, the secret of a response's cookie, which no body holds, `load_by_url()`, a GET as an `<img>` sends it, and `stream_over_asgi()`.
 - `assistant.py`: the seed in an account, a tool context, `ScriptedChatModel`, and `PacedChatModel`, which holds its calls until the test lets them answer.
-- `knowledge.py`, `replaceable.py`, `passkeys.py`, `tracing.py`, `vectors.py`, `weather.py`, `commands.py` and `recordings.py`: the fixture library, a judge on OpenRouter's mocked route, `FakeAuthenticator`, `RecordingClient` with `tracing_through()`, `AccountRef`, Open-Meteo's bodies with `NOW`, the weather tests' clock, `run_on()` for the commands, and recordings in the browsers' containers.
+- `knowledge.py`, `replaceable.py`, `passkeys.py`, `tracing.py`, `vectors.py`, `weather.py`, `commands.py` and `recordings.py`: the fixture library, a judge on OpenRouter's mocked route, the browser's steps of each passkey ceremony with `FakeAuthenticator` of `evals/authenticator.py`, `RecordingClient` with `tracing_through()`, `AccountRef`, Open-Meteo's bodies with `NOW`, the weather tests' clock, `run_on()` for the commands, and recordings in the browsers' containers.
 
 ## Rules
 
