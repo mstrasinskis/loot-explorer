@@ -176,6 +176,14 @@ On [Railway](https://docs.railway.com/), create a service from a *Docker Image*,
 
 Railway can back up a volume by hand and on a schedule, and its [image auto updates](https://docs.railway.com/deployments/image-auto-updates) can take a newer image of the tag.
 
+On Railway, the account is what guards the catalogs. The volume holds them in the clear ([Keep the data safe](#keep-the-data-safe)), and the account reads it with no password of the app: [`railway ssh`](https://docs.railway.com/cli/ssh) opens a shell in the container, and [`railway volume files download`](https://docs.railway.com/cli/volume) copies the volume's files. To keep the account to yourself:
+
+- **Turn on [two-factor authentication](https://docs.railway.com/reference/accounts#two-factor-authentication)** on the *Account Security* page, and on whatever signs you in to Railway, a GitHub account, a Google account or a mailbox. Railway then asks for a code from an authenticator app at each sign-in and before a destructive action.
+- **Seal the secrets.** Under the service's *Variables*, the three-dot menu of `OPENROUTER_API_KEY`, of `SIGNUP_PASSWORD` and, where it is set, of `LANGSMITH_API_KEY` has *Seal*. A [sealed variable](https://docs.railway.com/guides/variables#sealed-variables) still reaches the app, and no page, API or `railway variables` shows its value again, so keep the value in a password manager first. It cannot be unsealed, and a shell in the container can still read it.
+- **Keep only the access that you use.** The *Account Security* page lists the browsers and the command lines that are signed in, and revokes each. The tokens pages of the account's settings and of the project's settings list the API tokens. `railway ssh keys` lists the SSH keys that open a shell, and `railway ssh keys remove` removes one. Whoever else is a member of the project or of its workspace and can deploy reads the volume as you do.
+- **Decide about the image auto updates,** under the service's *Settings*, *Source*, *Configure Auto Updates*. With them, a newer image starts by itself, its fixes with it, before anyone has read what it changes: the instance trusts whatever is published under the tag. Without them, it runs the image that you deployed until you deploy again ([running.md](running.md#upgrading)).
+- **Keep a copy outside Railway.** Its backups, on the service's *Backups* tab, by hand or *Daily*, *Weekly* and *Monthly*, with no schedule until you choose one, stay under the same account: one restores into the same project and environment alone, and wiping the volume deletes them all. *Export catalog* in Settings saves a person's catalog to their own device, as a file in the clear ([running.md](running.md#backup-and-restore)).
+
 ### Fly.io
 
 On [Fly.io](https://docs.fly.io/), with its command line, `fly`, signed in, write a `fly.toml` in an empty directory, with an app name of your own and one of Fly's regions:
@@ -232,7 +240,7 @@ The data directory holds every catalog in the clear: the things with their notes
 
 - **Encrypt the disk** that holds `data/`: FileVault on a Mac, BitLocker on Windows, LUKS on Linux. A disk that is lost, stolen or sold then reads as noise.
 - **Encrypt the backups** with a tool that does it, such as [restic](https://restic.net/) or [borg](https://www.borgbackup.org/), under a password of the backup's own that you keep apart from it ([running.md](running.md#backup-and-restore)). A plain copy of `data/`, or of the backup that the app writes into `data/backup/`, in a cloud drive is every catalog in that drive.
-- **Keep the machine to yourself.** Whoever has a shell on it, or the account of a host in the cloud, reads the directory. On a host in the cloud, the volume and its snapshots are as safe as the host keeps them.
+- **Keep the machine to yourself.** Whoever has a shell on it, or the account of a host in the cloud, reads the directory, with no password of the app. On a host in the cloud, protect that account, with two-factor authentication first ([Railway](#railway) lists the rest for its own). The volume and its snapshots are as safe as the host keeps them, and the host itself can read them.
 
 ## What leaves an instance
 
