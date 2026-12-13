@@ -7,6 +7,7 @@ The modules at the top of `app/`, and its two small packages, `profile/` and `us
 - `app/main.py`: `create_app()`, the application factory. There is no module-level app, so imports have no side effects. There is no CORS: the app has one origin.
   - The lifespan builds the app's resources on `app.state`, the chats' models for each ID of `chat_model_ids()` among them, and sweeps the photo directory before the first request (`app/catalog/photo_sweep.py`).
   - `RequestLog` sets `request.state.request_id` and writes the log line once the response has ended, a stream's too. A health check that answered 200 gets no line, since the image's health check asks every 30 seconds; one that failed keeps it.
+  - Starlette's `GZipMiddleware`, inside `RequestLog`, gzips an answer for a client that accepts it, the API's JSON and the build's files, and by its default exclusions leaves the pictures, the export's ZIP and the event streams as they are.
   - `BodyLimit` refuses a body over `max_upload_bytes`, or over `max_import_bytes` on the import's path, with 413 `request_too_large`. It is a middleware because FastAPI reads the body before the dependencies check the client header and the sign-in.
   - `GET /api/health` needs no sign-in, and gives the status, the version and `SOURCE_URL`.
   - With `STATIC_DIR` set, FastAPI's docs pages are off, because their scripts come from a CDN that the site's policy refuses.

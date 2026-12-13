@@ -10,6 +10,7 @@ What each release changes for the people who run the app and use it. The format 
 
 ### Changed
 
+- The server compresses its answers for a browser that accepts gzip, the app's files and the catalog among them, which a phone on a slow network loads sooner. The pictures, the export and the chat's streams go as they are.
 - A health check that the server answers with 200 writes no line in the log, where Docker's every 30 seconds wrote one each. A failed health check keeps its line.
 
 ### Fixed

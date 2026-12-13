@@ -15,6 +15,7 @@ from pydantic import Field
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.archive.router import IMPORT_PATH
@@ -361,6 +362,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         max_bytes=settings.max_upload_bytes + BODY_SLACK_BYTES,
         path_limits={IMPORT_PATH: settings.max_import_bytes},
     )
+    # The API's JSON and the build's text files, which a phone on a slow network waits for. Its
+    # default exclusions leave the pictures and the export's ZIP, which it would not shrink, and
+    # the event streams as they are. BREACH needs another site to make the browser send requests
+    # whose compressed answers hold a secret: the sign-in's secret is in no body, and every route
+    # that answers JSON requires the client header, which no other site can send.
+    app.add_middleware(GZipMiddleware)
     app.add_middleware(RequestLog)
     app.include_router(router)
     app.include_router(auth_router)

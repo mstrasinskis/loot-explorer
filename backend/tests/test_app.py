@@ -2,6 +2,7 @@ import json
 import logging
 from collections.abc import Callable
 
+import httpx
 import httpx2
 import pytest
 import respx
@@ -9,6 +10,10 @@ from fastapi.testclient import TestClient
 
 from app.config import REPOSITORY_URL, Settings, app_version
 from app.main import create_app
+from tests.conftest import bearer, create_account
+from tests.photos import create_item, jpeg, put_photo
+
+GZIP_ONLY = {"Accept-Encoding": "gzip"}
 
 
 def preflight(client: TestClient, origin: str, method: str = "POST") -> httpx2.Response:
@@ -94,3 +99,41 @@ def test_the_api_allows_no_other_origin(client: TestClient) -> None:
     assert "access-control-allow-origin" not in response.headers
     assert "access-control-allow-origin" not in request.headers
     assert request.status_code == 200
+
+
+def test_a_json_answer_goes_compressed_to_a_client_that_accepts_gzip(client: TestClient) -> None:
+    compressed = client.get("/openapi.json", headers=GZIP_ONLY)
+    plain = client.get("/openapi.json", headers={"Accept-Encoding": "identity"})
+
+    assert compressed.headers["Content-Encoding"] == "gzip"
+    assert "Accept-Encoding" in compressed.headers["Vary"]
+    assert int(compressed.headers["Content-Length"]) < len(plain.content) / 4
+    assert compressed.json() == plain.json()
+    assert "Content-Encoding" not in plain.headers
+
+
+@pytest.mark.anyio
+async def test_the_catalog_goes_compressed_and_its_pictures_and_its_export_as_they_are(
+    api: httpx.AsyncClient,
+) -> None:
+    token = await create_account(api)
+    item_id, _ = await create_item(api, token)
+    for _ in range(5):
+        await create_item(api, token)
+    await put_photo(api, token, item_id, jpeg(1000, 500))
+    headers = bearer(token) | GZIP_ONLY
+
+    catalog = await api.get("/api/items", headers=headers)
+
+    assert catalog.headers["Content-Encoding"] == "gzip"
+    assert len(catalog.json()["items"]) == 6
+    for path in (
+        f"/api/items/{item_id}/thumbnail",
+        f"/api/items/{item_id}/photo",
+        "/api/catalog/export",
+    ):
+        response = await api.get(path, headers=headers)
+        assert response.status_code == 200, path
+        # Large enough that a JSON answer of its size would go compressed
+        assert len(response.content) >= 500, path
+        assert "Content-Encoding" not in response.headers, path

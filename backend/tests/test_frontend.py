@@ -98,6 +98,24 @@ def test_an_unchanged_file_is_not_sent_again(site: TestClient) -> None:
     assert again.status_code == 304
 
 
+def test_a_script_goes_compressed_and_unchanged_is_not_sent_again(
+    site: TestClient, build: Path
+) -> None:
+    script = "console.log('a line of the app');\n" * 100
+    (build / "assets" / "index-Dy3e4f5a.js").write_text(script)
+
+    first = site.get("/assets/index-Dy3e4f5a.js", headers={"Accept-Encoding": "gzip"})
+    again = site.get(
+        "/assets/index-Dy3e4f5a.js",
+        headers={"Accept-Encoding": "gzip", "If-None-Match": first.headers["etag"]},
+    )
+
+    assert (first.status_code, first.text) == (200, script)
+    assert first.headers["content-encoding"] == "gzip"
+    assert int(first.headers["content-length"]) < len(script) / 10
+    assert again.status_code == 304
+
+
 @pytest.mark.parametrize(
     "path",
     [

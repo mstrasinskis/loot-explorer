@@ -272,6 +272,22 @@ async def test_the_stored_conversation_reaches_the_model_and_the_chat(
     ]
 
 
+async def test_the_stream_goes_uncompressed_to_a_client_that_accepts_gzip(
+    api: httpx.AsyncClient, use_model: Callable[[BaseChatModel], None]
+) -> None:
+    token = await create_account(api)
+    long_reply = "In the hallway shoe rack, beside the umbrellas. " * 20
+    use_model(scripted(reply(long_reply)))
+
+    response = await api.post(
+        PATH, json=message_body(), headers=bearer(token) | {"Accept-Encoding": "gzip"}
+    )
+
+    assert "Content-Encoding" not in response.headers
+    assert len(response.content) >= 500
+    assert answer_of(response)["reply"] == long_reply
+
+
 async def test_a_conversation_past_its_window_is_folded_into_the_summary_after_the_answer(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
