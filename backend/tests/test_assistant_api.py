@@ -553,14 +553,13 @@ async def test_a_message_sent_again_while_its_run_goes_on_waits_for_its_answer(
         for record in caplog.records
         if record.name == "app.main"
     ]
-    assert [
+    marks = [
         (line.get("waited"), line.get("repeated"))
         for line in lines
         if (line["method"], line["path"]) == ("POST", PATH)
-    ] == [
-        (None, None),
-        (True, True),
     ]
+    # In either order: the first request lets the message go before its log line is written.
+    assert sorted(marks, key=repr) == [(None, None), (True, True)]
 
 
 async def test_the_answer_goes_out_when_it_cannot_be_stored(
