@@ -15,13 +15,14 @@ from datetime import UTC, datetime
 from functools import partial
 from typing import Any
 
+import anyio
 import httpx
 import pytest
 import respx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
@@ -45,6 +46,7 @@ from app.llm.embeddings import OpenRouterEmbeddings
 from app.main import create_app
 from app.models import BeforeYouBuySession, UsageRecord
 from tests.assistant import (
+    PacedChatModel,
     ScriptedChatModel,
     as_chat_model,
     ingest_fixture_library,
@@ -59,6 +61,7 @@ from tests.helpers import (
     EMBEDDING_USAGE,
     LOCAL_URL,
     embed_each_text,
+    stream_over_asgi,
 )
 from tests.items import ITEM, new_id, note, put_item
 from tests.knowledge import FAKE_EMBEDDINGS
@@ -808,6 +811,91 @@ def test_grounding_drops_the_question_of_a_reply_that_ends_in_one(reply: str) ->
     assert grounded.turn.reply == reply
     assert grounded.turn.question is None
     assert grounded.dropped_question
+
+
+async def test_two_turns_sent_at_once_are_both_stored(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    use_model: Callable[[BaseChatModel], None],
+) -> None:
+    token = await create_account(api)
+    use_model(scripted(turn()))
+    response = await start(api, token)
+    assert response.status_code == 201, response.text
+    session_id = response.json()["id"]
+    asked: set[str] = set()
+
+    def ready(messages: list[BaseMessage]) -> bool:
+        # Each call answers once both turns have read the session and called the model.
+        asked.add(messages[-1].text)
+        return len(asked) == 2
+
+    use_model(PacedChatModel(messages=iter([turn("First."), turn("Second.")]), ready=ready))
+    responses: dict[str, httpx.Response] = {}
+
+    async def say(text: str) -> None:
+        responses[text] = await send(api, token, session_id, text)
+
+    async with anyio.create_task_group() as group:
+        group.start_soon(say, "Mine is worn out.")
+        group.start_soon(say, "It is too heavy.")
+
+    assert [response.status_code for response in responses.values()] == [200, 200]
+    stored = (await api.get(f"{PATH}/{session_id}", headers=bearer(token))).json()
+    assert sorted(message["text"] for message in stored["messages"][1:]) == [
+        "It is too heavy.",
+        "Mine is worn out.",
+    ]
+    assert await session_rows(db_connection) == [("open", 3)]
+
+
+async def test_a_client_that_leaves_stops_the_turn_before_its_next_model_call(
+    app: FastAPI,
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    use_model: Callable[[BaseChatModel], None],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = await create_account(api)
+    use_model(scripted(turn()))
+    response = await start(api, token)
+    assert response.status_code == 201, response.text
+    session_id = response.json()["id"]
+    leave = anyio.Event()
+
+    def ready(messages: list[BaseMessage]) -> bool:
+        # The client leaves while the first call runs, which still answers.
+        leave.set()
+        return True
+
+    model = PacedChatModel(
+        messages=iter([tool_calls(("list_catalog", {})), turn("Never reached.")]), ready=ready
+    )
+    use_model(model)
+    path = f"{PATH}/{session_id}/messages"
+
+    with caplog.at_level(logging.INFO):
+        await stream_over_asgi(
+            app,
+            path,
+            {"text": "Mine is worn out."},
+            {**CLIENT_HEADERS, **bearer(token)},
+            [],
+            leave,
+            status=499,
+        )
+
+    assert len(model.calls) == 1
+    # The opening turn's call, and the first call of this one, which ended
+    assert [row for row in await billed_calls(db_connection) if row[0] == "before_you_buy"] == [
+        ("before_you_buy", CHAT_MODEL, 120, None),
+        ("before_you_buy", CHAT_MODEL, 120, None),
+    ]
+    assert await session_rows(db_connection) == [("open", 1)]
+    fields = log_fields(caplog, path)
+    assert {
+        key: fields[key] for key in ("status", "cancelled", "model_call_count", "tool_call_count")
+    } == {"status": 499, "cancelled": True, "model_call_count": 1, "tool_call_count": 1}
 
 
 @pytest.mark.parametrize(

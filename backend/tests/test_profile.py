@@ -1,12 +1,20 @@
 """The profile API: the notes about the person, their replacement with the identity rule, their
 links to items, validation, and isolation between accounts."""
 
+from datetime import UTC, datetime
 from typing import Any
 
+import anyio
 import httpx
 import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncConnection
 
-from tests.conftest import bearer, create_account
+from app.catalog.fields import MAX_NOTES_PER_PERSON
+from app.catalog.notes import replace_notes
+from app.catalog.schemas import NoteInput
+from app.models import Account
+from tests.conftest import bearer, create_account, db_session
 from tests.items import ITEM, new_id, note, put_item
 from tests.test_items import now_ms, without
 
@@ -193,3 +201,54 @@ async def test_put_rejects_an_invalid_profile(api: httpx.AsyncClient, case: str)
     assert error["code"] == "invalid_request"
     assert [(detail["field"], detail["code"]) for detail in error["details"]] == [(field, code)]
     assert (await read_profile(api, token)).json() == {"notes": []}
+
+
+async def test_two_full_lists_saved_at_once_leave_one_of_them(api: httpx.AsyncClient) -> None:
+    token = await create_account(api)
+    lists = [
+        [note(f"{name} note {index}", "user") for index in range(MAX_NOTES_PER_PERSON)]
+        for name in ("First", "Second")
+    ]
+    statuses: list[int] = []
+
+    async def save(notes: list[dict[str, Any]]) -> None:
+        statuses.append((await put_profile(api, token, {"notes": notes})).status_code)
+
+    async with anyio.create_task_group() as group:
+        for notes in lists:
+            group.start_soon(save, notes)
+
+    assert statuses == [200, 200]
+    stored = [note["text"] for note in (await read_profile(api, token)).json()["notes"]]
+    assert stored in [[note["text"] for note in notes] for notes in lists]
+
+
+async def test_a_save_waits_for_another_and_reads_the_notes_that_it_left(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    token = await create_account(api)
+    response = await put_profile(api, token, {"notes": [note("I swim on Mondays", "user")]})
+    assert response.status_code == 200
+    account_id = await db_connection.scalar(select(Account.id))
+    assert account_id is not None
+    now = datetime.now(UTC)
+
+    def notes(*texts: str) -> list[NoteInput]:
+        return [NoteInput.model_validate(note(text, "user")) for text in texts]
+
+    async with db_session(db_connection) as first, db_session(db_connection) as second:
+        # The first save drops the note and holds its transaction open.
+        await replace_notes(first, account_id, None, notes("I cycle to work"), now)
+
+        async def save_second() -> None:
+            # It moves the note that the first dropped, and so must read after that commit.
+            await replace_notes(second, account_id, None, notes("I run", "I swim on Mondays"), now)
+            await second.commit()
+
+        async with anyio.create_task_group() as group:
+            group.start_soon(save_second)
+            await anyio.sleep(0.2)
+            await first.commit()
+
+    stored = (await read_profile(api, token)).json()["notes"]
+    assert [note["text"] for note in stored] == ["I run", "I swim on Mondays"]

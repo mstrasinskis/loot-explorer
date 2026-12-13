@@ -24,6 +24,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.archive.router import IMPORT_PATH
 from app.archive.router import router as archive_router
 from app.assistant.agent import build_assistant_model
+from app.assistant.router import RunningMessages
 from app.assistant.router import router as assistant_router
 from app.auth.router import router as auth_router
 from app.auth.tokens import REDACT_TOKENS
@@ -35,6 +36,7 @@ from app.catalog.router import router as catalog_router
 from app.config import Settings, app_version, get_settings
 from app.db import create_engine
 from app.dependencies import SettingsDep
+from app.disconnect import CLIENT_LEFT_STATUS, ClientLeft
 from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResponse, FieldError
 from app.frontend import is_api_path, serve_frontend
 from app.functions.router import router as functions_router
@@ -110,6 +112,12 @@ async def handle_api_error(request: Request, exc: Exception) -> Response:
         exc.details,
         exc.retry_after_seconds,
     )
+
+
+async def handle_client_left(request: Request, exc: Exception) -> Response:
+    """The answer to a request whose client left before it, which no client reads, so that
+    the log line tells it from a failure."""
+    return Response(status_code=CLIENT_LEFT_STATUS)
 
 
 async def handle_validation_error(request: Request, exc: Exception) -> Response:
@@ -417,6 +425,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.request_limit = RequestLimit(settings.model_requests_per_minute)
+    app.state.running_messages = RunningMessages()
     generate_openapi = app.openapi
 
     def openapi() -> dict[str, Any]:
@@ -427,6 +436,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.openapi = openapi
     app.add_exception_handler(ApiError, handle_api_error)
+    app.add_exception_handler(ClientLeft, handle_client_left)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(StarletteHTTPException, handle_http_exception)
     # Inside RequestLog, which logs their refusals, and outside the routes, which read the body:

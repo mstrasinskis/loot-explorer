@@ -351,7 +351,7 @@ sequenceDiagram
 
 ### Assistant chat
 
-The server keeps the conversation, and the chat sends one message at a time under an ID of its own, with the date and, once shared, the location ([ADR-0024](adr/0024-assistant-conversation-on-the-server.md)). The response streams each tool call as it ends, a search's progress, then the grounded answer, stored before it goes out. A message sent again under its ID gets its stored answer and starts no run.
+The server keeps the conversation, and the chat sends one message at a time under an ID of its own, with the date and, once shared, the location ([ADR-0024](adr/0024-assistant-conversation-on-the-server.md)). The response streams each tool call as it ends, a search's progress, then the grounded answer, stored before it goes out. A message sent again under its ID gets its stored answer and starts no run, and one sent again while its run goes on waits for that run's answer.
 
 ```mermaid
 sequenceDiagram
@@ -617,7 +617,7 @@ Before you buy talks a purchase over, setting the thing beside what the person o
 
 - **The recognition** is the capture's, with a prompt of its own for products and their prices and an output schema without the capture's quantity, which only the smoke checks run ([backlog](backlog.md#the-prompts-of-before-you-buy-checked-only-by-the-smoke-checks)).
 - **The items near the thing** are the ten nearest, with no threshold, since a thing like an item is not its duplicate.
-- **A session** is one row with the thing and its turns, and a failed turn stores nothing.
+- **A session** is one row with the thing and its turns, and a failed turn stores nothing. A turn is added under the write lock to the turns as they are then, so two turns at once are both kept, and a client that leaves ends the turn before its next model call, with nothing stored.
 
 ## The data directory
 

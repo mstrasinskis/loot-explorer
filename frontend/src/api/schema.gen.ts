@@ -143,7 +143,8 @@ export interface paths {
          *     request. A run that fails stores nothing, and an answer that cannot be stored still goes
          *     out. `id` is the message's, made by the client: a request sent again with the ID of a stored
          *     message, after its answer was lost on its way, gets that answer as its one event and starts no
-         *     run.
+         *     run. Sent again while the message's run still goes on, it waits for that run to end, and
+         *     then gets its answer, or runs once that run has failed or its client has left.
          *
          *     Each event's data is a JSON object with its `type`: a `step` for each tool call once it has
          *     ended, a `progress` while the search for replaceable things compares, then one last event,
@@ -234,7 +235,8 @@ export interface paths {
          *     prompt lists with their use, age, price and cost per use, beside the notes about the person.
          *     The agent may look up other items and the knowledge base, through tools that only read. The
          *     embedding and each model call that the provider billed count in `GET /api/usage`, in a
-         *     failed request too. A failed opening turn leaves no session. A photo that is not a JPEG, PNG,
+         *     failed request too. A failed opening turn leaves no session, and so does a client that
+         *     leaves before the turn's last model call, which ends the turn there. A photo that is not a JPEG, PNG,
          *     WebP or GIF gets 415 `unsupported_image`, and one over the pixel limit 413
          *     `image_too_large`. Without an OpenRouter key, 503 `not_configured` before any work.
          */
@@ -304,8 +306,10 @@ export interface paths {
          *     turns, the thing, the items nearest to it as the catalog holds them now, and the notes about
          *     the person.
          *
-         *     A failed turn leaves the session as it was. A closed session gets 400 `invalid_request`,
-         *     and a session that is not the account's 404.
+         *     A failed turn leaves the session as it was, and so does a client that leaves before the
+         *     turn's last model call, which ends the turn there. Two turns sent at once are both stored,
+         *     in the order they end. A closed session gets 400 `invalid_request`, and a session that is
+         *     not the account's 404.
          */
         post: operations["send_before_you_buy_message"];
         delete?: never;

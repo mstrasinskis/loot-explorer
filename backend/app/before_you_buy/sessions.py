@@ -2,12 +2,14 @@
 search for the account's items nearest to the thing, and a turn's run: the agent on the thing,
 with those items as the catalog holds them now. Every query filters by the account."""
 
+import asyncio
 import uuid
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import BaseMessage, HumanMessage
+from sqlalchemy import inspect
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import models
@@ -26,6 +28,7 @@ from app.catalog.notes import read_notes
 from app.catalog.schemas import thumbnail_data_url
 from app.catalog.service import list_items
 from app.config import Settings
+from app.db import lock_database
 from app.decluttering.rendering import CatalogNote
 from app.errors import ErrorCode
 from app.llm.chat import ChatModel
@@ -99,14 +102,23 @@ async def find_session(
     return stored if stored is not None and stored.account_id == account_id else None
 
 
-def append_turn(
+async def append_turn(
+    session: AsyncSession,
     stored: models.BeforeYouBuySession,
     text: str,
     turn: BeforeYouBuyTurn,
     usage: Usage | None,
     now: datetime,
 ) -> None:
-    """Add the exchange to the session, with what its request billed. The caller commits."""
+    """Add the exchange to the session, with what its request billed, a new session with it.
+    A stored session is read again under the write lock first, so that the exchange follows the
+    turns stored while this one ran, a second turn sent meanwhile among them, and loses none.
+    The caller commits."""
+    if inspect(stored).persistent:
+        await lock_database(session)
+        await session.refresh(stored)
+    else:
+        session.add(stored)
     message = BeforeYouBuyMessage(text=text, turn=turn, usage=usage)
     # A new list, because the session notices only a column that is set
     stored.messages = [*stored.messages, message.model_dump(mode="json")]
@@ -183,6 +195,7 @@ async def run_session_turn(
     tracer: BaseCallbackHandler | None,
     run_id: uuid.UUID,
     now: datetime,
+    client_left: asyncio.Event | None = None,
 ) -> TurnResult:
     """Run the agent on the person's text, after the session's last turns, with the thing, the
     items nearest to it that the catalog still holds and the notes about the person. The trace
@@ -190,8 +203,8 @@ async def run_session_turn(
     name, so that the turn may cite them, as it may cite what its tools return. The turn is not
     stored here: the caller appends it.
 
-    The read's transaction ends before the model call (ADR-0033). Raises ApiError as
-    `run_turn()` does.
+    The read's transaction ends before the model call (ADR-0033). Raises ApiError, and
+    ClientLeft once `client_left` is set, as `run_turn()` does.
     """
     thing = session_thing(stored)
     similar_ids = [uuid.UUID(item_id) for item_id in stored.similar_ids]
@@ -216,4 +229,5 @@ async def run_session_turn(
         context,
         tracer=tracer,
         run_id=run_id,
+        client_left=client_left,
     )

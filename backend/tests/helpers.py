@@ -212,9 +212,11 @@ async def stream_over_asgi(
     headers: dict[str, str],
     events: list[dict[str, Any]],
     leave: anyio.Event | None = None,
+    status: int = 200,
 ) -> None:
     """Post `body` as JSON to `path` over ASGI itself, with `headers`, appending each event's
-    data to `events` as the app sends it, and leave once `leave` is set. httpx's ASGITransport
+    data to `events` as the app sends it, and leave once `leave` is set. The response's status
+    must be `status`. httpx's ASGITransport
     hands the test the body only once the app has sent all of it, and tells the app of a
     disconnect only then, so it can show neither a step before the answer nor a client that
     leaves."""
@@ -251,7 +253,7 @@ async def stream_over_asgi(
 
     async def send(message: MutableMapping[str, Any]) -> None:
         if message["type"] == "http.response.start":
-            assert message["status"] == 200
+            assert message["status"] == status
             return
         for line in message.get("body", b"").decode().splitlines():
             if line.startswith("data: "):

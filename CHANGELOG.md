@@ -20,6 +20,8 @@ What each release changes for the people who run the app and use it. The format 
 ### Fixed
 
 - A picked file that is not an image, such as a PDF, now says *Not an image*, where it said that the camera could not provide a photo.
+- Two messages sent at once in a Before you buy session are both kept, where the second could replace the first.
+- Saving the notes about you while another save of them is under way waits for it, where it could fail.
 
 ### Security
 

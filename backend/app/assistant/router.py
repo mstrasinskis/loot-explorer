@@ -80,24 +80,64 @@ async def read_person(session: AsyncSession, account_id: uuid.UUID) -> list[Pers
     ]
 
 
+MessageKey = tuple[uuid.UUID, uuid.UUID]
+
+
+class RunningMessages:
+    """The messages whose request is going, by the account and the message's ID, so that a
+    message sent again while its run goes on, after a connection that seemed lost, waits for
+    that run and gets its stored answer instead of starting a second. It lives in the process,
+    which is exact for the one process that the image runs."""
+
+    def __init__(self) -> None:
+        self._ends: dict[MessageKey, asyncio.Event] = {}
+
+    async def claim(self, key: MessageKey) -> bool:
+        """Wait until no request of the message is going, then hold the message until
+        `release()`. Whether it waited."""
+        waited = False
+        while (end := self._ends.get(key)) is not None:
+            waited = True
+            await end.wait()
+        self._ends[key] = asyncio.Event()
+        return waited
+
+    def release(self, key: MessageKey) -> None:
+        end = self._ends.pop(key)
+        end.set()
+
+
+def get_running_messages(request: Request) -> RunningMessages:
+    """The app's one register, from `create_app()`."""
+    return request.app.state.running_messages
+
+
+RunningMessagesDep = Annotated[RunningMessages, Depends(get_running_messages)]
+
+
 @dataclass
 class AssistantRun:
     """A request's run, as its usage records need it: the trace, and the error code of a run
-    that failed."""
+    that failed, with the message that the request holds once it has claimed it."""
 
     trace: Trace = field(default_factory=Trace)
     error_code: ErrorCode | None = None
+    claimed: MessageKey | None = None
 
 
-async def assistant_run(record_usage: UsageRecorder) -> AsyncIterator[AssistantRun]:
-    """The request's run, whose billed calls are recorded once the response has ended, however it
-    ended. The route's generator cannot record them: when the client leaves, FastAPI cancels it,
-    at a yield too, and a generator stopped at a yield is closed only after the request, when its
-    database session is gone."""
+async def assistant_run(
+    record_usage: UsageRecorder, running: RunningMessagesDep
+) -> AsyncIterator[AssistantRun]:
+    """The request's run, whose billed calls are recorded, and whose message is let go, once the
+    response has ended, however it ended. The route's generator cannot do either: when the
+    client leaves, FastAPI cancels it, at a yield too, and a generator stopped at a yield is
+    closed only after the request, when its database session is gone."""
     run = AssistantRun()
     try:
         yield run
     finally:
+        if run.claimed is not None:
+            running.release(run.claimed)
         await record_billed(record_usage, run.trace, run.error_code)
 
 
@@ -125,6 +165,7 @@ async def send_message(
     session: SessionDep,
     tracing: TracingDep,
     run: AssistantRunDep,
+    running: RunningMessagesDep,
     record_usage: UsageRecorder,
     background_tasks: BackgroundTasks,
 ) -> AsyncIterable[AssistantEvent]:
@@ -141,7 +182,8 @@ async def send_message(
     request. A run that fails stores nothing, and an answer that cannot be stored still goes
     out. `id` is the message's, made by the client: a request sent again with the ID of a stored
     message, after its answer was lost on its way, gets that answer as its one event and starts no
-    run.
+    run. Sent again while the message's run still goes on, it waits for that run to end, and
+    then gets its answer, or runs once that run has failed or its client has left.
 
     Each event's data is a JSON object with its `type`: a `step` for each tool call once it has
     ended, a `progress` while the search for replaceable things compares, then one last event,
@@ -179,6 +221,12 @@ async def send_message(
     # FastAPI documents each event's data by the annotation, and sends a ServerSentEvent as it
     # is: ascii_event() writes the JSON, which pydantic's could not for a lone surrogate.
     log: dict[str, object] = request.state.log_fields
+    # One request of a message at a time: one sent again while its run goes on waits for it,
+    # with no transaction open, since the sign-in's has ended.
+    key = (account.id, body.id)
+    if await running.claim(key):
+        log["waited"] = True
+    run.claimed = key
     # The conversation so far, with the items it named, and the notes about the person, read and
     # committed before the run, so that no transaction is open during it (ADR-0033). A message
     # answered already is one whose answer was lost on its way: its stored answer goes back, and

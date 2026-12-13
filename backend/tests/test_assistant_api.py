@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from app.assistant.agent import MODEL_CALL_LIMIT
 from app.assistant.history import KEPT_EXCHANGES, MAX_EXCHANGES, fold_into_summary
 from app.assistant.prompt import SYSTEM_PROMPT, PersonNote, system_prompt
+from app.assistant.router import MessageKey, RunningMessages, get_running_messages
 from app.assistant.schemas import MAX_MESSAGE_LENGTH
 from app.assistant.summary import SUMMARY_PROMPT
 from app.assistant.weather import FORECAST_URL
@@ -498,6 +499,68 @@ async def test_a_message_sent_again_gets_its_stored_answer_and_no_run(
     assert await billed_calls(db_connection) == [("chat", CHAT_MODEL, 120, None)]
     assert [message["id"] for message in await read_conversation(api, token)] == [body["id"]]
     assert log_fields(caplog)["repeated"] is True
+
+
+class CountedClaims(RunningMessages):
+    """The register, counting the requests that claimed a message or wait to."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.claims = 0
+
+    async def claim(self, key: MessageKey) -> bool:
+        self.claims += 1
+        return await super().claim(key)
+
+
+async def test_a_message_sent_again_while_its_run_goes_on_waits_for_its_answer(
+    app: FastAPI,
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    use_model: Callable[[BaseChatModel], None],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = await create_account(api)
+    running = CountedClaims()
+    app.dependency_overrides[get_running_messages] = lambda: running
+    # The run answers once the message has been sent again.
+    model = PacedChatModel(
+        messages=iter([reply("Two items."), reply("Never reached.")]),
+        ready=lambda messages: running.claims == 2,
+    )
+    use_model(model)
+    body = message_body("What do I own?")
+    responses: list[httpx.Response] = []
+
+    async def send() -> None:
+        responses.append(await api.post(PATH, json=body, headers=bearer(token)))
+
+    with caplog.at_level(logging.INFO):
+        async with anyio.create_task_group() as group:
+            group.start_soon(send)
+            # The first request holds the message before the second is sent.
+            while running.claims == 0:
+                await anyio.sleep(0.01)
+            group.start_soon(send)
+
+    first, again = responses
+    assert stream_events(again) == [{"type": "answer", "answer": answer_of(first)}]
+    assert len(model.calls) == 1
+    assert await billed_calls(db_connection) == [("chat", CHAT_MODEL, 120, None)]
+    assert [message["id"] for message in await read_conversation(api, token)] == [body["id"]]
+    lines = [
+        json.loads(record.getMessage().removeprefix("request "))
+        for record in caplog.records
+        if record.name == "app.main"
+    ]
+    assert [
+        (line.get("waited"), line.get("repeated"))
+        for line in lines
+        if (line["method"], line["path"]) == ("POST", PATH)
+    ] == [
+        (None, None),
+        (True, True),
+    ]
 
 
 async def test_the_answer_goes_out_when_it_cannot_be_stored(

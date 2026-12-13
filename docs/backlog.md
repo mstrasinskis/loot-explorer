@@ -388,11 +388,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### The open findings of the security review
 
-- **Why:** the review of 2026-10-20 fixed what it confirmed within its scope, and left the findings O-1 to O-9 in [security-review.md](security-review.md#open-findings), of which three stay open, O-1, O-3 and O-7: SR-11 closes O-5, SR-12 what O-4 left open, whose rest the author accepted, SR-13 closes O-6, SR-14 what O-8 left open, whose rest the author accepted, the rewrite of the history O-9, and O-2 is withdrawn. O-1, a day's spending, is the gate [Abuse and spending limits](#abuse-and-spending-limits). The others block nothing.
-- **Where to start**, by finding:
-  - **O-7:**
-    - lock the session's row for a turn, or compare a version before its write
-    - check the notes limit under the database's write lock
+- **Why:** the review of 2026-10-20 fixed what it confirmed within its scope, and left the findings O-1 to O-9 in [security-review.md](security-review.md#open-findings), of which two stay open, O-1 and O-3: SR-11 closes O-5, SR-12 what O-4 left open, whose rest the author accepted, SR-13 closes O-6, SR-14 what O-8 left open, whose rest the author accepted, SR-15 closes O-7, the rewrite of the history O-9, and O-2 is withdrawn. O-1, a day's spending, is the gate [Abuse and spending limits](#abuse-and-spending-limits). The others block nothing.
 - **O-3** needs a paid check with an injection case on every change of a prompt or a model. The assistant checks held one, an item whose notes carry an instruction (`git show d324829:backend/evals/assistant/cases.json`); the smoke checks have none.
 
 ## Repository hygiene

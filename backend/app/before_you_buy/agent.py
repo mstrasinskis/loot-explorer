@@ -6,7 +6,7 @@ import asyncio
 import json
 import re
 import uuid
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Annotated, Any
 
@@ -16,6 +16,8 @@ from langchain.agents import create_agent
 from langchain.agents.middleware import (
     AgentMiddleware,
     ModelCallLimitMiddleware,
+    ModelRequest,
+    ModelResponse,
     ToolCallLimitMiddleware,
 )
 from langchain.agents.structured_output import ToolStrategy
@@ -34,6 +36,7 @@ from app.before_you_buy.prompt import BEFORE_YOU_BUY_TUNINGS
 from app.before_you_buy.schemas import BeforeYouBuyTurn
 from app.config import Settings
 from app.dependencies import SettingsDep
+from app.disconnect import ClientLeft
 from app.errors import ApiError
 from app.llm.chat import ChatModel, account_model, build_chat_model
 from app.llm.openrouter import upstream_error_message
@@ -132,11 +135,14 @@ async def run_turn(
     *,
     tracer: BaseCallbackHandler | None = None,
     run_id: uuid.UUID | None = None,
+    client_left: asyncio.Event | None = None,
 ) -> TurnResult:
     """One turn of the agent with the system prompt `prompt`, on the conversation `history`,
     whose last message is the person's. The tools read through `context`, whose trace holds the
     items that the agent was shown before the run, and the middleware notes what each model call
-    billed in it, under the kind `before_you_buy` and the model's ID.
+    billed in it, under the kind `before_you_buy` and the model's ID. Once `client_left` is set,
+    the turn makes no more model calls, and raises ClientLeft: the call under way ends, so that
+    what it billed is noted.
 
     `tracer` gets the turn's callbacks: its root run, named `before_you_buy`, with `run_id` as its ID,
     and every model call and tool call under it (docs/adr/0015-langsmith-tracing.md).
@@ -147,9 +153,36 @@ async def run_turn(
     """
     tools = [tool for tool in build_tools(context) if tool.name in TOOL_NAMES]
     turn = await _run_agent(
-        model, settings, prompt, history, tools, context.trace, tracer=tracer, run_id=run_id
+        model,
+        settings,
+        prompt,
+        history,
+        tools,
+        context.trace,
+        tracer=tracer,
+        run_id=run_id,
+        client_left=client_left,
     )
     return ground(turn, context.trace)
+
+
+class StopWhenClientLeft(AgentMiddleware):
+    """Ends the run before a model call once the client has left, with ClientLeft. A call
+    under way goes on: a request that the provider has received may be billed anyway, and only
+    its answer tells what it billed."""
+
+    def __init__(self, left: asyncio.Event) -> None:
+        super().__init__()
+        self.left = left
+
+    async def awrap_model_call(
+        self,
+        request: ModelRequest,
+        handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
+    ) -> ModelResponse:
+        if self.left.is_set():
+            raise ClientLeft
+        return await handler(request)
 
 
 async def _run_agent(
@@ -162,9 +195,10 @@ async def _run_agent(
     *,
     tracer: BaseCallbackHandler | None,
     run_id: uuid.UUID | None,
+    client_left: asyncio.Event | None,
 ) -> Turn:
     """The agent's run, with the limits and the usage middleware, which ends in a turn or an
-    ApiError."""
+    ApiError, or in ClientLeft once `client_left` is set."""
     # Any states: create_agent() types every middleware with one state, and each limit has its
     # own.
     middleware: list[AgentMiddleware[Any, Any, Any]] = [
@@ -173,6 +207,8 @@ async def _run_agent(
         ToolCallLimitMiddleware(run_limit=TOOL_CALL_LIMIT, exit_behavior="end"),
         UsageMiddleware(trace, model.id, "before_you_buy"),
     ]
+    if client_left is not None:
+        middleware.append(StopWhenClientLeft(client_left))
     agent = create_agent(
         model.llm,
         tools=tools,

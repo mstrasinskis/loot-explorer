@@ -24,6 +24,7 @@ The code map of `app/assistant/`. [backend/AGENTS.md](../../AGENTS.md) holds the
 - `router.py`: `POST /api/assistant/messages`, server-sent events: a `step` per tool call, a `progress` while a search compares, then the `answer` or an `error`.
   - It reads the history, the summary, the items they name and the notes about the person, and commits before the run.
   - A message whose ID is stored gets its stored answer as the one event, and no run.
+  - `RunningMessages`, on `app.state`, holds each message while its request goes on, so that one sent again meanwhile waits, with the stream's keep-alive, and then finds the stored answer, or runs when the first run stored none. The request claims the message before it reads anything, once the sign-in's transaction has ended, and `assistant_run` lets it go once the response has ended.
   - The answer is stored as an exchange before it goes out, and a failed store only adds `store_error` to the log line. An `error` stores nothing. An exchange past the window starts `fold_history()` after the response.
   - The dependency `assistant_run` records what the run billed once the response has ended, a cancelled run's too. The route's generator cannot: FastAPI cancels it when the client leaves, and its session is gone by then.
   - `needsLocation` and `replaceable` come from the trace, never from the model's text.

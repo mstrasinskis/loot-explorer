@@ -37,6 +37,7 @@ from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.photos import make_thumbnail
 from app.db import SessionDep, SessionmakerDep
 from app.dependencies import HttpClientDep, RecordUsage, SettingsDep, UsageRecorder
+from app.disconnect import ClientLeft, watching_the_client
 from app.errors import ApiError, FieldError, error_responses, invalid_request
 from app.knowledge.store import KnowledgeStoreDep
 from app.llm.chat import ChatModel
@@ -156,7 +157,8 @@ async def _turn(
 ) -> tuple[BeforeYouBuyTurn, Usage | None]:
     """Run a turn on the session, record what the request billed, log it, and store the turn
     with what the request billed, adding a new session with it. Raises ApiError as the run
-    does, with what the failed request billed on the error."""
+    does, with what the failed request billed on the error, and ClientLeft, storing nothing,
+    when the client left before the turn's last model call."""
     log: dict[str, object] = request.state.log_fields
     log["model"] = model.id
     # The turns before this one
@@ -164,22 +166,29 @@ async def _turn(
     trace = context.trace
     now = datetime.now(UTC)
     try:
-        result = await run_session_turn(
-            session,
-            stored,
-            text,
-            model=model,
-            settings=settings,
-            context=context,
-            # The trace's ID is the request's, the one in X-Request-ID and the request log.
-            tracer=None if tracing is None else tracing.tracer(),
-            run_id=uuid.UUID(request.state.request_id),
-            now=now,
-        )
+        async with watching_the_client(request) as client_left:
+            result = await run_session_turn(
+                session,
+                stored,
+                text,
+                model=model,
+                settings=settings,
+                context=context,
+                # The trace's ID is the request's, the one in X-Request-ID and the request log.
+                tracer=None if tracing is None else tracing.tracer(),
+                run_id=uuid.UUID(request.state.request_id),
+                now=now,
+                client_left=client_left,
+            )
     except ApiError as error:
         await record_billed(record_usage, trace, error.code)
         _log_turn(log, trace)
         error.usage = sum_usage(trace, model.id)
+        raise
+    except ClientLeft:
+        await record_billed(record_usage, trace, None)
+        _log_turn(log, trace)
+        log["cancelled"] = True
         raise
     await record_billed(record_usage, trace, None)
     _log_turn(log, trace)
@@ -193,8 +202,7 @@ async def _turn(
     log["dropped_chunk_count"] = len(result.dropped_chunk_ids)
     log["dropped_question"] = result.dropped_question
     usage = sum_usage(trace, model.id)
-    append_turn(stored, text, turn, usage, now)
-    session.add(stored)
+    await append_turn(session, stored, text, turn, usage, now)
     await session.commit()
     return turn, usage
 
@@ -243,7 +251,8 @@ async def start_before_you_buy_session(
     prompt lists with their use, age, price and cost per use, beside the notes about the person.
     The agent may look up other items and the knowledge base, through tools that only read. The
     embedding and each model call that the provider billed count in `GET /api/usage`, in a
-    failed request too. A failed opening turn leaves no session. A photo that is not a JPEG, PNG,
+    failed request too. A failed opening turn leaves no session, and so does a client that
+    leaves before the turn's last model call, which ends the turn there. A photo that is not a JPEG, PNG,
     WebP or GIF gets 415 `unsupported_image`, and one over the pixel limit 413
     `image_too_large`. Without an OpenRouter key, 503 `not_configured` before any work.
     """
@@ -326,8 +335,10 @@ async def send_before_you_buy_message(
     turns, the thing, the items nearest to it as the catalog holds them now, and the notes about
     the person.
 
-    A failed turn leaves the session as it was. A closed session gets 400 `invalid_request`,
-    and a session that is not the account's 404.
+    A failed turn leaves the session as it was, and so does a client that leaves before the
+    turn's last model call, which ends the turn there. Two turns sent at once are both stored,
+    in the order they end. A closed session gets 400 `invalid_request`, and a session that is
+    not the account's 404.
     """
     stored = await _session(session, account.id, session_id)
     if stored.status == "closed":

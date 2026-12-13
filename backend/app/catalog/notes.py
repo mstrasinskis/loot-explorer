@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.content import OpenNote, open_note
 from app.catalog.schemas import NoteInput
+from app.db import lock_database
 from app.errors import FieldError
 from app.models import Item, Note
 
@@ -92,8 +93,10 @@ async def replace_notes(
 
     A note whose text and related item are already there keeps its row, with its source and its
     creation time, so an edited text is a new note, written now, with the source that the client
-    gives it. The notes that the list lacks are deleted. The caller commits.
+    gives it. The notes that the list lacks are deleted. The list is read under the write lock,
+    so that two saves at once write one list after the other. The caller commits.
     """
+    await lock_database(session)
     owned = _owned_by(account_id, item_id)
     stored = {
         (note.text, note.related_item_id): note
