@@ -718,6 +718,6 @@ An error has the body `{"error": {"code", "message", "details"}, "usage"}`. Its 
 - **A sign-in is the device's whole access** for up to 30 days, short of the passkeys, a code for a new device and the deletion.
 - **A device that makes no passkeys has no way in,** and neither has a browser on plain HTTP beyond `localhost` ([ADR-0043](adr/0043-accounts-with-passkeys-alone.md)).
 - **A restored backup** brings each account back as it was, a deleted one too ([backlog](backlog.md#privacy-and-legal-terms-d3)).
-- **No real device has run a passkey** ([backlog](backlog.md#passkeys-on-real-devices)).
+- **Passkeys have run on the author's Mac and in Safari on the iOS Simulator alone** ([backlog](backlog.md#passkeys-on-real-devices)).
 - **Safari may keep the pictures** after a sign-out ([backlog](backlog.md#the-pictures-after-a-sign-out-in-safari)).
 - **Two devices that edit one item** overwrite each other ([backlog](backlog.md#edit-conflicts-between-devices)).
