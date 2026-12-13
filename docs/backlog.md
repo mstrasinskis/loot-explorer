@@ -209,6 +209,15 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **Why:** the author suggested it on 2026-09-24. The [recognition model's choice](adr/0011-gemini-flash-lite-recognition.md) rests on the boxes, because they are the slowest thing to fix by hand. When an item's name or notes come out poorly, the user could ask to recognize that one item again and keep its box.
 - **Where to start:** decide what the model gets, such as the crop of the item's box. The recognition eval sends only whole photos, so this needs its own check.
 
+### Items cut out of their photo
+
+- **Why:** an item's photo is the crop of its box (`cropImage` in `frontend/src/utils/imageUtils.ts`), so it shows whatever else lay in the box: the floor, a neighbour's sleeve, the next shoe. A mask of the item would let the app show it alone, on transparency, on a plain fill, or over its own background blurred or dimmed, and keep the photo as it is.
+- **What was measured:** a salient-object model run on the crop in onnxruntime on the CPU, over eight crops of the photos in `demo-stuff/`, with two threads.
+  - IS-Net (`isnet-general-use`, Apache-2.0, 179 MB), with the memory arena and the memory pattern off (`enable_cpu_mem_arena`, `enable_mem_pattern`), cut every item well but for a patch of shadow beside the sneakers and the floor inside a coiled cable, which every model kept. On a Railway service with 2 vCPU of an AMD EPYC it took 1.6 s an item, was ready 1.5 s after its process started, and peaked at 0.77 GB. With the arena on it needs 1.14 GB at the same speed.
+  - U²-Net small (4.6 MB) took 0.15–0.2 s an item on the same service and peaked at 0.55 GB, or about 0.3 GB without the arena, but lost the nozzle of a hair dryer. BiRefNet lite needed more than 7 GB, and SAM 2.1 tiny more than 850 MB even without the arena. BRIA's RMBG-2.0 is under CC BY-NC, which the AGPL rules out.
+  - A model that finds the main object keeps a neighbour that reaches into the box. SAM with the box as its prompt keeps to the one item, but leaves blocky edges.
+- **Where to start:** an ADR, for the model's weights in the image, a worker process that loads the model when a photo arrives and exits after a few idle minutes, since a model held in memory costs more than its runs, and the mask stored beside the photo in `photos/`, with whether the export carries it. Before it, the instance's memory cap: the service that ran the measurement had about 1 GB, and the app with IS-Net's peak may not fit in it. Image models that repaint the item are out, because an item's photo is its record.
+
 ### Edit conflicts between devices
 
 - **Why:** from Stage 3a, two devices that edit the same item overwrite each other, and the last save wins without a warning.
