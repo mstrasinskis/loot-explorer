@@ -45,7 +45,7 @@ The model of the two chats in their thorough mode, which a new catalog starts in
 
 **`EMBEDDING_MODEL`** · default `voyageai/voyage-4-lite` · example: `EMBEDDING_MODEL=voyageai/voyage-4-lite`
 
-The model that turns text into the vectors of search, the duplicate check and the search for things that could replace each other. Its vectors must have 1,024 dimensions. After a change, the next start embeds the library of advice and help again, and the things of the catalogs need `docker compose exec loot-explorer python -m app.search.backfill`, which embeds every thing whose vectors are of the old model and spends credits.
+The model that turns text into the vectors of search, the duplicate check and the search for things that could replace each other. Its vectors must have 1,024 dimensions. After a change, the next start embeds the library of advice and help again, and every thing of the catalogs whose vectors are of the old model, which spends credits.
 
 **`TRANSCRIPTION_MODEL`** · default `openai/gpt-4o-mini-transcribe` · example: `TRANSCRIPTION_MODEL=openai/gpt-4o-mini-transcribe`
 

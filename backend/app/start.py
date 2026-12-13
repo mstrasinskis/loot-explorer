@@ -1,17 +1,17 @@
 """The image's start, `python -m app.start` (docs/adr/0033-one-image-with-sqlite.md): it checks
 the settings, names those in effect in the log, applies the migrations, makes the knowledge base
-match the library in the image, and then serves the app, the API and the built frontend, with one
-worker on PORT.
+match the library in the image, embeds the items that a failure or a new embedding left without a
+current vector, and then serves the app, the API and the built frontend, with one worker on PORT.
 
-A failed migration stops the start. A failed ingestion does not: the server starts, the log says
-that the knowledge base is behind, and the next start tries again. In development the server
-runs with uvicorn's `--reload` instead, and the migrations and the ingestion are commands of their
-own.
+A failed migration stops the start. A failed ingestion or backfill does not: the server starts,
+the log says what is behind, and the next start tries again. In development the server runs with
+uvicorn's `--reload` instead, and the migrations, the ingestion and the backfill are commands of
+their own.
 
 A SIGTERM before the server starts, such as `docker stop`, ends the start with the status 143 and
 no server: at once while it loads its modules, which takes about a second in the image, and once
-the step's process has ended while it migrates or ingests. While the server serves, uvicorn
-handles it. Two moments are left without a handler, in which the signal is lost: the
+the step's process has ended while it migrates, ingests or embeds. While the server serves,
+uvicorn handles it. Two moments are left without a handler, in which the signal is lost: the
 interpreter's own start, before the first lines of this module, and the moment between the start
 giving the signal back and uvicorn taking it.
 """
@@ -62,6 +62,8 @@ MIGRATE = [
     "head",
 ]
 INGEST = [sys.executable, "-m", "app.knowledge.ingest"]
+# Embeds what no current vector covers, which is nothing on most starts, and so spends nothing
+BACKFILL = [sys.executable, "-m", "app.search.backfill"]
 
 # The keys that the server needs and Settings leaves optional, with what a start says of each
 # missing one after its name
@@ -159,6 +161,12 @@ def prepare() -> Settings | None:
         logger.warning(
             "The knowledge base is behind the library in the image, because the ingestion "
             "failed. The server starts all the same, and the next start tries again."
+        )
+    if not run_step(BACKFILL):
+        logger.warning(
+            "Some things may have no current embedding, which the searches need to find them, "
+            "because the backfill failed. The server starts all the same, and the next start "
+            "tries again."
         )
     return settings
 

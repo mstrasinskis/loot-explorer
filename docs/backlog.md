@@ -369,11 +369,6 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **Trigger:** catalogs of thousands of items.
 - **Where to start:** a cache in the process of the account's vectors by item, checked by a version of the account's vectors that every write of a vector bumps in the same transaction, so that a search reads the version and only the vectors that changed. A second process keeps a cache of its own, and the version keeps them right. Since the vectors are stored in the clear ([ADR-0039](adr/0039-no-encryption-at-rest.md)), a vector index in SQLite could serve them instead, at the cost of a new dependency.
 
-### Embeddings that a failure left out
-
-- **Why:** a save embeds the item in a background task after its commit, and an import after its own ([architecture.md](architecture.md#item-embeddings)). A failed embedding request, or a server stopped in the middle of one, leaves the item without a current vector until its next save or until someone runs `python -m app.search.backfill`, and nothing runs it on its own. Until then the catalog search, the duplicate check and the search for replaceable things miss the item, and nothing tells the person.
-- **Where to start:** the image's start could run the backfill after the ingestion, as it runs the ingestion, logging a failure and serving all the same ([backend/app/AGENTS.md](../backend/app/AGENTS.md)). It spends the instance's key on whatever is missing, which is nothing on most starts.
-
 ### The catalog read whole
 
 - **Why:** `GET /api/items` returns every item of the account in one response, without the pictures, and the frontend holds it whole through `useAllItems()`. The catalog page searches, filters, counts and sorts it in the browser, and five other places look a few items up in it: the chat's item cards and groups, the cards of a Before you buy turn, the item's container on its page, and the capture review, which numbers the new names against the old and shows the duplicate candidates. The assistant's `list_catalog` and `summarize_catalog` read the whole catalog too, and filter it in Python. The vectors are not the cost: a search over 1,000 items takes milliseconds. The response is, with the work of the browser that renders it.

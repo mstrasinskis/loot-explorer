@@ -23,7 +23,7 @@ uv run python -m app.auth.recovery_code NAME    # print a one-time code that bri
 uv run python -m app.backup           # a copy of the data directory into its backup/, or the directory named, while the server runs
 uv run python -m app.knowledge.ingest # make the knowledge base match knowledge/, the help in knowledge/help/ included; spends credits
 uv run alembic revision --autogenerate -m "Add the items table"   # after a model change
-uv run python -m app.start            # the image's start: the migrations, the ingestion, then the server on PORT of every interface; spends credits
+uv run python -m app.start            # the image's start: the migrations, the ingestion, the backfill, then the server on PORT of every interface; spends credits
 ```
 
 ## Stack

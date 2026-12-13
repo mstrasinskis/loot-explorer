@@ -13,7 +13,7 @@ docker compose pull
 docker compose up -d
 ```
 
-The first command takes the newest image of the line, and the second starts a new container on it over the same data directory. The start applies the new migrations, which the log shows as `Running upgrade … -> …`, makes the knowledge base match the library of the new image, which spends a little credit when the library changed, and serves.
+The first command takes the newest image of the line, and the second starts a new container on it over the same data directory. The start applies the new migrations, which the log shows as `Running upgrade … -> …`, makes the knowledge base match the library of the new image, which spends a little credit when the library changed, embeds the things again when the release changed what their vectors are made of, and serves.
 
 **To a newer line,** such as from `0.2` to `0.3`:
 
@@ -119,7 +119,7 @@ docker compose logs -f
 
 The first shows the last hundred lines, and the second follows the log as it grows, until Ctrl-C. What it holds:
 
-- **The start:** `settings` with the settings in effect, without a secret; the migrations; the ingestion of the library, with its counts and cost; `photo sweep` with how many leftover photos, folders of deleted accounts and temporary files it deleted, when it found any; then `Uvicorn running on http://0.0.0.0:8000`, the port inside the container.
+- **The start:** `settings` with the settings in effect, without a secret; the migrations; the ingestion of the library, with its counts and cost; the backfill, which embeds the things that have no current vector, with its counts and cost, nothing on most starts; `photo sweep` with how many leftover photos, folders of deleted accounts and temporary files it deleted, when it found any; then `Uvicorn running on http://0.0.0.0:8000`, the port inside the container.
 - **A line for each request,** such as `app.main request {"request_id": "4952d4d5…", "method": "GET", "path": "/api/items", "status": 200, "latency_ms": 36}`. A failure adds `error_code`, such as `signup_closed` or `provider_error`, and a call to OpenRouter for a photo or a recording adds `upstream_status`, the status that OpenRouter answered. Docker's health check asks `/api/health` every 30 seconds, and a host's may ask more often: one that the server answered with 200 writes no line, and one that failed writes its line as any request does.
 - **Warnings and errors** of the start, and of a photo that could not be deleted, which the next start deletes, each by its type.
 
@@ -140,6 +140,10 @@ The log is one level, in that format; a setting for its level waits in the [back
 ### The knowledge base is behind
 
 `The knowledge base is behind the library in the image, because the ingestion failed. The server starts all the same, and the next start tries again.` comes after a line that says why, such as `Embedding failed, so the ingestion stopped:` with OpenRouter's answer. The app works, but the assistant finds only the advice and the help with the app that an earlier start embedded, and none after a first start that failed. Fix the cause, usually the key, then run `docker compose up -d`, or `docker compose restart` when no setting changed.
+
+### Things without their embedding
+
+`Some things may have no current embedding, which the searches need to find them, because the backfill failed. The server starts all the same, and the next start tries again.` comes after a line that says why, such as `Embedding failed, so the backfill stopped:` with OpenRouter's answer. The app works, but the assistant's search, the duplicate check and the search for things that could replace each other miss the things that a failed save, a new `EMBEDDING_MODEL` or a new release left without a current vector. Fix the cause, usually the key, then run `docker compose restart`.
 
 ### OpenRouter refuses
 

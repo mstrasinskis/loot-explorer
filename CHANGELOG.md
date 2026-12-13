@@ -4,6 +4,10 @@ What each release changes for the people who run the app and use it. The format 
 
 ## [Unreleased]
 
+### Added
+
+- The start embeds, after the library, every thing without a current embedding: one whose embedding failed when it was saved, and every thing after a change of `EMBEDDING_MODEL`, which spends credits. Until then the searches missed such a thing. On most starts nothing is missing and nothing is spent, and a failure is logged while the server starts all the same.
+
 ### Changed
 
 - A health check that the server answers with 200 writes no line in the log, where Docker's every 30 seconds wrote one each. A failed health check keeps its line.

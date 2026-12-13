@@ -491,7 +491,7 @@ Note: Goes to the market on Saturdays
 
 - **A save** drops a stale vector. A background task embeds the text after the commit, never inside a transaction, and writes the vector only if the text is unchanged.
 - **Each function** has a vector of its own, outside the template ([ADR-0022](adr/0022-item-functions.md), [backlog](backlog.md#the-functions-in-the-embedding-template)).
-- **The backfill** embeds what is missing or stale ([backlog](backlog.md#embeddings-that-a-failure-left-out)).
+- **The backfill** embeds what is missing or stale, over every account at each start of the image, after the ingestion, and on its own as a command. A failure is logged, and the server starts all the same.
 
 ### Duplicate check
 
@@ -638,7 +638,7 @@ flowchart LR
     uvicorn --> openmeteo(["Open-Meteo<br/>no key"])
 ```
 
-The migrations and the ingestion run by hand in development and in the image's start, and the commands over the same directory ([backend/AGENTS.md](../backend/AGENTS.md#commands)). A photo that no row names is deleted after the commit, and the start deletes what a failure left ([ADR-0041](adr/0041-photos-deleted-after-the-commit.md)). A backup is a copy of the directory, which `python -m app.backup` writes into its `backup/` while the server runs ([running.md](running.md#backup-and-restore)). It links the photos, which are never changed in place, then holds the write lock for milliseconds while it links those written since and begins a read, whose snapshot it copies with SQLite's online backup once the app writes again. The start's sweep deletes a photo of the copy that no row of it names. The secrets live in a `.env` outside it.
+The migrations, the ingestion and the backfill run by hand in development and in the image's start, and the commands over the same directory ([backend/AGENTS.md](../backend/AGENTS.md#commands)). A photo that no row names is deleted after the commit, and the start deletes what a failure left ([ADR-0041](adr/0041-photos-deleted-after-the-commit.md)). A backup is a copy of the directory, which `python -m app.backup` writes into its `backup/` while the server runs ([running.md](running.md#backup-and-restore)). It links the photos, which are never changed in place, then holds the write lock for milliseconds while it links those written since and begins a read, whose snapshot it copies with SQLite's online backup once the app writes again. The start's sweep deletes a photo of the copy that no row of it names. The secrets live in a `.env` outside it.
 
 ### The image
 
@@ -651,7 +651,8 @@ flowchart LR
     subgraph container["The container loot-explorer"]
         start["python -m app.start, as root:<br/>the settings checked, /data given<br/>to the image's user, root dropped"] --> migrate["The migrations:<br/>a failure stops the start"]
         migrate --> ingest["The ingestion:<br/>a failure is logged"]
-        ingest --> server["uvicorn, one worker:<br/>the API and the built frontend"]
+        ingest --> backfill["The backfill:<br/>a failure is logged"]
+        backfill --> server["uvicorn, one worker:<br/>the API and the built frontend"]
     end
     server --> data[("./data beside compose.yaml,<br/>/data in the container")]
 ```
@@ -695,7 +696,7 @@ An error has the body `{"error": {"code", "message", "details"}, "usage"}`. Its 
 | A model call times out | Every call has a deadline, and none retries: 504 `provider_timeout`. The frontend waits longer than the backend. |
 | A model refuses, or answers wrong | A refused recognition is 422 `sensitive_content`, an answer that breaks the schema 502 `invalid_model_output`, and the validation drops only an unusable item. A run without its reply tool, or past its limits, fails. |
 | A part of a run fails | A failed tool returns `{"error": …}` for the reply to report, and the search for replaceable things keeps what the judge finished. |
-| An embedding fails | The save stands, and the item waits for its next save or the backfill. |
+| An embedding fails | The save stands, and the item waits for its next save or the next start's backfill. |
 | The server cannot be reached | The frontend retries network errors and 5xx answers three times, never a 4xx. A message to the assistant goes again only by its retry button, under its ID, so it never runs twice. |
 | An upload is refused | A body over the limit gets 413 before the sign-in is read, and a photo or a recording is checked by its bytes, not its name. |
 | An import is refused | The whole archive is checked before anything is written, with a code per kind of problem. |
@@ -710,7 +711,7 @@ An error has the body `{"error": {"code", "message", "details"}, "usage"}`. Its 
 - **The judge is not calibrated** ([backlog](backlog.md#the-search-for-replaceable-things-not-calibrated)), and a part of the catalog is searched on the 50 items that one tool returned at most ([backlog](backlog.md#decluttering-a-large-part-of-the-catalog)).
 - **Provisional models** ([backlog](backlog.md#provisional-decisions)), and the texts of the knowledge base, the judge and the functions in English ([backlog](backlog.md#other-languages)).
 - **Nothing bounds a day's spending** ([backlog](backlog.md#abuse-and-spending-limits)).
-- **Failed embeddings** wait for the item's next save or the backfill ([backlog](backlog.md#embeddings-that-a-failure-left-out)).
+- **Failed embeddings** wait for the item's next save or the next start's backfill, and nothing tells the person meanwhile.
 - **Text only between requests:** the agents replay the replies, not the tool results, and the reply arrives whole, after the run ([backlog](backlog.md#the-reply-streamed-as-it-is-written)).
 
 ### Accounts and backups

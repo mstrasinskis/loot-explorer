@@ -148,7 +148,7 @@ The seed catalog in [seed/](seed/) holds 66 synthetic items, 8 of them with phot
 uv run python -m app.seed
 ```
 
-After a failed embedding an item has no embedding, or a function no vector, and after a change of `EMBEDDING_MODEL` or of the template in `app/search/template.py` a stale one. The backfill embeds these items of the account that its argument names, or of every account without one. It needs no credential of an account. It spends credits, and prints counts, tokens and cost, never an account's content. The first failed request stops it with exit status 1. `--all` re-embeds every item.
+After a failed embedding an item has no embedding, or a function no vector, and after a change of `EMBEDDING_MODEL` or of the template in `app/search/template.py` a stale one. The backfill embeds these items of the account that its argument names, or of every account without one, and the image's start runs it over every account after the ingestion. It needs no credential of an account. It spends credits, and prints counts, tokens and cost, never an account's content. The first failed request stops it with exit status 1. `--all` re-embeds every item.
 
 ```bash
 uv run python -m app.search.backfill demo

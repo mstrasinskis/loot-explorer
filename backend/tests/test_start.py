@@ -1,6 +1,6 @@
 """The image's start, `python -m app.start`, and the image's user, whom the server and the
-commands run as (app/start.py, app/commands.py, ADR-0033). No test runs the server, a migration
-or the ingestion: each step is recorded instead."""
+commands run as (app/start.py, app/commands.py, ADR-0033). No test runs the server, a migration,
+the ingestion or the backfill: each step is recorded instead."""
 
 import json
 import logging
@@ -30,15 +30,18 @@ LANGSMITH_KEY = "dummy-langsmith-key"
 class Steps:
     """What the start ran, in order, with the result each step gives."""
 
-    def __init__(self, *, migrate: bool = True, ingest: bool = True) -> None:
-        self.results = {"migrate": migrate, "ingest": ingest}
+    def __init__(self, *, migrate: bool = True, ingest: bool = True, backfill: bool = True) -> None:
+        self.results = {"migrate": migrate, "ingest": ingest, "backfill": backfill}
         self.ran: list[str] = []
         self.served: dict[str, Any] | None = None
         self.sigterm_handler_at_serve: object = None
 
     def run_step(self, command: list[str]) -> bool:
-        step = "migrate" if command == start.MIGRATE else "ingest"
-        assert command in (start.MIGRATE, start.INGEST)
+        step = {
+            tuple(start.MIGRATE): "migrate",
+            tuple(start.INGEST): "ingest",
+            tuple(start.BACKFILL): "backfill",
+        }[tuple(command)]
         self.ran.append(step)
         return self.results[step]
 
@@ -82,7 +85,7 @@ def secrets_of_the_tests() -> list[str]:
     return [TEST_API_KEY, TEST_SIGNUP_PASSWORD, LANGSMITH_KEY]
 
 
-def test_a_start_migrates_ingests_and_serves_on_its_port(
+def test_a_start_migrates_ingests_embeds_and_serves_on_its_port(
     make_settings: Callable[..., Settings], run_start: Callable[..., tuple[int, Steps]]
 ) -> None:
     settings = make_settings(port=8123)
@@ -90,7 +93,7 @@ def test_a_start_migrates_ingests_and_serves_on_its_port(
     status, steps = run_start(lambda: settings)
 
     assert status == 0
-    assert steps.ran == ["migrate", "ingest", "serve"]
+    assert steps.ran == ["migrate", "ingest", "backfill", "serve"]
     assert steps.served == {
         "app": "app.main:create_app",
         "factory": True,
@@ -100,11 +103,13 @@ def test_a_start_migrates_ingests_and_serves_on_its_port(
     }
 
 
-def test_the_steps_run_the_backends_own_migrations_and_ingestion() -> None:
+def test_the_steps_run_the_backends_own_migrations_ingestion_and_backfill() -> None:
     assert start.MIGRATE[1:3] == ["-m", "alembic"]
     assert start.MIGRATE[-2:] == ["upgrade", "head"]
     assert Path(start.MIGRATE[4]) == start.BACKEND_DIR / "alembic.ini"
     assert start.INGEST[1:] == ["-m", "app.knowledge.ingest"]
+    # Every account, and only what has no current vector
+    assert start.BACKFILL[1:] == ["-m", "app.search.backfill"]
 
 
 def test_a_failed_migration_stops_the_start(
@@ -127,9 +132,22 @@ def test_a_failed_ingestion_still_serves_and_says_the_knowledge_base_is_behind(
     status, steps = run_start(make_settings, Steps(ingest=False))
 
     assert status == 0
-    assert steps.ran == ["migrate", "ingest", "serve"]
+    assert steps.ran == ["migrate", "ingest", "backfill", "serve"]
     [warning] = [record for record in caplog.records if record.levelno == logging.WARNING]
     assert "knowledge base is behind" in warning.getMessage()
+
+
+def test_a_failed_backfill_still_serves_and_says_why_things_may_not_be_found(
+    make_settings: Callable[..., Settings],
+    run_start: Callable[..., tuple[int, Steps]],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    status, steps = run_start(make_settings, Steps(backfill=False))
+
+    assert status == 0
+    assert steps.ran == ["migrate", "ingest", "backfill", "serve"]
+    [warning] = [record for record in caplog.records if record.levelno == logging.WARNING]
+    assert "the backfill failed" in warning.getMessage()
 
 
 def test_a_start_names_the_settings_in_effect_without_a_secret(
