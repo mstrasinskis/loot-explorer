@@ -109,7 +109,6 @@ export const buildPendingItems = async (
         purchaseDate: UNKNOWN_PURCHASE_DATE_VALUE,
         annualUpkeep: 0,
         daysBetweenUses: DEFAULT_DAYS_BETWEEN_USES,
-        quantity: 1,
         storedIn: '',
         isContainer: false,
         mark: null,

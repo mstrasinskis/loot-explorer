@@ -12,6 +12,7 @@ from app.catalog.fields import (
     MAX_FUNCTIONS_PER_ITEM,
     MAX_NOTE_LENGTH,
     MAX_NOTES_PER_ITEM,
+    MAX_QUANTITY,
 )
 from app.catalog.schemas import Functions, Notes
 from app.recognition.schemas import DetectedItem
@@ -46,6 +47,7 @@ def test_a_valid_item_comes_back_as_it_was_with_floats() -> None:
     assert item.model_dump(mode="json", by_alias=True) == {
         "box_2d": [120.0, 80.0, 640.0, 410.0],
         "name": "Canvas tote bag",
+        "quantity": 2,
         "notes": [
             "A beige canvas tote bag.",
             "Has two long handles.",
@@ -164,6 +166,36 @@ def test_colors_keep_the_known_ones_in_their_order_once_and_at_most_three() -> N
 
 def test_no_colors_become_the_default() -> None:
     assert parse_item(colors=[]).colors == ["multicolor"]
+
+
+@pytest.mark.parametrize(
+    ("quantity", "kept"),
+    [
+        (6, 6),
+        (2.6, 3),
+        (2.4, 2),
+        (0, 1),
+        (-4, 1),
+        (MAX_QUANTITY + 1, MAX_QUANTITY),
+        (math.inf, 1),
+        (math.nan, 1),
+        ("3", 1),
+        (True, 1),
+        (None, 1),
+    ],
+)
+def test_the_quantity_is_kept_a_whole_number_within_the_item_apis_bounds(
+    quantity: object, kept: int
+) -> None:
+    assert parse_item(quantity=quantity).quantity == kept
+
+
+def test_an_item_without_a_quantity_counts_one() -> None:
+    without = {key: value for key, value in ITEM_OUTPUT.items() if key != "quantity"}
+
+    [item] = parse_recognition_response(model_output(without)).items
+
+    assert item.quantity == 1
 
 
 def test_a_negative_price_becomes_zero() -> None:

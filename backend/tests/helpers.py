@@ -50,6 +50,7 @@ SEED_EMBEDDING_REQUESTS = 1 + 66
 ITEM_OUTPUT: dict[str, Any] = {
     "box_2d": [120, 80, 640, 410],
     "name": "Canvas tote bag",
+    "quantity": 2,
     "notes": ["A beige canvas tote bag.", "Has two long handles.", "Used for carrying groceries."],
     "functions": ["carries groceries", "holds a laptop"],
     "category": "bags",

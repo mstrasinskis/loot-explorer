@@ -1278,14 +1278,20 @@
             "type": "array"
           },
           "purchasePrice": {
-            "description": "US dollars",
+            "description": "US dollars, of one",
             "title": "Purchaseprice",
             "type": "number"
+          },
+          "quantity": {
+            "description": "How many identical items the photo shows, from 1 to 999, which the item API's quantity takes as it is. Before you buy's things are always 1.",
+            "title": "Quantity",
+            "type": "integer"
           }
         },
         "required": [
           "box_2d",
           "name",
+          "quantity",
           "notes",
           "functions",
           "category",

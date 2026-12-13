@@ -12,6 +12,10 @@ class DetectedItem(ApiModel):
         alias="box_2d", description="[ymin, xmin, ymax, xmax] on a 0-1000 scale"
     )
     name: str
+    quantity: int = Field(
+        description="How many identical items the photo shows, from 1 to 999, which the item "
+        "API's quantity takes as it is. Before you buy's things are always 1."
+    )
     notes: list[str] = Field(
         description="One sentence each, in the model's order: what the item is and what it is "
         "made of, then its visible details, then its purposes, one per note. They fit the item "
@@ -24,7 +28,7 @@ class DetectedItem(ApiModel):
     )
     category: Category
     colors: Colors
-    purchase_price: float = Field(description="US dollars")
+    purchase_price: float = Field(description="US dollars, of one")
 
 
 class RecognizeResponse(ApiModel):

@@ -199,7 +199,7 @@ flowchart LR
 
 | Layer | What runs | Cost |
 |-------|-----------|------|
-| Backend tests | 1,394 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
+| Backend tests | 1,407 pytest tests, each on a SQLite database of its own in a temporary directory, with every outbound request mocked | free |
 | Frontend checks | the type check, the lint, the build, and 114 Playwright tests in 12 specs, with the API mocked, in Desktop Chrome and in WebKit on a phone | free |
 | Built app | one Playwright test of the build on the real backend, with no provider reachable, in Desktop Chrome and in WebKit on a phone: the Content Security Policy, a catalog created and signed in to with a passkey of software, the sign-in's cookie, the pictures and the routes | free |
 | Checks workflow | the two rows above, the secret scan and the release script's 25 tests, on GitHub Actions on every push and pull request and before every release | free |

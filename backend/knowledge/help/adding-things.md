@@ -19,7 +19,7 @@ When the AI cannot use a photo, such as one too unclear or one it declines for i
 
 Each found thing has a row: its crop from the photo, with its quantity in the corner, such as ×1, its name, its notes and its functions, what it can do, a price slider with the AI's estimate, a use slider, *Never* until you set it, the pencil that opens its editor, and a switch that keeps it. The editor changes the name, the category, the quantity, the notes, the functions, the price, the purchase date, the upkeep, the usage frequency and the colors. The switch leaves a thing out. A name that the catalog already has gets a number, such as "beige trench coat 2".
 
-The quantity says how many identical things the row stands for, such as six wine glasses of one set. Pressing it opens the editor, where *Quantity* changes it. A quantity above one stands out in a dark circle, and the price slider is then *Price each*: the price, the upkeep and the use of a row are those of one of its things.
+The quantity says how many identical things the row stands for, such as six wine glasses of one set. The AI counts the identical things it sees on the photo as one row with their number, and a pair, such as shoes, as one. It can miscount a stack or a pile, or take two things that differ slightly for the same, so look at a quantity above one before you keep it. Pressing it opens the editor, where *Quantity* changes it. A quantity above one stands out in a dark circle, and the price slider is then *Price each*: the price, the upkeep and the use of a row are those of one of its things.
 
 ## Needs a look
 

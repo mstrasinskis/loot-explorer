@@ -2,7 +2,8 @@
 
 Only an unusable item is bad, and _normalize_item() says what that means. The other flaws are
 repaired: unknown enum values become the defaults, or are left out of the colors, negative numbers
-become 0, text is trimmed and clipped, and blank or repeated notes and functions are left out.
+become 0, the quantity becomes a whole number from 1 to MAX_QUANTITY, text is trimmed and clipped,
+and blank or repeated notes and functions are left out.
 """
 
 import math
@@ -21,6 +22,7 @@ from app.catalog.fields import (
     MAX_NAME_LENGTH,
     MAX_NOTE_LENGTH,
     MAX_NOTES_PER_ITEM,
+    MAX_QUANTITY,
     Color,
 )
 from app.recognition.constants import BOX_SCALE, SAFETY_REASONS, SafetyReason
@@ -137,13 +139,24 @@ def _normalize_number(value: object, field_name: str) -> float:
     return max(0.0, number)
 
 
+def _normalize_quantity(value: object) -> int:
+    """How many identical items the photo shows, a whole number from 1 to MAX_QUANTITY. A count
+    that is missing, as in Before you buy's output, or no number is 1, a fraction is rounded, and a
+    count beyond the bounds is clipped, so that the count never costs the item."""
+    number = _finite_number(value)
+    if number is None:
+        return 1
+    return min(MAX_QUANTITY, max(1, round(number)))
+
+
 def _normalize_item(value: object) -> DetectedItem:
     """Normalize one item, or raise if it is bad.
 
     An item is bad when it is not an object, when a field is missing or has the wrong type, when
     a number is not finite, when its box does not describe an area within the image, or when it
     has no name. Unknown enum values become the defaults, or are left out of the colors, negative
-    numbers become 0, text is clipped, and blank or repeated notes and functions are left out.
+    numbers become 0, the quantity is kept within its bounds, text is clipped, and blank or
+    repeated notes and functions are left out.
     """
     if not _is_record(value):
         raise InvalidModelOutputError("Each detected item must be an object.")
@@ -152,6 +165,7 @@ def _normalize_item(value: object) -> DetectedItem:
     return DetectedItem(
         box_2d=_normalize_box(value.get("box_2d")),
         name=_normalize_name(value.get("name")),
+        quantity=_normalize_quantity(value.get("quantity")),
         notes=_normalize_notes(value.get("notes")),
         functions=_normalize_functions(value.get("functions")),
         category=_find_option(value.get("category"), CATEGORIES) or DEFAULT_CATEGORY,

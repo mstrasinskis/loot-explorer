@@ -257,6 +257,13 @@ def test_the_report_shows_the_colors_on_one_line() -> None:
     assert "bags · beige, white" in eval_report._item_html(TOTE | {"colors": ["beige", "white"]})
 
 
+def test_the_report_shows_a_quantity_above_one_before_the_price() -> None:
+    assert '<div class="meta">6 of them · $25</div>' in eval_report._item_html(
+        TOTE | {"quantity": 6}
+    )
+    assert '<div class="meta">$25</div>' in eval_report._item_html(TOTE | {"quantity": 1})
+
+
 def test_the_report_shows_the_fields_of_a_run_from_before_the_notes() -> None:
     text = eval_report._item_html(OLD_TOTE)
 
@@ -395,6 +402,7 @@ def test_eval_sends_each_photo_to_both_models_in_rounds_and_writes_the_results(
         {
             "box_2d": ITEM_OUTPUT["box_2d"],
             "name": ITEM_OUTPUT["name"],
+            "quantity": ITEM_OUTPUT["quantity"],
             "notes": ITEM_OUTPUT["notes"],
             "functions": ITEM_OUTPUT["functions"],
             "category": ITEM_OUTPUT["category"],

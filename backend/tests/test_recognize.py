@@ -19,6 +19,7 @@ from app.config import Settings
 from app.functions.prompt import functions_rule
 from app.main import create_app
 from app.recognition.constants import CATEGORY_HINTS
+from app.recognition.output_schema import BEFORE_YOU_BUY_OUTPUT_SCHEMA, OUTPUT_SCHEMA
 from app.recognition.prompt import build_before_you_buy_prompt, build_recognition_prompt
 from app.recognition.service import Recognition, recognize_image
 from tests.conftest import TEST_API_KEY, without_accounts
@@ -38,6 +39,7 @@ from tests.helpers import (
 EXPECTED_ITEM = {
     "box_2d": [120, 80, 640, 410],
     "name": "Canvas tote bag",
+    "quantity": 2,
     "notes": ["A beige canvas tote bag.", "Has two long handles.", "Used for carrying groceries."],
     "functions": ["carries groceries", "holds a laptop"],
     "category": "bags",
@@ -467,19 +469,33 @@ def test_the_caller_can_decide_about_the_temperature(
 
 
 def test_the_capture_sends_its_prompt_and_before_you_buy_its_own(client: TestClient) -> None:
+    without_quantity = {key: value for key, value in ITEM_OUTPUT.items() if key != "quantity"}
     with respx.mock:
         route = answer_with_item()
         captured = post_image(client)
         capture = sent_body(route)
+        answer_with_item(without_quantity)
         response = post_image(client, path="/api/before-you-buy/recognize")
         before_you_buy = sent_body(route)
 
     assert capture["messages"][0]["content"][0]["text"] == build_recognition_prompt()
     assert before_you_buy["messages"][0]["content"][0]["text"] == build_before_you_buy_prompt()
-    # Both prompts ask for the same output, so one parser reads both answers.
-    assert {**before_you_buy, "messages": None} == {**capture, "messages": None}
+    assert capture["response_format"]["json_schema"]["schema"] == OUTPUT_SCHEMA
+    assert before_you_buy["response_format"]["json_schema"]["schema"] == (
+        BEFORE_YOU_BUY_OUTPUT_SCHEMA
+    )
+    # Both ask for the same output but the capture's quantity, so one parser reads both answers,
+    # and a thing to buy counts one.
+    capture_item = OUTPUT_SCHEMA["properties"]["items"]["items"]
+    thing = BEFORE_YOU_BUY_OUTPUT_SCHEMA["properties"]["items"]["items"]
+    assert capture_item["required"] == ["box_2d", "name", "quantity", *thing["required"][2:]]
+    assert capture_item["properties"] == thing["properties"] | {"quantity": {"type": "integer"}}
+    for body in (capture, before_you_buy):
+        body["response_format"] = body["messages"] = None
+    assert before_you_buy == capture
     assert response.status_code == 200
-    assert response.json() == captured.json()
+    assert response.json() == {"items": [EXPECTED_ITEM | {"quantity": 1}], "usage": EXPECTED_USAGE}
+    assert captured.json()["items"] == [EXPECTED_ITEM]
 
 
 def test_the_before_you_buy_prompt_asks_for_the_products_and_the_tag_price() -> None:

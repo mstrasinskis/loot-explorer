@@ -1489,9 +1489,14 @@ export interface components {
             notes: string[];
             /**
              * Purchaseprice
-             * @description US dollars
+             * @description US dollars, of one
              */
             purchasePrice: number;
+            /**
+             * Quantity
+             * @description How many identical items the photo shows, from 1 to 999, which the item API's quantity takes as it is. Before you buy's things are always 1.
+             */
+            quantity: number;
         };
         /** Duplicates */
         Duplicates: {

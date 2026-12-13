@@ -269,6 +269,9 @@ def _item_html(item: dict[str, Any]) -> str:
     if tags := item.get("tags"):
         lines.append(f'<div class="meta">{_esc(", ".join(map(str, tags)))}</div>')
     measures = []
+    # A run from before the quantity has none, which is one
+    if (quantity := item.get("quantity", 1)) != 1:
+        measures.append(f"{quantity} of them")
     if (weight := item.get("weight")) is not None:
         measures.append(f"{weight:g} kg")
     if (price := item.get("purchasePrice")) is not None:

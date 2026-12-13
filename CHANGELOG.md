@@ -7,6 +7,7 @@ What each release changes for the people who run the app and use it. The format 
 ### Added
 
 - A thing can stand for several identical ones, such as six wine glasses: *Quantity* in the editor, a whole number from 1 to 999, with the price, the upkeep and the use of one of them. The capture review shows each row's quantity in the corner of its photo, ×1 until it changes, a quantity above one stands out, and pressing it opens the editor. *Your things* shows a quantity above one on the photo, and the card shows *Quantity* with *Paid each* and *Upkeep each*. The assistant reads and changes the quantity, counts the things as well as the entries, and sums the catalog's worth and upkeep per thing. Before you buy knows how many of an owned thing there are.
+- The recognition counts identical things on a photo, such as six matching wine glasses, as one row with their quantity and the price of one; a pair, such as shoes, counts one. Things that differ, even slightly, stay rows of their own.
 
 ### Changed
 

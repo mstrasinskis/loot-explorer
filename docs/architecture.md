@@ -318,7 +318,7 @@ flowchart LR
 
 ### Capture and save
 
-The backend recognizes the photo in one call, the review checks the pending items for duplicates ([Duplicate check](#duplicate-check)), and each accepted item is saved with its crop and the notes and functions that the recognition read. Its embeddings follow the commit, so a search never meets a vector of old text ([Item embeddings](#item-embeddings)).
+The backend recognizes the photo in one call, which counts identical items, such as six matching glasses, as one item with its quantity. The review shows each row's quantity on its photo, so that a wrong count is seen before the save, checks the pending items for duplicates ([Duplicate check](#duplicate-check)), and saves each accepted item with its crop, its quantity and the notes and functions that the recognition read. Its embeddings follow the commit, so a search never meets a vector of old text ([Item embeddings](#item-embeddings)).
 
 ```mermaid
 sequenceDiagram
@@ -615,7 +615,7 @@ The functions' vectors propose the pairs and prove nothing ([ADR-0022](adr/0022-
 
 Before you buy talks a purchase over, setting the thing beside what the person owns ([ADR-0021](adr/0021-before-you-buy.md), [before_you_buy](../backend/app/before_you_buy/AGENTS.md)). Its agent tries, kindly, to talk them out of it, and yields to a good reason.
 
-- **The recognition** is the capture's, with a prompt of its own for products and their prices, which only the smoke checks run ([backlog](backlog.md#the-prompts-of-before-you-buy-checked-only-by-the-smoke-checks)).
+- **The recognition** is the capture's, with a prompt of its own for products and their prices and an output schema without the capture's quantity, which only the smoke checks run ([backlog](backlog.md#the-prompts-of-before-you-buy-checked-only-by-the-smoke-checks)).
 - **The items near the thing** are the ten nearest, with no threshold, since a thing like an item is not its duplicate.
 - **A session** is one row with the thing and its turns, and a failed turn stores nothing.
 

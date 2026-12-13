@@ -19,24 +19,32 @@ Safety rules:
 Detect all prominent personal items in the photo. An item is one belonging as the person owns and uses it:
 - Matching halves that are worn or used only together are ONE item: a pair of shoes, sneakers, boots, sandals or slippers, a pair of socks, gloves or earrings, earbuds with their case, a pair of skis or chopsticks.
 - Two matching halves are one pair wherever they are in the photo: side by side, apart, one on top of the other, turned different ways, or one partly hidden. Never return a left and a right as two items.
-- Return them as two items only when they clearly differ in model, color or size. Four matching shoes are two pairs, two items.
+- Return them as two items only when they clearly differ in model, color or size.
 - Name the pair as a whole, for example "white running sneakers" or "socks", never "left sneaker", and give it one box_2d that covers both halves and the space between them.
+
+Identical items are ONE item with a quantity:
+- Items that are the same product, alike in kind, model, color, pattern and size, such as six matching wine glasses, three identical white T-shirts or two matching pairs of socks, are ONE item whose quantity is how many of them the photo shows. A pair counts as one: four matching shoes are two pairs, one item with quantity 2.
+- Items that differ in any of these, even slightly, such as two mugs of different colors or two different chargers, are separate items, each with quantity 1. When you are not sure that items are identical, return them as separate items.
+- Count only what the photo shows. In a stack or a pile, count the items you can tell apart.
+- Name one of them, in the singular, for example "wine glass", never "6 wine glasses". Give the item one box_2d: around all of them when they lie together, or around the one that shows best when they lie apart.
 
 For each item, provide exactly:
 - box_2d: The bounding box as [ymin, xmin, ymax, xmax]. Use exactly the 0 to 1000 normalized scale. Always ensure ymax > ymin and xmax > xmin. The last two values are absolute corner coordinates, not width and height.
 - name: A title for the object. Identify the brand or model only if it is clearly visible.
+- quantity: How many of the item the photo shows, a whole number: 1 for a single item or one pair, more only for identical items as described above.
 - notes: An array of 3-6 notes for a user inventory, each one sentence of plain text. The first note says what the item is and what it is mostly made of, as a list entry would. The next notes each give one visible detail worth keeping: pattern, shape, parts, text, damage or a distinctive design feature. The last notes each name one purpose the item is likely used for, at least one, such as "Used for carrying groceries."
 $item_functions
 - category: Classify the item into exactly one category key from this list:
 $categories
 - colors: An array of 1-3 lowercase colors of the item, the most dominant first. You must choose them from this list: $colors. Add a second or third color only when it covers a large part of the item. Use "multicolor" alone for an item of many colors, such as a print.
-- purchasePrice: Estimate the approximate purchase price of the item in USD (number).
+- purchasePrice: Estimate the approximate purchase price of the item in USD (number), of one of them when its quantity is more than 1, never their total.
 
 Return one JSON object matching the requested schema, with no markdown or surrounding text."""
 )
 
 # The prompt of Before you buy: the things in the photo that the person could buy, with the
-# capture's fields and output schema, the price read from a tag or a screen when one shows. The
+# capture's fields but the quantity, and an output schema without it, the price read from a tag or
+# a screen when one shows. The
 # same rule as the capture's: a change to it is its own commit, and it gets a check with the
 # author's photos.
 _BEFORE_YOU_BUY_PROMPT_TEMPLATE = Template(

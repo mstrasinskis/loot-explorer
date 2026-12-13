@@ -13,7 +13,7 @@ The code map of `app/before_you_buy/`. [backend/AGENTS.md](../../AGENTS.md) hold
   - `find_similar()` embeds the thing as the duplicate check embeds an unsaved item, and takes its nearest items with no threshold.
   - `new_session()` makes a session that is not in the database until its opening turn adds it.
   - `run_session_turn()` reads what the prompt needs, commits, gives the trace the items' handles, and runs the turn.
-- `router.py`: `POST /api/before-you-buy/recognize`, the recognition with a prompt of its own; `POST /api/before-you-buy/sessions`, 201 after the opening turn; `GET /api/before-you-buy/sessions/{id}`; `POST …/{id}/messages`, one turn; and `POST …/{id}/close`, 204, which keeps the first outcome. There is no list of the sessions.
+- `router.py`: `POST /api/before-you-buy/recognize`, the recognition with a prompt and an output schema of its own, without the capture's quantity, so that each thing counts one; `POST /api/before-you-buy/sessions`, 201 after the opening turn; `GET /api/before-you-buy/sessions/{id}`; `POST …/{id}/messages`, one turn; and `POST …/{id}/close`, 204, which keeps the first outcome. There is no list of the sessions.
   - A failed turn stores nothing: a failed opening turn leaves no session.
   - A closed session refuses a message with 400 `invalid_request`, field code `session_closed`.
   - A request records what it billed, a failed one too, and stores the sum with the turn.

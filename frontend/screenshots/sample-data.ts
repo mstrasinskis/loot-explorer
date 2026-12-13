@@ -792,8 +792,8 @@ const box = (x0: number, y0: number, x1: number, y1: number): DetectedItem['box_
 const detected = (
   name: string,
   pixels: [number, number, number, number],
-  fields: Omit<DetectedItem, 'name' | 'box_2d'>,
-): DetectedItem => ({ name, box_2d: box(...pixels), ...fields });
+  fields: Omit<DetectedItem, 'name' | 'box_2d' | 'quantity'>,
+): DetectedItem => ({ name, box_2d: box(...pixels), quantity: 1, ...fields });
 
 /** The guitar in the capture scene, which looks like the catalog's acoustic guitar. */
 export const RECOGNIZED_GUITAR = 'Steel-string acoustic guitar';

@@ -42,6 +42,7 @@ from app.knowledge.store import KnowledgeStoreDep
 from app.llm.chat import ChatModel
 from app.llm.embeddings import EmbeddingsDep
 from app.llm.tracing import Tracing, TracingDep
+from app.recognition.output_schema import BEFORE_YOU_BUY_OUTPUT_SCHEMA
 from app.recognition.prompt import build_before_you_buy_prompt
 from app.recognition.schemas import RecognizeResponse
 from app.recognition.service import recognize_image
@@ -112,6 +113,7 @@ async def recognize_before_you_buy(
             mime_type,
             log,
             prompt=build_before_you_buy_prompt(),
+            output_schema=BEFORE_YOU_BUY_OUTPUT_SCHEMA,
         )
     except ApiError as error:
         if error.usage is not None:

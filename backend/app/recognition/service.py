@@ -3,6 +3,7 @@
 import base64
 import json
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 
@@ -30,9 +31,15 @@ class Recognition:
 
 
 def build_request_body(
-    model: str, data_url: str, *, use_temperature: bool, prompt: str | None = None
+    model: str,
+    data_url: str,
+    *,
+    use_temperature: bool,
+    prompt: str | None = None,
+    output_schema: dict[str, Any] | None = None,
 ) -> dict[str, object]:
-    """The request of a recognition, with `prompt`, or the capture's without it."""
+    """The request of a recognition, with `prompt` and `output_schema`, or the capture's without
+    them."""
     body: dict[str, object] = {
         "model": model,
         "stream": False,
@@ -52,7 +59,11 @@ def build_request_body(
         "provider": {"require_parameters": True},
         "response_format": {
             "type": "json_schema",
-            "json_schema": {"name": OUTPUT_SCHEMA_NAME, "strict": True, "schema": OUTPUT_SCHEMA},
+            "json_schema": {
+                "name": OUTPUT_SCHEMA_NAME,
+                "strict": True,
+                "schema": OUTPUT_SCHEMA if output_schema is None else output_schema,
+            },
         },
     }
     if use_temperature:
@@ -70,9 +81,11 @@ async def recognize_image(
     *,
     use_temperature: bool = True,
     prompt: str | None = None,
+    output_schema: dict[str, Any] | None = None,
 ) -> Recognition:
-    """Send the photo to `model` and return the normalized items. `prompt` is the prompt of
-    Before you buy, or None for the capture's: both ask for the same output.
+    """Send the photo to `model` and return the normalized items. `prompt` and `output_schema`
+    are Before you buy's, or None for the capture's: both ask for the same output, but for the
+    capture's quantity, which one parser reads as 1 where it is missing.
 
     The router passes RECOGNITION_MODEL, which accepts `temperature`. A switch to a model that
     rejects it, as OpenAI's reasoning models do, changes the default here. The recognition eval
@@ -84,7 +97,13 @@ async def recognize_image(
         client,
         settings,
         "chat/completions",
-        build_request_body(model, data_url, use_temperature=use_temperature, prompt=prompt),
+        build_request_body(
+            model,
+            data_url,
+            use_temperature=use_temperature,
+            prompt=prompt,
+            output_schema=output_schema,
+        ),
         # The whole call, so that the frontend's longer timeout never fires first
         timeout=settings.openrouter_timeout_seconds,
         log=log,
