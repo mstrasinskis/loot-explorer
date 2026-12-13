@@ -19,7 +19,7 @@ from app.catalog.content import (
 )
 from app.catalog.functions import merge_functions
 from app.catalog.notes import replace_notes
-from app.catalog.photos import PhotoStore, discard_photos, make_thumbnail
+from app.catalog.photos import PhotoStore, discard_photos, prepare_photo
 from app.catalog.schemas import ItemInput
 from app.db import lock_database
 from app.models import Account, Item
@@ -180,10 +180,10 @@ async def save_photo(
     """
     if await session.get(Item, (account_id, item_id)) is None:
         return None
-    # The thumbnail and the file come before the write lock, which every other write would wait
+    # The encoding and the file come before the write lock, which every other write would wait
     # on while the image is decoded and written.
-    thumbnail = await make_thumbnail(data)
-    new_file = await photos.write(account_id, data, mime_type)
+    prepared = await prepare_photo(data, mime_type)
+    new_file = await photos.write(account_id, prepared.data, mime_type)
     try:
         # The lock keeps a concurrent upload or delete from orphaning a photo.
         await lock_database(session)
@@ -196,7 +196,7 @@ async def save_photo(
         await photos.delete(account_id, new_file)
         return None
     old_file = item.photo_file
-    item.thumbnail = thumbnail
+    item.thumbnail = prepared.thumbnail
     item.photo_file, item.photo_type = new_file, mime_type
     saved = open_item(item)
     try:

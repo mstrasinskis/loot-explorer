@@ -35,7 +35,7 @@ from app.archive.reading import Archive, open_archive, read_document, read_entry
 from app.catalog.content import OpenNote, dump_content
 from app.catalog.fields import MAX_NOTES_PER_PERSON
 from app.catalog.notes import new_note, read_notes, replace_notes
-from app.catalog.photos import PhotoStore, discard_photos, make_thumbnail
+from app.catalog.photos import PhotoStore, discard_photos, prepare_photo
 from app.catalog.schemas import NoteInput
 from app.catalog.service import item_content
 from app.config import Settings
@@ -223,14 +223,14 @@ async def store_photos(
                     raise ApiError(
                         "unsupported_image", "The photo is not a JPEG, PNG, WebP or GIF file."
                     )
-                thumbnail = await make_thumbnail(data)
+                prepared = await prepare_photo(data, mime_type)
             except ApiError as error:
                 problem = FieldError(
                     field=f"items.{index}.photo", code=error.code, message=error.message
                 )
                 raise invalid_catalog([problem]) from None
-            name = await photos.write(account_id, data, mime_type)
-            stored[index] = StoredPhoto(name, mime_type, thumbnail)
+            name = await photos.write(account_id, prepared.data, mime_type)
+            stored[index] = StoredPhoto(name, mime_type, prepared.thumbnail)
     except BaseException:
         await delete_photos(photos, account_id, stored.values())
         raise

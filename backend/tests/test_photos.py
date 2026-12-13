@@ -27,12 +27,15 @@ from tests.conftest import bearer, create_account
 from tests.helpers import load_by_url
 from tests.items import ITEM, get_item, list_items, new_id, put_item
 from tests.photos import (
+    MARKER,
+    SRGB_PROFILE,
     create_item,
     encode,
     get_photo,
     get_thumbnail,
     jpeg,
     put_photo,
+    with_metadata,
 )
 
 pytestmark = pytest.mark.anyio
@@ -187,7 +190,7 @@ async def test_photos_live_in_their_accounts_directory_under_random_names(
         ("WEBP", "RGBA", "image/webp", ".webp"),
     ],
 )
-async def test_each_image_type_is_stored_as_uploaded_with_an_rgb_jpeg_thumbnail(
+async def test_each_image_type_is_stored_in_its_own_type_with_an_rgb_jpeg_thumbnail(
     api: httpx.AsyncClient,
     tmp_path: Path,
     image_format: str,
@@ -205,9 +208,38 @@ async def test_each_image_type_is_stored_as_uploaded_with_an_rgb_jpeg_thumbnail(
     thumbnail = await thumbnail_image(api, token, item_id)
     assert (thumbnail.format, thumbnail.mode, thumbnail.size) == ("JPEG", "RGB", (40, 30))
     photo = await get_photo(api, token, item_id)
-    assert (photo.content, photo.headers["Content-Type"]) == (upload, mime_type)
+    assert photo.headers["Content-Type"] == mime_type
+    stored = Image.open(io.BytesIO(photo.content))
+    assert (stored.format, stored.size) == (image_format, (40, 30))
     [file] = photo_files(tmp_path)
     assert file.suffix == suffix
+    assert file.read_bytes() == photo.content
+
+
+@pytest.mark.parametrize(
+    ("image_format", "mode"),
+    [("JPEG", "RGB"), ("PNG", "RGBA"), ("WEBP", "RGB"), ("GIF", "P")],
+)
+async def test_the_stored_photo_and_its_thumbnail_hold_no_metadata_but_the_colour_profile(
+    api: httpx.AsyncClient, image_format: str, mode: str
+) -> None:
+    token = await create_account(api)
+    item_id, _ = await create_item(api, token)
+
+    response = await put_photo(api, token, item_id, with_metadata(image_format, mode))
+
+    assert response.status_code == 200
+    photo = (await get_photo(api, token, item_id)).content
+    thumbnail = (await get_thumbnail(api, token, item_id)).content
+    # No EXIF, with its camera and place, no XMP, no comment and no text chunk
+    assert MARKER not in photo
+    assert MARKER not in thumbnail
+    stored = Image.open(io.BytesIO(photo))
+    assert (stored.format, stored.size) == (image_format, (40, 30))
+    assert not {"exif", "xmp", "XML:com.adobe.xmp", "comment", "Comment"} & stored.info.keys()
+    assert not stored.getexif()
+    # The colours stay as the photo's profile says. A GIF has none.
+    assert stored.info.get("icc_profile") == (None if image_format == "GIF" else SRGB_PROFILE)
 
 
 @pytest.mark.parametrize(
@@ -242,8 +274,10 @@ async def test_the_thumbnail_is_upright_as_the_exif_orientation_says(
     await put_photo(api, token, item_id, upload)
 
     assert (await thumbnail_image(api, token, item_id)).size == (128, 256)
-    # The stored photo keeps its EXIF data.
-    assert (await get_photo(api, token, item_id)).content == upload
+    # The stored photo is turned too, since it no longer says how to turn it.
+    stored = Image.open(io.BytesIO((await get_photo(api, token, item_id)).content))
+    assert stored.size == (200, 400)
+    assert not stored.getexif()
 
 
 async def test_an_image_at_the_pixel_limit_is_accepted(api: httpx.AsyncClient) -> None:

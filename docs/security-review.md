@@ -260,6 +260,15 @@ The finding was in a component that the app no longer has. The number stays, so 
 - **Not closed:**
   - A photo whose deletion fails, or that a stop cut off, waits on the disk until the next start. Nothing tells the person.
 
+### SR-12 · Low · A stored photo kept the metadata that it was sent with
+
+- **Where:** `backend/app/catalog/photos.py`, with `save_photo()` in `backend/app/catalog/service.py` and `store_photos()` in `backend/app/archive/imports.py`. The store kept a photo as `PUT /api/items/{id}/photo` or an import sent it, and Pillow wrote a JPEG's comment into its thumbnail.
+- **Scenario:** a script, or an archive made elsewhere, sends a photo with its EXIF: the camera, the time and the place where it was taken. The app's canvas drops EXIF before an upload, but the server kept what it was sent.
+- **Consequence:** where a photo was taken, kept on the server, in the exports and in every browser that opens the photo. It was part of O-4.
+- **Fix:** `prepare_photo()` decodes a photo once, turns it upright as its EXIF orientation says, and encodes it again in its own type with its colour profile alone: no EXIF, XMP, comment or text chunk. A JPEG keeps its own quantization tables and sampling, so the second encoding loses little, and a GIF keeps its first frame. The thumbnail comes from the same decoding, and holds no metadata either. The photo route and the import store what it makes, and the thumbnail of a Before you buy session holds none.
+- **Tests:** `test_the_stored_photo_and_its_thumbnail_hold_no_metadata_but_the_colour_profile`, over JPEG, PNG, WebP and GIF; `test_an_imported_photo_is_stored_without_its_metadata`; `test_the_thumbnail_is_upright_as_the_exif_orientation_says`, whose stored photo is upright too
+- **Not closed:** a photo sent for recognition reaches the model as it was sent (O-4).
+
 ## Open findings
 
 These were found and confirmed, by code reading or by a check, and are not fixed here. Each one is either accepted by the author or left as open work in [backlog.md](backlog.md#the-open-findings-of-the-security-review).
@@ -295,18 +304,18 @@ The finding was in a component that the app no longer has. The number stays, so 
   - No tool deletes, and no model sets a mark or writes a note: a thing goes only by the bin of its card, and a thing marked *Loved* is never offered to go.
 - **Evidence:** code reading, and this review called no model. No check runs an injection case: the assistant checks' one is in git, `git show d324829:backend/evals/assistant/cases.json`.
 
-### O-4 · Low · Photos reach the recognition model and the store as they are sent
+### O-4 · Low · Accepted · What a photo shows reaches the recognition model
 
 - **Where:** `backend/app/uploads.py`, `backend/app/recognition/router.py`, `backend/app/before_you_buy/router.py`, `backend/app/catalog/router.py` and `backend/app/catalog/photos.py`
 - **Facts:**
   - Nothing looks at what a photo shows before a model does. `POST /api/recognize` and `POST /api/before-you-buy/recognize` check its size, 8 MiB at most, and its type by its magic bytes, in `read_image()`, and send it to `RECOGNITION_MODEL` through OpenRouter. A face, a document, a name, an address or a plate in the photo reaches OpenRouter and the provider behind the model, whose retention the app does not control.
   - The recognition's prompt has the model return no items for a photo of real people, identity documents, payment cards or other highly sensitive information, 422 `sensitive_content`, and never transcribe sensitive text. That is the model's judgment of a photo it has already received, not a guard, and a face or a label in the background of a scene of belongings is not what the rule names.
-  - The capture cuts each item's crop from the photo as taken, up to 4,000 px on a phone, and stores what the crop shows, as the Before you buy session stores its crop's thumbnail. `PUT /api/items/{id}/photo` and the import store what they are sent.
-  - The server strips no metadata. Pillow drops EXIF from a thumbnail, but keeps a JPEG comment, which a check here confirmed. The app's canvas drops both before upload. A direct client's stored photo keeps all of it.
+  - The capture cuts each item's crop from the photo as taken, up to 4,000 px on a phone, and stores what the crop shows, as the Before you buy session stores its crop's thumbnail.
+  - The server stores every photo encoded again, upright and without its metadata, and its thumbnail holds none (SR-12). A photo sent for recognition reaches the model as the client sent it: the app's canvas drops EXIF first, and a direct client sends the model of its own account what it chooses.
   - The resized 1,024 px photo, which the canvas writes without EXIF, stays in the browser's history entry. The photo as taken, with its EXIF and GPS, stays in the page's memory until the next photo or a reload.
   - The items' thumbnails and photos stay in the clear in the browser's HTTP cache, until the browser evicts them or *Sign out*, *Sign out everywhere* or the deletion of the catalog clears it with `Clear-Site-Data: "cache"`, which Safari may not honour; a sign-in that expires or that another device ends clears nothing ([ADR-0040](adr/0040-the-sign-in-in-a-cookie.md)). Whoever has the device and its browser profile reads them, as they can read the sign-in's cookie, which opens them all until it expires or is ended.
 - **Why what a photo shows is accepted:** the author's decision. On a self-hosted instance the person decides what their catalog holds: they choose each photo, review each thing before it is saved, and can replace or delete its photo, and whoever runs the instance chooses the recognition model and so its provider.
-- **Evidence:** code reading, and a Pillow check of a thumbnail
+- **Evidence:** code reading; the tests of SR-12
 
 ### O-5 · Fixed · Photos left behind by a failed item deletion or photo replacement
 
@@ -362,7 +371,7 @@ The finding was the password as an account's one factor, and its limit by name, 
 - **Where:** `backend/app/archive/`, and `frontend/src/features/settings/catalogArchiveApi.ts`
 - **Facts:**
   - The export is the way a catalog leaves the instance. A sign-in of the account downloads the whole catalog, its photos and the notes about the person in one request, and the file stays wherever it was saved, with the backups and the syncs of that place; nothing in the app can delete it. The browser saves the file to the disk as it streams.
-  - An import stores its photos as the archive holds them, with their metadata, as `PUT /api/items/{id}/photo` stores what it is sent (O-4). No model sees an item's stored photo.
+  - An import stores its photos as `PUT /api/items/{id}/photo` stores an upload, encoded again without their metadata (SR-12). No model sees an item's stored photo.
   - The body of an import passes through a temporary file in the server's temporary directory, with no name on the disk, which goes with the request, but holds the archive in the clear while the request runs, in blocks that the file system does not wipe.
   - A crash between the import's photos and its commit leaves those photos in the store, with no row, until the next start deletes them.
   - An import counts once against the limit of the requests that call a model, and makes as many embedding requests as its texts need, a hundred texts each: the archive, up to 10,000 items with their functions, bounds what one import spends (O-1).
@@ -417,6 +426,7 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | A sign-in's secret is stored only as its hash, travels only in the `HttpOnly` cookie `loot_sign_in` or the Authorization header and in no response's body, and is redacted from the logs; no log line holds a one-time code, the sign-up password, a name or an account's ID | `test_a_new_account_gets_its_first_passkey_and_a_sign_in_whose_secret_is_a_hash`, `test_logs_hold_no_secret_no_code_and_no_account_id`, `test_the_sign_up_passwords_stay_out_of_the_logs`, `test_log_filter_redacts_tokens_in_the_output_of_the_app_and_uvicorn` |
 | A validation error carries no input value | `FieldError` in `backend/app/errors.py` has the field, the rule and a message, and no input; `test_signup_password_is_checked_without_echoing_it`, `test_a_malformed_body_is_rejected_without_echoing_it` |
 | The app's photos reach the server re-encoded by a canvas, without EXIF | code reading of `resizeImage()` and `cropImage()` in `frontend/src/utils/imageUtils.ts`; the browsers' part is an assumption below |
+| Every photo that the server stores, from an upload or an import, and every thumbnail are encoded by the server, upright, with no EXIF, XMP, comment or text chunk, and the colour profile kept | `test_the_stored_photo_and_its_thumbnail_hold_no_metadata_but_the_colour_profile`, `test_an_imported_photo_is_stored_without_its_metadata`, `test_the_thumbnail_is_upright_as_the_exif_orientation_says` |
 | An account's requests that call a model are bounded to 20 a minute, on every route that calls one, and a refused request reaches no model | `backend/tests/test_request_limit.py`, which also checks that the contract documents 429 on those routes alone |
 | A recording longer than 65 seconds, by the audio that it holds, reaches no model, whatever its header states | `test_recording_longer_than_the_limit_is_rejected_before_the_call`, `backend/tests/test_audio_duration.py` |
 | Every chat completion caps its answer's tokens | the request-body tests of the recognition, the functions and the chat model |
@@ -442,7 +452,7 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 ## Unverified assumptions
 
 - **The providers:** that OpenRouter and the providers behind it honour strict structured output, and keep what their policies say. Neither was tested here.
-- **The browsers:** that every supported browser drops EXIF when it re-encodes through a canvas, as the canvas API specifies. The specs run in Chromium and in Playwright's WebKit, and none of them checks EXIF.
+- **The browsers:** that every supported browser drops EXIF when it re-encodes through a canvas, as the canvas API specifies, which the photos sent for recognition rest on; the server encodes the stored ones again. The specs run in Chromium and in Playwright's WebKit, and none of them checks EXIF.
 - **The models' resistance to injection:** see O-3. Only the server's bounds were tested, not the models' behavior.
 - **Passkeys on real devices:** that a real authenticator and password manager make and use a passkey as the tests' fake authenticator, Chromium's virtual one and the specs' software one do; that a password manager reports the backup flag of a passkey that syncs; and that the WebAuthn Signal API drops a refused passkey from the browser's keychain. The author's Mac and iPhone made and used passkeys over HTTPS, a catalog's creation included, and Safari on the iOS Simulator ran the new ones, the two presses of adding a passkey included; no Android phone, no Windows computer and no sign-in by QR code has run them, and no real device has run the confirmations.
 - **The browsers and the cookie:** that every supported browser honours `SameSite=Lax`, keeps an `HttpOnly` cookie from the page's scripts, and drops its cached pictures on `Clear-Site-Data: "cache"`. Safari's support of the last is not verified. The built app's test, `frontend/tests-built/`, signs in by the cookie in Chromium and in Playwright's WebKit and finds it out of the page's reach, but no test sees the cache cleared.

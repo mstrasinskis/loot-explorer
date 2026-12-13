@@ -1,5 +1,6 @@
 """The seed command: loading the seed catalog into a new account."""
 
+import io
 import json
 import logging
 import re
@@ -11,6 +12,7 @@ from pathlib import Path
 import httpx
 import pytest
 import respx
+from PIL import Image
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
@@ -106,7 +108,10 @@ async def test_seed_loads_into_a_new_account(
         response = await api.get(f"/api/items/{path.stem}/photo", headers=bearer(secret))
         assert response.status_code == 200
         assert response.headers["content-type"] == "image/jpeg"
-        assert response.content == path.read_bytes()
+        # Encoded again without its metadata (app/catalog/photos.py)
+        stored = Image.open(io.BytesIO(response.content))
+        assert (stored.format, stored.size) == ("JPEG", Image.open(path).size)
+        assert not stored.getexif()
 
 
 async def test_seed_embeds_its_items_in_one_request_and_their_functions_per_item(

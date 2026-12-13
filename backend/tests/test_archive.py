@@ -29,7 +29,7 @@ from app.models import Item, Passkey
 from tests.conftest import bearer, create_account
 from tests.helpers import EMBEDDING_MODEL, EMBEDDING_USAGE, embed_each_text, load_by_url
 from tests.items import ITEM, function, list_items, new_id, note, put_item
-from tests.photos import encode, get_photo, get_thumbnail, jpeg, put_photo
+from tests.photos import MARKER, encode, get_photo, get_thumbnail, jpeg, put_photo, with_metadata
 from tests.test_items import now_ms
 from tests.test_photos import FAILED_DELETION, deletion_logs, fail_to_unlink, photo_files
 from tests.vectors import account_of, stored_vectors
@@ -553,6 +553,23 @@ async def test_an_archive_packed_again_in_a_folder_imports(api: httpx.AsyncClien
     assert response.status_code == 200, response.text
     [saved] = await list_items(api, token)
     assert (await get_photo(api, token, saved["id"])).content == photo
+
+
+async def test_an_imported_photo_is_stored_without_its_metadata(api: httpx.AsyncClient) -> None:
+    token = await create_account(api)
+    item = archive_item(photo="photos/lamp.jpg")
+    photo = with_metadata("JPEG")
+
+    response = await import_archive(
+        api, token, archive_of(catalog(item), {"photos/lamp.jpg": photo})
+    )
+
+    assert response.status_code == 200, response.text
+    [saved] = await list_items(api, token)
+    stored = (await get_photo(api, token, saved["id"])).content
+    assert MARKER not in stored
+    assert MARKER not in (await get_thumbnail(api, token, saved["id"])).content
+    assert Image.open(io.BytesIO(stored)).size == (40, 30)
 
 
 async def test_an_entrys_name_is_never_a_path_on_the_server(

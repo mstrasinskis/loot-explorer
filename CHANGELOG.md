@@ -17,6 +17,10 @@ What each release changes for the people who run the app and use it. The format 
 
 - A picked file that is not an image, such as a PDF, now says *Not an image*, where it said that the camera could not provide a photo.
 
+### Security
+
+- The server stores every photo encoded again, upright and without its metadata: no EXIF, which can hold the camera and the place where it was taken, no XMP and no comment, whether it comes from the app, a script or an imported archive. The thumbnails hold none either. A photo stored before keeps what it had until it is replaced.
+
 ## [0.4.0] - 2026-12-13
 
 ### Added

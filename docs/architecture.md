@@ -343,7 +343,7 @@ sequenceDiagram
     loop each accepted item
         B->>A: PUT /api/items/{id}, then its photo
         A->>D: validate, save, drop the stale vectors, commit
-        A->>P: store the crop
+        A->>P: store the crop, encoded again without its metadata
         A-)O: background tasks: embed the text and the functions
         A->>D: the vectors into the row
     end

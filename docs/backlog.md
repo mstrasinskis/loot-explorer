@@ -388,11 +388,8 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### The open findings of the security review
 
-- **Why:** the review of 2026-10-20 fixed what it confirmed within its scope, and left the findings O-1 to O-9 in [security-review.md](security-review.md#open-findings), of which six stay open: SR-11 closes O-5, the rewrite of the history O-9, and O-2 is withdrawn. O-1, a day's spending, is the gate [Abuse and spending limits](#abuse-and-spending-limits). The others block nothing.
+- **Why:** the review of 2026-10-20 fixed what it confirmed within its scope, and left the findings O-1 to O-9 in [security-review.md](security-review.md#open-findings), of which five stay open: SR-11 closes O-5, SR-12 what O-4 left open, whose rest the author accepted, the rewrite of the history O-9, and O-2 is withdrawn. O-1, a day's spending, is the gate [Abuse and spending limits](#abuse-and-spending-limits). The others block nothing.
 - **Where to start**, by finding:
-  - **O-4:**
-    - drop the JPEG comment from the thumbnail in `_make_thumbnail()` of `backend/app/catalog/photos.py`
-    - re-encode a photo that `PUT /api/items/{id}/photo` stores, so that a direct client's metadata goes too
   - **O-6:**
     - log the number of the dropped handles instead of the handles
     - keep the DETAIL of a database error out of the log

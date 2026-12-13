@@ -5,6 +5,9 @@ the client. `PhotoStore` keeps the photos as files in `photos/` of the data dire
 the file access run in a worker thread, so they never block the event loop. The name keeps the
 extension of the photo's type.
 
+A photo is stored as `prepare_photo()` encodes it again, upright and without its metadata, and its
+thumbnail holds none either.
+
 A photo that no row names any more is deleted after the commit that let go of it, on a best
 effort: what a failure leaves waits for the sweep at the next start (app/catalog/photo_sweep.py).
 """
@@ -17,12 +20,13 @@ import secrets
 import shutil
 import uuid
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 from anyio import to_thread
 from fastapi import Depends, Request
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, JpegImagePlugin
 
 from app.errors import ApiError
 
@@ -32,6 +36,11 @@ MAX_PHOTO_PIXELS = 25_000_000
 # As resizeImage(photo, THUMBNAIL_IMAGE_SIZE) in the frontend
 THUMBNAIL_SIZE = 256
 THUMBNAIL_QUALITY = 80
+# The quality of a WebP photo encoded again. A JPEG keeps its own tables instead.
+STORED_WEBP_QUALITY = 90
+# What an encoder may read of an image's metadata: a GIF's or a PNG's transparent colour. Pillow
+# writes a JPEG's or a GIF's comment from the rest, so the rest goes.
+_KEPT_INFO = ("transparency",)
 
 # The extension for each type that read_image() accepts
 _EXTENSIONS = {"image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp"}
@@ -42,16 +51,50 @@ TEMPORARY_SUFFIX = ".tmp"
 logger = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class PreparedPhoto:
+    """A photo as the store keeps it, with its thumbnail."""
+
+    data: bytes
+    thumbnail: bytes
+
+
+async def prepare_photo(data: bytes, mime_type: str) -> PreparedPhoto:
+    """The photo encoded again in its own type, `mime_type`, upright as its EXIF orientation said,
+    with its colour profile and no other metadata: no EXIF, which can hold where and with what it
+    was taken, no XMP, no comment and no text chunk. The app's canvas drops them before an upload,
+    but another client sends what it likes (docs/security-review.md, O-4). A GIF keeps its first
+    frame. With the photo comes its thumbnail, from the same decoding.
+
+    An image over the pixel limit gets 413, and one that Pillow cannot decode gets 415.
+    """
+    return await to_thread.run_sync(_prepare_photo, data, mime_type)
+
+
 async def make_thumbnail(data: bytes) -> bytes:
     """A JPEG of the image, upright as its EXIF orientation says, fitted into THUMBNAIL_SIZE
-    pixels without enlarging it.
+    pixels without enlarging it, with no metadata.
 
     An image over the pixel limit gets 413, and one that Pillow cannot decode gets 415.
     """
     return await to_thread.run_sync(_make_thumbnail, data)
 
 
+def _prepare_photo(data: bytes, mime_type: str) -> PreparedPhoto:
+    image = _open(data)
+    upright = _upright(image)
+    try:
+        encoded = _encode(image, upright, mime_type)
+    except Exception:
+        raise _undecodable() from None
+    return PreparedPhoto(data=encoded, thumbnail=_thumbnail(upright))
+
+
 def _make_thumbnail(data: bytes) -> bytes:
+    return _thumbnail(_upright(_open(data)))
+
+
+def _open(data: bytes) -> Image.Image:
     try:
         image = Image.open(io.BytesIO(data))
     except Image.DecompressionBombError:
@@ -60,13 +103,50 @@ def _make_thumbnail(data: bytes) -> bytes:
         raise _undecodable() from None
     if image.width * image.height > MAX_PHOTO_PIXELS:
         raise ApiError("image_too_large", _TOO_MANY_PIXELS)
+    return image
+
+
+def _upright(image: Image.Image) -> Image.Image:
+    """The decoded image turned as its EXIF orientation says, with nothing of its metadata that an
+    encoder would write but its transparency."""
     try:
-        thumbnail = ImageOps.exif_transpose(image).convert("RGB")
+        upright = ImageOps.exif_transpose(image)
+    except Exception:
+        raise _undecodable() from None
+    upright.info = {key: upright.info[key] for key in _KEPT_INFO if key in upright.info}
+    return upright
+
+
+def _thumbnail(upright: Image.Image) -> bytes:
+    try:
+        thumbnail = upright.convert("RGB")
     except Exception:
         raise _undecodable() from None
     thumbnail.thumbnail((THUMBNAIL_SIZE, THUMBNAIL_SIZE))
     output = io.BytesIO()
     thumbnail.save(output, "JPEG", quality=THUMBNAIL_QUALITY)
+    return output.getvalue()
+
+
+def _encode(original: Image.Image, upright: Image.Image, mime_type: str) -> bytes:
+    options: dict[str, Any] = {}
+    if icc_profile := original.info.get("icc_profile"):
+        options["icc_profile"] = icc_profile
+    output = io.BytesIO()
+    if mime_type == "image/jpeg":
+        if isinstance(original, JpegImagePlugin.JpegImageFile):
+            # The photo's own tables and sampling, so that the second encoding loses little
+            options["qtables"] = original.quantization
+            sampling = JpegImagePlugin.get_sampling(original)
+            if sampling != -1:
+                options["subsampling"] = sampling
+        upright.save(output, "JPEG", **options)
+    elif mime_type == "image/png":
+        upright.save(output, "PNG", **options)
+    elif mime_type == "image/webp":
+        upright.save(output, "WEBP", quality=STORED_WEBP_QUALITY, **options)
+    else:
+        upright.save(output, "GIF")
     return output.getvalue()
 
 
