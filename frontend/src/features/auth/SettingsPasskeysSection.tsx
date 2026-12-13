@@ -5,6 +5,7 @@ import LoadError from '../../components/app/LoadError';
 import { TextField } from '../../components/fields/TextField';
 import { Button } from '../../components/ui/button';
 import AddDevice from './AddDevice';
+import { deviceLabel } from './deviceLabel';
 import {
   deletePasskey,
   type PasskeyResponse,
@@ -189,7 +190,7 @@ const SettingsPasskeysSection: React.FC = () => {
               label="Name"
               value={label}
               onChange={setLabel}
-              placeholder="This Mac"
+              placeholder={deviceLabel()}
               maxLength={MAX_LABEL_LENGTH}
               autoComplete="off"
               testId="settings-passkey-name-input"

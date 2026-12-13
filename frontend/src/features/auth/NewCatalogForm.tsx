@@ -130,7 +130,9 @@ const NewCatalogForm: React.FC<{ onSignIn: () => void }> = ({ onSignIn }) => {
           type="password"
           value={signupPassword}
           onChange={setSignupPassword}
-          autoComplete="off"
+          // The server's own password, which the person was given: with "off", Safari offers to make
+          // up a new one.
+          autoComplete="current-password"
           autoFocus
           disabled={creating}
           invalid={Boolean(problems.signupPassword)}
