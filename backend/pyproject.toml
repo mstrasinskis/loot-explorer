@@ -1,6 +1,6 @@
 [project]
 name = "loot-explorer-backend"
-version = "0.3.0"
+version = "0.4.0"
 description = "FastAPI backend for Loot Explorer"
 license = "AGPL-3.0-only"
 requires-python = ">=3.13"
