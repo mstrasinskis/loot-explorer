@@ -100,6 +100,7 @@ const Composer: React.FC<ComposerProps> = ({
         {leading}
         <textarea
           ref={inputRef}
+          name="message"
           data-test-id={inputTestId}
           value={value}
           onChange={(event) => {

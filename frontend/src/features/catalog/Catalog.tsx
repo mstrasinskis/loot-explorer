@@ -295,6 +295,7 @@ const Catalog: React.FC = () => {
             />
             <Input
               type="search"
+              name="q"
               enterKeyHint="search"
               value={view.query}
               onChange={(event) => changeView({ query: event.target.value })}

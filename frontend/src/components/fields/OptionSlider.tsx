@@ -54,6 +54,9 @@ export const OptionSlider: React.FC<OptionSliderProps> = ({
       step={1}
       value={[index]}
       disabled={disabled}
+      // The input that Radix puts in a form, which a browser asks to have a name. `name` above is
+      // the visible one.
+      name={testIdPrefix}
       data-test-id={`${testIdPrefix}-slider`}
       onValueChange={([next]) => onChange(next ?? 0)}
       className="relative flex h-11 w-full touch-none items-center select-none"

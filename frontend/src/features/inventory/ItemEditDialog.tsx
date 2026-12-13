@@ -131,6 +131,7 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose, dism
               testId="item-edit-name-input"
             />
             <SelectField
+              name="category"
               label="Category"
               value={draft.category}
               onChange={(category) => update({ category })}

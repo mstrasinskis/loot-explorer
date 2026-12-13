@@ -18,4 +18,5 @@ The code map of `src/components/`, and the rules of its components. [frontend/AG
   - Their public props expose no DOM event or element types. Refs and events stay internal.
   - Parsing and formatting of typed inputs stay outside the fields. A number is typed as text into `TextField type="number"`, and `src/features/inventory/itemDraft.ts` or the settings turn it into the number.
   - `FieldBaseProps` in `fields/types.ts` holds what every field takes, and nothing that no caller passes. A prop that one field needs, such as the text field's `autoFocus`, is that field's own.
+- A form field has an `id` or a `name`, which autofill and password managers recognize it by, and without which Chrome's Issues panel lists it. Radix's select and slider put a hidden native field in the form they sit in, named only by their `name`: `SelectField` therefore requires one, and `OptionSlider` names its field after `testIdPrefix`.
 - Fields may receive `invalid` and `errorMessage` for presentation only. The editor decides what is valid, and `itemDraft.ts` turns its draft into values that the API accepts.

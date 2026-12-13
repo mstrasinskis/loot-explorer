@@ -141,6 +141,7 @@ const SettingsCatalogSection: React.FC = () => {
       <input
         ref={fileInputRef}
         type="file"
+        name="archive"
         accept=".zip,application/zip"
         className="hidden"
         onChange={handleFile}
