@@ -183,6 +183,11 @@ class Item(ItemInput):
         description="Changes with each new photo, so that a client can keep the photo and its "
         "thumbnail under it, or null while the item has no photo"
     )
+    original_photo_version: str | None = Field(
+        description="The version of the photo as it was before its background was blurred, kept "
+        "until it is restored, by which a client keeps it as it keeps the photo, or null while "
+        "the photo is not blurred"
+    )
 
 
 class ItemListResponse(ApiModel):

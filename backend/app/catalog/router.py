@@ -1,7 +1,17 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Path, Query, Request, Response
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Path,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+)
 
 from app.auth.dependencies import CurrentAccount, require_client_header
 from app.catalog import service
@@ -25,6 +35,15 @@ PhotoVersion = Annotated[
     Query(
         description="The item's `photoVersion`, so that a new photo has a new URL. The server "
         "does not read it."
+    ),
+]
+
+OriginalUpload = Annotated[
+    UploadFile | None,
+    File(
+        description="The photo as it was before its background was blurred, when `image` is the "
+        "blurred one, kept until the blur is undone: JPEG, PNG, WebP or GIF, whose declared type "
+        "is ignored. Both files together stay within the upload limit."
     ),
 ]
 
@@ -142,13 +161,24 @@ async def save_photo(
     session: SessionDep,
     settings: SettingsDep,
     photos: PhotoStoreDep,
+    original: OriginalUpload = None,
 ) -> Item:
-    """Replace an item's photo, stored as uploaded, and make its thumbnail.
+    """Replace an item's photo, and its original when it had one, and make its thumbnail. With
+    `original`, the photo is a blurred one, and the original is kept beside it until `DELETE` on
+    `/api/items/{id}/photo/background-blur` restores it.
 
     The item's other fields, `lastEditedTime` included, stay as they are.
     """
-    data, mime_type = await read_image(image, settings.max_upload_bytes, request.state.log_fields)
-    stored = await service.save_photo(session, photos, account.id, id, data, mime_type)
+    log: dict[str, object] = request.state.log_fields
+    data, mime_type = await read_image(image, settings.max_upload_bytes, log)
+    kept = None
+    if original is not None:
+        original_log: dict[str, object] = {}
+        kept = await read_image(original, settings.max_upload_bytes, original_log)
+        log["original_image_bytes"] = original_log["image_bytes"]
+    stored = await service.save_photo(
+        session, photos, account.id, id, data, mime_type, original=kept
+    )
     if stored is None:
         raise ApiError("not_found", "No item has this ID.")
     return _item(stored)
@@ -202,3 +232,33 @@ async def read_photo(
         raise ApiError("not_found", "No item with this ID has a photo.")
     data, mime_type = photo
     return Response(data, media_type=mime_type, headers=PICTURE_CACHE)
+
+
+@router.get(
+    "/api/items/{id}/original-photo",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "The photo as it was before its background was blurred, with its "
+            "MIME type",
+            "content": {"image/*": {"schema": {"type": "string", "format": "binary"}}},
+        },
+        **error_responses("invalid_request", "unauthorized", "forbidden", "not_found"),
+    },
+    dependencies=[Depends(require_client_header)],
+)
+async def read_original_photo(
+    id: ItemId,
+    account: CurrentAccount,
+    session: SessionDep,
+    photos: PhotoStoreDep,
+) -> Response:
+    """The original of an item's blurred photo, which the photo editor turns in place of the
+    blurred one (docs/adr/0044-background-blur-by-a-model-in-the-image.md). The editor fetches it,
+    so it needs the client header and no cache keeps it. An item whose photo is not blurred gets
+    the same 404 as a missing item."""
+    original = await service.read_original_photo(session, photos, account.id, id)
+    if original is None:
+        raise ApiError("not_found", "No item with this ID has a blurred photo.")
+    data, mime_type = original
+    return Response(data, media_type=mime_type)

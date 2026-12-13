@@ -5,6 +5,7 @@ Loot Explorer is for personal use: an instance holds your own catalog and those 
 ## What you need
 
 - **Docker with Compose:** Docker Desktop on a Mac or on Windows, or Docker Engine with its Compose plugin on Linux ([Docker's install guide](https://docs.docker.com/get-docker/)). The image is built for amd64 and arm64. It has run under Docker Desktop on a Mac; no Linux machine or Windows has run it yet ([testing.md](testing.md#what-nothing-checks)).
+- **1 GB of memory for the app,** or 512 MB without the background blur. *Blur background* runs a model inside the image, on the machine's own CPU, which needs about 0.6 GB beside the server's 0.16 GB while it works and leaves the memory a minute after. On a smaller machine or host, set `BACKGROUND_BLUR_MODEL=off`, which hides the button ([settings.md](settings.md#the-background-blur)). Docker Desktop gives its containers more than that by default.
 - **An OpenRouter key with a little credit.** Every model of the app runs on [OpenRouter](https://openrouter.ai/), at the cost of whoever runs the instance: the recognition of photos, the two chats with the assistant's comparison of things that could replace each other, the search and the dictation. The first start embeds the app's library of advice and help for under $0.001, a recognition of a photo cost $0.026 in the demonstration, and a question to the assistant under $0.002; the [demo's table](demo.md#what-spends-credits) has the rest. The app limits the pace of the requests, not their sum, so give the instance a key of its own and set a credit limit on the key at OpenRouter, with a daily, weekly or monthly reset: it caps what the instance spends, and once it is spent, every AI feature says that the server's AI credit is used up until the limit resets.
 
 ## The quickest way
@@ -143,6 +144,7 @@ Any host that runs an image with a persistent disk runs the app, once a release 
 - **The image** `ghcr.io/mstrasinskis/loot-explorer`, at the tag of a line, such as `0.4`. It is public, so a host needs no credential for it, and [its page](https://github.com/mstrasinskis/loot-explorer/pkgs/container/loot-explorer) lists the tags that the releases published. The page's address is not the image's: a host takes the image's.
 - **A volume mounted at `/data`,** which keeps the data across deploys. A disk attaches to one instance, so the app runs as exactly one, and each deploy stops the old one before the new one starts: the app is away for that moment.
 - **One port,** which the image listens on: 8000, or the value of `PORT`, which some hosts set. The host's HTTPS forwards to it.
+- **1 GB of memory,** with the background blur at its default, `isnet-768`, or 512 MB with `BACKGROUND_BLUR_MODEL=off`, and 1.5 GB for `isnet-1024` ([settings.md](settings.md#the-background-blur)). Two CPUs blur a photo in about a second; one takes longer.
 - **HTTPS in front,** which each host below gives under a name of its own.
 - **The settings as the host's environment variables:**
   - `OPENROUTER_API_KEY`, the one that the start requires. A key of its own, with a credit limit at OpenRouter, keeps the host's spending apart and capped.
@@ -159,7 +161,7 @@ The steps below follow each host's documentation; nobody has run the app on any 
 On [Render](https://render.com/docs), create a web service from an existing image:
 
 1. *New*, then *Web Service*, then *Existing Image*, with `ghcr.io/mstrasinskis/loot-explorer:0.4` as the *Image URL* and no *Credential*.
-2. Choose a paid instance type: only those can have a disk.
+2. Choose a paid instance type: only those can have a disk. With the background blur, the app needs 1 GB, and the instance that has it is the 2 GB one, at $25 a month. On the 512 MB one, at $7, add `BACKGROUND_BLUR_MODEL=off` in the next step, or the system stops the model in the middle of a photo.
 3. Add a [disk](https://render.com/docs/disks) with the mount path `/data`.
 4. Add the settings as environment variables. Render sets `PORT` itself, and the image listens on it.
 5. After the first deploy, set `BASE_URL` to the service's address, which ends in `.onrender.com`, or to a domain of your own.
@@ -174,6 +176,8 @@ On [Railway](https://docs.railway.com/), create a service from a *Docker Image*,
 2. Add the settings above as the service's *Variables*, and `PORT=8000`, so that the port the image listens on is the one you give the domain.
 3. Under *Settings*, *Networking*, *Public Networking*, choose *Generate Domain*, and give it `8000` as the port the app listens on. The address ends in `.up.railway.app` and has HTTPS; set `BASE_URL` to it.
 4. *Deploy*. The deploy's log lists the settings in effect, without a secret, and ends with `Uvicorn running on http://0.0.0.0:8000`.
+
+Railway bills the memory that the service uses, by the second, and the background blur's model holds its share only while it works, so a thousand photos cost a few cents of it. On *Hobby* a service may use up to 48 GB. The *Free Trial* caps a service at 1 GB, which the default fits, and *Free* at 0.5 GB, which needs `BACKGROUND_BLUR_MODEL=off`.
 
 Railway can back up a volume by hand and on a schedule, and its [image auto updates](https://docs.railway.com/deployments/image-auto-updates) can take a newer image of the tag.
 
@@ -206,6 +210,10 @@ primary_region = "ams"
   auto_start_machines = true
   min_machines_running = 1
 
+[[vm]]
+  memory = "1gb"
+  cpus = 2
+
 [mounts]
   source = "loot_data"
   destination = "/data"
@@ -220,11 +228,11 @@ fly secrets set OPENROUTER_API_KEY=... SIGNUP_PASSWORD=...
 fly deploy
 ```
 
-The secrets on that command line stay in your shell's history, so clear them from it afterwards. A volume lives on one server in one region and attaches to one machine; Fly takes a snapshot of it every day and keeps it five days unless you set another number.
+The `[[vm]]` section gives the machine the 1 GB and the two CPUs that the background blur needs; with `BACKGROUND_BLUR_MODEL=off` under `[env]`, `memory = "512mb"` and one CPU do. The secrets on that command line stay in your shell's history, so clear them from it afterwards. A volume lives on one server in one region and attaches to one machine; Fly takes a snapshot of it every day and keeps it five days unless you set another number.
 
 ### A rented machine
 
-A small Linux machine from any provider runs the app as your own computer does, with Caddy in front:
+A small Linux machine from any provider, with 1 GB of memory or 512 MB and the background blur off, runs the app as your own computer does, with Caddy in front:
 
 1. Install Docker Engine with its Compose plugin, then follow [Start it](#start-it) with `SIGNUP_PASSWORD` set before the first start.
 2. Point a domain's DNS record at the machine, open the ports 80 and 443 in the provider's firewall, and add Caddy as in [Caddy with a domain](#caddy-with-a-domain).
@@ -256,6 +264,6 @@ The server calls three services, and only for what the app is doing at that mome
 - **Open-Meteo,** only when the assistant answers about the weather: the place named in the question, or the browser's location rounded to two decimals, with no key. It sees the instance's address on the internet, not the person's. Nothing stores or logs the location.
 - **LangSmith,** only when `LANGSMITH_API_KEY` is set: the whole runs of the two chats, with their messages, the tools' results and the answers ([settings.md](settings.md#tracing)).
 
-Nothing else leaves it: no telemetry, no check for a newer version, no mail, no analytics. The page loads nothing from another site, since its Content Security Policy lets it run only the site's own scripts and connect to its own origin, and its fonts are in the image. A link that a person clicks, such as *Source code* in Settings or Open-Meteo's credit under a forecast, opens another site only then. What the browser does on its own, such as finding its location or syncing a passkey through a password manager, is the browser's.
+The background blur runs inside the image, so no photo leaves the instance for it. Nothing else leaves it: no telemetry, no check for a newer version, no mail, no analytics. The page loads nothing from another site, since its Content Security Policy lets it run only the site's own scripts and connect to its own origin, and its fonts are in the image. A link that a person clicks, such as *Source code* in Settings or Open-Meteo's credit under a forecast, opens another site only then. What the browser does on its own, such as finding its location or syncing a passkey through a password manager, is the browser's.
 
 Installing it reaches out too: pulling the image asks GitHub's registry for it, and building it fetches the base images and the packages that it is built from.

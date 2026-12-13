@@ -949,6 +949,36 @@
         "title": "BeforeYouBuyTurnResult",
         "type": "object"
       },
+      "Body_blur_photo": {
+        "properties": {
+          "box": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item's box on the photo, `[ymin, xmin, ymax, xmax]` from 0 to 1000, as four fields of this name. Only what the model finds inside it stays sharp, so a neighbour beside the item is blurred too. Without it, whatever the model takes for the photo's subject stays sharp.",
+            "title": "Box"
+          },
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "description": "The photo as JPEG, PNG, WebP or GIF. The declared type is ignored.",
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "title": "Body_blur_photo",
+        "type": "object"
+      },
       "Body_recognize": {
         "properties": {
           "image": {
@@ -986,6 +1016,19 @@
             "description": "The photo as JPEG, PNG, WebP or GIF. The declared type is ignored.",
             "title": "Image",
             "type": "string"
+          },
+          "original": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The photo as it was before its background was blurred, when `image` is the blurred one, kept until the blur is undone: JPEG, PNG, WebP or GIF, whose declared type is ignored. Both files together stay within the upload limit.",
+            "title": "Original"
           }
         },
         "required": [
@@ -1400,6 +1443,7 @@
               "sensitive_content",
               "low_confidence",
               "unsupported_content",
+              "nothing_found",
               "invalid_model_output",
               "call_limit_exceeded",
               "rate_limited",
@@ -1688,6 +1732,11 @@
       },
       "HealthResponse": {
         "properties": {
+          "backgroundBlur": {
+            "description": "Whether the instance blurs the background of a photo: false when its BACKGROUND_BLUR_MODEL is off",
+            "title": "Backgroundblur",
+            "type": "boolean"
+          },
           "sourceUrl": {
             "description": "Where the source of this version is, SOURCE_URL",
             "title": "Sourceurl",
@@ -1707,7 +1756,8 @@
         "required": [
           "status",
           "version",
-          "sourceUrl"
+          "sourceUrl",
+          "backgroundBlur"
         ],
         "title": "HealthResponse",
         "type": "object"
@@ -1839,6 +1889,18 @@
             "title": "Notes",
             "type": "array"
           },
+          "originalPhotoVersion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the photo as it was before its background was blurred, kept until it is restored, by which a client keeps it as it keeps the photo, or null while the photo is not blurred",
+            "title": "Originalphotoversion"
+          },
           "photoVersion": {
             "anyOf": [
               {
@@ -1893,7 +1955,8 @@
           "id",
           "creationTime",
           "lastEditedTime",
-          "photoVersion"
+          "photoVersion",
+          "originalPhotoVersion"
         ],
         "title": "Item",
         "type": "object"
@@ -3525,6 +3588,144 @@
         "summary": "Send Message"
       }
     },
+    "/api/background-blur": {
+      "post": {
+        "description": "Blur the background of a photo that no item has yet, an item's square of the capture\nreview, and give it back. Nothing stores either photo: the review keeps both, and sends both\nwhen it saves the item.\n\nThe photos wait their turn, one at a time, and one whose client left by its turn is not\nblurred. An instance whose `BACKGROUND_BLUR_MODEL` is `off` answers 404.",
+        "operationId": "blur_photo",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_blur_photo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The photo with its background blurred, in its own type, upright and with no metadata but its colour profile"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "image_too_large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unsupported_image"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "nothing_found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_configured"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          },
+          {
+            "SignInCookie": []
+          }
+        ],
+        "summary": "Blur Photo"
+      }
+    },
     "/api/before-you-buy/recognize": {
       "post": {
         "description": "Recognize the things in a photo that one could buy: on a shelf, in a shop window or on a\nscreen. The answer has the shape of `POST /api/recognize`'s, from the same model with a\nprompt of its own, and each price is the one on a tag or the screen when the photo shows it.\nEach request that the provider billed, a failed one included, counts in `GET /api/usage`.",
@@ -4525,7 +4726,7 @@
     },
     "/api/health": {
       "get": {
-        "description": "The server's status, with the version and the source, which need no sign-in\n(docs/adr/0035-releases-and-versions.md).",
+        "description": "The server's status, with the version, the source and whether it blurs a photo's\nbackground, which need no sign-in (docs/adr/0035-releases-and-versions.md).",
         "operationId": "health",
         "responses": {
           "200": {
@@ -5022,6 +5223,106 @@
         "summary": "Save Item"
       }
     },
+    "/api/items/{id}/original-photo": {
+      "get": {
+        "description": "The original of an item's blurred photo, which the photo editor turns in place of the\nblurred one (docs/adr/0044-background-blur-by-a-model-in-the-image.md). The editor fetches it,\nso it needs the client header and no cache keeps it. An item whose photo is not blurred gets\nthe same 404 as a missing item.",
+        "operationId": "read_original_photo",
+        "parameters": [
+          {
+            "description": "A UUID that the client generates",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "A UUID that the client generates",
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The photo as it was before its background was blurred, with its MIME type"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          },
+          {
+            "SignInCookie": []
+          }
+        ],
+        "summary": "Read Original Photo"
+      }
+    },
     "/api/items/{id}/photo": {
       "get": {
         "description": "An item's photo, which an `<img>` loads as the thumbnail is loaded. An item without a\nphoto gets the same 404 as a missing item.",
@@ -5112,7 +5413,7 @@
         "summary": "Read Photo"
       },
       "put": {
-        "description": "Replace an item's photo, stored as uploaded, and make its thumbnail.\n\nThe item's other fields, `lastEditedTime` included, stay as they are.",
+        "description": "Replace an item's photo, and its original when it had one, and make its thumbnail. With\n`original`, the photo is a blurred one, and the original is kept beside it until `DELETE` on\n`/api/items/{id}/photo/background-blur` restores it.\n\nThe item's other fields, `lastEditedTime` included, stay as they are.",
         "operationId": "save_photo",
         "parameters": [
           {
@@ -5237,6 +5538,222 @@
           }
         ],
         "summary": "Save Photo"
+      }
+    },
+    "/api/items/{id}/photo/background-blur": {
+      "delete": {
+        "description": "Put an item's photo back as it was before its background was blurred, and delete the\nblurred one. A photo that is not blurred stays as it is. The item's other fields stay as they\nare.\n\nAn instance whose `BACKGROUND_BLUR_MODEL` is `off` answers 404, and so does an item without a\nphoto.",
+        "operationId": "restore_item_photo",
+        "parameters": [
+          {
+            "description": "A UUID that the client generates",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "A UUID that the client generates",
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          },
+          {
+            "SignInCookie": []
+          }
+        ],
+        "summary": "Restore Item Photo"
+      },
+      "post": {
+        "description": "Blur the background of an item's photo, and keep the photo as it was, as its original,\nuntil `DELETE` restores it. A photo already blurred stays as it is, and so does one that was\nreplaced while the blur ran. The item's other fields, `lastEditedTime` included, stay as they\nare.\n\nAn instance whose `BACKGROUND_BLUR_MODEL` is `off` answers 404, and so does an item without a\nphoto.",
+        "operationId": "blur_item_photo",
+        "parameters": [
+          {
+            "description": "A UUID that the client generates",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "A UUID that the client generates",
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "nothing_found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_configured"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          },
+          {
+            "SignInCookie": []
+          }
+        ],
+        "summary": "Blur Item Photo"
       }
     },
     "/api/items/{id}/thumbnail": {

@@ -38,6 +38,7 @@ const ERROR_CODES: Record<ErrorCode, true> = {
   sensitive_content: true,
   low_confidence: true,
   unsupported_content: true,
+  nothing_found: true,
   invalid_model_output: true,
   call_limit_exceeded: true,
   rate_limited: true,

@@ -121,6 +121,7 @@ The first shows the last hundred lines, and the second follows the log as it gro
 
 - **The start:** `settings` with the settings in effect, without a secret; the migrations; the ingestion of the library, with its counts and cost; the backfill, which embeds the things that have no current vector, with its counts and cost, nothing on most starts; `photo sweep` with how many leftover photos, folders of deleted accounts and temporary files it deleted, when it found any; then `Uvicorn running on http://0.0.0.0:8000`, the port inside the container.
 - **A line for each request,** such as `app.main request {"request_id": "4952d4d5…", "method": "GET", "path": "/api/items", "status": 200, "latency_ms": 36}`. A failure adds `error_code`, such as `signup_closed` or `provider_error`, and a call to OpenRouter for a photo or a recording adds `upstream_status`, the status that OpenRouter answered. Docker's health check asks `/api/health` every 30 seconds, and a host's may ask more often: one that the server answered with 200 writes no line, and one that failed writes its line as any request does.
+- **The background blur's model,** in a process of its own that the first *Blur background* starts: `background blur worker ready {"model": "isnet-768", "load_ms": 51}` as it starts, and `background blur worker exits {"reason": "idle"}` a minute after its last photo, or with `"closed"` when the server stops. The line of each request that blurs adds `blur_ms`, the time that the photo took, its wait for its turn included ([The background blur](#the-background-blur)).
 - **Warnings and errors** of the start, and of a photo that could not be deleted, which the next start deletes, each by its type.
 
 It never holds a key, the sign-up password, a sign-in's secret, a one-time code, an account's ID, a photo, a recording, a location, or what a model wrote or read: the names and notes of things stay out. A failed request's line can be found from the browser: its console logs the failure with the request's ID, the `request_id` of its line.
@@ -157,6 +158,14 @@ Any other refusal says that the feature "is unavailable right now", such as "Pho
 - **502:** the model's provider is down, or answered with something that OpenRouter could not read. Try again later.
 
 "Too many AI requests in a minute. Wait a moment and try again." is the app's own limit, `MODEL_REQUESTS_PER_MINUTE`, not OpenRouter's.
+
+### The background blur
+
+The model runs one photo at a time, in a process that holds about 0.6 GB at the default while it works and frees it a minute after ([settings.md](settings.md#the-background-blur)).
+
+- **"Couldn't blur the background."**, with `background blur worker ended {"status": -9}` and a request's line with `"status": 500`: the system stopped the model, almost always for want of memory, because the instance has less than its `BACKGROUND_BLUR_MODEL` needs. Give the instance more memory, choose a smaller input, `isnet-640`, or set `off`. The server goes on, the photo stays as it was, and the next press starts the model again. The model is the first process that the system stops when the memory runs out, before the server. A photo that took longer than a minute ends the same way, after `The background blur took longer than 60 seconds.`
+- **"Couldn't find the item on the photo."**, with `"status": 422, "error_code": "nothing_found"`: the model found nothing that stands out, as for a thing the colour of its floor. The photo stays as it was.
+- **No *Blur background* anywhere:** `BACKGROUND_BLUR_MODEL` is `off`, which the start's `settings` line shows, or the page loaded while the server was away and asks again at its next load.
 
 ### Signing in and creating a catalog
 

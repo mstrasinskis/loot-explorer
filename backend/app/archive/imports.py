@@ -35,7 +35,7 @@ from app.archive.reading import Archive, open_archive, read_document, read_entry
 from app.catalog.content import OpenNote, dump_content
 from app.catalog.fields import MAX_NOTES_PER_PERSON
 from app.catalog.notes import new_note, read_notes, replace_notes
-from app.catalog.photos import PhotoStore, discard_photos, prepare_photo
+from app.catalog.photos import PhotoStore, PreparedPhoto, discard_photos, prepare_photo
 from app.catalog.schemas import NoteInput
 from app.catalog.service import item_content
 from app.config import Settings
@@ -57,11 +57,17 @@ MAX_PROBLEMS = 100
 
 @dataclass
 class StoredPhoto:
-    """An item's photo, written to the store, with its thumbnail."""
+    """An item's photo, written to the store, with its thumbnail, and the original of a blurred
+    one, also written, whose type its name's extension gives."""
 
     name: str
     mime_type: str
     thumbnail: bytes
+    original: str | None = None
+
+    @property
+    def names(self) -> list[str]:
+        return [self.name] if self.original is None else [self.name, self.original]
 
 
 def invalid_catalog(problems: Sequence[FieldError]) -> ApiError:
@@ -91,7 +97,8 @@ def parse_document(data: bytes) -> CatalogDocument:
     except ValidationError as error:
         raise invalid_catalog(_validation_problems(error)) from None
     if version not in READABLE_VERSIONS:
-        readable = " and ".join(str(readable) for readable in READABLE_VERSIONS)
+        *earlier, last = (str(readable) for readable in READABLE_VERSIONS)
+        readable = f"{', '.join(earlier)} and {last}" if earlier else last
         raise ApiError(
             "unsupported_catalog_version",
             f"The catalog is of version {version}, and this release reads versions {readable}.",
@@ -107,8 +114,9 @@ def link_problems(
 ) -> list[FieldError]:
     """The problems of the links within the archive: the items' IDs, each once; the containers
     and the notes' related items, each an item of the archive and not the item itself, as a save
-    has them; and the photos, each an entry of the archive within `max_photo_bytes`, by its
-    declared size, and no two items' the same."""
+    has them; and the photos and the originals of the blurred ones, each an entry of the archive
+    within `max_photo_bytes`, by its declared size, none the same as another, and no original
+    without its photo."""
     problems: list[FieldError] = []
     ids: set[uuid.UUID] = set()
     for index, item in enumerate(document.items):
@@ -134,21 +142,39 @@ def link_problems(
                     FieldError(field=f"{at}.storedIn", code="unknown_container", message=message)
                 )
         problems += _note_problems(item.notes, f"{at}.notes", item.id, ids)
-        if item.photo is None:
+        if item.photo is not None:
+            problems += _photo_problems(item.photo, f"{at}.photo", archive, photos, max_photo_bytes)
+        if item.original_photo is None:
             continue
-        entry = archive.entry(item.photo)
-        field = f"{at}.photo"
-        if item.photo in photos:
-            message = "Another item of the archive has this photo"
-            problems.append(FieldError(field=field, code="duplicate_photo", message=message))
-        elif entry is None:
-            message = "The archive has no entry of this name"
-            problems.append(FieldError(field=field, code="missing_photo", message=message))
-        elif entry.file_size > max_photo_bytes:
-            message = f"The photo is larger than {max_photo_bytes} bytes."
-            problems.append(FieldError(field=field, code="image_too_large", message=message))
-        photos.add(item.photo)
+        field = f"{at}.originalPhoto"
+        if item.photo is None:
+            message = "An original needs the photo that was blurred from it"
+            problems.append(FieldError(field=field, code="original_without_photo", message=message))
+        else:
+            problems += _photo_problems(
+                item.original_photo, field, archive, photos, max_photo_bytes
+            )
     problems += _note_problems(document.profile.notes, "profile.notes", None, ids)
+    return problems
+
+
+def _photo_problems(
+    name: str, field: str, archive: Archive, seen: set[str], max_photo_bytes: int
+) -> list[FieldError]:
+    """The problem of a photo's or an original's entry, if it has one, and `name` added to
+    `seen`, the entries of the photos and originals before it."""
+    entry = archive.entry(name)
+    problems = []
+    if name in seen:
+        message = "Another photo of the archive has this entry"
+        problems.append(FieldError(field=field, code="duplicate_photo", message=message))
+    elif entry is None:
+        message = "The archive has no entry of this name"
+        problems.append(FieldError(field=field, code="missing_photo", message=message))
+    elif entry.file_size > max_photo_bytes:
+        message = f"The photo is larger than {max_photo_bytes} bytes."
+        problems.append(FieldError(field=field, code="image_too_large", message=message))
+    seen.add(name)
     return problems
 
 
@@ -205,46 +231,59 @@ async def store_photos(
     photos: PhotoStore,
     account_id: uuid.UUID,
 ) -> dict[int, StoredPhoto]:
-    """Write each item's photo to the store, with its thumbnail, by the item's index, as
-    `PUT /api/items/{id}/photo` stores one: by its magic bytes. One photo at a time is in memory.
-    A photo that is no image refuses the import with 400 `invalid_catalog`, and any failure
-    deletes the photos written before it."""
+    """Write each item's photo to the store, with its thumbnail, and the original of a blurred
+    one, by the item's index, as `PUT /api/items/{id}/photo` stores them: by their magic bytes.
+    One photo at a time is in memory. A photo that is no image refuses the import with 400
+    `invalid_catalog`, and any failure deletes the photos written before it."""
     stored: dict[int, StoredPhoto] = {}
+    written: list[str] = []
     try:
         for index, item in enumerate(document.items):
             if item.photo is None:
                 continue
-            entry = archive.entry(item.photo)
-            assert entry is not None  # link_problems() found it
-            data = await to_thread.run_sync(read_entry, archive, entry)
-            mime_type = detect_image_type(data)
-            try:
-                if mime_type is None:
-                    raise ApiError(
-                        "unsupported_image", "The photo is not a JPEG, PNG, WebP or GIF file."
-                    )
-                prepared = await prepare_photo(data, mime_type)
-            except ApiError as error:
-                problem = FieldError(
-                    field=f"items.{index}.photo", code=error.code, message=error.message
-                )
-                raise invalid_catalog([problem]) from None
+            mime_type, prepared = await _prepared(archive, item.photo, f"items.{index}.photo")
             name = await photos.write(account_id, prepared.data, mime_type)
-            stored[index] = StoredPhoto(name, mime_type, prepared.thumbnail)
+            written.append(name)
+            original = None
+            if item.original_photo is not None:
+                field = f"items.{index}.originalPhoto"
+                original_type, original_photo = await _prepared(archive, item.original_photo, field)
+                original = await photos.write(account_id, original_photo.data, original_type)
+                written.append(original)
+            stored[index] = StoredPhoto(name, mime_type, prepared.thumbnail, original)
     except BaseException:
-        await delete_photos(photos, account_id, stored.values())
+        await delete_photos(photos, account_id, written)
         raise
     return stored
 
 
-async def delete_photos(
-    photos: PhotoStore, account_id: uuid.UUID, stored: Iterable[StoredPhoto]
-) -> None:
+async def _prepared(archive: Archive, name: str, field: str) -> tuple[str, PreparedPhoto]:
+    """The photo of the entry `name`, with its type, encoded as the store keeps it, or 400
+    `invalid_catalog` at `field`."""
+    entry = archive.entry(name)
+    assert entry is not None  # link_problems() found it
+    data = await to_thread.run_sync(read_entry, archive, entry)
+    mime_type = detect_image_type(data)
+    try:
+        if mime_type is None:
+            raise ApiError("unsupported_image", "The photo is not a JPEG, PNG, WebP or GIF file.")
+        return mime_type, await prepare_photo(data, mime_type)
+    except ApiError as error:
+        problem = FieldError(field=field, code=error.code, message=error.message)
+        raise invalid_catalog([problem]) from None
+
+
+async def delete_photos(photos: PhotoStore, account_id: uuid.UUID, names: Iterable[str]) -> None:
     """Delete the photos that a failed import wrote, a cancelled one's too."""
     with CancelScope(shield=True):
-        for photo in stored:
+        for name in names:
             with suppress(OSError):
-                await photos.delete(account_id, photo.name)
+                await photos.delete(account_id, name)
+
+
+def stored_names(stored: dict[int, StoredPhoto]) -> list[str]:
+    """The files of the stored photos and originals."""
+    return [name for photo in stored.values() for name in photo.names]
 
 
 def _item_row(
@@ -266,18 +305,20 @@ def _item_row(
         "thumbnail": None if photo is None else photo.thumbnail,
         "photo_file": None if photo is None else photo.name,
         "photo_type": None if photo is None else photo.mime_type,
+        "original_photo_file": None if photo is None else photo.original,
     }
 
 
-async def delete_items(session: AsyncSession, account_id: uuid.UUID) -> list[str | None]:
+async def delete_items(session: AsyncSession, account_id: uuid.UUID) -> list[list[str]]:
     """Delete every item of the account, which takes their notes, the notes linked to them and
-    the verdicts on them, and return each one's photo, None for an item without one. The caller
+    the verdicts on them, and return each one's photo and original, those it has. The caller
     commits, then deletes the photos."""
-    return list(
-        await session.scalars(
-            delete(Item).where(Item.account_id == account_id).returning(Item.photo_file)
-        )
+    rows = await session.execute(
+        delete(Item)
+        .where(Item.account_id == account_id)
+        .returning(Item.photo_file, Item.original_photo_file)
     )
+    return [[name for name in row if name is not None] for row in rows]
 
 
 async def write_catalog(
@@ -288,10 +329,10 @@ async def write_catalog(
     photos: dict[int, StoredPhoto],
     *,
     replace: bool = False,
-) -> tuple[int, list[str | None]]:
+) -> tuple[int, list[list[str]]]:
     """Add the archive's items under `new_ids`, numbered after the catalog's, with their notes
     and `photos`, and the notes about the person that the catalog lacks, in one transaction, and
-    return how many of those, with the photo of each item that went, as `delete_items()` returns
+    return how many of those, with the photos of each item that went, as `delete_items()` returns
     them. With `replace`, the transaction deletes the catalog's items first, and the archive's
     notes about the person take the place of the catalog's, all of them counted. The numbers go
     on after the deleted items', as after a deletion. The rows are made before the write lock,
@@ -423,17 +464,18 @@ async def import_catalog(
             await session.commit()
         stored = await store_photos(archive, document, photos, account_id)
     log["import_photos"] = len(stored)
+    log["import_originals"] = sum(photo.original is not None for photo in stored.values())
     try:
         person_notes, removed = await write_catalog(
             session, account_id, document, new_ids, stored, replace=replace
         )
     except BaseException:
-        await delete_photos(photos, account_id, stored.values())
+        await delete_photos(photos, account_id, stored_names(stored))
         raise
     log["import_items"] = len(new_ids)
     if replace:
         log["import_removed_items"] = len(removed)
-        await discard_photos(photos, account_id, [name for name in removed if name is not None])
+        await discard_photos(photos, account_id, [name for names in removed for name in names])
     embedded = True
     try:
         await embed_imported(session, embeddings, account_id, list(new_ids.values()), record)

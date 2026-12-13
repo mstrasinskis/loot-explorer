@@ -155,6 +155,10 @@ class Item(Base):
     thumbnail: Mapped[bytes | None] = mapped_column(deferred=True)
     photo_file: Mapped[str | None]
     photo_type: Mapped[str | None]
+    # The photo as it was before its background was blurred, a file in the same directory whose
+    # extension gives its type, while the item's photo is the blurred one, or None
+    # (docs/adr/0044-background-blur-by-a-model-in-the-image.md)
+    original_photo_file: Mapped[str | None]
     # The item's embedding and its functions' embeddings, each in a column of its own, which only
     # the searches read, so a read of items does not load them (app/search/vectors.py), and the
     # model that made them, or None for an item without any

@@ -53,6 +53,7 @@ async def test_put_creates_an_item_that_the_other_routes_return(api: httpx.Async
         "creationTime": item["creationTime"],
         "lastEditedTime": item["creationTime"],
         "photoVersion": None,
+        "originalPhotoVersion": None,
     }
     read = await get_item(api, token, item_id)
     assert read.status_code == 200

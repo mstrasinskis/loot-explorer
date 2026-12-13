@@ -4,7 +4,7 @@ The settings of an instance of Loot Explorer, each with its default, an example 
 
 - **Where they live:** in `.env` beside `compose.yaml`, one `NAME=value` per line, or in the host's environment variables on a host in the cloud. A missing line, or an empty value, takes the default.
 - **When they apply:** at the next start. After a change to `.env`, `docker compose up -d` starts a new container with it; `docker compose restart` keeps the settings that the container started with.
-- **How the start checks them:** it names every problem in the log by the setting's name, never by its value, such as `OPENROUTER_API_KEY is not set`, then says "The server did not start: a setting is missing or wrong." and stops ([running.md](running.md#first-errors)). A start that went well logs the settings in effect, without a secret: the data directory, the address, the frontend's directory, the port, the source's address, the five models, and whether a sign-up password is set and tracing is on.
+- **How the start checks them:** it names every problem in the log by the setting's name, never by its value, such as `OPENROUTER_API_KEY is not set`, then says "The server did not start: a setting is missing or wrong." and stops ([running.md](running.md#first-errors)). A start that went well logs the settings in effect, without a secret: the data directory, the address, the frontend's directory, the port, the source's address, the five models, the background blur's model, and whether a sign-up password is set and tracing is on.
 - **Three are secrets:** `OPENROUTER_API_KEY`, `SIGNUP_PASSWORD` and `LANGSMITH_API_KEY`. Keep `.env` to yourself and out of any repository.
 
 ## Required
@@ -54,6 +54,21 @@ The model that turns the chats' dictation into text, through OpenRouter's transc
 **`OPENROUTER_BASE_URL`** · default `https://openrouter.ai/api/v1` · example: leave it unset
 
 OpenRouter's API. The app speaks OpenRouter's API alone, its model IDs, its transcriptions and the cost that it reports with each answer, so another provider at this address does not work ([backlog](backlog.md#another-provider-or-local-models)).
+
+## The background blur
+
+**`BACKGROUND_BLUR_MODEL`** · default `isnet-768` · example: `BACKGROUND_BLUR_MODEL=off`
+
+The model behind *Blur background*, which a person presses on a thing's photo, in its editor or in the capture review, so that the thing stands out from its neighbours ([ADR-0044](adr/0044-background-blur-by-a-model-in-the-image.md)). It is IS-Net at one of three input sizes, inside the image, on the server's own CPU: no photo leaves the instance for it, and it needs no key and spends no credit. The model loads at the first press, in a process of its own that blurs one photo at a time, and leaves the memory after a minute without work. `off` turns the feature off: no screen shows its buttons, and a photo already blurred stays as it is. What each value needs, measured on Linux with two CPUs:
+
+| Value | The model's peak | A photo | The instance's memory, the app included |
+|---|---|---|---|
+| `isnet-1024` | about 0.76 GB | about 2.1 s | 1.5 GB |
+| `isnet-768` | about 0.57 GB | about 1.1 s | 1 GB |
+| `isnet-640` | about 0.48 GB | about 0.8 s, and neighbours stay sharp more often | 1 GB |
+| `off` | none | none | 512 MB |
+
+`isnet-768` blurs as well as `isnet-1024` with three quarters of its memory, and smaller inputs take more of the neighbours for the thing. An instance with less memory than its value needs may have the model stopped by the system in the middle of a photo: the app then says *Couldn't blur the background.*, the server goes on, and the next press starts the model again ([running.md](running.md#the-background-blur)). The start stops on any other value, with `BACKGROUND_BLUR_MODEL Input should be 'isnet-1024', 'isnet-768', 'isnet-640' or 'off'`.
 
 ## Limits
 

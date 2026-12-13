@@ -28,6 +28,8 @@ from app.assistant.router import RunningMessages
 from app.assistant.router import router as assistant_router
 from app.auth.router import router as auth_router
 from app.auth.tokens import REDACT_TOKENS
+from app.background_blur.router import router as background_blur_router
+from app.background_blur.service import BackgroundBlur
 from app.before_you_buy.agent import build_before_you_buy_model
 from app.before_you_buy.router import router as before_you_buy_router
 from app.catalog.photo_sweep import sweep_photos
@@ -70,13 +72,22 @@ class HealthResponse(ApiModel):
     status: Literal["ok"]
     version: str = Field(description="The app's version, MAJOR.MINOR.PATCH")
     source_url: str = Field(description="Where the source of this version is, SOURCE_URL")
+    background_blur: bool = Field(
+        description="Whether the instance blurs the background of a photo: false when its "
+        "BACKGROUND_BLUR_MODEL is off"
+    )
 
 
 @router.get(HEALTH_PATH)
 def health(settings: SettingsDep) -> HealthResponse:
-    """The server's status, with the version and the source, which need no sign-in
-    (docs/adr/0035-releases-and-versions.md)."""
-    return HealthResponse(status="ok", version=app_version(), source_url=settings.source_url)
+    """The server's status, with the version, the source and whether it blurs a photo's
+    background, which need no sign-in (docs/adr/0035-releases-and-versions.md)."""
+    return HealthResponse(
+        status="ok",
+        version=app_version(),
+        source_url=settings.source_url,
+        background_blur=settings.background_blur_model != "off",
+    )
 
 
 def error_response(
@@ -368,6 +379,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # from a thread of its own, and never fails a request (ADR-0015).
         tracing = build_tracing(settings)
         app.state.tracing = tracing
+        # Its worker starts with the first photo to blur, and exits after a minute without one.
+        background_blur = BackgroundBlur(settings.background_blur_model)
+        app.state.background_blur = background_blur
         try:
             # One client for the app's lifetime, so connections to OpenRouter are reused.
             async with httpx.AsyncClient(timeout=settings.openrouter_timeout_seconds) as client:
@@ -396,6 +410,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await sweep_photos(app.state.sessionmaker, settings.photo_dir)
                 yield
         finally:
+            await background_blur.close()
             await engine.dispose()
             if tracing is not None:
                 # The traces still queued, for a few seconds at most
@@ -459,6 +474,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_router)
     app.include_router(assistant_router)
     app.include_router(catalog_router)
+    app.include_router(background_blur_router)
     app.include_router(archive_router)
     app.include_router(profile_router)
     app.include_router(recognition_router)

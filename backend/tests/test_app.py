@@ -40,7 +40,19 @@ def test_health_returns_ok_with_the_version_and_the_source_without_outbound_call
         "status": "ok",
         "version": app_version(),
         "sourceUrl": f"{REPOSITORY_URL}/tree/v{app_version()}",
+        "backgroundBlur": True,
     }
+
+
+def test_health_says_that_an_instance_with_the_setting_off_blurs_no_background(
+    make_settings: Callable[..., Settings],
+) -> None:
+    app = create_app(make_settings(background_blur_model="off"))
+
+    with TestClient(app, base_url=LOCAL_URL) as client:
+        response = client.get("/api/health")
+
+    assert response.json()["backgroundBlur"] is False
 
 
 def test_health_gives_the_source_that_the_settings_name(

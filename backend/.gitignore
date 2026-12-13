@@ -17,6 +17,9 @@ htmlcov/
 # Local data, such as item photos
 /data/
 
+# The background blur's model files, which `python -m app.background_blur.prepare` writes
+/models/
+
 # The recognition eval's HTML reports, rebuilt from metrics.json and the photos
 /evals/recognition/results/*/report*.html
 

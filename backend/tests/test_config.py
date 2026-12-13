@@ -38,6 +38,7 @@ def test_defaults() -> None:
     assert settings.langsmith_api_key is None
     assert settings.langsmith_project == "loot-explorer"
     assert settings.langsmith_endpoint == "https://eu.api.smith.langchain.com"
+    assert settings.background_blur_model == "isnet-768"
 
 
 @pytest.mark.parametrize(
@@ -235,6 +236,24 @@ def test_any_model_id_is_accepted(make_settings: Callable[..., Settings]) -> Non
         "acme/chat-1",
         "acme/embed-1",
     )
+
+
+@pytest.mark.parametrize("value", ["isnet-1024", "isnet-768", "isnet-640", "off"])
+def test_background_blur_model_takes_an_input_or_off(
+    make_settings: Callable[..., Settings], value: str
+) -> None:
+    assert make_settings(background_blur_model=value).background_blur_model == value
+
+
+@pytest.mark.parametrize("value", ["isnet-512", "ISNET-768", "on", ""])
+def test_background_blur_model_of_another_value_is_refused(
+    make_settings: Callable[..., Settings], value: str
+) -> None:
+    with pytest.raises(ValidationError) as raised:
+        make_settings(background_blur_model=value)
+
+    [problem] = raised.value.errors()
+    assert (problem["loc"], problem["type"]) == (("background_blur_model",), "literal_error")
 
 
 def test_api_key_is_kept_secret(make_settings: Callable[..., Settings]) -> None:

@@ -22,6 +22,7 @@ uv run python -m app.auth.accounts    # list the accounts' names with the days t
 uv run python -m app.auth.recovery_code NAME    # print a one-time code that brings an account's person back in, for an hour
 uv run python -m app.backup           # a copy of the data directory into its backup/, or the directory named, while the server runs
 uv run python -m app.knowledge.ingest # make the knowledge base match knowledge/, the help in knowledge/help/ included; spends credits
+uv run python -m app.background_blur.prepare   # the background blur's model files into models/, from IS-Net's weights, which it downloads
 uv run alembic revision --autogenerate -m "Add the items table"   # after a model change
 uv run python -m app.start            # the image's start: the migrations, the ingestion, the backfill, then the server on PORT of every interface; spends credits
 ```
@@ -32,6 +33,7 @@ uv run python -m app.start            # the image's start: the migrations, the i
 - FastAPI on Starlette, served by uvicorn; pydantic-settings for configuration; httpx for outbound HTTP; Pillow for decoding photos and making thumbnails.
 - `webauthn` for the passkeys, verified in the process with no external service ([ADR-0043](../docs/adr/0043-accounts-with-passkeys-alone.md)), and `idna` for the host of `BASE_URL`. `cryptography`, which `webauthn` brings, is a development dependency of its own for the tests' authenticator, `evals/authenticator.py`.
 - numpy for the vector searches: SQLite has no vector search, so the searches compare the stored vectors in the process.
+- onnxruntime for the background blur's model, IS-Net, on the CPU in a worker process ([ADR-0044](../docs/adr/0044-background-blur-by-a-model-in-the-image.md)). The `onnx` package, in the dependency group `models`, only writes the model's files, in development and in the image's build stage, and the image leaves it out.
 - **Database:** SQLite with FTS5, through SQLAlchemy 2 async with aiosqlite, and Alembic for the migrations ([ADR-0033](../docs/adr/0033-one-image-with-sqlite.md)). Development and the tests run nothing in Docker.
 - **LangChain** for the agents: `langchain-core`, `langchain-openrouter` and `langchain`, which brings `langgraph` as the agents' runtime.
   - The `openrouter` SDK under `langchain-openrouter` pins pydantic below 2.13, so pydantic stays on 2.12 until the SDK allows a newer one.
@@ -44,6 +46,7 @@ uv run python -m app.start            # the image's start: the migrations, the i
 
 - `migrations/`: the Alembic migrations, the first of which creates the schema with the FTS5 table. `env.py` runs them in batch mode, in one transaction, with the foreign keys off and checked before the commit, and keeps the FTS5 tables out of the comparison with the models. `alembic.ini` runs Ruff on each new migration. `8e2b6d4f1a93`, which stores the content in the clear, refuses a database with an account, both ways: such catalogs move through an export and an import.
 - `seed/`: the seed catalog, synthetic items with a few photos and the notes about the person. Its README holds the format, the rules and the answer key of decluttering. Never change an item's ID or the items' order: the smoke checks and the tests refer to the IDs and to the numbers that the order gives.
+- `models/`: the background blur's model files, which `app.background_blur.prepare` writes and git ignores. Without them the blur's routes answer 503 `not_configured`, and the tests make files of their own.
 - `knowledge/`: the library of advice on belongings, and in `help/` the help with the app, each document with a `title` and `tags` in its front matter. A change to the advice needs the author's review, because wrong care advice can damage belongings. The help follows the rule of the [root AGENTS.md](../AGENTS.md#working-rules).
 
 Each part of `app/`, the evals and the tests have an `AGENTS.md` beside them with their code map:
@@ -60,6 +63,7 @@ Each part of `app/`, the evals and the tests have an `AGENTS.md` beside them wit
 - [app/before_you_buy/AGENTS.md](app/before_you_buy/AGENTS.md): Before you buy, its recognition and its sessions
 - [app/archive/AGENTS.md](app/archive/AGENTS.md): the export and the import of a catalog
 - [app/transcription/AGENTS.md](app/transcription/AGENTS.md): the dictation of the chats
+- [app/background_blur/AGENTS.md](app/background_blur/AGENTS.md): the background blur of a photo, its model's files and the worker that runs it
 - [app/llm/AGENTS.md](app/llm/AGENTS.md): what the OpenRouter calls share, the chat models and their modes, the tunings, the embeddings and the tracing
 - [evals/AGENTS.md](evals/AGENTS.md): the evals and the smoke checks
 - [tests/AGENTS.md](tests/AGENTS.md): the tests' fixtures and helpers, and the rules of writing a test

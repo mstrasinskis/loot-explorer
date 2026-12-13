@@ -191,6 +191,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/background-blur": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Blur Photo
+         * @description Blur the background of a photo that no item has yet, an item's square of the capture
+         *     review, and give it back. Nothing stores either photo: the review keeps both, and sends both
+         *     when it saves the item.
+         *
+         *     The photos wait their turn, one at a time, and one whose client left by its turn is not
+         *     blurred. An instance whose `BACKGROUND_BLUR_MODEL` is `off` answers 404.
+         */
+        post: operations["blur_photo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/before-you-buy/recognize": {
         parameters: {
             query?: never;
@@ -444,8 +469,8 @@ export interface paths {
         };
         /**
          * Health
-         * @description The server's status, with the version and the source, which need no sign-in
-         *     (docs/adr/0035-releases-and-versions.md).
+         * @description The server's status, with the version, the source and whether it blurs a photo's
+         *     background, which need no sign-in (docs/adr/0035-releases-and-versions.md).
          */
         get: operations["health"];
         put?: never;
@@ -534,6 +559,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{id}/original-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Original Photo
+         * @description The original of an item's blurred photo, which the photo editor turns in place of the
+         *     blurred one (docs/adr/0044-background-blur-by-a-model-in-the-image.md). The editor fetches it,
+         *     so it needs the client header and no cache keeps it. An item whose photo is not blurred gets
+         *     the same 404 as a missing item.
+         */
+        get: operations["read_original_photo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{id}/photo": {
         parameters: {
             query?: never;
@@ -549,13 +597,50 @@ export interface paths {
         get: operations["read_photo"];
         /**
          * Save Photo
-         * @description Replace an item's photo, stored as uploaded, and make its thumbnail.
+         * @description Replace an item's photo, and its original when it had one, and make its thumbnail. With
+         *     `original`, the photo is a blurred one, and the original is kept beside it until `DELETE` on
+         *     `/api/items/{id}/photo/background-blur` restores it.
          *
          *     The item's other fields, `lastEditedTime` included, stay as they are.
          */
         put: operations["save_photo"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{id}/photo/background-blur": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Blur Item Photo
+         * @description Blur the background of an item's photo, and keep the photo as it was, as its original,
+         *     until `DELETE` restores it. A photo already blurred stays as it is, and so does one that was
+         *     replaced while the blur ran. The item's other fields, `lastEditedTime` included, stay as they
+         *     are.
+         *
+         *     An instance whose `BACKGROUND_BLUR_MODEL` is `off` answers 404, and so does an item without a
+         *     photo.
+         */
+        post: operations["blur_item_photo"];
+        /**
+         * Restore Item Photo
+         * @description Put an item's photo back as it was before its background was blurred, and delete the
+         *     blurred one. A photo that is not blurred stays as it is. The item's other fields stay as they
+         *     are.
+         *
+         *     An instance whose `BACKGROUND_BLUR_MODEL` is `off` answers 404, and so does an item without a
+         *     photo.
+         */
+        delete: operations["restore_item_photo"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1329,6 +1414,19 @@ export interface components {
             /** @description The sum over the turn's model calls and its tools' embeddings, under the chat model's name. Null when the provider billed nothing. */
             usage: components["schemas"]["Usage"] | null;
         };
+        /** Body_blur_photo */
+        Body_blur_photo: {
+            /**
+             * Box
+             * @description The item's box on the photo, `[ymin, xmin, ymax, xmax]` from 0 to 1000, as four fields of this name. Only what the model finds inside it stays sharp, so a neighbour beside the item is blurred too. Without it, whatever the model takes for the photo's subject stays sharp.
+             */
+            box?: number[] | null;
+            /**
+             * Image
+             * @description The photo as JPEG, PNG, WebP or GIF. The declared type is ignored.
+             */
+            image: string;
+        };
         /** Body_recognize */
         Body_recognize: {
             /**
@@ -1352,6 +1450,11 @@ export interface components {
              * @description The photo as JPEG, PNG, WebP or GIF. The declared type is ignored.
              */
             image: string;
+            /**
+             * Original
+             * @description The photo as it was before its background was blurred, when `image` is the blurred one, kept until the blur is undone: JPEG, PNG, WebP or GIF, whose declared type is ignored. Both files together stay within the upload limit.
+             */
+            original?: string | null;
         };
         /** Body_transcribe */
         Body_transcribe: {
@@ -1537,7 +1640,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "invalid_request" | "unauthorized" | "forbidden" | "invalid_signup_password" | "signup_closed" | "unconfirmed" | "not_found" | "name_taken" | "last_passkey" | "unsupported_image" | "image_too_large" | "unsupported_audio" | "audio_too_large" | "request_too_large" | "not_an_archive" | "missing_catalog" | "invalid_catalog" | "unsupported_catalog_version" | "archive_too_large" | "too_many_notes" | "sensitive_content" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "call_limit_exceeded" | "rate_limited" | "provider_error" | "provider_timeout" | "out_of_credit" | "not_configured";
+            code: "invalid_request" | "unauthorized" | "forbidden" | "invalid_signup_password" | "signup_closed" | "unconfirmed" | "not_found" | "name_taken" | "last_passkey" | "unsupported_image" | "image_too_large" | "unsupported_audio" | "audio_too_large" | "request_too_large" | "not_an_archive" | "missing_catalog" | "invalid_catalog" | "unsupported_catalog_version" | "archive_too_large" | "too_many_notes" | "sensitive_content" | "low_confidence" | "unsupported_content" | "nothing_found" | "invalid_model_output" | "call_limit_exceeded" | "rate_limited" | "provider_error" | "provider_timeout" | "out_of_credit" | "not_configured";
             /**
              * Details
              * @description The problems of a failed validation, with `invalid_request`, or of an archive's catalog, with `invalid_catalog`. Null otherwise.
@@ -1697,6 +1800,11 @@ export interface components {
         /** HealthResponse */
         HealthResponse: {
             /**
+             * Backgroundblur
+             * @description Whether the instance blurs the background of a photo: false when its BACKGROUND_BLUR_MODEL is off
+             */
+            backgroundBlur: boolean;
+            /**
              * Sourceurl
              * @description Where the source of this version is, SOURCE_URL
              */
@@ -1765,6 +1873,11 @@ export interface components {
             name: string;
             /** Notes */
             notes: components["schemas"]["Note"][];
+            /**
+             * Originalphotoversion
+             * @description The version of the photo as it was before its background was blurred, kept until it is restored, by which a client keeps it as it keeps the photo, or null while the photo is not blurred
+             */
+            originalPhotoVersion: string | null;
             /**
              * Photoversion
              * @description Changes with each new photo, so that a client can keep the photo and its thumbnail under it, or null while the item has no photo
@@ -2692,6 +2805,105 @@ export interface operations {
             };
             /** @description forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    blur_photo: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_blur_photo"];
+            };
+        };
+        responses: {
+            /** @description The photo with its background blurred, in its own type, upright and with no metadata but its colour profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description image_too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unsupported_image */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description nothing_found */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_configured */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3680,6 +3892,68 @@ export interface operations {
             };
         };
     };
+    read_original_photo: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description A UUID that the client generates */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The photo as it was before its background was blurred, with its MIME type */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     read_photo: {
         parameters: {
             query?: {
@@ -3808,6 +4082,148 @@ export interface operations {
             };
             /** @description unsupported_image */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    blur_item_photo: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description A UUID that the client generates */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description nothing_found */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    restore_item_photo: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description A UUID that the client generates */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

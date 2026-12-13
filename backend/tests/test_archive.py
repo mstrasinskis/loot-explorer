@@ -83,7 +83,7 @@ def archive_item(item_id: str | None = None, **fields: Any) -> dict[str, Any]:
 
 
 def catalog(*items: dict[str, Any], person_notes: list[dict[str, Any]] | None = None) -> dict:
-    return {"version": 2, "items": list(items), "profile": {"notes": person_notes or []}}
+    return {"version": 3, "items": list(items), "profile": {"notes": person_notes or []}}
 
 
 def archive_of(
@@ -159,14 +159,18 @@ LAMP_PHOTO = jpeg(64, 48)
 
 def comparable(item: dict[str, Any], names: dict[str, str]) -> dict[str, Any]:
     """An item as a person compares it, its links by the names of their items, without what an
-    import makes anew: the ID, the edit time, the photo's version and the notes' and functions'
-    times."""
+    import makes anew: the ID, the edit time, the versions of the photo and of its original and
+    the notes' and functions' times."""
+    made_anew = {
+        "id",
+        "lastEditedTime",
+        "photoVersion",
+        "originalPhotoVersion",
+        "notes",
+        "functions",
+    }
     return {
-        **{
-            key: value
-            for key, value in item.items()
-            if key not in {"id", "lastEditedTime", "photoVersion", "notes", "functions"}
-        },
+        **{key: value for key, value in item.items() if key not in made_anew},
         "storedIn": names.get(item["storedIn"], item["storedIn"]),
         "notes": [
             (entry["text"], entry["source"], names.get(entry["relatedItemId"]))
@@ -174,6 +178,7 @@ def comparable(item: dict[str, Any], names: dict[str, str]) -> dict[str, Any]:
         ],
         "functions": [(entry["text"], entry["source"]) for entry in item["functions"]],
         "hasPhoto": item["photoVersion"] is not None,
+        "hasOriginal": item["originalPhotoVersion"] is not None,
     }
 
 
@@ -225,7 +230,7 @@ async def test_the_export_is_a_zip_of_the_document_and_the_photos_that_no_cache_
         assert archive.namelist() == [f"photos/{ids['Desk lamp']}.jpg", "catalog.json"]
         assert archive.read(f"photos/{ids['Desk lamp']}.jpg") == LAMP_PHOTO
         document = json.loads(archive.read("catalog.json"))
-    assert document["version"] == 2
+    assert document["version"] == 3
     # In the order of the items' numbers
     assert [item["name"] for item in document["items"]] == list(ids)
     box, lamp, tote = document["items"]
@@ -299,7 +304,7 @@ async def test_the_export_holds_no_passkey_no_sign_in_and_no_vector(
     assert set(document) == {"version", "items", "profile"}
     assert set(document["profile"]) == {"notes"}
     for item in document["items"]:
-        assert set(item) == {*ITEM, "id", "creationTime", "photo"}
+        assert set(item) == {*ITEM, "id", "creationTime", "photo", "originalPhoto"}
         for entry in item["functions"]:
             assert set(entry) == {"text", "source"}
 
@@ -539,6 +544,117 @@ async def test_the_import_keeps_the_quantity_and_reads_a_document_of_version_1_a
     assert (items["Wine glass"]["quantity"], items["Desk lamp"]["quantity"]) == (6, 1)
 
 
+async def test_a_blurred_photo_goes_with_its_original_and_comes_back_blurred(
+    api: httpx.AsyncClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    source = await create_account(api)
+    item_id = new_id()
+    await put_item(api, source, item_id, ITEM | {"name": "Desk lamp"})
+    blurred, original = jpeg(64, 48), jpeg(48, 64)
+    await put_photo(api, source, item_id, blurred, original=original)
+    photo, kept = f"photos/{item_id}.jpg", f"photos/{item_id}-original.jpg"
+
+    with caplog.at_level(logging.INFO, logger="app.main"):
+        archive = (await export(api, source)).content
+
+    with zipfile.ZipFile(io.BytesIO(archive)) as opened:
+        assert opened.namelist() == [photo, kept, "catalog.json"]
+        assert (opened.read(photo), opened.read(kept)) == (blurred, original)
+        [item] = json.loads(opened.read("catalog.json"))["items"]
+    assert (item["photo"], item["originalPhoto"]) == (photo, kept)
+    assert '"export_photos": 1, "export_originals": 1' in caplog.text
+    target = await create_account(api)
+
+    response = await import_archive(api, target, archive)
+
+    assert response.status_code == 200, response.text
+    [imported] = await list_items(api, target)
+    assert imported["originalPhotoVersion"] not in (None, imported["photoVersion"])
+    assert (await get_photo(api, target, imported["id"])).content == blurred
+    url = f"/api/items/{imported['id']}/original-photo"
+    assert (await api.get(url, headers=bearer(target))).content == original
+    assert '"import_photos": 1, "import_originals": 1' in caplog.text
+
+
+async def test_a_document_of_version_2_imports_its_photos_without_originals(
+    api: httpx.AsyncClient,
+) -> None:
+    token = await create_account(api)
+    # An item of version 2 has no originalPhoto.
+    older = catalog(archive_item(photo="photos/a.jpg"))
+    older["version"] = 2
+
+    response = await import_archive(api, token, archive_of(older, {"photos/a.jpg": jpeg(30, 20)}))
+
+    assert response.status_code == 200, response.text
+    [imported] = await list_items(api, token)
+    assert imported["photoVersion"] is not None
+    assert imported["originalPhotoVersion"] is None
+
+
+@pytest.mark.parametrize(
+    ("fields", "code"),
+    [
+        ({"originalPhoto": "photos/a-original.jpg"}, "original_without_photo"),
+        ({"photo": "photos/a.jpg", "originalPhoto": "photos/none.jpg"}, "missing_photo"),
+        ({"photo": "photos/a.jpg", "originalPhoto": "photos/a.jpg"}, "duplicate_photo"),
+    ],
+    ids=["without its photo", "without its entry", "the photo's own entry"],
+)
+async def test_an_original_without_its_photo_or_an_entry_of_its_own_is_refused(
+    api: httpx.AsyncClient, tmp_path: Path, fields: dict[str, str], code: str
+) -> None:
+    token = await create_account(api)
+    photos = {"photos/a.jpg": jpeg(30, 20), "photos/a-original.jpg": jpeg(20, 30)}
+
+    response = await import_archive(api, token, archive_of(catalog(archive_item(**fields)), photos))
+
+    assert problems_of(response) == [("items.0.originalPhoto", code)]
+    assert photo_files(tmp_path) == []
+
+
+async def test_an_original_that_is_another_items_photo_is_refused(api: httpx.AsyncClient) -> None:
+    token = await create_account(api)
+    items = [
+        archive_item(photo="photos/a.jpg"),
+        archive_item(photo="photos/b.jpg", originalPhoto="photos/a.jpg"),
+    ]
+    photos = {"photos/a.jpg": jpeg(30, 20), "photos/b.jpg": jpeg(20, 30)}
+
+    response = await import_archive(api, token, archive_of(catalog(*items), photos))
+
+    assert problems_of(response) == [("items.1.originalPhoto", "duplicate_photo")]
+
+
+async def test_an_original_that_is_no_image_is_refused_and_its_photo_deleted(
+    api: httpx.AsyncClient, tmp_path: Path
+) -> None:
+    token = await create_account(api)
+    item = archive_item(photo="photos/a.jpg", originalPhoto="photos/a-original.jpg")
+    photos = {"photos/a.jpg": jpeg(30, 20), "photos/a-original.jpg": b"%PDF-1.7 not an image"}
+
+    response = await import_archive(api, token, archive_of(catalog(item), photos))
+
+    assert problems_of(response) == [("items.0.originalPhoto", "unsupported_image")]
+    assert await list_items(api, token) == []
+    assert photo_files(tmp_path) == []
+
+
+async def test_a_replacing_import_deletes_the_originals_of_the_items_it_replaces(
+    api: httpx.AsyncClient, tmp_path: Path
+) -> None:
+    token = await create_account(api)
+    item_id = new_id()
+    await put_item(api, token, item_id, ITEM)
+    await put_photo(api, token, item_id, jpeg(40, 30), original=jpeg(30, 40))
+    assert len(photo_files(tmp_path)) == 2
+
+    response = await import_archive(api, token, archive_of(catalog(archive_item())), replace=True)
+
+    assert response.status_code == 200, response.text
+    assert photo_files(tmp_path) == []
+
+
 async def test_an_archive_packed_again_in_a_folder_imports(api: httpx.AsyncClient) -> None:
     token = await create_account(api)
     item = archive_item(photo="photos/lamp.png")
@@ -672,7 +788,7 @@ async def test_the_log_holds_counts_and_no_content(
         await import_archive(api, target, archive)
 
     assert '"export_items": 3, "export_photos": 1' in caplog.text
-    assert '"import_photos": 1, "import_items": 3' in caplog.text
+    assert '"import_photos": 1, "import_originals": 0, "import_items": 3' in caplog.text
     assert "import_removed_items" not in caplog.text
     caplog.clear()
 
@@ -772,13 +888,13 @@ async def test_a_document_that_is_no_json_or_has_no_version_is_refused(
 async def test_a_document_of_another_version_is_refused_as_such(api: httpx.AsyncClient) -> None:
     token = await create_account(api)
     # Its items would not pass this release's checks: the version is read first.
-    document = {"version": 3, "things": [{"title": "Desk lamp"}]}
+    document = {"version": 4, "things": [{"title": "Desk lamp"}]}
 
     response = await import_archive(api, token, archive_of(document))
 
     assert error_of(response) == (400, "unsupported_catalog_version")
     assert response.json()["error"]["message"] == (
-        "The catalog is of version 3, and this release reads versions 1 and 2."
+        "The catalog is of version 4, and this release reads versions 1, 2 and 3."
     )
 
 
@@ -865,6 +981,21 @@ async def test_a_photo_larger_than_an_upload_is_refused_by_its_declared_size(
     )
 
     assert problems_of(response) == [("items.0.photo", "image_too_large")]
+
+
+@pytest.mark.parametrize("settings_overrides", [{"max_upload_bytes": 300}])
+async def test_an_original_larger_than_an_upload_is_refused_by_its_declared_size(
+    api: httpx.AsyncClient,
+) -> None:
+    token = await create_account(api)
+    item = archive_item(photo="photos/a.png", originalPhoto="photos/a-original.jpg")
+    small = encode(Image.new("RGB", (8, 8), "teal"), "PNG")
+    photos = {"photos/a.png": small, "photos/a-original.jpg": jpeg(30, 20)}
+    assert len(small) <= 300 < len(photos["photos/a-original.jpg"])
+
+    response = await import_archive(api, token, archive_of(catalog(item), photos))
+
+    assert problems_of(response) == [("items.0.originalPhoto", "image_too_large")]
 
 
 async def test_more_notes_about_the_person_than_a_profile_takes_are_refused(

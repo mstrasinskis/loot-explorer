@@ -9,6 +9,8 @@ import idna
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.background_blur.model_files import BackgroundBlurModel
+
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 ENV_FILE = BACKEND_DIR / ".env"
 # The project's file, which holds the app's version, beside the code in the image too
@@ -129,6 +131,11 @@ class Settings(BaseSettings):
     # 429 rate_limited (app/request_limit.py): a person's use stays well under, and a script that
     # holds a sign-in spends at that pace at most.
     model_requests_per_minute: int = Field(default=20, gt=0)
+    # The model that blurs the background of an item's photo when the person asks, by the side of
+    # its input, or `off`, which hides the buttons and answers 404 to the blur's routes
+    # (docs/adr/0044-background-blur-by-a-model-in-the-image.md). It runs in a worker of its own,
+    # whose peak the larger input raises: docs/settings.md has the memory of each.
+    background_blur_model: BackgroundBlurModel = "isnet-768"
     # The address that people open, such as https://loot.example.com: a scheme, a host and a
     # port, with no path (docs/adr/0033-one-image-with-sqlite.md). It is stored as its origin,
     # the one origin that may answer a passkey's ceremony, and its host is the passkeys' relying

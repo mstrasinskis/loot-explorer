@@ -36,9 +36,10 @@ class Swept:
 
 
 async def sweep_photos(open_session: SessionFactory, photo_dir: Path) -> None:
-    """Delete under `photo_dir` the files that no `items.photo_file` of their account names, the
-    folders of the accounts that no longer exist, and the temporary files. An empty or missing
-    directory is no error, and costs no query.
+    """Delete under `photo_dir` the files that neither an `items.photo_file` nor an
+    `items.original_photo_file` of their account names, the folders of the accounts that no longer
+    exist, and the temporary files. An empty or missing directory is no error, and costs no
+    query.
 
     It never raises, so a failure does not stop the start. The log gives the counts, and an
     error by its type alone, because a message can hold a path, and a path an account ID."""
@@ -48,15 +49,14 @@ async def sweep_photos(open_session: SessionFactory, photo_dir: Path) -> None:
         if folders:
             async with open_session() as session:
                 rows = await session.execute(
-                    select(Account.id, Item.photo_file)
+                    select(Account.id, Item.photo_file, Item.original_photo_file)
                     .select_from(Account)
                     .outerjoin(Item, Item.account_id == Account.id)
                 )
                 named: dict[uuid.UUID, set[str]] = {}
-                for account_id, photo_file in rows:
+                for account_id, *photo_files in rows:
                     names = named.setdefault(account_id, set())
-                    if photo_file is not None:
-                        names.add(photo_file)
+                    names.update(name for name in photo_files if name is not None)
             await to_thread.run_sync(_sweep, folders, named, swept)
     except Exception as error:
         swept.errors.append(type(error).__name__)
