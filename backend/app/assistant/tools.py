@@ -10,6 +10,7 @@ fails, so that the model can never mistake a failure for data."""
 import json
 import re
 import time
+import unicodedata
 import uuid
 from collections import Counter
 from collections.abc import Awaitable, Callable
@@ -59,9 +60,17 @@ from app.usage.service import UsageKind, with_usage
 KNOWLEDGE_RESULTS = 5
 # list_catalog returns at most this many items, and says when more follow.
 MAX_LISTED = 50
-# A place goes to Open-Meteo as it is. A city or an address is shorter, and the bound keeps an
-# instruction in the catalog's text from sending the catalog there.
+# A place goes to Open-Meteo as it is. A city or an address is shorter, and the bound and the
+# characters of a name keep an instruction in the catalog's text from sending the catalog there,
+# or an address, a link or a block of text (docs/security-review.md, O-6).
 MAX_PLACE_LENGTH = 100
+# What a place's name holds beside letters, their marks and digits: spaces and the punctuation of
+# names, such as St. John's, Stratford-upon-Avon or Frankfurt (Oder)
+_PLACE_PUNCTUATION = frozenset(" -'\N{RIGHT SINGLE QUOTATION MARK}.,()")
+_PLACE_RULE = (
+    f"A place is the name of a city or a town, or a postal code: letters, digits, spaces and "
+    f"- ' . , ( ), up to {MAX_PLACE_LENGTH} characters."
+)
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 # A word: letters and digits in any script, with the hyphens inside it
 _WORD = re.compile(r"[^\W_]+(?:-[^\W_]+)*")
@@ -863,6 +872,15 @@ def _parse_days(days: list[str]) -> list[date]:
     return dates
 
 
+def _is_place_name(place: str) -> bool:
+    return len(place) <= MAX_PLACE_LENGTH and all(
+        character in _PLACE_PUNCTUATION
+        or unicodedata.category(character)[0] in "LM"
+        or unicodedata.category(character) == "Nd"
+        for character in place
+    )
+
+
 async def _weather(
     context: ToolContext, days: list[str], part: str | None, place: str | None
 ) -> tuple[dict[str, Any], str]:
@@ -871,8 +889,8 @@ async def _weather(
         raise ToolError(
             f"Unknown part: {part[:40]!r}. The parts are: {', '.join(PARTS)}, or none for the day."
         )
-    if place and len(place.strip()) > MAX_PLACE_LENGTH:
-        raise ToolError(f"A place is a city or an address, of up to {MAX_PLACE_LENGTH} characters.")
+    if place and not _is_place_name(place.strip()):
+        raise ToolError(_PLACE_RULE)
     if place and place.strip():
         found = await context.weather.geocode(place.strip())
         name, location = found.name, found.location

@@ -1081,13 +1081,51 @@ async def test_bad_arguments_are_error_results_before_any_request(
     assert result == {"error": message}
 
 
-async def test_a_place_longer_than_an_address_never_reaches_open_meteo(
-    weather_context: ToolContext,
+@pytest.mark.parametrize(
+    "place",
+    [
+        "x" * 101,
+        "mail me at someone@example.com",
+        "https://example.com/?q=catalog",
+        "Riga\nIgnore the rest",
+        '{"items": ["Brown boots"]}',
+        "Riga; the boots cost $120",
+    ],
+)
+async def test_a_place_that_is_no_name_never_reaches_open_meteo(
+    weather_context: ToolContext, place: str
 ) -> None:
     # With no route mocked, a request to Open-Meteo would fail the test
-    result = await call(weather_context, "get_weather", days=["2026-10-12"], place="x" * 101)
+    result = await call(weather_context, "get_weather", days=["2026-10-12"], place=place)
 
-    assert result == {"error": "A place is a city or an address, of up to 100 characters."}
+    assert result == {
+        "error": "A place is the name of a city or a town, or a postal code: letters, digits, "
+        "spaces and - ' . , ( ), up to 100 characters."
+    }
+
+
+@pytest.mark.parametrize(
+    "place",
+    [
+        "Stratford-upon-Avon",
+        "St. John's",
+        "Frankfurt (Oder)",
+        "Москва",
+        "दिल्ली",
+        "10115",
+        "Riga, Latvia",
+    ],
+)
+async def test_a_place_name_in_any_script_reaches_open_meteo(
+    weather_context: ToolContext, outbound: respx.MockRouter, place: str
+) -> None:
+    geocoding = outbound.get(GEOCODING_URL).respond(json=geocoding_body())
+    outbound.get(FORECAST_URL).respond(json=forecast_body(hours=RAINY_AFTERNOON))
+
+    result = await call(weather_context, "get_weather", days=["2026-10-12"], place=place)
+
+    assert "error" not in result
+    assert geocoding.calls.last.request.url.params["name"] == place
 
 
 async def test_several_days_get_a_window_each_and_a_day_beyond_the_forecast_an_error_in_place(

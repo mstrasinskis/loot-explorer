@@ -35,7 +35,7 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 | Recognition | 105: `recognize`, `recognition_validation` | `capture-recognition` | 2 | recognition |
 | The catalog search, the stored vectors, the embeddings and the duplicate check | 115: `search_*`, `embeddings` | `capture-recognition` | 1 | in git, vectors |
 | The knowledge base (RAG) | 51: `knowledge_*`, the store's FTS5 and numpy rankings in `knowledge_store` | | 2, of the assistant's | in git |
-| The assistant, its conversation and the summary of it | 213: `assistant_*`, `chat_model` | `assistant-chat`, `assistant-run` | 7 | in git |
+| The assistant, its conversation and the summary of it | 225: `assistant_*`, `chat_model` | `assistant-chat`, `assistant-run` | 7 | in git |
 | The search for replaceable things: its judge, the verdicts, the groups | 41: `replaceable_*` | | 1, of the assistant's | replaceable, vectors |
 | Before you buy | 49: `before_you_buy_*` | | 1 | |
 | The refresh of the functions | 12: `functions_refresh` | | 1 | |
@@ -43,7 +43,7 @@ The backend's test files are in `backend/tests/`, named `test_<area>.py`, and th
 | The modes of the chats: an account's *Quick* or *Thorough*, its read and its change, the instance that offers no choice, the models that the lifespan builds for both, and the model that the assistant and a Before you buy session run on; in Settings, *Answers*, the mode shown before the save answers and kept on a reload, a failed save taken back with a line, and no choice on an instance of one model | 9: `chat_modes` | `settings-chat-mode` | | |
 | Dictation | 65: `transcribe`, `audio_duration` | `dictation` | 2 | |
 | Usage records and tracing | 17: `usage`, `tracing` | `capture-recognition` | | |
-| The database and its migrations, with the refusal of a database whose catalogs an earlier version sealed, the API contract and the seed; the backup while the app serves: the copy that opens, its photos linked or copied, the copy of the database as it stood under the lock, a write that waits for it, the swap, a failed run, the places it refuses, and the copy restored and started | 177: `db`, `openapi`, `seed`, `seed_data`, `backup` | | | |
+| The database and its migrations, with the refusal of a database whose catalogs an earlier version sealed, the API contract and the seed; the backup while the app serves: the copy that opens, its photos linked or copied, the copy of the database as it stood under the lock, a write that waits for it, the swap, a failed run, the places it refuses, and the copy restored and started | 178: `db`, `openapi`, `seed`, `seed_data`, `backup` | | | |
 | The evals' own code | 95: `eval_*` | | | |
 | The theme | | `theme` | | |
 | A device without a network: a message and a page of Settings that fail as an unreachable server, and the page that reads again once the network is back | | `offline` | | |

@@ -188,8 +188,9 @@ async def _turn(
     log["asked_question"] = turn.question is not None
     log["item_count"] = len(turn.item_ids)
     log["source_count"] = len(turn.sources)
-    log["dropped_item_ids"] = result.dropped_item_ids
-    log["dropped_chunk_ids"] = result.dropped_chunk_ids
+    # Counts alone: what the grounding dropped is the model's output, whatever it wrote.
+    log["dropped_item_count"] = len(result.dropped_item_ids)
+    log["dropped_chunk_count"] = len(result.dropped_chunk_ids)
     log["dropped_question"] = result.dropped_question
     usage = sum_usage(trace, model.id)
     append_turn(stored, text, turn, usage, now)

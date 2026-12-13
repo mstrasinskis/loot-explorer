@@ -442,7 +442,7 @@ async def test_an_item_deleted_since_is_neither_named_nor_cited(
         response = await post_message(api, token, "Which one was it?")
 
     assert answer_of(response)["items"] == []
-    assert log_fields(caplog)["dropped_item_ids"] == [handle(1)]
+    assert log_fields(caplog)["dropped_item_count"] == 1
     assert model.calls[2][2].content == "You have an Electric kettle."
 
 
@@ -777,13 +777,19 @@ async def test_the_log_line_has_counts_but_no_message_text(
         "tool_call_count": 1,
         "reply_length": len("Your boots are in the catalog."),
         "asked_question": True,
-        "dropped_item_ids": ["not-an-id"],
-        "dropped_chunk_ids": [INVENTED_CHUNK],
+        "dropped_item_count": 1,
+        "dropped_chunk_count": 1,
         "needs_location": False,
         "offers_before_you_buy": False,
         "opens_item": False,
     }
-    for text in ("Where are my brown boots?", "footwear", "Brown Chelsea boots", "Which boots"):
+    for text in (
+        "Where are my brown boots?",
+        "footwear",
+        "Brown Chelsea boots",
+        "Which boots",
+        "not-an-id",
+    ):
         assert text not in caplog.text
 
 

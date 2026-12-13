@@ -705,8 +705,8 @@ async def test_the_log_line_has_counts_but_no_text(
         "asked_question": True,
         "item_count": 1,
         "source_count": 0,
-        "dropped_item_ids": [],
-        "dropped_chunk_ids": [],
+        "dropped_item_count": 0,
+        "dropped_chunk_count": 0,
         "dropped_question": False,
     }
     fields = log_fields(caplog, f"{PATH}/{session_id}/messages")
@@ -724,11 +724,11 @@ async def test_the_log_line_has_counts_but_no_text(
         "asked_question": True,
         "item_count": 1,
         "source_count": 0,
-        "dropped_item_ids": ["x" * 36],
-        "dropped_chunk_ids": ["nope"],
+        "dropped_item_count": 1,
+        "dropped_chunk_count": 1,
         "dropped_question": False,
     }
-    for text in ("Black rain jacket", "worn out", "Fair enough", "Navy shell jacket"):
+    for text in ("Black rain jacket", "worn out", "Fair enough", "Navy shell jacket", "x" * 36):
         assert text not in caplog.text
 
 

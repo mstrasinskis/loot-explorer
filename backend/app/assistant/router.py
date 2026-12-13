@@ -274,8 +274,9 @@ async def send_message(
     _log_run(log, trace)
     log["reply_length"] = len(answer.reply)
     log["asked_question"] = answer.question is not None
-    log["dropped_item_ids"] = answer.dropped_item_ids
-    log["dropped_chunk_ids"] = answer.dropped_chunk_ids
+    # Counts alone: what the grounding dropped is the model's output, whatever it wrote.
+    log["dropped_item_count"] = len(answer.dropped_item_ids)
+    log["dropped_chunk_count"] = len(answer.dropped_chunk_ids)
     log["needs_location"] = trace.needs_location
     log["offers_before_you_buy"] = answer.purchase is not None
     log["opens_item"] = answer.open_item is not None

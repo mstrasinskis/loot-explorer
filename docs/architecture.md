@@ -592,7 +592,7 @@ Each tool commits before it returns, so no transaction is open while the model t
 
 ### Grounding check
 
-After the run, the answer keeps only the item handles that a tool returned in the request or that the conversation named, and the chunk handles, such as `C1`, that a search returned; the log names what it dropped. The groups and the item to open come from the request's trace, never from the model's text. A Before you buy turn keeps only the items that its agent was shown.
+After the run, the answer keeps only the item handles that a tool returned in the request or that the conversation named, and the chunk handles, such as `C1`, that a search returned; the log counts what it dropped. The groups and the item to open come from the request's trace, never from the model's text. A Before you buy turn keeps only the items that its agent was shown.
 
 ## Decluttering
 

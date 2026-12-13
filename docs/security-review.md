@@ -221,8 +221,8 @@ The finding was in a component that the app no longer has. The number stays, so 
 - **Where:** `backend/app/assistant/tools.py`, `get_weather`
 - **Scenario:** an instruction in an item's notes says to call `get_weather` with the notes about the person as the place. The tool sent the place to Open-Meteo's geocoding, in the URL, as it was.
 - **Consequence:** the catalog's text sent to a third party, which keeps requests for 90 days.
-- **Fix:** `af81d13`. A place of more than 100 characters is an error result, before any request. A shorter text can still leave this way: see O-6.
-- **Test:** `test_a_place_longer_than_an_address_never_reaches_open_meteo`
+- **Fix:** `af81d13`. A place of more than 100 characters is an error result, before any request. A shorter text could still leave this way, until SR-13 kept a place to the characters of a name.
+- **Test:** `test_a_place_that_is_no_name_never_reaches_open_meteo`
 
 ### SR-8 · Low · The functions refresh disclosed its configuration before the token check
 
@@ -268,6 +268,21 @@ The finding was in a component that the app no longer has. The number stays, so 
 - **Fix:** `prepare_photo()` decodes a photo once, turns it upright as its EXIF orientation says, and encodes it again in its own type with its colour profile alone: no EXIF, XMP, comment or text chunk. A JPEG keeps its own quantization tables and sampling, so the second encoding loses little, and a GIF keeps its first frame. The thumbnail comes from the same decoding, and holds no metadata either. The photo route and the import store what it makes, and the thumbnail of a Before you buy session holds none.
 - **Tests:** `test_the_stored_photo_and_its_thumbnail_hold_no_metadata_but_the_colour_profile`, over JPEG, PNG, WebP and GIF; `test_an_imported_photo_is_stored_without_its_metadata`; `test_the_thumbnail_is_upright_as_the_exif_orientation_says`, whose stored photo is upright too
 - **Not closed:** a photo sent for recognition reaches the model as it was sent (O-4).
+
+### SR-13 · Low · The model's text in the log, and any text as a place for Open-Meteo
+
+- **Where:** `backend/app/assistant/router.py` and `backend/app/before_you_buy/router.py`, the log lines of an answer and of a turn, and `get_weather` in `backend/app/assistant/tools.py`
+- **Scenario:**
+  - The log line held `dropped_item_ids` and `dropped_chunk_ids`, the handles that the grounding dropped, which are what the model wrote, whatever it wrote.
+  - An instruction in an item's notes has the assistant call `get_weather` with a piece of the catalog as the place: an address, a link, a price or a sentence of up to 100 characters, which went to Open-Meteo's geocoding as it was.
+- **Consequence:** the model's output, which can repeat the catalog, in the server's log, and the catalog's text at a third party. It was O-6.
+- **Fix:**
+  - The log line counts what the grounding dropped, in `dropped_item_count` and `dropped_chunk_count`.
+  - A place is a name: letters and their marks in any script, digits for a postal code, spaces and `- ' . , ( )`, up to 100 characters. Any other is an error result before any request, which tells the model the rule.
+- **Tests:** `test_the_log_line_has_counts_but_no_message_text` and, for Before you buy, `test_the_log_line_has_counts_but_no_text`, whose dropped handles stay out of the log; `test_a_place_that_is_no_name_never_reaches_open_meteo`, over a mail address, a link, a line break, JSON and a price, and `test_a_place_name_in_any_script_reaches_open_meteo`; for a database error in the log, `test_a_broken_constraint_names_its_columns_and_not_the_values` beside `test_database_errors_hold_no_query_parameters`
+- **What stays:**
+  - A name of up to 100 characters still reaches Open-Meteo, with the server's IP address and no account: words of the catalog, where an instruction planted in it steers the assistant there (O-3).
+  - `upstream_error_message()` puts OpenRouter's error text, with the key redacted, into an error's `message`. It goes back to the client that sent the request alone, and no log line holds it.
 
 ## Open findings
 
@@ -321,13 +336,9 @@ The finding was in a component that the app no longer has. The number stays, so 
 
 Fixed by SR-11: a photo that a failed deletion or a failed replacement leaves goes at the next start. The number stays, because the backlog and the commits refer to it.
 
-### O-6 · Low · Model and client text in the logs and at third parties
+### O-6 · Fixed · Model and client text in the logs and at third parties
 
-- **Facts:**
-  - The log field `dropped_item_ids` holds model output: the handles that the grounding dropped.
-  - `upstream_error_message()` passes OpenRouter's error text into an error's `message`, which the frontend never shows.
-  - A place of up to 100 characters still reaches Open-Meteo, whatever it says.
-- **Evidence:** code reading
+Fixed by SR-13: the log counts the handles that the grounding dropped, and a place reaches Open-Meteo only as a name. The number stays, because the backlog and the commits refer to it.
 
 ### O-7 · Low · Concurrency and cancellation
 
@@ -424,6 +435,7 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | A catalog's creation verifies the passkey that the device made, with user verification, under a challenge that only a creation spends, once, for the name and the account's ID that its options took, and opens a sign-in whose secret the database holds as a hash; a passkey signs in only with user verification, a sign count that grows and a user handle that is its account's ID; each challenge is spent by its response, only by its own ceremony's and, for an addition, only by its account's; a passkey is listed as one that stays on its device until a use reports that it syncs | `test_a_new_account_gets_its_first_passkey_and_a_sign_in_whose_secret_is_a_hash`, `test_a_creation_challenge_serves_once_and_only_its_own_ceremony`, `test_a_creation_refuses_what_does_not_verify`, `test_a_signature_of_another_key_or_without_user_verification_is_refused`, `test_a_sign_count_that_does_not_grow_is_refused`, `test_the_user_handle_of_a_passkey_is_its_accounts_id`, `test_a_challenge_is_spent_by_its_response_and_expires`, `test_a_registration_challenge_is_the_accounts_own`, `test_a_passkey_the_server_does_not_know_cannot_sign_in`, `test_a_passkey_that_stays_on_its_device_is_listed_so_until_a_use_reports_otherwise` |
 | Deleting an account removes its rows from every table and its photos, and a folder that the store failed to delete goes at the next start, while the other accounts keep theirs | `test_deleting_the_account_removes_its_records_and_files_and_rejects_its_token`, over every table with an `account_id`; `test_a_failed_removal_of_the_photos_leaves_them_for_the_sweep_and_logs_no_path`; the tests of the sweep at the start |
 | A sign-in's secret is stored only as its hash, travels only in the `HttpOnly` cookie `loot_sign_in` or the Authorization header and in no response's body, and is redacted from the logs; no log line holds a one-time code, the sign-up password, a name or an account's ID | `test_a_new_account_gets_its_first_passkey_and_a_sign_in_whose_secret_is_a_hash`, `test_logs_hold_no_secret_no_code_and_no_account_id`, `test_the_sign_up_passwords_stay_out_of_the_logs`, `test_log_filter_redacts_tokens_in_the_output_of_the_app_and_uvicorn` |
+| The log line of an answer or of a Before you buy turn holds counts, lengths and flags, never the person's message, the model's text or the handles that the grounding dropped; a database error names columns, never values or a query's parameters | `test_the_log_line_has_counts_but_no_message_text`, `test_the_log_line_has_counts_but_no_text`, `test_database_errors_hold_no_query_parameters`, `test_a_broken_constraint_names_its_columns_and_not_the_values` |
 | A validation error carries no input value | `FieldError` in `backend/app/errors.py` has the field, the rule and a message, and no input; `test_signup_password_is_checked_without_echoing_it`, `test_a_malformed_body_is_rejected_without_echoing_it` |
 | The app's photos reach the server re-encoded by a canvas, without EXIF | code reading of `resizeImage()` and `cropImage()` in `frontend/src/utils/imageUtils.ts`; the browsers' part is an assumption below |
 | Every photo that the server stores, from an upload or an import, and every thumbnail are encoded by the server, upright, with no EXIF, XMP, comment or text chunk, and the colour profile kept | `test_the_stored_photo_and_its_thumbnail_hold_no_metadata_but_the_colour_profile`, `test_an_imported_photo_is_stored_without_its_metadata`, `test_the_thumbnail_is_upright_as_the_exif_orientation_says` |

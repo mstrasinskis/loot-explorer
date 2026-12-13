@@ -73,6 +73,25 @@ async def test_database_errors_hold_no_query_parameters(db_connection: AsyncConn
     assert "parameter-value" not in str(caught.value)
 
 
+async def test_a_broken_constraint_names_its_columns_and_not_the_values(
+    db_connection: AsyncConnection,
+) -> None:
+    # SQLite's message names the columns alone, as PostgreSQL's DETAIL would not.
+    first, second = new_account(datetime.now(UTC)), new_account(datetime.now(UTC))
+    first.name_key = second.name_key = "taken-name-value"
+    async with db_session(db_connection) as session:
+        session.add(first)
+        await session.commit()
+    async with db_session(db_connection) as session:
+        session.add(second)
+        with pytest.raises(DBAPIError) as caught:
+            await session.commit()
+
+    assert "UNIQUE constraint failed: accounts.name_key" in str(caught.value)
+    assert "taken-name-value" not in str(caught.value)
+    assert second.name not in str(caught.value)
+
+
 def new_account(created_at: datetime) -> Account:
     """An account row with nothing but what the database requires."""
     account_id = uuid.uuid4()

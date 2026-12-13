@@ -20,6 +20,7 @@ What each release changes for the people who run the app and use it. The format 
 ### Security
 
 - The server stores every photo encoded again, upright and without its metadata: no EXIF, which can hold the camera and the place where it was taken, no XMP and no comment, whether it comes from the app, a script or an imported archive. The thumbnails hold none either. A photo stored before keeps what it had until it is replaced.
+- The log line of an answer counts the handles that the model wrote and the app dropped, where it listed them, since they are the model's text. A place for the weather reaches Open-Meteo only as a name, of letters, digits, spaces and the punctuation of names, so that an instruction planted in the catalog cannot send an address, a link or a sentence of it there.
 
 ## [0.4.0] - 2026-12-13
 
