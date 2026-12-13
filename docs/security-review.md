@@ -299,10 +299,7 @@ The finding was in a component that the app no longer has. The number stays, so 
 - **Tests:** `test_the_api_answers_the_host_of_base_url_and_the_machines_own`, `test_the_api_refuses_any_other_host_such_as_a_rebound_pages`, `test_a_request_without_a_host_is_refused`, `test_the_health_check_answers_any_host`, `test_the_files_of_the_build_answer_any_host`, `test_the_apis_responses_are_kept_by_no_cache`, `test_under_an_https_base_url_every_response_asks_for_https_for_a_year`, `test_without_https_no_response_asks_for_https`; the dev server's and uvicorn's answers by hand, in [Checks run](#checks-run)
 - **What stays:**
   - A proxy in front must pass the browser's Host, as Caddy, Tailscale Serve and the hosts in the cloud do, or the address that it proxies to: one that sends a name of its own, such as nginx's default with a container's name, gets 400 from the API.
-  - Without `SIGNUP_PASSWORD`, sign-up opens again when the instance's only catalog is deleted. Where it is set, nothing limits the guesses at it, which is why it is long.
-  - Reached at another address over plain HTTP, such as its published port, the start screen offers no way in, and the cookie, `Secure` under an `https` `BASE_URL`, never travels there; a script that sends a one-time code or the sign-up password to that address sends it in the clear.
-  - `/openapi.json` is public, as the contract is in the public repository. The pages of the docs, `/docs` and `/redoc`, are off while the backend serves the frontend, because their scripts come from a CDN that the policy refuses.
-  - No Permissions-Policy: the site's policy admits no frame and no script of another origin, so only the app's own page can ask for the camera, the microphone or the location.
+  - The rest of what O-8 said, which the author accepted, is [O-8](#o-8--low--accepted--what-the-host-check-leaves-of-an-instance-that-others-reach) now: sign-up that opens again, an address over plain HTTP, the public contract and no Permissions-Policy.
 
 ## Open findings
 
@@ -370,9 +367,17 @@ Fixed by SR-13: the log counts the handles that the grounding dropped, and a pla
 - **Consequence:** cost and lost turns of one's own account, not access to another's.
 - **Evidence:** code reading
 
-### O-8 · Fixed · The author's machine and an instance that others reach
+### O-8 · Low · Accepted · What the Host check leaves of an instance that others reach
 
-Fixed by SR-14: the API answers only under the host of `BASE_URL`, `localhost` and IP addresses, so a page that rebinds its DNS reaches nothing of it, the dev server answers local names alone, the API's JSON goes to no cache, and an `https` instance asks for HTTPS. What the finding said beside that stays as SR-14 lists it. The number stays, because the backlog and the commits refer to it.
+- **Where:** `backend/app/auth/accounts.py`, `backend/app/main.py` and `backend/app/frontend.py`
+- **Facts:**
+  - SR-14 fixed the rest of the finding: the API answers only under the host of `BASE_URL`, `localhost` and IP addresses, so a page that rebinds its DNS reaches nothing of it, the dev server answers local names alone, the API's JSON goes to no cache, and an `https` instance asks for HTTPS.
+  - Without `SIGNUP_PASSWORD`, sign-up opens again when the instance's only catalog is deleted, and whoever reaches the address first creates the next. Where it is set, nothing limits the guesses at it, which is why it has 16 characters at least.
+  - Reached at another address over plain HTTP, such as its published port, the start screen offers no way in, and the cookie, `Secure` under an `https` `BASE_URL`, never travels there. A script that sends a one-time code or the sign-up password to that address sends it in the clear.
+  - `/openapi.json` answers without a sign-in. The pages of the docs, `/docs` and `/redoc`, are off while the backend serves the frontend, because their scripts come from a CDN that the policy refuses.
+  - No response sends a Permissions-Policy.
+- **Why it is accepted:** the author's decision. An instance without `SIGNUP_PASSWORD` takes one catalog, and the person who deletes it leaves the instance as it was before the first start, which [install.md](install.md#the-first-catalog) and [settings.md](settings.md) describe. The browser makes no passkey at an address over plain HTTP, and whoever runs a script chooses the address it sends a code to. The contract is in the public repository. The site's policy admits no frame and no script of another origin, so only the app's own page can ask for the camera, the microphone or the location.
+- **Evidence:** code reading; the tests and the checks of SR-14
 
 ### O-9 · Fixed · The demo credentials in the history
 

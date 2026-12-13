@@ -21,7 +21,7 @@ The address that people open: `https` with a domain name, or `http` on `localhos
 
 **`SIGNUP_PASSWORD`** · no default · example: `SIGNUP_PASSWORD=` followed by what `openssl rand -hex 16` prints
 
-Who may create a catalog. Unset, the instance takes its first catalog from whoever reaches it, and no other: after the first, *Create a new catalog* says that the server creates no more. Set, every creation needs it, the first one's too, in the field *Sign-up password*, which the form shows once *Create catalog* is pressed, and anyone who has it can create a catalog that spends the key's credit. It has 16 to 128 characters and no space at either end, and it is long because nothing limits the guesses at it. Removing it closes the sign-up again once the instance has a catalog ([install.md](install.md#the-first-catalog)).
+Who may create a catalog. Unset, the instance takes its first catalog from whoever reaches it, and no other: after the first, *Create a new catalog* says that the server creates no more. Set, every creation needs it, the first one's too, in the field *Sign-up password*, which the form shows once *Create catalog* is pressed, and anyone who has it can create a catalog that spends the key's credit. It has 16 to 128 characters and no space at either end, and it is long because nothing limits the guesses at it. Unset, deleting the only catalog opens the sign-up again to whoever reaches the instance first. Removing it closes the sign-up again once the instance has a catalog ([install.md](install.md#the-first-catalog)).
 
 **`PORT`** · default `8000` · example: `PORT=10000`, which a host sets
 
