@@ -4,6 +4,8 @@ What each release changes for the people who run the app and use it. The format 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
 ### Upgrading
 
 - **The password goes: a catalog opens with a passkey alone.** The start's migration drops the passwords' hashes. A person whose catalog has a passkey signs in with it as before. One without a passkey, or whose passkeys no longer answer, gets a recovery code from whoever runs the instance, `python -m app.auth.recovery_code NAME`, and *Use a code* on the start screen adds a passkey of the device. `python -m app.auth.reset_password` is gone.
