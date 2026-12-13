@@ -26,7 +26,7 @@ The ADRs, the backlog and the history name the stages by their numbers. Stages 1
 - **1:** recognition on FastAPI
 - **2:** the recognition eval and the choice of its model
 - **3a:** accounts and the catalog on the server
-- **3b:** the deletion of an account; the daily limit waits in the [backlog](backlog.md#a-daily-limit-per-account)
+- **3b:** the deletion of an account; no daily limit per account, since the key's credit limit at OpenRouter caps the spending ([backlog](backlog.md#abuse-and-spending-limits))
 - **4:** hybrid search, the knowledge base and the duplicate check
 - **5:** the assistant chat with tools
 - **6:** a release with its demonstration
@@ -75,7 +75,7 @@ With [Stage 10](#stage-10-accounts-with-passkeys-alone) done, the [backlog](back
 2. **An eval of the chat and its tool calls.** The smoke checks tell a broken agent from a working one. The next step is an eval that measures the answers: more conversations, follow-ups included, the tool the model should pick against the one it picked, a judge of the replies as the search eval measured retrieval, and a run per candidate chat model, so that D6 and D4 are settled by numbers. The LangSmith traces already hold every call of a run with its arguments, results and tokens, and the smoke checks trace into a project of their own, so the eval has its data ([ADR-0015](adr/0015-langsmith-tracing.md)).
 3. **Editing items.** The item dialog edits every field and the photo today, through `PUT /api/items/{id}` and `PUT /api/items/{id}/photo`. What is missing is the conflict between devices, a version check on the save with `If-Match` and 409 ([backlog](backlog.md#edit-conflicts-between-devices)), recognizing one item again when its name or notes came out poorly, keeping its box ([backlog](backlog.md#recognize-one-item-again)), and the notes, the functions, the photo, the purchase date and the container edited through the assistant, whose `update_item` changes the other fields today and opens the card for these.
 4. **Comparing items.** Nothing compares items today, in the API, the tools or the UI. A comparison would be a read-only tool, `compare_items`, over the fields the item dialog already shows, price, age, cost per use, upkeep and usage, and a side-by-side view over the chat, in the place of the item dialog. It needs the ages in the tools' results first, which the backlog names among the [assistant tools](backlog.md#more-assistant-tools). The prices and the usage are there already.
-5. **More functionality**, from the backlog: the daily limit per account, designed and ready to build, which has the search for replaceable things and the Before you buy routes to cover ([backlog](backlog.md#a-daily-limit-per-account)); the searches' vectors cached in the process when a catalog grows to thousands of items ([backlog](backlog.md#the-searches-vectors-cached-in-the-process)).
+5. **More functionality**, from the backlog: the searches' vectors cached in the process when a catalog grows to thousands of items ([backlog](backlog.md#the-searches-vectors-cached-in-the-process)).
 
 ## Open decisions
 

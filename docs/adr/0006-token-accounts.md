@@ -55,5 +55,5 @@ Mullvad VPN uses a simpler model: the server generates an account number, that n
   - The server sees IP addresses, so logs must not pair IP addresses with account IDs.
   - GPS data does not leave the device, because the frontend re-encodes every photo through a canvas, which drops EXIF.
   - The privacy terms are decision D3 ([backlog.md](../backlog.md#privacy-and-legal-terms-d3)).
-- **Whoever can create accounts spends the operator's credits.** On the author's machine only the author reaches the API, and the cloud's sign-up needs the shared password. A daily limit per account waits in the [backlog](../backlog.md#a-daily-limit-per-account).
+- **Whoever can create accounts spends the operator's credits.** On the author's machine only the author reaches the API, and the cloud's sign-up needs the shared password. The credit limit of the instance's own key caps what they spend, with no daily limit per account ([backlog](../backlog.md#abuse-and-spending-limits)).
 - **A leaked token is replaced, not the account,** and the passkeys and the sign-ins stay ([ADR-0030](0030-passkey-sign-in.md)).

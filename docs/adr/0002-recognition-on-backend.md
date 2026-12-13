@@ -26,6 +26,6 @@ Search and the assistant needed server-side AI anyway.
 
 - The browser holds no provider key, and users need no OpenRouter account.
 - The prompt, model and validation are in one place, and the recognition eval measures them ([ADR-0011](0011-gemini-flash-lite-recognition.md)).
-- The operator pays for all recognition. On the author's machine the backend binds to `127.0.0.1`, allows no other origin and requires a custom header. In the cloud, the sign-up password decides who gets an account ([ADR-0014](0014-signup-password.md)), the credit limit of the cloud's own key caps the spend, and a daily limit per account waits in the [backlog](../backlog.md#a-daily-limit-per-account).
+- The operator pays for all recognition. On the author's machine the backend binds to `127.0.0.1`, allows no other origin and requires a custom header. In the cloud, the sign-up password decides who gets an account ([ADR-0014](0014-signup-password.md)), and the credit limit of the instance's own key caps the spend, with no daily limit per account ([backlog](../backlog.md#abuse-and-spending-limits)).
 - Capture needs a running backend. It already needed a network connection to reach OpenRouter.
 - Photos leave the device and reach the operator's server. This needs a privacy statement before non-local use (D3, [backlog.md](../backlog.md#privacy-and-legal-terms-d3)).

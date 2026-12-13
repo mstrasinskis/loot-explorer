@@ -206,7 +206,7 @@ The finding was in a component that the app no longer has. The number stays, so 
   - `test_recording_longer_than_the_limit_is_rejected_before_the_call`, whose cases include an hour at a low bitrate and a header that states a shorter length, and `backend/tests/test_audio_duration.py`, over real recordings of Chromium, Apple's encoder and ffmpeg
   - `test_every_route_that_calls_a_model_shares_the_accounts_minute` and `test_a_request_over_the_limit_gets_429_and_reaches_no_model`
   - the cap in each request body, and `test_the_answer_is_bounded_and_one_cut_at_the_bound_is_invalid_and_billed`
-- **Not closed:** a day's spending, O-1.
+- **Not closed:** a day's spending, O-1, which the author accepted.
 
 ### SR-5 · Withdrawn
 
@@ -324,7 +324,7 @@ The finding was in a component that the app no longer has. The number stays, so 
 
 These were found and confirmed, by code reading or by a check, and are not fixed here. Each one is either accepted by the author or left as open work in [backlog.md](backlog.md#the-open-findings-of-the-security-review).
 
-### O-1 · Medium · No limit on a day's spending
+### O-1 · Medium · Accepted · No limit on a day's spending in the app
 
 - **Where:** `backend/app/request_limit.py`, and the routes outside it
 - **Facts:**
@@ -333,8 +333,8 @@ These were found and confirmed, by code reading or by a check, and are not fixed
   - A request to the assistant counts once against the pace, and a search for replaceable things in it makes up to twelve calls of its judge.
   - The saves of the items, whose background tasks embed, count against no limit.
   - The count lives in the process. A restart forgets it, and a second instance would keep a count of its own.
-- **Mitigation now:** sign-up, which takes the instance's first catalog and no other unless a sign-up password lets more people in, a password that goes only to people the operator trusts with the credits, and the credit limit of the instance's own key. The gate [Abuse and spending limits](backlog.md#abuse-and-spending-limits) blocks an open sign-up, and [A daily limit per account](backlog.md#a-daily-limit-per-account) holds the design of a daily count.
-- **Evidence:** code reading, and the tests of SR-4
+- **Why it is accepted:** the author's decision. An instance is for its operator and the people they trust with the key: sign-up takes the first catalog and no other unless a sign-up password lets more people in. The cap on spending is the key's own, a credit limit at OpenRouter with a daily, weekly or monthly reset, which [install.md](install.md#what-you-need) recommends: OpenRouter checks it before each call, a restart does not reset it, and it covers the embeddings, which a count of the app's would miss. A spent credit or limit gets 503 `out_of_credit`, and every feature says that the server's AI credit is used up. The limit of the pace stays, against a client in a loop. A daily limit per account would only divide a limit that the people who share the key already share; [backlog.md](backlog.md#abuse-and-spending-limits) holds its smallest form, should one of them need a cap of their own.
+- **Evidence:** code reading; the tests of SR-4; `test_a_spent_credit_is_out_of_credit`, `test_a_403_that_names_no_limit_is_a_provider_error` and `test_a_spent_credit_of_the_real_client_is_out_of_credit`
 
 ### O-2 · Withdrawn
 
@@ -493,6 +493,7 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 
 - **The providers:** that OpenRouter and the providers behind it honour strict structured output, and keep what their policies say. Neither was tested here.
 - **The browsers:** that every supported browser drops EXIF when it re-encodes through a canvas, as the canvas API specifies, which the photos sent for recognition rest on; the server encodes the stored ones again. The specs run in Chromium and in Playwright's WebKit, and none of them checks EXIF.
+- **OpenRouter's refusal of a spent credit:** that it answers 402 for a spent balance, and 402 or 403 with `metadata.limit_source` for a spent limit of the key or a budget, as its documentation of errors and limits describes, which disagrees on the key's limit; the app takes both as `out_of_credit`. No real key's credit or limit was spent to see it.
 - **The models' resistance to injection:** see O-3. Only the server's bounds were tested, not the models' behavior.
 - **Passkeys on real devices:** that a real authenticator and password manager make and use a passkey as the tests' fake authenticator, Chromium's virtual one and the specs' software one do; that a password manager reports the backup flag of a passkey that syncs; and that the WebAuthn Signal API drops a refused passkey from the browser's keychain. The author's Mac and iPhone made and used passkeys over HTTPS, a catalog's creation included, and Safari on the iOS Simulator ran the new ones, the two presses of adding a passkey included; no Android phone, no Windows computer and no sign-in by QR code has run them, and no real device has run the confirmations.
 - **The browsers and the cookie:** that every supported browser honours `SameSite=Lax`, keeps an `HttpOnly` cookie from the page's scripts, and drops its cached pictures on `Clear-Site-Data: "cache"`. Safari's support of the last is not verified. The built app's test, `frontend/tests-built/`, signs in by the cookie in Chromium and in Playwright's WebKit and finds it out of the page's reach, but no test sees the cache cleared.

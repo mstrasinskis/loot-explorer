@@ -711,7 +711,7 @@ An error has the body `{"error": {"code", "message", "details"}, "usage"}`. Its 
 - **Searches over all of an account's vectors** with no index ([backlog](backlog.md#the-searches-vectors-cached-in-the-process)), and the whole catalog in each read of it ([backlog](backlog.md#the-catalog-read-whole)).
 - **The judge is not calibrated** ([backlog](backlog.md#the-search-for-replaceable-things-not-calibrated)), and a part of the catalog is searched on the 50 items that one tool returned at most ([backlog](backlog.md#decluttering-a-large-part-of-the-catalog)).
 - **Provisional models** ([backlog](backlog.md#provisional-decisions)), and the texts of the knowledge base, the judge and the functions in English ([backlog](backlog.md#other-languages)).
-- **Nothing bounds a day's spending** ([backlog](backlog.md#abuse-and-spending-limits)).
+- **The app bounds the pace of the AI requests, not a day's spending:** a credit limit on the key at OpenRouter, with a daily, weekly or monthly reset, caps it ([install.md](install.md#what-you-need)).
 - **Failed embeddings** wait for the item's next save or the next start's backfill, and nothing tells the person meanwhile.
 - **Text only between requests:** the agents replay the replies, not the tool results, and the reply arrives whole, after the run ([backlog](backlog.md#the-reply-streamed-as-it-is-written)).
 

@@ -11,7 +11,7 @@ The settings of an instance of Loot Explorer, each with its default, an example 
 
 **`OPENROUTER_API_KEY`** · no default · example: `OPENROUTER_API_KEY=` followed by the key that you make on [openrouter.ai](https://openrouter.ai/)
 
-The key that every model of the app runs on, at the cost of whoever runs the instance: the recognition, the two chats with the assistant's comparison of things that could replace each other, the search, the functions of things and the dictation. The start stops without it, with `OPENROUTER_API_KEY is not set`. A key that OpenRouter refuses, or one without credit, lets the server start, and every request that calls a model then fails ([running.md](running.md#openrouter-refuses)).
+The key that every model of the app runs on, at the cost of whoever runs the instance: the recognition, the two chats with the assistant's comparison of things that could replace each other, the search, the functions of things and the dictation. The start stops without it, with `OPENROUTER_API_KEY is not set`. A key that OpenRouter refuses, or one without credit, lets the server start, and every request that calls a model then fails ([running.md](running.md#openrouter-refuses)). A credit limit on the key at OpenRouter, with a daily, weekly or monthly reset, caps what the instance spends ([install.md](install.md#what-you-need)).
 
 ## The address and sign-up
 
@@ -71,7 +71,7 @@ The largest archive that *Import* in Settings takes, and the most that it may un
 
 **`MODEL_REQUESTS_PER_MINUTE`** · default `20` · example: `MODEL_REQUESTS_PER_MINUTE=30`
 
-The requests that call a model that one catalog may send in a minute: a recognition, a check of a photo, a message in either chat, the start of a Before you buy session, a dictation, a duplicate check, a refresh of the functions and an import. Past it, the app says "Too many AI requests in a minute. Wait a moment and try again." and the request costs nothing. Saving things does not count. It bounds the pace, not the spending: only the key's credit caps the total.
+The requests that call a model that one catalog may send in a minute: a recognition, a check of a photo, a message in either chat, the start of a Before you buy session, a dictation, a duplicate check, a refresh of the functions and an import. Past it, the app says "Too many AI requests in a minute. Wait a moment and try again." and the request costs nothing. Saving things does not count. It bounds the pace, not the spending: the key's credit, and a limit set on it at OpenRouter, cap the total.
 
 ## Tracing
 
