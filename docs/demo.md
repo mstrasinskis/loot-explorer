@@ -93,7 +93,7 @@ About a quarter of an hour. Each step names what to expect.
 
 8. **Failures, if you like.** Each one keeps the app usable:
    - On the start screen, **Use a code** with a wrong code: "The name or the code isn't right, or the code has expired. …", and nothing is spent.
-   - A file that is not an image as the photo: "Photo capture failed", and the chat stays.
+   - A file that is not an image as the photo, on the desktop: "Not an image", and the chat stays.
    - Stop the backend, send a message: "Can't reach the Loot Explorer server", with **Try again**. Start the backend again and try again: the answer arrives.
 
 9. **Afterwards.** Everything the demonstration stored is in `backend/data/`, which is gitignored: the database, `loot-explorer.db`, and the photos, in `photos/`. With the server stopped, deleting the directory deletes it all, and the migrations make a new database. To remove the demo catalog alone, delete it from Settings, or keep it for the next demonstration.

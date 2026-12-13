@@ -1,7 +1,7 @@
 import { useMatch, useNavigate } from 'react-router-dom';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { routes } from '../../routes';
-import { capturePhoto, PHOTO_CAPTURE_FAILED_ALERT, readTakenPhoto } from '../../utils/capturePhoto';
+import { capturePhoto, photoFailureAlert, readTakenPhoto } from '../../utils/capturePhoto';
 
 /**
  * What the page of Before you buy gets in `location.state`: the photo resized. The photo as taken
@@ -35,7 +35,7 @@ export const useBeforeYouBuyCamera = () => {
       navigate(routes.beforeYouBuy, { state, replace: onPage });
     } catch (error) {
       console.error('Before you buy capture error:', error);
-      void showAlert(PHOTO_CAPTURE_FAILED_ALERT);
+      void showAlert(photoFailureAlert(error));
     }
   };
 

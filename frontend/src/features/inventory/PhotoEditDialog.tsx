@@ -1,6 +1,6 @@
 import React from 'react';
 import { ImageIcon, RotateCcw, RotateCw } from 'lucide-react';
-import { capturePhoto, PHOTO_CAPTURE_FAILED_ALERT } from '../../utils/capturePhoto';
+import { capturePhoto, photoFailureAlert } from '../../utils/capturePhoto';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { resizeImage, rotateImage } from '../../utils/imageUtils';
 import { Button } from '../../components/ui/button';
@@ -52,7 +52,7 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
       }
     } catch (error) {
       console.error('Photo error:', error);
-      void showAlert(PHOTO_CAPTURE_FAILED_ALERT);
+      void showAlert(photoFailureAlert(error));
     } finally {
       setIsProcessingPhoto(false);
     }

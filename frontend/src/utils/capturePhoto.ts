@@ -1,12 +1,23 @@
 import type { AppDialogOptions } from '../components/app/AppDialog';
-import { fileToDataUrl, resizeImage } from './imageUtils';
+import { fileToDataUrl, resizeImage, UnreadableImageError } from './imageUtils';
 
-/** The alert for a capture that gave no photo, from the camera or from reading its file. */
-export const PHOTO_CAPTURE_FAILED_ALERT: AppDialogOptions = {
+const PHOTO_CAPTURE_FAILED_ALERT: AppDialogOptions = {
   title: 'Photo capture failed',
   message: 'The camera could not provide a photo. Please try again.',
   variant: 'danger',
 };
+
+// A file picked on the desktop, or from the phone's files, that the browser cannot show, such as
+// a PDF: no camera was involved.
+const NOT_AN_IMAGE_ALERT: AppDialogOptions = {
+  title: 'Not an image',
+  message: 'This file could not be opened as an image. Please choose a photo.',
+  variant: 'danger',
+};
+
+/** The alert for a capture that gave no photo: from the camera, or a file that is no image. */
+export const photoFailureAlert = (error: unknown): AppDialogOptions =>
+  error instanceof UnreadableImageError ? NOT_AN_IMAGE_ALERT : PHOTO_CAPTURE_FAILED_ALERT;
 
 // The input whose camera is open. WebKit does not keep an input alive for its open camera or photo
 // picker, so an input that nothing else held could be collected meanwhile, and then the photo

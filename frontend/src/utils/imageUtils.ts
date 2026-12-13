@@ -1,5 +1,13 @@
 const BASE64_DATA_URL_PATTERN = /^data:([^;,]+);base64,(.*)$/;
 
+/** An image that the browser could not load or decode, such as a picked file that is no image. */
+export class UnreadableImageError extends Error {
+  constructor() {
+    super('The browser could not load or decode the image.');
+    this.name = 'UnreadableImageError';
+  }
+}
+
 // A data URL, or the address of a stored photo, which is the page's own origin, so the canvas
 // that draws it can still be read.
 const loadImage = (src: string): Promise<HTMLImageElement> => {
@@ -7,7 +15,7 @@ const loadImage = (src: string): Promise<HTMLImageElement> => {
     const img = new Image();
     img.src = src;
     img.onload = () => resolve(img);
-    img.onerror = (err) => reject(err);
+    img.onerror = () => reject(new UnreadableImageError());
   });
 };
 

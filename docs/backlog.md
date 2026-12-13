@@ -222,11 +222,6 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
   - an item's age in what `search_catalog` and `list_catalog` return, now that the prompt holds the date of today when the app sends it, or a tool for one item's details. Their results already hold the price, the upkeep and the usage frequency.
 - **Where to start:** after Stage 5. A new tool's account comes from the request, and one that changes the catalog follows `update_item`: only an item that a tool returned in the request, only what the user asked for, and the old value in the answer.
 
-### A wrong alert for a file that is not an image
-
-- **Why:** the Stage 6 journey review of 2026-09-27 saw that when the picked file is not an image, the alert says that the camera could not provide a photo, though no camera was involved. The review's other finding, the catalog opening scrolled far down after "Add N Items", went with the item list on 2026-09-28.
-- **Where to start:** a second wording in `handleStartCapture` of `frontend/src/features/capture/CaptureButton.tsx` for a file that cannot be read as an image.
-
 ### A daily limit per account
 
 - **Why:** Stage 3b proposed a bound on the requests that call a model, per account and day. On 2026-09-28 the author decided to run without a limit for now, and the limit left the stage. The key's small prepaid balance stays the hard cap on spending ([Abuse and spending limits](#abuse-and-spending-limits)).

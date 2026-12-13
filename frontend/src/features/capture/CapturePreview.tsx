@@ -6,8 +6,8 @@ import { userMessage } from '../../api/errors';
 import { analyzeImage } from './recognitionApi';
 import {
   capturePhoto,
-  PHOTO_CAPTURE_FAILED_ALERT,
   photoAsTaken,
+  photoFailureAlert,
   readTakenPhoto,
 } from '../../utils/capturePhoto';
 import { isAboutPhoto } from '../../utils/photoErrors';
@@ -152,7 +152,7 @@ const CapturePreview: React.FC = () => {
       }
     } catch (error) {
       console.error('Manual capture error:', error);
-      void showAlert(PHOTO_CAPTURE_FAILED_ALERT);
+      void showAlert(photoFailureAlert(error));
     }
   };
 

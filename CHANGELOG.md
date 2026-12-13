@@ -4,6 +4,10 @@ What each release changes for the people who run the app and use it. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- A picked file that is not an image, such as a PDF, now says *Not an image*, where it said that the camera could not provide a photo.
+
 ## [0.4.0] - 2026-12-13
 
 ### Added
