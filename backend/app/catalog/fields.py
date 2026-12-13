@@ -114,6 +114,9 @@ MAX_FUNCTION_LENGTH = 100
 MAX_FUNCTIONS_PER_ITEM = 10
 # The limit of the free-text fields that recognition does not fill.
 MAX_SHORT_TEXT_LENGTH = 100
+# How many identical things one item may stand for. The item's price, upkeep and use are those of
+# one of them.
+MAX_QUANTITY = 999
 # The largest integer that a JavaScript number holds exactly.
 MAX_SAFE_INTEGER = 2**53 - 1
 

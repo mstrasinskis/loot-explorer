@@ -128,6 +128,8 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
   }
 
   const annualUpkeep = item.annualUpkeep;
+  // The price, the upkeep and the use of an item of several things are those of one.
+  const hasSeveral = item.quantity > 1;
   const costPerUse = calculateCostPerUse(
     item.purchasePrice || 0,
     item.purchaseDate,
@@ -248,11 +250,19 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
             <span className="text-muted-foreground">per use</span>
           </p>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 py-6">
-            <GridFigure label="Paid" testId="item-detail-price">
+            {hasSeveral && (
+              <GridFigure label="Quantity" testId="item-detail-quantity">
+                {item.quantity}
+              </GridFigure>
+            )}
+            <GridFigure label={hasSeveral ? 'Paid each' : 'Paid'} testId="item-detail-price">
               <MoneyAmount usd={item.purchasePrice || 0} />
             </GridFigure>
             {annualUpkeep > 0 && (
-              <GridFigure label="Upkeep" testId="item-detail-annual-upkeep">
+              <GridFigure
+                label={hasSeveral ? 'Upkeep each' : 'Upkeep'}
+                testId="item-detail-annual-upkeep"
+              >
                 <MoneyAmount usd={annualUpkeep} suffix="/yr" />
               </GridFigure>
             )}

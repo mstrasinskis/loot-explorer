@@ -192,6 +192,7 @@ async def test_search_catalog_returns_the_nearest_items_with_their_containers(
                 "purchasePrice": 12,
                 "annualUpkeep": 0,
                 "usageFrequency": "Weekly",
+                "quantity": 1,
                 "notes": [ITEM["notes"][0]["text"]],
                 "functions": [],
                 "storedIn": {"id": handle(1), "name": "Nightstand"},
@@ -204,6 +205,7 @@ async def test_search_catalog_returns_the_nearest_items_with_their_containers(
                 "purchasePrice": 12,
                 "annualUpkeep": 0,
                 "usageFrequency": "Weekly",
+                "quantity": 1,
                 "notes": [ITEM["notes"][0]["text"]],
                 "functions": [],
                 "storedIn": None,
@@ -411,7 +413,7 @@ async def test_list_catalog_needs_a_container_handle_of_the_account(
 async def test_summarize_catalog_sums_the_seed_up(context: ToolContext) -> None:
     result = await call(context, "summarize_catalog")
 
-    assert result["itemCount"] == len(SEED_ITEMS)
+    assert result["itemCount"] == result["thingCount"] == len(SEED_ITEMS)
     assert result["byCategory"][:2] == [
         {"category": "clothing", "count": 13},
         {"category": "cable", "count": 6},
@@ -553,6 +555,21 @@ async def test_search_help_without_help_in_the_library_returns_no_chunks(
     assert context.trace.chunks == {}
 
 
+async def test_summarize_catalog_counts_the_price_and_the_upkeep_of_each_thing(
+    session: AsyncSession, db_connection: AsyncConnection, embeddings: OpenRouterEmbeddings
+) -> None:
+    account = await added_account(session)
+    await add(session, account, "Wine glass", purchasePrice=8, annualUpkeep=1, quantity=6)
+    await add(session, account, "Kettle", purchasePrice=40)
+    context = make_context(db_connection, account, embeddings)
+
+    result = await call(context, "summarize_catalog")
+
+    assert (result["itemCount"], result["thingCount"]) == (2, 7)
+    assert (result["totalPurchasePrice"], result["totalAnnualUpkeep"]) == (88, 6)
+    assert result["byCategory"] == [{"category": "bags", "count": 2}]
+
+
 async def test_the_tools_see_only_the_accounts_items(
     session: AsyncSession,
     db_connection: AsyncConnection,
@@ -665,6 +682,7 @@ async def test_update_item_changes_the_named_fields_and_keeps_the_rest(
             "purchasePrice": 30,
             "annualUpkeep": 0,
             "usageFrequency": "Daily",
+            "quantity": 1,
         },
         "changed": {
             "name": {"from": "Kettle", "to": "Electric kettle"},
@@ -723,6 +741,25 @@ async def test_update_item_with_the_same_values_changes_nothing(
     assert embeddings_route.call_count == embedding_requests
 
 
+async def test_update_item_changes_the_quantity_and_keeps_the_items_vectors(
+    session: AsyncSession,
+    kettle: tuple[ToolContext, uuid.UUID],
+    embeddings_route: respx.Route,
+) -> None:
+    context, item_id = kettle
+    embedding_requests = embeddings_route.call_count
+
+    result = await call(context, "update_item", item=handle(1), quantity=4)
+
+    assert result["changed"] == {"quantity": {"from": 1, "to": 4}}
+    assert result["item"]["quantity"] == 4
+    assert context.trace.calls[-1].summary == "Kettle: quantity"
+    item = await stored(session, context, item_id)
+    assert (item.quantity, item.purchase_price) == (4, 40)
+    # The item's text holds no quantity, so its embedding stays current
+    assert embeddings_route.call_count == embedding_requests
+
+
 @pytest.mark.parametrize(
     ("arguments", "error"),
     [
@@ -742,6 +779,8 @@ async def test_update_item_with_the_same_values_changes_nothing(
             {"annual_upkeep": -0.5},
             "Invalid value: annual_upkeep: Input should be greater than or equal to 0.",
         ),
+        ({"quantity": 0}, "Invalid value: quantity: Input should be greater than or equal to 1."),
+        ({"quantity": 1000}, "Invalid value: quantity: Input should be less than or equal to 999."),
         (
             {"usage_frequency": "sometimes"},
             f"Unknown usage frequency: 'sometimes'. The frequencies are: "

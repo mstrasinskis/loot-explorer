@@ -70,6 +70,7 @@ def catalog_document(catalog: Catalog, photos: dict[uuid.UUID, str]) -> CatalogD
             is_container=item.is_container,
             category=item.category,
             mark=item.mark,
+            quantity=item.quantity,
             creation_time=item.creation_time,
             photo=photos.get(item.id),
         )

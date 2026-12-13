@@ -111,6 +111,23 @@ async def test_put_stores_the_mark_and_a_save_without_one_clears_it(
     assert response.json()["mark"] is None
 
 
+async def test_an_item_stands_for_one_thing_unless_its_quantity_says_more(
+    api: httpx.AsyncClient,
+) -> None:
+    token = await create_account(api)
+    item_id = new_id()
+
+    response = await put_item(api, token, item_id, ITEM | {"quantity": 999})
+
+    assert response.json()["quantity"] == 999
+    assert (await get_item(api, token, item_id)).json()["quantity"] == 999
+
+    # A body without the field, as a client older than the quantity sends it
+    response = await put_item(api, token, item_id, without(ITEM, "quantity"))
+
+    assert response.json()["quantity"] == 1
+
+
 async def test_an_item_cannot_hold_itself(api: httpx.AsyncClient) -> None:
     token = await create_account(api)
     item_id = new_id()
@@ -406,6 +423,10 @@ INVALID_ITEMS: dict[str, tuple[dict[str, Any], str, str]] = {
     "infinity": (ITEM | {"annualUpkeep": math.inf}, "body.annualUpkeep", "finite_number"),
     "unknown_category": (ITEM | {"category": "toys"}, "body.category", "literal_error"),
     "unknown_mark": (ITEM | {"mark": "hated"}, "body.mark", "literal_error"),
+    "no_quantity": (ITEM | {"quantity": 0}, "body.quantity", "greater_than_equal"),
+    "too_large_quantity": (ITEM | {"quantity": 1000}, "body.quantity", "less_than_equal"),
+    "fraction_as_quantity": (ITEM | {"quantity": 2.5}, "body.quantity", "int_type"),
+    "null_quantity": (ITEM | {"quantity": None}, "body.quantity", "int_type"),
     "long_name": (ITEM | {"name": "n" * 201}, "body.name", "string_too_long"),
     "unknown_color": (ITEM | {"colors": ["chartreuse"]}, "body.colors.0", "literal_error"),
     "no_color": (ITEM | {"colors": []}, "body.colors", "too_short"),

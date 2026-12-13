@@ -32,6 +32,7 @@ CONTENT = ItemContent(
     days_between_uses=1.0,
     is_container=False,
     mark="loved",
+    quantity=2,
     functions=[
         StoredFunction("boils water", "refresh", 1_792_000_000_000, bytes(range(32))),
         StoredFunction("keeps water hot", "user", 1_792_000_000_001),
@@ -48,7 +49,7 @@ def test_the_content_loads_as_it_was_dumped_as_json() -> None:
     assert payload == kept
 
 
-def test_a_payload_stored_before_the_mark_loads_without_one() -> None:
+def test_a_payload_stored_before_the_mark_and_the_quantity_loads_as_one_without_a_mark() -> None:
     value: dict[str, Any] = {
         "name": "Electric kettle",
         "colors": ["white"],
@@ -61,7 +62,7 @@ def test_a_payload_stored_before_the_mark_loads_without_one() -> None:
         "functions": [],
     }
 
-    assert load_content(value) == ItemContent(**value, mark=None)
+    assert load_content(value) == ItemContent(**value, mark=None, quantity=1)
 
 
 async def test_the_rows_hold_the_items_content(

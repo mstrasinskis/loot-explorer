@@ -1709,7 +1709,7 @@ export interface components {
         Item: {
             /**
              * Annualupkeep
-             * @description US dollars a year
+             * @description US dollars a year, of one
              */
             annualUpkeep: number;
             /**
@@ -1729,7 +1729,7 @@ export interface components {
             creationTime: number;
             /**
              * Daysbetweenuses
-             * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
+             * @description Days between uses of one, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
              */
             daysBetweenUses: number;
             /** Functions */
@@ -1767,9 +1767,14 @@ export interface components {
             purchaseDate: number;
             /**
              * Purchaseprice
-             * @description US dollars
+             * @description US dollars, of one
              */
             purchasePrice: number;
+            /**
+             * Quantity
+             * @description How many identical things the item stands for, 1 or more
+             */
+            quantity: number;
             /**
              * Storedin
              * @description The ID of the item that holds this one, never the item's own, or ''
@@ -1784,7 +1789,7 @@ export interface components {
         ItemInput: {
             /**
              * Annualupkeep
-             * @description US dollars a year
+             * @description US dollars a year, of one
              */
             annualUpkeep: number;
             /**
@@ -1799,7 +1804,7 @@ export interface components {
             colors: ("red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "multicolor")[];
             /**
              * Daysbetweenuses
-             * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
+             * @description Days between uses of one, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
              */
             daysBetweenUses: number;
             /**
@@ -1828,9 +1833,15 @@ export interface components {
             purchaseDate: number;
             /**
              * Purchaseprice
-             * @description US dollars
+             * @description US dollars, of one
              */
             purchasePrice: number;
+            /**
+             * Quantity
+             * @description How many identical things the item stands for. The price, the upkeep and the use are those of one of them.
+             * @default 1
+             */
+            quantity: number;
             /**
              * Storedin
              * @description The ID of the item that holds this one, never the item's own, or ''

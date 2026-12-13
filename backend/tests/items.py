@@ -36,6 +36,7 @@ ITEM: dict[str, Any] = {
     "isContainer": False,
     "category": "bags",
     "mark": None,
+    "quantity": 1,
 }
 
 

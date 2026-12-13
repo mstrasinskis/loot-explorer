@@ -46,6 +46,8 @@ class ItemContent:
     days_between_uses: float
     is_container: bool
     mark: Mark | None
+    # How many identical things the item stands for, each at its price, upkeep and use
+    quantity: int
     # In the order they are shown
     functions: list[StoredFunction]
 
@@ -65,8 +67,9 @@ def load_content(payload: dict[str, Any]) -> ItemContent:
         **payload,
         "functions": [_function(function) for function in payload["functions"]],
     }
-    # The payloads stored before the mark have none
+    # The payloads stored before the mark have none, and those before the quantity stand for one
     value.setdefault("mark", None)
+    value.setdefault("quantity", 1)
     return ItemContent(**value)
 
 

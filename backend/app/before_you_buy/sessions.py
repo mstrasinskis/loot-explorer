@@ -149,6 +149,7 @@ def owned_item(item: OpenItem) -> OwnedItem:
         purchase_date=item.purchase_date,
         notes=tuple(note.text for note in item.notes),
         functions=tuple(function.text for function in item.functions),
+        quantity=item.quantity,
     )
 
 

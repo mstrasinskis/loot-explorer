@@ -97,6 +97,17 @@ def test_the_prompt_lists_the_thing_the_items_near_it_and_the_person() -> None:
     assert prompt.endswith("\n\nToday is 2026-10-13.\n")
 
 
+def test_an_item_of_several_things_says_how_many_and_that_its_figures_are_each_ones() -> None:
+    socks = owned(1, "Navy wool socks", quantity=6, purchase_price=12, annual_upkeep=1)
+
+    prompt = build_session_prompt(CHAT_MODEL, THING, [socks], [], NOW)
+
+    assert (
+        f"- ID {handle(1)}: Navy wool socks (clothing; navy; 6 of them, each used weekly; bought "
+        "3 months ago for $12 each, upkeep $1 a year each; about $0.25 per use so far)\n" in prompt
+    )
+
+
 def test_a_thing_without_price_or_colors_and_nothing_near_it() -> None:
     thing = THING.model_copy(
         update={"colors": [], "purchase_price": None, "notes": [], "functions": []}

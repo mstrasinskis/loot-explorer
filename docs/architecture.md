@@ -465,7 +465,7 @@ sequenceDiagram
 
 ### Export and import
 
-A catalog leaves the app as a ZIP of `catalog.json` and the photos, with no vector, hash or secret, and enters a catalog from one ([ADR-0033](adr/0033-one-image-with-sqlite.md), [archive](../backend/app/archive/AGENTS.md)). The format has a version, and an import refuses any other.
+A catalog leaves the app as a ZIP of `catalog.json` and the photos, with no vector, hash or secret, and enters a catalog from one ([ADR-0033](adr/0033-one-image-with-sqlite.md), [archive](../backend/app/archive/AGENTS.md)). The format has a version, 2 since the items' quantity: an import reads versions 1 and 2, a document of version 1 with one of each thing, and refuses any other.
 
 - **The export** streams the ZIP as it is built, never on the disk.
 - **The import** reads the body only after the client header, the sign-in and the request limit, into a temporary file with no name. It checks the whole archive as a save checks an item, writes the photos, then the rows in one transaction under the write lock, each item as a new one, or with `replace=true` in place of the catalog's. The embeddings follow the commit. A refused or failed import changes nothing.

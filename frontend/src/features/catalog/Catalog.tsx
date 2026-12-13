@@ -16,6 +16,7 @@ import { Input } from '../../components/ui/input';
 import { ITEM_CATEGORY_LABELS, type ItemCategory } from '../../item/itemCategory';
 import { ITEM_MARK_WORDS, type ItemMark } from '../../item/itemMark';
 import { itemPictureUrl } from '../../item/itemApi';
+import { formatItemQuantity } from '../../item/itemQuantity';
 import { useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
 import { cn } from '../../lib/utils';
@@ -94,6 +95,15 @@ const CatalogTile: React.FC<CatalogTileProps> = ({ item, itemIds, isOpen, replac
             <span className="line-clamp-2 text-center text-sm wrap-anywhere max-lg:hidden">
               {item.name}
             </span>
+          </span>
+        )}
+        {item.quantity > 1 && (
+          <span
+            data-test-id="catalog-tile-quantity"
+            className="absolute top-2 left-2 flex h-7 min-w-7 items-center justify-center rounded-full bg-background px-2 text-sm font-medium tabular-nums"
+          >
+            <span aria-hidden="true">{formatItemQuantity(item.quantity)}</span>
+            <span className="sr-only">{`${item.quantity} of them`}</span>
           </span>
         )}
         {mark && (

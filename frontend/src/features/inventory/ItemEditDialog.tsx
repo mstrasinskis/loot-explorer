@@ -16,6 +16,7 @@ import { useAppDialog } from '../../hooks/useAppDialog';
 import { ITEM_CATEGORIES, ITEM_CATEGORY_LABELS } from '../../item/itemCategory';
 import { newFunctionDraft } from '../../item/functionDraft';
 import { MAX_ITEM_FUNCTIONS } from '../../item/itemFunction';
+import { isItemQuantityInput, MAX_ITEM_QUANTITY } from '../../item/itemQuantity';
 import { MAX_ITEM_NOTES } from '../../item/note';
 import { newNoteDraft } from '../../item/noteDraft';
 import ColorDotSelector from './ColorDotSelector';
@@ -67,6 +68,7 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose, dism
     setDraft((current) => ({ ...current, ...changes }));
 
   const isNameBlank = draft.name.trim() === '';
+  const isQuantityInvalid = !isItemQuantityInput(draft.quantity);
   const hasChanges = JSON.stringify(draft) !== JSON.stringify(initialDraft);
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -135,6 +137,23 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose, dism
               options={CATEGORY_OPTIONS}
               testId="item-edit-category-select"
             />
+            <TextField
+              label="Quantity"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_ITEM_QUANTITY}
+              step={1}
+              value={draft.quantity}
+              onChange={(quantity) => update({ quantity })}
+              description={
+                Number(draft.quantity) > 1 ? 'The price, upkeep and use are of one.' : undefined
+              }
+              invalid={isQuantityInvalid}
+              errorMessage={`A whole number from 1 to ${MAX_ITEM_QUANTITY}`}
+              className="w-28"
+              testId="item-edit-quantity-input"
+            />
           </ContentSection>
 
           <ContentSection as="h3" title="Notes">
@@ -202,7 +221,7 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose, dism
         <Button
           type="submit"
           data-test-id="item-edit-save-button"
-          disabled={isSaving || isNameBlank || !hasChanges}
+          disabled={isSaving || isNameBlank || isQuantityInvalid || !hasChanges}
         >
           Save
         </Button>

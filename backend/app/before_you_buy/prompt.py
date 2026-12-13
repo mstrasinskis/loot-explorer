@@ -61,6 +61,8 @@ class OwnedItem:
     notes: tuple[str, ...]
     # What the item can do, a short phrase each (docs/adr/0022-item-functions.md)
     functions: tuple[str, ...] = ()
+    # How many identical things the item stands for, each at its price, upkeep and use
+    quantity: int = 1
 
 
 def cost_per_use(item: OwnedItem, now: datetime) -> float | None:
@@ -89,10 +91,18 @@ def age_phrase(purchase_date: int, now: datetime) -> str:
 
 
 def _owned_summary(item: OwnedItem, now: datetime) -> str:
-    parts = [item.category, ", ".join(item.colors), frequency_phrase(item.days_between_uses)]
+    """The item's fields in a line. An item of several identical things says how many, and that
+    its price, upkeep and use are those of each; a single thing's line says nothing of it."""
+    parts = [item.category, ", ".join(item.colors)]
+    use = frequency_phrase(item.days_between_uses)
+    each = ""
+    if item.quantity > 1:
+        use = f"{item.quantity} of them, each {use}"
+        each = " each"
+    parts.append(use)
     parts.append(
-        f"{age_phrase(item.purchase_date, now)} for ${item.purchase_price:g}, "
-        f"upkeep ${item.annual_upkeep:g} a year"
+        f"{age_phrase(item.purchase_date, now)} for ${item.purchase_price:g}{each}, "
+        f"upkeep ${item.annual_upkeep:g} a year{each}"
     )
     cost = cost_per_use(item, now)
     if cost is not None:

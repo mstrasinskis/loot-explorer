@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.archive.document import (
     DOCUMENT_NAME,
     MAX_DOCUMENT_BYTES,
-    VERSION,
+    READABLE_VERSIONS,
     ArchiveItem,
     CatalogDocument,
     DocumentVersion,
@@ -84,16 +84,17 @@ def _validation_problems(error: ValidationError) -> list[FieldError]:
 
 
 def parse_document(data: bytes) -> CatalogDocument:
-    """The document, of the version this release reads, as a save checks its items, or 400
+    """The document, of a version this release reads, as a save checks its items, or 400
     `unsupported_catalog_version` or `invalid_catalog`."""
     try:
         version = DocumentVersion.model_validate_json(data).version
     except ValidationError as error:
         raise invalid_catalog(_validation_problems(error)) from None
-    if version != VERSION:
+    if version not in READABLE_VERSIONS:
+        readable = " and ".join(str(readable) for readable in READABLE_VERSIONS)
         raise ApiError(
             "unsupported_catalog_version",
-            f"The catalog is of version {version}, and this release reads version {VERSION}.",
+            f"The catalog is of version {version}, and this release reads versions {readable}.",
         )
     try:
         return CatalogDocument.model_validate_json(data)

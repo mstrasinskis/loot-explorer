@@ -15,10 +15,13 @@ export interface ItemFields {
   colors: ItemColor[];
   // Unix milliseconds, or UNKNOWN_PURCHASE_DATE_VALUE
   purchaseDate: number;
+  // The price, the upkeep and the use are those of one of the item's `quantity`.
   purchasePrice: number;
   annualUpkeep: number;
   // Days between uses, one of DAYS_BETWEEN_USES_OPTIONS. 0 means never.
   daysBetweenUses: number;
+  // How many identical things the item stands for, 1 to MAX_ITEM_QUANTITY
+  quantity: number;
   // References another item marked as a container. Empty string means no known storage location.
   storedIn: string;
   // Marks this item as a selectable storage location for other items.

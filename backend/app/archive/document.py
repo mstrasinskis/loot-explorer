@@ -21,8 +21,11 @@ from app.profile.schemas import ProfileInput
 from app.schemas import StrictApiModel
 
 # The format's version, which a change that an older release could not read raises, with the
-# `Literal` of `CatalogDocument.version`. An import refuses any other.
-VERSION = 1
+# `Literal` of `CatalogDocument.version`. An import reads the versions in READABLE_VERSIONS and
+# refuses any other. Version 2 added the items' quantity, which a document of version 1 leaves to
+# its default, one.
+VERSION = 2
+READABLE_VERSIONS = (1, 2)
 DOCUMENT_NAME = "catalog.json"
 PHOTO_FOLDER = "photos"
 MAX_ITEMS = 10_000
@@ -58,7 +61,7 @@ class ArchiveItem(ItemInput):
 class CatalogDocument(StrictApiModel):
     """`catalog.json`."""
 
-    version: Literal[1]
+    version: Literal[1, 2]
     items: list[ArchiveItem] = Field(
         max_length=MAX_ITEMS, description="In the order the catalog numbered them"
     )

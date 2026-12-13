@@ -83,7 +83,7 @@ def archive_item(item_id: str | None = None, **fields: Any) -> dict[str, Any]:
 
 
 def catalog(*items: dict[str, Any], person_notes: list[dict[str, Any]] | None = None) -> dict:
-    return {"version": 1, "items": list(items), "profile": {"notes": person_notes or []}}
+    return {"version": 2, "items": list(items), "profile": {"notes": person_notes or []}}
 
 
 def archive_of(
@@ -225,7 +225,7 @@ async def test_the_export_is_a_zip_of_the_document_and_the_photos_that_no_cache_
         assert archive.namelist() == [f"photos/{ids['Desk lamp']}.jpg", "catalog.json"]
         assert archive.read(f"photos/{ids['Desk lamp']}.jpg") == LAMP_PHOTO
         document = json.loads(archive.read("catalog.json"))
-    assert document["version"] == 1
+    assert document["version"] == 2
     # In the order of the items' numbers
     assert [item["name"] for item in document["items"]] == list(ids)
     box, lamp, tote = document["items"]
@@ -522,6 +522,23 @@ async def test_the_import_keeps_the_creation_time_but_never_one_after_it(
     assert all(before <= item["lastEditedTime"] <= after for item in items.values())
 
 
+async def test_the_import_keeps_the_quantity_and_reads_a_document_of_version_1_as_one_each(
+    api: httpx.AsyncClient,
+) -> None:
+    token = await create_account(api)
+    glasses = archive_item(name="Wine glass", quantity=6)
+    older = catalog(archive_item(name="Desk lamp"))
+    older["version"] = 1
+    del older["items"][0]["quantity"]
+
+    await import_archive(api, token, archive_of(catalog(glasses)))
+    response = await import_archive(api, token, archive_of(older))
+
+    assert response.status_code == 200
+    items = {item["name"]: item for item in await list_items(api, token)}
+    assert (items["Wine glass"]["quantity"], items["Desk lamp"]["quantity"]) == (6, 1)
+
+
 async def test_an_archive_packed_again_in_a_folder_imports(api: httpx.AsyncClient) -> None:
     token = await create_account(api)
     item = archive_item(photo="photos/lamp.png")
@@ -738,13 +755,13 @@ async def test_a_document_that_is_no_json_or_has_no_version_is_refused(
 async def test_a_document_of_another_version_is_refused_as_such(api: httpx.AsyncClient) -> None:
     token = await create_account(api)
     # Its items would not pass this release's checks: the version is read first.
-    document = {"version": 2, "things": [{"title": "Desk lamp"}]}
+    document = {"version": 3, "things": [{"title": "Desk lamp"}]}
 
     response = await import_archive(api, token, archive_of(document))
 
     assert error_of(response) == (400, "unsupported_catalog_version")
     assert response.json()["error"]["message"] == (
-        "The catalog is of version 2, and this release reads version 1."
+        "The catalog is of version 3, and this release reads versions 1 and 2."
     )
 
 

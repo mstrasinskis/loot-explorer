@@ -2,6 +2,7 @@ import React from 'react';
 import { ImageIcon, Pencil } from 'lucide-react';
 import { DAYS_BETWEEN_USES_OPTIONS, normalizeDaysBetweenUses } from '../../../item/daysBetweenUses';
 import { noteKey } from '../../../item/note';
+import { formatItemQuantity } from '../../../item/itemQuantity';
 import { cn } from '../../../lib/utils';
 import { formatUsd } from '../../../utils/moneyUtils';
 import { OptionSlider } from '../../../components/fields/OptionSlider';
@@ -36,9 +37,11 @@ type PendingItemRowProps = {
 };
 
 /**
- * A recognized item as a row of the review: its photo, which opens the photo's editor, its name,
- * notes and functions, its editor and its keep switch, and under them its price and use as sliders, disabled while
- * the item is skipped. From `xl` the row is a line of a table, whose header the review shows.
+ * A recognized item as a row of the review: its photo, which opens the photo's editor, with its
+ * quantity always in the photo's corner, which opens the item's editor, its name, notes and
+ * functions, its editor and its keep switch, and under them its price and use as sliders, disabled
+ * while the item is skipped. A quantity above one stands out, so that a wrong count is seen before
+ * the save. From `xl` the row is a line of a table, whose header the review shows.
  */
 const PendingItemRow: React.FC<PendingItemRowProps> = ({
   item,
@@ -63,27 +66,44 @@ const PendingItemRow: React.FC<PendingItemRowProps> = ({
       className="flex flex-col gap-3 py-4 xl:flex-row xl:items-center"
     >
       <div className="flex items-center gap-3 xl:contents">
-        <button
-          type="button"
-          onClick={() => setIsPhotoModalOpen(true)}
-          aria-label={hasPhoto ? `Edit photo for ${item.name}` : 'Add photo'}
-          className={cn(
-            'group shrink-0 overflow-hidden rounded-2xl transition-opacity duration-150 xl:rounded-lg',
-            item.ignored && 'opacity-50',
-          )}
-        >
-          {hasPhoto ? (
-            <img
-              src={item.croppedPhoto}
-              alt=""
-              className="size-16 object-cover transition duration-150 group-hover:brightness-95 xl:size-12"
-            />
-          ) : (
-            <span className="flex size-16 items-center justify-center bg-muted text-muted-foreground transition-colors duration-150 group-hover:bg-accent xl:size-12">
-              <ImageIcon aria-hidden="true" />
-            </span>
-          )}
-        </button>
+        <div className="relative flex shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsPhotoModalOpen(true)}
+            aria-label={hasPhoto ? `Edit photo for ${item.name}` : 'Add photo'}
+            className={cn(
+              'group shrink-0 overflow-hidden rounded-2xl transition-opacity duration-150 xl:rounded-lg',
+              item.ignored && 'opacity-50',
+            )}
+          >
+            {hasPhoto ? (
+              <img
+                src={item.croppedPhoto}
+                alt=""
+                className="size-16 object-cover transition duration-150 group-hover:brightness-95 xl:size-12"
+              />
+            ) : (
+              <span className="flex size-16 items-center justify-center bg-muted text-muted-foreground transition-colors duration-150 group-hover:bg-accent xl:size-12">
+                <ImageIcon aria-hidden="true" />
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsEditorOpen(true)}
+            disabled={item.ignored}
+            aria-label={`Quantity of ${item.name}: ${item.quantity}`}
+            data-test-id={`capture-item-quantity-${index + 1}`}
+            className={cn(
+              'absolute -right-1.5 -bottom-1.5 flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-background px-1.5 text-sm font-medium tabular-nums transition duration-150 disabled:opacity-50',
+              item.quantity > 1
+                ? 'bg-primary text-primary-foreground hover:brightness-95'
+                : 'bg-muted text-foreground hover:bg-accent',
+            )}
+          >
+            {formatItemQuantity(item.quantity)}
+          </button>
+        </div>
         <div className="min-w-0 flex-1">
           <h3 className={cn('wrap-anywhere', item.ignored && 'text-muted-foreground')}>
             {item.name}
@@ -139,9 +159,9 @@ const PendingItemRow: React.FC<PendingItemRowProps> = ({
           index={nearestPriceStep(item.purchasePrice)}
           onChange={(next) => onUpdateItem(item.id, { purchasePrice: PRICE_STEPS[next] ?? 0 })}
           label={formatUsd(item.purchasePrice)}
-          name="Price"
+          name={item.quantity > 1 ? 'Price each' : 'Price'}
           nameClassName="xl:hidden"
-          ariaLabel={`Price of ${item.name}`}
+          ariaLabel={item.quantity > 1 ? `Price of one ${item.name}` : `Price of ${item.name}`}
           disabled={item.ignored}
           className="xl:w-24 xl:shrink-0"
           testIdPrefix={`capture-item-price-${index + 1}`}

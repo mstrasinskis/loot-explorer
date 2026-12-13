@@ -1710,7 +1710,7 @@
         "description": "A saved item.",
         "properties": {
           "annualUpkeep": {
-            "description": "US dollars a year",
+            "description": "US dollars a year, of one",
             "minimum": 0.0,
             "title": "Annualupkeep",
             "type": "number"
@@ -1779,7 +1779,7 @@
             "type": "integer"
           },
           "daysBetweenUses": {
-            "description": "Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.",
+            "description": "Days between uses of one, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.",
             "title": "Daysbetweenuses",
             "type": "number"
           },
@@ -1852,10 +1852,15 @@
             "type": "integer"
           },
           "purchasePrice": {
-            "description": "US dollars",
+            "description": "US dollars, of one",
             "minimum": 0.0,
             "title": "Purchaseprice",
             "type": "number"
+          },
+          "quantity": {
+            "description": "How many identical things the item stands for, 1 or more",
+            "title": "Quantity",
+            "type": "integer"
           },
           "storedIn": {
             "description": "The ID of the item that holds this one, never the item's own, or ''",
@@ -1873,6 +1878,7 @@
           "purchasePrice",
           "annualUpkeep",
           "daysBetweenUses",
+          "quantity",
           "storedIn",
           "isContainer",
           "category",
@@ -1890,7 +1896,7 @@
         "description": "An item as a client saves it: the fields that a client sets. The columns of the `items`\ntable have their names.",
         "properties": {
           "annualUpkeep": {
-            "description": "US dollars a year",
+            "description": "US dollars a year, of one",
             "minimum": 0.0,
             "title": "Annualupkeep",
             "type": "number"
@@ -1954,7 +1960,7 @@
             "type": "array"
           },
           "daysBetweenUses": {
-            "description": "Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.",
+            "description": "Days between uses of one, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.",
             "title": "Daysbetweenuses",
             "type": "number"
           },
@@ -2009,10 +2015,18 @@
             "type": "integer"
           },
           "purchasePrice": {
-            "description": "US dollars",
+            "description": "US dollars, of one",
             "minimum": 0.0,
             "title": "Purchaseprice",
             "type": "number"
+          },
+          "quantity": {
+            "default": 1,
+            "description": "How many identical things the item stands for. The price, the upkeep and the use are those of one of them.",
+            "maximum": 999.0,
+            "minimum": 1.0,
+            "title": "Quantity",
+            "type": "integer"
           },
           "storedIn": {
             "description": "The ID of the item that holds this one, never the item's own, or ''",

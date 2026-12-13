@@ -23,6 +23,7 @@ export type EditableItemFields = Pick<
   | 'annualUpkeep'
   | 'purchaseDate'
   | 'daysBetweenUses'
+  | 'quantity'
   | 'colors'
 >;
 
@@ -37,6 +38,8 @@ export type ItemDraft = {
   // The date input's value, empty while the date is unknown
   purchaseDate: string;
   daysBetweenUses: DaysBetweenUses;
+  // A whole number from 1, which isItemQuantityInput() checks before a save
+  quantity: string;
   colors: ItemColor[];
 };
 
@@ -57,11 +60,12 @@ export const buildItemDraft = (item: EditableItemFields): ItemDraft => {
     annualUpkeep: toInput(item.annualUpkeep),
     purchaseDate: isDateUnknown ? '' : toDateInputValue(item.purchaseDate),
     daysBetweenUses: normalizeDaysBetweenUses(item.daysBetweenUses),
+    quantity: String(item.quantity),
     colors: item.colors,
   };
 };
 
-/** The draft as the fields that the API accepts. */
+/** The draft as the fields that the API accepts, once its quantity passes isItemQuantityInput(). */
 export const applyItemDraft = (draft: ItemDraft): EditableItemFields => {
   // An empty date input means the date is unknown.
   const purchaseDate = parseDateInputValue(draft.purchaseDate);
@@ -74,6 +78,7 @@ export const applyItemDraft = (draft: ItemDraft): EditableItemFields => {
     annualUpkeep: normalizeAnnualUpkeep(Number(draft.annualUpkeep)),
     purchaseDate: Number.isNaN(purchaseDate) ? UNKNOWN_PURCHASE_DATE_VALUE : purchaseDate,
     daysBetweenUses: draft.daysBetweenUses,
+    quantity: Number(draft.quantity.trim()),
     colors: draft.colors,
   };
 };

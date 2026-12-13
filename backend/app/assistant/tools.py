@@ -77,6 +77,7 @@ _FIELD_WORDS = {
     "purchasePrice": "price",
     "annualUpkeep": "upkeep",
     "usageFrequency": "usage",
+    "quantity": "quantity",
 }
 
 
@@ -266,8 +267,9 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         question, for things similar to something, and to find a container before listing its
         contents. Each result has the item's ID, a short code such as 23K, name, category,
         colors with the dominant first, its notes, its functions, what it can do, its purchase
-        price and annual upkeep in dollars, how often it is used, and the container that holds
-        it, with its ID, or null."""
+        price and annual upkeep in dollars and how often it is used, each of one thing, its
+        quantity, how many identical things it stands for, and the container that holds it, with
+        its ID, or null."""
         return await context.run("search_catalog", {"query": query}, search_items(context, query))
 
     @tool
@@ -291,9 +293,10 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         the things they marked to rethink. The values of one filter combine with OR, and
         the filters with AND. Without filters, it lists the whole catalog. The result has the
         matching items, ordered by name, at most 50, each with its ID, name, category, colors
-        with the dominant first, purchase price and annual upkeep in dollars, how often it is
-        used, and its mark if the user set one, with `totalCount` and `hasMore`, which says that
-        the list is cut."""
+        with the dominant first, purchase price and annual upkeep in dollars and how often it is
+        used, each of one thing, its quantity, how many identical things it stands for, and its
+        mark if the user set one, with `totalCount`, the number of items, and `hasMore`, which
+        says that the list is cut."""
         arguments = {
             "categories": categories,
             "colors": colors,
@@ -335,10 +338,12 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
 
     @tool
     async def summarize_catalog() -> str:
-        """Sum the user's whole catalog up: the number of items, the counts by category and by
-        container, the total purchase price and the total annual upkeep in dollars, and the
-        items that are never used, with their IDs. Use it for totals, worth, upkeep, counts over
-        the whole catalog and "what do I never use". It takes no arguments."""
+        """Sum the user's whole catalog up: the number of items, `thingCount`, the number of
+        things they stand for, since an item may stand for several identical things, the counts
+        of items by category and by container, the total purchase price and the total annual
+        upkeep in dollars, each item's counted once per thing, and the items that are never used,
+        with their IDs. Use it for totals, worth, upkeep, counts over the whole catalog and "what
+        do I never use". It takes no arguments."""
         return await context.run("summarize_catalog", {}, summarize_items(context))
 
     @tool
@@ -370,6 +375,7 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         purchase_price: float | None = None,
         annual_upkeep: float | None = None,
         usage_frequency: str | None = None,
+        quantity: int | None = None,
     ) -> str:
         """Change the fields of one of the user's items that the user asked to change, to the
         values they gave, and nothing else. `item` is the item's ID, such as 23K, as
@@ -379,10 +385,11 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         paper, pets, sports, storage, textiles, tools, other; `colors`, the item's colors from
         now on, one to three of: red, orange, yellow, green, blue, purple, pink, brown, navy,
         olive, maroon, black, white, gray, beige, silver, gold, rose gold, transparent,
-        multicolor, the dominant first; `purchase_price` and `annual_upkeep`, in US dollars,
-        zero or more; `usage_frequency`, one of: Never, Hardly ever, Once or twice a year, A few
-        times a year, Every few months, Monthly, Every couple of weeks, Weekly, A few times a
-        week, Almost every day, Daily, Many times a day. The notes, the functions, the photo, the
+        multicolor, the dominant first; `purchase_price` and `annual_upkeep`, in US dollars, of
+        one thing, zero or more; `usage_frequency`, how often one is used, one of: Never, Hardly
+        ever, Once or twice a year, A few times a year, Every few months, Monthly, Every couple
+        of weeks, Weekly, A few times a week, Almost every day, Daily, Many times a day;
+        `quantity`, how many identical things the item stands for, 1 to 999. The notes, the functions, the photo, the
         purchase date and the container cannot be changed here: the item's card edits them. The
         result has the item as it is now, and `changed`, each field that changed with its old
         and its new value. An ID that no tool returned in this turn, an item that is no longer in
@@ -397,6 +404,7 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
             "purchase_price": purchase_price,
             "annual_upkeep": annual_upkeep,
             "usage_frequency": usage_frequency,
+            "quantity": quantity,
         }
         given = {key: value for key, value in arguments.items() if value is not None}
         return await context.run(
@@ -443,7 +451,7 @@ def _count(number: int, noun: str) -> str:
 
 def item_fields(item: OpenItem | ItemInput) -> dict[str, Any]:
     """The fields of an item as a result lists them, besides its ID, with its mark when the
-    person set one."""
+    person set one. The price, the upkeep and the use are those of one of its `quantity`."""
     fields = {
         "name": item.name,
         "category": item.category,
@@ -451,6 +459,7 @@ def item_fields(item: OpenItem | ItemInput) -> dict[str, Any]:
         "purchasePrice": item.purchase_price,
         "annualUpkeep": item.annual_upkeep,
         "usageFrequency": USAGE_FREQUENCIES.get(item.days_between_uses),
+        "quantity": item.quantity,
     }
     return fields | {"mark": item.mark} if item.mark else fields
 
@@ -586,6 +595,7 @@ async def summarize_items(context: ToolContext) -> tuple[dict[str, Any], str]:
     trace = context.trace
     result = {
         "itemCount": len(items),
+        "thingCount": sum(item.quantity for item in items),
         "byCategory": [
             {"category": category, "count": count}
             for category, count in sorted(categories.items(), key=lambda pair: (-pair[1], pair[0]))
@@ -598,8 +608,8 @@ async def summarize_items(context: ToolContext) -> tuple[dict[str, Any], str]:
             }
             for item in _by_name([item for item in items if item.is_container])
         ],
-        "totalPurchasePrice": sum((item.purchase_price for item in items), 0.0),
-        "totalAnnualUpkeep": sum((item.annual_upkeep for item in items), 0.0),
+        "totalPurchasePrice": sum((item.purchase_price * item.quantity for item in items), 0.0),
+        "totalAnnualUpkeep": sum((item.annual_upkeep * item.quantity for item in items), 0.0),
         "neverUsed": [
             {"id": trace.add_item(item.id, item.number, item.name), "name": item.name}
             for item in _by_name([item for item in items if item.days_between_uses == 0])

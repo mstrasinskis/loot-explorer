@@ -5,7 +5,7 @@ The code map of `app/archive/`. [backend/AGENTS.md](../../AGENTS.md) holds the b
 ## Code map
 
 - `app/archive/`: the export and the import of a catalog ([ADR-0033](../../../docs/adr/0033-one-image-with-sqlite.md), [docs/architecture.md](../../../docs/architecture.md#export-and-import)).
-  - `document.py`: the format, a ZIP of `catalog.json` and the photos in `photos/`. `VERSION` rises with a change that an older release could not read, and the `Literal` of `CatalogDocument.version` with it. `DocumentVersion` reads the version first, so another version is refused as such.
+  - `document.py`: the format, a ZIP of `catalog.json` and the photos in `photos/`. `VERSION` rises with a change that an older release could not read, and the `Literal` of `CatalogDocument.version` and `READABLE_VERSIONS` with it, so that an older archive still imports. Version 2 added the items' quantity, which a document of version 1 leaves at one. `DocumentVersion` reads the version first, so another version is refused as such.
   - `export.py`: `archive_chunks()` writes the ZIP as the response streams it, one photo at a time in memory. A photo deleted meanwhile is left out with its item's link to it.
   - `reading.py`: the checks of an uploaded archive before anything is unpacked. `open_archive()` refuses any archive with a ZIP64 end record, because zipfile would take the directory's size from it whatever the end record declares. `Archive.entry()` finds an entry by its name in the document's folder, so a name never becomes a path on the server. `read_entry()` reads only stored or deflated entries, not encrypted, up to their declared size.
   - `imports.py`: `import_catalog()`, which logs the counts, never the content or a photo's name.

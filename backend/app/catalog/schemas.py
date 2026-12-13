@@ -12,6 +12,7 @@ from pydantic_core import PydanticCustomError
 from app.catalog.fields import (
     MAX_FUNCTIONS_PER_ITEM,
     MAX_NOTES_PER_ITEM,
+    MAX_QUANTITY,
     MAX_SAFE_INTEGER,
     STORED_IN_PATTERN,
     Category,
@@ -136,11 +137,18 @@ class ItemInput(StrictApiModel):
         le=MAX_SAFE_INTEGER,
         description="Unix milliseconds, or -1 when unknown",
     )
-    purchase_price: float = Field(ge=0, description="US dollars")
-    annual_upkeep: float = Field(ge=0, description="US dollars a year")
+    purchase_price: float = Field(ge=0, description="US dollars, of one")
+    annual_upkeep: float = Field(ge=0, description="US dollars a year, of one")
     days_between_uses: DaysBetweenUses = Field(
-        description="Days between uses, one of the options of the frontend's slider: "
+        description="Days between uses of one, one of the options of the frontend's slider: "
         "0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never."
+    )
+    quantity: int = Field(
+        default=1,
+        ge=1,
+        le=MAX_QUANTITY,
+        description="How many identical things the item stands for. The price, the upkeep and "
+        "the use are those of one of them.",
     )
     stored_in: str = Field(
         pattern=STORED_IN_PATTERN,
@@ -168,6 +176,7 @@ class Item(ItemInput):
     notes: list[Note]  # ty: ignore[incompatible-attribute-override]  # the saved notes, with their times
     functions: list[Function]  # ty: ignore[incompatible-attribute-override]  # the saved functions, with their times
     mark: Mark | None = Field(description="`loved`, `in_question`, or null for no mark")
+    quantity: int = Field(description="How many identical things the item stands for, 1 or more")
     creation_time: int = Field(description="Unix milliseconds, set by the server")
     last_edited_time: int = Field(description="Unix milliseconds, set by the server")
     photo_version: str | None = Field(
