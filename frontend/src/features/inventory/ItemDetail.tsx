@@ -11,6 +11,7 @@ import {
   useAllItems,
   useDeleteItem,
   useItemById,
+  useOriginalPhoto,
   useSaveItemWithPhoto,
 } from '../../item/itemQueries';
 import { useAppDialog } from '../../hooks/useAppDialog';
@@ -20,9 +21,12 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import LoadError from '../../components/app/LoadError';
 import { cn } from '../../lib/utils';
+import { useBackgroundBlurOffered } from '../settings/versionApi';
+import BackgroundBlurButton from './BackgroundBlurButton';
 import ItemEditDialog from './ItemEditDialog';
 import ItemMarkButtons from './ItemMarkButtons';
 import PhotoEditDialog from './PhotoEditDialog';
+import { useItemPhotoBlur } from './useItemPhotoBlur';
 
 /** A figure of the grid: its value as a Heading, and its label under it. */
 const GridFigure: React.FC<{ label: string; testId: string; children: React.ReactNode }> = ({
@@ -77,6 +81,15 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
   const photoFailed = !!itemPhoto && photoLoad?.url === itemPhoto && !photoLoad.loaded;
   // The editor opens only on the photo as it is stored, once it has loaded, or on none.
   const currentPhoto = photoLoaded && itemPhoto ? itemPhoto : '';
+  const isBlurOffered = useBackgroundBlurOffered();
+  const photoBlur = useItemPhotoBlur(itemId, currentPhoto, photoFailed);
+  const originalPhotoVersion = item?.originalPhotoVersion ?? null;
+  // The editor turns a blurred photo's original in its place.
+  const originalPhoto = useOriginalPhoto(
+    itemId,
+    originalPhotoVersion,
+    isBlurOffered && isPhotoModalOpen,
+  );
 
   useDocumentTitle(item?.name);
 
@@ -156,38 +169,60 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
             />
           </div>
         ) : itemPhoto ? (
-          <div className="relative shrink-0">
-            <button
-              type="button"
-              data-test-id="item-detail-photo-button"
-              aria-label={`Open photo for ${item.name}`}
-              // The editor waits for the photo, which it edits as it is stored.
-              disabled={!photoLoaded}
-              onClick={() => setIsPhotoModalOpen(true)}
-              className="group block w-full overflow-hidden rounded-3xl"
-            >
-              <img
-                key={photoAttempt}
-                data-test-id="item-detail-photo"
-                src={itemPhoto}
-                alt={item.name}
-                decoding="async"
-                onLoad={() => setPhotoLoad({ url: itemPhoto, loaded: true })}
-                onError={() => setPhotoLoad({ url: itemPhoto, loaded: false })}
-                className={cn(
-                  'aspect-2/1 w-full bg-muted object-cover transition duration-150 group-hover:brightness-95',
-                  !photoLoaded && 'invisible',
-                )}
-              />
-            </button>
-            {!photoLoaded && (
-              <div
-                role="status"
-                data-test-id="item-detail-photo-loading"
-                className="absolute inset-0 animate-pulse rounded-3xl bg-muted"
+          <div className="flex shrink-0 flex-col gap-2">
+            <div className="relative">
+              <button
+                type="button"
+                data-test-id="item-detail-photo-button"
+                aria-label={`Open photo for ${item.name}`}
+                // The editor waits for the photo, which it edits as it is stored.
+                disabled={!photoLoaded}
+                onClick={() => setIsPhotoModalOpen(true)}
+                className="group block w-full overflow-hidden rounded-3xl"
               >
-                <span className="sr-only">Loading the photo…</span>
-              </div>
+                <img
+                  key={photoAttempt}
+                  data-test-id="item-detail-photo"
+                  src={itemPhoto}
+                  alt={item.name}
+                  decoding="async"
+                  onLoad={() => setPhotoLoad({ url: itemPhoto, loaded: true })}
+                  onError={() => setPhotoLoad({ url: itemPhoto, loaded: false })}
+                  className={cn(
+                    'aspect-2/1 w-full bg-muted object-cover transition duration-150 group-hover:brightness-95',
+                    !photoLoaded && 'invisible',
+                  )}
+                />
+              </button>
+              {!photoLoaded && (
+                <div
+                  role="status"
+                  data-test-id="item-detail-photo-loading"
+                  className="absolute inset-0 animate-pulse rounded-3xl bg-muted"
+                >
+                  <span className="sr-only">Loading the photo…</span>
+                </div>
+              )}
+              {isBlurOffered && (
+                <BackgroundBlurButton
+                  isBlurred={originalPhotoVersion !== null}
+                  status={photoBlur.status}
+                  onBlur={photoBlur.blur}
+                  onRestore={photoBlur.restore}
+                  variant="on-muted"
+                  testId="item-detail-blur-button"
+                  className="absolute right-3 bottom-3"
+                />
+              )}
+            </div>
+            {photoBlur.error && !isPhotoModalOpen && (
+              <p
+                role="alert"
+                data-test-id="item-detail-blur-error"
+                className="text-sm text-destructive"
+              >
+                {photoBlur.error}
+              </p>
             )}
           </div>
         ) : (
@@ -334,11 +369,25 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
       <PhotoEditDialog
         open={isPhotoModalOpen}
         onClose={() => setIsPhotoModalOpen(false)}
-        photo={currentPhoto}
+        // While a blur's new photo loads, the photo before it.
+        photo={currentPhoto || photoBlur.heldPhoto}
         itemName={item.name}
+        // A rotation of a blurred photo turns its original, and a new photo drops the blur too.
         onSave={async (photo) => {
           await saveItem({ item, photo, storedPhoto: currentPhoto || null });
         }}
+        backgroundBlur={
+          isBlurOffered && itemPhoto
+            ? {
+                isBlurred: originalPhotoVersion !== null,
+                original: originalPhoto.data ?? null,
+                status: photoBlur.status,
+                error: photoBlur.error,
+                onBlur: photoBlur.blur,
+                onRestore: photoBlur.restore,
+              }
+            : undefined
+        }
       />
 
       {dialogNode}

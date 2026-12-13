@@ -8,11 +8,14 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import {
+  blurItemPhoto,
   deleteItem,
   findDuplicates,
   getAllItems,
   getItemById,
+  getOriginalPhoto,
   photoToUpload,
+  restoreItemPhoto,
   saveItemWithPhoto,
   type UnsavedItem,
 } from './itemApi';
@@ -99,13 +102,47 @@ type SaveItemVariables = {
    * new item.
    */
   storedPhoto?: string | null;
+  /** The photo before its background was blurred, as a data URL, when `photo` is the blurred one. */
+  originalPhoto?: string | null;
 };
 
 export const useSaveItemWithPhoto = () =>
-  useItemMutation(async ({ item, photo, storedPhoto }: SaveItemVariables) => {
+  useItemMutation(async ({ item, photo, storedPhoto, originalPhoto }: SaveItemVariables) => {
     // An unchanged photo is not uploaded again.
     const upload = photo === storedPhoto ? null : photoToUpload(photo);
-    await saveItemWithPhoto(item, upload, storedPhoto !== undefined);
+    const original = upload === null || !originalPhoto ? null : photoToUpload(originalPhoto);
+    await saveItemWithPhoto(item, upload, storedPhoto !== undefined, original);
+  });
+
+// The blur of a stored item's photo and its restore: the item of the answer shows at once, with
+// its new photo's version, and every item query is fetched again.
+const usePhotoBlurMutation = (request: (itemId: string) => Promise<Item>) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: request,
+    onSuccess: (item) => queryClient.setQueryData(itemQueryKeys.byId(item.id), item),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ITEM_QUERY_KEY }),
+  });
+};
+
+/** Blur the background of a stored item's photo, which keeps the photo as it was beside it. */
+export const useBlurItemPhoto = () => usePhotoBlurMutation(blurItemPhoto);
+
+/** Put a stored item's photo back as it was before its background was blurred. */
+export const useRestoreItemPhoto = () => usePhotoBlurMutation(restoreItemPhoto);
+
+/**
+ * The original of a stored item's blurred photo, as a data URL, while `enabled`: the photo's
+ * editor turns it in place of the blurred photo. A new original has a new version, so a catalog
+ * write leaves it as it is.
+ */
+export const useOriginalPhoto = (itemId: string, version: string | null, enabled: boolean) =>
+  useQuery({
+    queryKey: ['item-original-photo', itemId, version],
+    queryFn: () => getOriginalPhoto(itemId),
+    enabled: enabled && version !== null,
+    staleTime: Infinity,
   });
 
 /**

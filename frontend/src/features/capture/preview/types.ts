@@ -1,10 +1,21 @@
 import type { ItemToSave } from '../../../item/itemTypes';
+import type { PhotoBox } from '../../../utils/imageUtils';
 import type { DetectedItem } from '../recognitionApi';
 
 /** A recognized item under review: an item to save, its box in the photo, and its cropped photo. */
 export interface PendingItem extends ItemToSave {
   box_2d: DetectedItem['box_2d'];
   croppedPhoto: string;
+  /**
+   * The cropped photo before its background was blurred, which the save sends beside it, or null
+   * while the photo is not blurred.
+   */
+  photoBeforeBlur: string | null;
+  /**
+   * The item's box within the cropped photo, which the blur cuts the item's outline to, or null for
+   * a photo that the person took in its place.
+   */
+  photoBox: PhotoBox | null;
   ignored: boolean;
 }
 

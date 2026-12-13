@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Focus } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { Item } from '../../item/itemTypes';
 import { useAllItems, useDuplicateCheck, useSaveItemWithPhoto } from '../../item/itemQueries';
@@ -19,6 +20,8 @@ import NeedsALookPanel, { type FlaggedItem } from './preview/NeedsALookPanel';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { buildPendingItems, toUnsavedItem } from './preview/capturePreviewUtils';
 import type { CaptureLocationState, CaptureRecognition, PendingItem } from './preview/types';
+import { useReviewBlur } from './preview/useReviewBlur';
+import { useBackgroundBlurOffered } from '../settings/versionApi';
 import { Button } from '../../components/ui/button';
 import { homeLocationState, routes } from '../../routes';
 import { useUserStore } from '../../store';
@@ -67,6 +70,8 @@ const CapturePreview: React.FC = () => {
   const [canRetryAnalysis, setCanRetryAnalysis] = useState(true);
   const [isScrollTopVisible, setIsScrollTopVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const isBlurOffered = useBackgroundBlurOffered();
+  const blur = useReviewBlur(pendingItems, setPendingItems, () => setIsEdited(true));
   const hasStartedAnalysis = React.useRef(false);
   const isOpen = useRef(true);
 
@@ -142,6 +147,7 @@ const CapturePreview: React.FC = () => {
       const file = await capturePhoto();
       if (file) {
         const newPhotoPreview = await readTakenPhoto(file);
+        blur.stop();
         hasStartedAnalysis.current = false;
         setIsAnalyzing(true);
         setAnalysisError(null);
@@ -238,7 +244,7 @@ const CapturePreview: React.FC = () => {
     try {
       const itemsToSave = pendingItems.filter((item) => !item.ignored);
       for (const item of itemsToSave) {
-        await saveItem({ item, photo: item.croppedPhoto });
+        await saveItem({ item, photo: item.croppedPhoto, originalPhoto: item.photoBeforeBlur });
       }
       // The chat shows the saved items when it opens. It takes the review's history entry, so that
       // going back never shows the saved things as found ones again.
@@ -420,6 +426,57 @@ const CapturePreview: React.FC = () => {
                   <h2 id="capture-rows-heading" className="sr-only">
                     Things on the photo
                   </h2>
+                  {/* The blur of every kept row's photo, which blocks nothing: the rows stay at
+                      hand, and the save waits for it. */}
+                  {isBlurOffered && (blur.progress || blur.canBlurAll || blur.failure) && (
+                    <div
+                      data-test-id="capture-blur-bar"
+                      className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 pb-3"
+                    >
+                      {blur.failure && (
+                        <p
+                          role="alert"
+                          data-test-id="capture-blur-error"
+                          className="mr-auto text-sm text-destructive"
+                        >
+                          {blur.failure}
+                        </p>
+                      )}
+                      {blur.progress ? (
+                        <>
+                          <p
+                            role="status"
+                            data-test-id="capture-blur-progress"
+                            className="text-sm text-muted-foreground tabular-nums"
+                          >
+                            Blurring {blur.progress.current} of {blur.progress.total}…
+                          </p>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            data-test-id="capture-blur-stop-button"
+                            onClick={blur.stop}
+                          >
+                            Stop
+                          </Button>
+                        </>
+                      ) : (
+                        blur.canBlurAll && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            data-test-id="capture-blur-all-button"
+                            onClick={blur.blurAll}
+                          >
+                            <Focus aria-hidden="true" />
+                            Blur backgrounds
+                          </Button>
+                        )
+                      )}
+                    </div>
+                  )}
                   {/* The table's header, from `xl`, with the widths of the rows' cells. */}
                   <div
                     aria-hidden="true"
@@ -438,6 +495,16 @@ const CapturePreview: React.FC = () => {
                         index={index}
                         onToggleIgnore={toggleIgnore}
                         onUpdateItem={updatePendingItem}
+                        blur={
+                          isBlurOffered
+                            ? {
+                                isQueued: blur.isQueued(item.id),
+                                isNothingFound: blur.isNothingFound(item),
+                                onBlur: () => blur.blurRow(item.id),
+                                onRestore: () => blur.restoreRow(item.id),
+                              }
+                            : undefined
+                        }
                       />
                     ))}
                   </ul>
@@ -451,7 +518,8 @@ const CapturePreview: React.FC = () => {
             action={{
               label: isSaving ? 'Saving…' : `Keep ${things(activeItemsCount)}`,
               onClick: () => void saveAll(),
-              disabled: activeItemsCount === 0 || isSaving,
+              // It waits for the blur of the photos, until the last is done or it is stopped.
+              disabled: activeItemsCount === 0 || isSaving || blur.isRunning,
             }}
             showScrollTop={isScrollTopVisible}
             onScrollTop={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}

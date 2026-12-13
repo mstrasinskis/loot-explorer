@@ -1,6 +1,6 @@
 ---
 title: Your things, finding, opening, editing and deleting them
-tags: [help, items, your things, catalog, search, marks, loved, rethink, category, sort, card, open, edit, delete, photo, cost per use, quantity]
+tags: [help, items, your things, catalog, search, marks, loved, rethink, category, sort, card, open, edit, delete, photo, blur, background, cost per use, quantity]
 ---
 
 A thing is one entry of the catalog, with its photo, its fields, its notes and its functions. One entry can stand for several identical things, such as six wine glasses, through its quantity. Its card is where you look at it, edit it and delete it.
@@ -30,6 +30,8 @@ The card shows the photo, the name with the category and the colors, the buttons
 *Edit* at the foot of the card opens the editor: *Basic* with the name, the category and the quantity, a whole number from 1 to 999; *Notes*; *Functions*; *Cost & usage* with the price, the day you got it, the upkeep per year and the usage frequency; and *Physical* with up to three colors. *Save* keeps the changes, *Cancel* drops them. Closing the editor another way, with Escape, a click beside it or the cross in its corner, asks "Discard changes?" first when you changed something, and *Keep editing* returns to it.
 
 The photo on the card opens the photo editor, with *Add photo* or *Replace photo*, *Rotate left*, *Rotate right* and *Save*. A new photo shows in the editor at once, and *Save* keeps it.
+
+*Blur background*, in the bottom corner of the card's photo and in the photo editor beside the rotations, blurs and lightens everything around the thing, so that it stands out from what lay beside it. It says *Blurring…* for a second or two, and then *Restore original*, which puts the photo back as it was. On a photo where it finds no thing, such as one of a thing the colour of what it lies on, the card says "Couldn't find the item on the photo." and the photo stays as it was. A neighbour may stay sharp with the thing; *Restore original* undoes it. Rotating a blurred photo in the editor turns the photo as it was before the blur, and saving the rotation drops the blur, as a new photo does. The blur runs on the server, and no photo goes to an AI service for it. On a server that has turned it off, the button does not show.
 
 From the chat: "Rename the kettle to Electric kettle", "The jacket is navy, not blue", "The bike cost $400", "I use the headphones weekly now" and "I have eight wine glasses now" change the name, the colors, the price, the usage frequency or the quantity, and the category and the upkeep the same way. The assistant says the old and the new value and opens the card. The notes, the functions, the photo and the purchase date change only in the editor.
 
