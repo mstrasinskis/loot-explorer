@@ -391,11 +391,6 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **Why:** there are no data migrations for now. A schema migration carries what a new column needs, and rows that a change leaves outside the model, such as items holding a value that left a list, are deleted, or the database recreated, in the author's environments, which hold seed and demo data. An account with such a row fails `GET /api/items`. The migration that drops `decluttering_sessions` and `trials` drops their rows with it, and the notes with the source `decluttering` stay ([ADR-0036](adr/0036-decluttering-in-the-chat.md)).
 - **Where to start:** once a catalog is worth keeping, a value leaving a list gets a data migration that rewrites the rows holding it, in the same commit. Embedding those items again is optional: only the writers compare the text hash, and `app/search/backfill.py` renews a stale embedding, one account at a time with its token.
 
-### Health checks in the request log
-
-- **Why:** a health check requests `GET /api/health` every few seconds, the image's of [ADR-0033](adr/0033-one-image-with-sqlite.md) and a host's, and each request writes a JSON line, in `RequestLog` of `backend/app/main.py`. The tail of a quiet instance's log then holds nothing else.
-- **Where to start:** skip the line of a health check that answered 200, and keep that of one that failed, the case that the checks exist for, in `RequestLog`. The backend README's [Logs](../backend/README.md#logs) section then names the exception.
-
 ### The open findings of the security review
 
 - **Why:** the review of 2026-10-20 fixed what it confirmed within its scope, and left the findings O-1 to O-9 in [security-review.md](security-review.md#open-findings), of which six stay open: SR-11 closes O-5, the rewrite of the history O-9, and O-2 is withdrawn. O-1, a day's spending, is the gate [Abuse and spending limits](#abuse-and-spending-limits). The others block nothing.

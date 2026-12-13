@@ -314,7 +314,7 @@ flowchart LR
 
 - **The sign-in** is the cookie `loot_sign_in`, `HttpOnly` and `SameSite=Lax`, or a script's `Authorization: Bearer` ([ADR-0040](adr/0040-the-sign-in-in-a-cookie.md)). A cross-site page cannot add the client header, and no GET changes anything, so the pictures and the export load by their URL without it.
 - **The request limit** counts the routes that call a model, per account, in the process ([settings.md](settings.md#limits)).
-- **The log** has one line per request, with no secret or content in it ([backend/AGENTS.md](../backend/AGENTS.md#rules)).
+- **The log** has one line per request but a health check that answered 200, with no secret or content in it ([backend/AGENTS.md](../backend/AGENTS.md#rules)).
 
 ### Capture and save
 

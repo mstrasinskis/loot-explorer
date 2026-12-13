@@ -4,6 +4,10 @@ What each release changes for the people who run the app and use it. The format 
 
 ## [Unreleased]
 
+### Changed
+
+- A health check that the server answers with 200 writes no line in the log, where Docker's every 30 seconds wrote one each. A failed health check keeps its line.
+
 ### Fixed
 
 - A picked file that is not an image, such as a PDF, now says *Not an image*, where it said that the camera could not provide a photo.

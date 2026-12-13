@@ -1,6 +1,9 @@
+import json
+import logging
 from collections.abc import Callable
 
 import httpx2
+import pytest
 import respx
 from fastapi.testclient import TestClient
 
@@ -43,6 +46,40 @@ def test_health_gives_the_source_that_the_settings_name(
         response = client.get("/api/health")
 
     assert response.json()["sourceUrl"] == "https://example.com/loot-explorer-fork"
+
+
+def request_lines(caplog: pytest.LogCaptureFixture) -> list[dict[str, object]]:
+    return [
+        json.loads(record.getMessage().removeprefix("request "))
+        for record in caplog.records
+        if record.name == "app.main"
+    ]
+
+
+def test_a_health_check_that_answered_200_writes_no_line(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.INFO, logger="app"):
+        health = client.get("/api/health")
+        other = client.get("/openapi.json")
+
+    assert health.status_code == other.status_code == 200
+    # It still has its ID.
+    assert health.headers["X-Request-ID"]
+    assert [(line["path"], line["status"]) for line in request_lines(caplog)] == [
+        ("/openapi.json", 200)
+    ]
+
+
+def test_a_health_check_that_failed_keeps_its_line(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.INFO, logger="app"):
+        response = client.post("/api/health")
+
+    assert response.status_code == 405
+    [line] = request_lines(caplog)
+    assert (line["method"], line["path"], line["status"]) == ("POST", "/api/health", 405)
 
 
 def test_the_apis_version_is_the_apps(client: TestClient) -> None:

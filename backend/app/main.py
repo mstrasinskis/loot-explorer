@@ -48,6 +48,7 @@ from app.transcription.router import router as transcription_router
 from app.usage.router import router as usage_router
 
 REQUEST_ID_HEADER = "X-Request-ID"
+HEALTH_PATH = "/api/health"
 # What a body may hold beside the largest upload: the multipart framing and the other fields
 BODY_SLACK_BYTES = 64 * 1024
 
@@ -61,7 +62,7 @@ class HealthResponse(ApiModel):
     source_url: str = Field(description="Where the source of this version is, SOURCE_URL")
 
 
-@router.get("/api/health")
+@router.get(HEALTH_PATH)
 def health(settings: SettingsDep) -> HealthResponse:
     """The server's status, with the version and the source, which need no sign-in
     (docs/adr/0035-releases-and-versions.md)."""
@@ -183,7 +184,11 @@ class RequestLog:
     """Gives each request an ID, in `request.state.request_id` and the X-Request-ID header, and
     logs one line for it, with what the route added to `request.state.log_fields`, once the
     response has ended. A plain ASGI middleware, because Starlette's `BaseHTTPMiddleware` returns
-    when a response starts, before a stream has ended."""
+    when a response starts, before a stream has ended.
+
+    A health check that answered 200 gets no line: Docker asks every 30 seconds, a host's checks
+    may ask more often, and those lines would bury the people's requests. One that failed keeps
+    its line."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -211,15 +216,16 @@ class RequestLog:
         try:
             await self.app(scope, receive, send_with_id)
         finally:
-            fields = {
-                "request_id": request_id,
-                "method": scope["method"],
-                "path": scope["path"],
-                "status": status,
-                "latency_ms": round((time.perf_counter() - started) * 1000),
-                **log_fields,
-            }
-            logger.info("request %s", json.dumps(fields))
+            if scope["path"] != HEALTH_PATH or status != 200:
+                fields = {
+                    "request_id": request_id,
+                    "method": scope["method"],
+                    "path": scope["path"],
+                    "status": status,
+                    "latency_ms": round((time.perf_counter() - started) * 1000),
+                    **log_fields,
+                }
+                logger.info("request %s", json.dumps(fields))
 
 
 def _remove_default_validation_errors(schema: dict[str, Any]) -> None:
