@@ -181,7 +181,8 @@ async def run_smoke(
         app.router.lifespan_context(app),
         httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app),
-            base_url="http://smoke",
+            # The address of the instance, whose Host the API answers
+            base_url=settings.base_url,
             headers={"X-Requested-With": CLIENT_HEADER_VALUE},
             timeout=None,
         ) as api,

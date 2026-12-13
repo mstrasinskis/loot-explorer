@@ -59,6 +59,7 @@ from tests.helpers import (
     CHAT_MODEL,
     CLIENT_HEADERS,
     EMBEDDING_MODEL,
+    LOCAL_URL,
     OPENROUTER_URL,
     USAGE,
     completion,
@@ -704,7 +705,7 @@ def test_without_a_key_the_assistant_is_not_configured_and_calls_nobody(
     app = without_accounts(create_app(make_settings(openrouter_api_key=None)))
 
     # With no route mocked, any request would fail the test.
-    with TestClient(app) as client, respx.mock:
+    with TestClient(app, base_url=LOCAL_URL) as client, respx.mock:
         response = client.post(PATH, json=message_body(), headers=CLIENT_HEADERS)
 
     assert response.status_code == 503

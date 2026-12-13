@@ -13,7 +13,7 @@ from app.config import Settings
 from app.main import create_app
 from app.request_limit import RequestLimit
 from tests.conftest import bearer, create_account, without_accounts
-from tests.helpers import CLIENT_HEADERS, TRANSCRIPTIONS_URL, WEBM_BYTES, transcription
+from tests.helpers import CLIENT_HEADERS, LOCAL_URL, TRANSCRIPTIONS_URL, WEBM_BYTES, transcription
 
 ACCOUNT = uuid.UUID(int=1)
 OTHER_ACCOUNT = uuid.UUID(int=2)
@@ -84,7 +84,7 @@ def test_every_route_that_calls_a_model_shares_the_accounts_minute(
 ) -> None:
     app = without_accounts(create_app(make_settings(model_requests_per_minute=1)))
 
-    with TestClient(app) as client:
+    with TestClient(app, base_url=LOCAL_URL) as client:
         # Counted, though its body is no recording
         assert client.post("/api/transcribe", headers=CLIENT_HEADERS).status_code == 400
         for method, path in sorted(LIMITED_ROUTES):

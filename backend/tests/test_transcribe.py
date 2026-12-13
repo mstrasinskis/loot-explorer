@@ -19,6 +19,7 @@ from app.transcription.service import MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS
 from tests.conftest import TEST_API_KEY, without_accounts
 from tests.helpers import (
     CLIENT_HEADERS,
+    LOCAL_URL,
     PNG_BYTES,
     TRANSCRIPTION_MODEL,
     TRANSCRIPTIONS_URL,
@@ -233,7 +234,7 @@ def test_missing_key_is_not_configured_and_calls_nobody(
     make_settings: Callable[..., Settings],
 ) -> None:
     app = without_accounts(create_app(make_settings(openrouter_api_key=None)))
-    with TestClient(app) as client, respx.mock:
+    with TestClient(app, base_url=LOCAL_URL) as client, respx.mock:
         response = post_audio(client)
 
     assert response.status_code == 503

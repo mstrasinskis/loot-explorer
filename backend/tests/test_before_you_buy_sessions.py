@@ -57,6 +57,7 @@ from tests.helpers import (
     CLIENT_HEADERS,
     EMBEDDING_MODEL,
     EMBEDDING_USAGE,
+    LOCAL_URL,
     embed_each_text,
 )
 from tests.items import ITEM, new_id, note, put_item
@@ -659,7 +660,7 @@ def test_without_a_key_the_sessions_are_not_configured_and_call_nobody(
     # The route fails before its first query, so this app needs no database.
     app = without_accounts(create_app(make_settings(openrouter_api_key=None)))
 
-    with TestClient(app) as client, respx.mock:
+    with TestClient(app, base_url=LOCAL_URL) as client, respx.mock:
         response = client.post(PATH, json={"thing": THING}, headers=CLIENT_HEADERS)
 
     assert response.status_code == 503

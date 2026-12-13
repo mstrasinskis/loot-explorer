@@ -27,6 +27,7 @@ from tests.helpers import (
     CLIENT_HEADERS,
     ITEM_OUTPUT,
     JPEG_BYTES,
+    LOCAL_URL,
     OPENROUTER_URL,
     PNG_BYTES,
     RECOGNITION_MODEL,
@@ -62,7 +63,7 @@ def make_client(make_settings: Callable[..., Settings]) -> Iterator[Callable[...
 
         def build(**overrides: object) -> TestClient:
             app = without_accounts(create_app(make_settings(**overrides)))
-            return stack.enter_context(TestClient(app))
+            return stack.enter_context(TestClient(app, base_url=LOCAL_URL))
 
         yield build
 

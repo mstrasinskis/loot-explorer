@@ -59,6 +59,7 @@ from tests.conftest import (
 from tests.helpers import (
     CLIENT_HEADERS,
     ITEM_OUTPUT,
+    LOCAL_URL,
     OPENROUTER_URL,
     PNG_BYTES,
     completion,
@@ -548,7 +549,7 @@ async def test_a_browser_keeps_the_cookie_for_the_api_until_it_signs_out(
 ) -> None:
     """Through a client that keeps cookies as a browser does, with no Bearer."""
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test", headers=CLIENT_HEADERS
+        transport=httpx.ASGITransport(app=app), base_url=LOCAL_URL, headers=CLIENT_HEADERS
     ) as browser:
         created = await create(browser, await account_options(browser, new_name()))
         assert created.status_code == 201
@@ -617,7 +618,7 @@ class TestOverHttps:
         for scheme in ("http", "https"):
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app),
-                base_url=f"{scheme}://test",
+                base_url=f"{scheme}://loot.example.com",
                 headers=CLIENT_HEADERS,
             ) as browser:
                 asked = await account_options(browser, new_name())

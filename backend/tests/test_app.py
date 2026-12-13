@@ -1,6 +1,6 @@
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 import httpx
 import httpx2
@@ -9,8 +9,9 @@ import respx
 from fastapi.testclient import TestClient
 
 from app.config import REPOSITORY_URL, Settings, app_version
-from app.main import create_app
+from app.main import create_app, is_trusted_host
 from tests.conftest import bearer, create_account
+from tests.helpers import CLIENT_HEADERS, LOCAL_URL
 from tests.photos import create_item, jpeg, put_photo
 
 GZIP_ONLY = {"Accept-Encoding": "gzip"}
@@ -47,7 +48,7 @@ def test_health_gives_the_source_that_the_settings_name(
 ) -> None:
     app = create_app(make_settings(source_url="https://example.com/loot-explorer-fork"))
 
-    with TestClient(app) as client:
+    with TestClient(app, base_url=LOCAL_URL) as client:
         response = client.get("/api/health")
 
     assert response.json()["sourceUrl"] == "https://example.com/loot-explorer-fork"
@@ -137,3 +138,91 @@ async def test_the_catalog_goes_compressed_and_its_pictures_and_its_export_as_th
         # Large enough that a JSON answer of its size would go compressed
         assert len(response.content) >= 500, path
         assert "Content-Encoding" not in response.headers, path
+
+
+@pytest.fixture
+def instance(make_settings: Callable[..., Settings]) -> Iterator[TestClient]:
+    """An instance that people open at https://loot.example.com."""
+    app = create_app(make_settings(base_url="https://loot.example.com"))
+    with TestClient(app, base_url=LOCAL_URL) as client:
+        yield client
+
+
+@pytest.mark.parametrize(
+    "host",
+    [
+        "loot.example.com",
+        "LOOT.Example.com:443",
+        "localhost",
+        "localhost:8000",
+        "app.localhost:5173",
+        "127.0.0.1:8000",
+        "[::1]:8000",
+        "192.168.1.20:8000",
+    ],
+)
+def test_the_api_answers_the_host_of_base_url_and_the_machines_own(
+    instance: TestClient, host: str
+) -> None:
+    response = instance.get("/api/nothing", headers={"Host": host})
+
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "host",
+    [
+        "attacker.example",
+        "attacker.example:8000",
+        "loot.example.com.attacker.example",
+        "localhost.attacker.example",
+        "127.0.0.1.nip.io",
+        "loot.example.com.",
+        "user@localhost",
+        "[::1",
+    ],
+)
+def test_the_api_refuses_any_other_host_such_as_a_rebound_pages(
+    instance: TestClient, caplog: pytest.LogCaptureFixture, host: str
+) -> None:
+    with caplog.at_level(logging.INFO, logger="app"):
+        # The client header and a JSON body, as a rebound page's script would send them
+        response = instance.post(
+            "/api/accounts/options",
+            json={"name": "Ana Lee"},
+            headers={"Host": host, **CLIENT_HEADERS},
+        )
+
+    assert response.status_code == 400
+    assert response.json()["error"] == {
+        "code": "invalid_request",
+        "message": "The Host header names no address of this instance.",
+        "details": None,
+    }
+    [line] = request_lines(caplog)
+    assert (line["path"], line["status"], line["error_code"]) == (
+        "/api/accounts/options",
+        400,
+        "invalid_request",
+    )
+
+
+def test_a_request_without_a_host_is_refused() -> None:
+    assert not is_trusted_host("", "loot.example.com")
+    assert is_trusted_host("loot.example.com", "loot.example.com")
+
+
+def test_the_health_check_answers_any_host(instance: TestClient) -> None:
+    # A host's checks send names of their own, such as healthcheck.railway.app.
+    response = instance.get("/api/health", headers={"Host": "healthcheck.railway.app"})
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/api/health", "/api/nothing"])
+def test_the_apis_responses_are_kept_by_no_cache(client: TestClient, path: str) -> None:
+    assert client.get(path).headers["Cache-Control"] == "no-store"
+
+
+def test_a_page_outside_the_api_names_no_caching_of_the_apis(client: TestClient) -> None:
+    assert "cache-control" not in client.get("/openapi.json").headers

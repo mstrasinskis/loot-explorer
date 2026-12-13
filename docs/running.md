@@ -164,6 +164,10 @@ Every feature that calls a model says that it "is unavailable right now", such a
 - **"This Loot Explorer server already holds its catalog and creates no more. Sign in to it instead."** Sign-up closed with the first catalog. Set `SIGNUP_PASSWORD` for more ([install.md](install.md#the-first-catalog)).
 - **"This isn't the server's sign-up password. Check it and try again."** The field *Sign-up password*, which appears once *Create catalog* is pressed on a server that has one, asks for the value of `SIGNUP_PASSWORD`, not a password of a catalog.
 
+### The Host header names no address of this instance
+
+Every request to the API answers 400 with *The Host header names no address of this instance.*, which the browser's console shows, and the log has `"status": 400, "error_code": "invalid_request"` for each; the start screen says that the sign-in timed out. The API answers only under the host of `BASE_URL`, `localhost`, a name under `.localhost` and IP addresses, so that a web page that rebinds its DNS to the instance reaches nothing. Either the app is opened under another name than `BASE_URL`'s, such as a second domain of the host, which no passkey of the instance would sign in under anyway, or a proxy in front sends a name of its own, such as nginx proxying to `loot-explorer:8000`: have it pass the browser's Host, with `proxy_set_header Host $host` in nginx. The health check answers under any name, so a host's check stays green meanwhile.
+
 ### Over plain HTTP from another device
 
 A browser gives passkeys, the location and the microphone only to `localhost` and HTTPS. On a plain address such as `http://192.168.1.20:8000`, the start screen says *Open the secure address* and offers no way in, and the server does not start with such an address as its `BASE_URL`: `BASE_URL must be the address that people open, such as https://loot.example.com, with a domain name: an IP address has no passkeys`, or `…, with https: plain http has passkeys on localhost alone` for a name. HTTPS in front fixes it ([install.md](install.md#other-devices-and-https)).

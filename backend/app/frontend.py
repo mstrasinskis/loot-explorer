@@ -37,6 +37,11 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
 }
+# Under an https BASE_URL, a browser that has opened the instance once goes there over HTTPS
+# alone for a year, a link or a typed address over plain HTTP included, so that no network on
+# the way sees the cookie or a code. Only for the instance's own host, not its subdomains, which
+# may be other sites of the same owner. A browser ignores it over plain HTTP, as on localhost.
+STRICT_TRANSPORT_SECURITY = "max-age=31536000"
 # Vite names the files of assets/ by their content's hash, so a file there never changes.
 HASHED_ASSETS_CACHE = "public, max-age=31536000, immutable"
 # index.html and the files of public/ keep their names, so a browser asks again each time, and an
@@ -105,10 +110,14 @@ class Frontend(StaticFiles):
 
 class SecurityHeaders:
     """Adds the site's Content Security Policy and two more headers to every response of the
-    instance, the API's too, since the API shares the site's origin."""
+    instance, the API's too, since the API shares the site's origin, and with `strict_transport`
+    HSTS."""
 
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, strict_transport: bool) -> None:
         self.app = app
+        self.headers = SECURITY_HEADERS | (
+            {"Strict-Transport-Security": STRICT_TRANSPORT_SECURITY} if strict_transport else {}
+        )
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -118,16 +127,17 @@ class SecurityHeaders:
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
-                for name, value in SECURITY_HEADERS.items():
+                for name, value in self.headers.items():
                     headers.setdefault(name, value)
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
 
 
-def serve_frontend(app: FastAPI, directory: os.PathLike[str]) -> None:
+def serve_frontend(app: FastAPI, directory: os.PathLike[str], strict_transport: bool) -> None:
     """Serve the build in `directory` for what no route answers, with the security headers on
-    every response. A route that matches a path but not its method keeps answering 405, as the
-    router tries the routes before its default."""
+    every response, HSTS among them when `strict_transport`, as under an https BASE_URL. A route
+    that matches a path but not its method keeps answering 405, as the router tries the routes
+    before its default."""
     app.router.default = Frontend(directory=directory)
-    app.add_middleware(SecurityHeaders)
+    app.add_middleware(SecurityHeaders, strict_transport=strict_transport)

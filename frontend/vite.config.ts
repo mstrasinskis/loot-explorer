@@ -24,6 +24,8 @@ function httpsServer(): ServerOptions {
   }
   return {
     host: true,
+    // Beside the names that Vite answers by default
+    allowedHosts: [host],
     // The backend's passkey origin names the port.
     strictPort: true,
     https: { cert: fs.readFileSync(cert), key: fs.readFileSync(key) },
@@ -39,7 +41,9 @@ export default defineConfig(({ mode }) => ({
     },
   },
   server: {
-    allowedHosts: true,
+    // Vite answers localhost, the names under .localhost and IP addresses, which a page that
+    // rebinds its DNS to this machine cannot send as its Host, and `npm run dev-https` adds its
+    // own name. The proxy's requests reach the backend under 127.0.0.1.
     proxy: {
       '/api': 'http://127.0.0.1:8000',
     },

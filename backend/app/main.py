@@ -1,11 +1,14 @@
 import asyncio
+import ipaddress
 import json
 import logging
+import re
 import time
 import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import APIRouter, FastAPI, Request, Response
@@ -33,7 +36,7 @@ from app.config import Settings, app_version, get_settings
 from app.db import create_engine
 from app.dependencies import SettingsDep
 from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResponse, FieldError
-from app.frontend import serve_frontend
+from app.frontend import is_api_path, serve_frontend
 from app.functions.router import router as functions_router
 from app.knowledge.store import KnowledgeStore
 from app.llm.chat import chat_model_ids
@@ -52,6 +55,10 @@ REQUEST_ID_HEADER = "X-Request-ID"
 HEALTH_PATH = "/api/health"
 # What a body may hold beside the largest upload: the multipart framing and the other fields
 BODY_SLACK_BYTES = 64 * 1024
+# A Host header: a name or a bracketed IPv6 address, and a port
+_HOST_HEADER = re.compile(r"(?P<name>\[[0-9A-Fa-f:.]+\]|[^\[\]:/@\s]+)(?::[0-9]+)?")
+# The API's JSON holds the catalog, the notes and the conversation, which no cache should keep.
+NO_STORE = "no-store"
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -179,6 +186,72 @@ class BodyLimit:
             return message
 
         await self.app(scope, receive_within_limit, send)
+
+
+class HostCheck:
+    """Refuses, with 400 `invalid_request`, a request to the API whose Host header names neither
+    the host of BASE_URL nor the machine itself: `localhost`, a name under `.localhost`, or an IP
+    address. A page that rebinds its DNS to the instance's address sends its own name in the
+    Host, so it reaches nothing of the API, which would take it for its own origin and answer it
+    with the cookie (docs/security-review.md, O-8). No such page can send a loopback name or an IP
+    address, which only a page of that address, or a client that is no page, sends.
+
+    The health check answers any Host, since a host's checks send names of their own, and so do
+    the build's files, which hold nothing of an account."""
+
+    def __init__(self, app: ASGIApp, base_host: str) -> None:
+        self.app = app
+        self.base_host = base_host
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] != "http"
+            or not is_api_path(scope["path"])
+            or scope["path"] == HEALTH_PATH
+            or is_trusted_host(Headers(scope=scope).get("host", ""), self.base_host)
+        ):
+            await self.app(scope, receive, send)
+            return
+        response = error_response(
+            Request(scope), "invalid_request", "The Host header names no address of this instance."
+        )
+        await response(scope, receive, send)
+
+
+def is_trusted_host(header: str, base_host: str) -> bool:
+    """Whether a Host header names `base_host`, the host of BASE_URL, or the machine itself."""
+    match = _HOST_HEADER.fullmatch(header)
+    if match is None:
+        return False
+    name = match["name"].lower()
+    if name in (base_host, "localhost") or name.endswith(".localhost"):
+        return True
+    try:
+        ipaddress.ip_address(name.removeprefix("[").removesuffix("]"))
+    except ValueError:
+        return False
+    return True
+
+
+class NoStore:
+    """Adds `Cache-Control: no-store` to each response of the API that names no caching of its
+    own, so that neither the browser's cache nor a proxy keeps the JSON of a catalog. The
+    pictures, which the browser keeps by their versions, and the export name their own."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or not is_api_path(scope["path"]):
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_cache_control(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message).setdefault("Cache-Control", NO_STORE)
+            await send(message)
+
+        await self.app(scope, receive, send_with_cache_control)
 
 
 class RequestLog:
@@ -356,12 +429,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_exception_handler(ApiError, handle_api_error)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(StarletteHTTPException, handle_http_exception)
-    # Inside RequestLog, which logs its refusals, and outside the routes, which read the body
+    # Inside RequestLog, which logs their refusals, and outside the routes, which read the body:
+    # the Host before the body. The last one added runs first.
     app.add_middleware(
         BodyLimit,
         max_bytes=settings.max_upload_bytes + BODY_SLACK_BYTES,
         path_limits={IMPORT_PATH: settings.max_import_bytes},
     )
+    app.add_middleware(HostCheck, base_host=settings.passkey_rp_id)
+    app.add_middleware(NoStore)
     # The API's JSON and the build's text files, which a phone on a slow network waits for. Its
     # default exclusions leave the pictures and the export's ZIP, which it would not shrink, and
     # the event streams as they are. BREACH needs another site to make the browser send requests
@@ -383,5 +459,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(before_you_buy_router)
     if settings.static_dir is not None:
         # One origin: no CORS, and the site's policy on every response (ADR-0033)
-        serve_frontend(app, settings.static_dir)
+        serve_frontend(
+            app, settings.static_dir, strict_transport=urlsplit(settings.base_url).scheme == "https"
+        )
     return app

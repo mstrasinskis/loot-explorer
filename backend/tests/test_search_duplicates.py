@@ -27,6 +27,7 @@ from tests.helpers import (
     CLIENT_HEADERS,
     EMBEDDING_MODEL,
     EMBEDDING_USAGE,
+    LOCAL_URL,
     direction,
     embeddings_body,
 )
@@ -307,7 +308,7 @@ def test_without_a_key_the_check_is_not_configured_and_calls_nobody(
     app = without_accounts(create_app(make_settings(openrouter_api_key=None)))
 
     # With no route mocked, any request would fail the test.
-    with TestClient(app) as client, respx.mock:
+    with TestClient(app, base_url=LOCAL_URL) as client, respx.mock:
         response = client.post(
             "/api/items/duplicates",
             json={"items": [unsaved("Canvas tote bag")]},

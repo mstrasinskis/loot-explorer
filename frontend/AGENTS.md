@@ -25,7 +25,7 @@ npx --yes knip      # unused files, exports and dependencies, which Biome does n
 
 Use `npx tsc -b` for type checks. `npx tsc --noEmit` checks nothing here, because `tsconfig.json` is a solution file with `"files": []`.
 
-The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm run dev-https` exposes that proxy, and with it the backend's OpenRouter credits, to the local network. Use it only on a trusted network.
+The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`, which it reaches under that address, and answers only `localhost`, the names under `.localhost`, IP addresses and the name of `npm run dev-https`, so that a page that rebinds its DNS to this machine reaches neither. `npm run dev-https` exposes that proxy, and with it the backend's OpenRouter credits, to the local network. Use it only on a trusted network.
 
 `npm run dev-https` serves over HTTPS under the Mac's `.local` name, or `DEV_HTTPS_HOST`, so that a phone gets the secure context that passkeys, dictation and the location need: on plain HTTP at a network address, the start screen offers no way in. It needs mkcert's certificate of that name in `.cert/`, which git ignores, and keeps its port strictly, because the backend's passkey origin names the port. The backend stays on HTTP behind the proxy, with the HTTPS address as its `BASE_URL`: [README.md](README.md#https-on-the-local-network) has the setup. Passkeys made under the `.local` name are not `localhost`'s. On `npm run dev`, the backend's `BASE_URL` is `http://localhost:5173`, or no passkey signs in.
 

@@ -29,7 +29,13 @@ from app.models import Account
 from app.schemas import Usage
 from app.usage.service import UsageKind
 from evals.authenticator import FakeAuthenticator
-from tests.helpers import CLIENT_HEADERS, EMBEDDINGS_URL, embed_each_text, signed_in_secret
+from tests.helpers import (
+    CLIENT_HEADERS,
+    EMBEDDINGS_URL,
+    LOCAL_URL,
+    embed_each_text,
+    signed_in_secret,
+)
 from tests.transactions import transactions
 
 # A dummy. Tests never call the real provider.
@@ -89,7 +95,9 @@ def without_accounts(app: FastAPI) -> FastAPI:
 def client(make_settings: Callable[..., Settings]) -> Iterator[TestClient]:
     """A client for the routes that store nothing but usage. It sends no sign-in, records no
     usage and needs no database."""
-    with TestClient(without_accounts(create_app(make_settings()))) as test_client:
+    with TestClient(
+        without_accounts(create_app(make_settings())), base_url=LOCAL_URL
+    ) as test_client:
         yield test_client
 
 
@@ -203,7 +211,7 @@ async def api(app: FastAPI, embeddings_route: respx.Route) -> AsyncIterator[http
         app.router.lifespan_context(app),
         httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app),
-            base_url="http://test",
+            base_url=LOCAL_URL,
             headers=CLIENT_HEADERS,
             cookies=CookieJar(KeepNoCookies()),
         ) as client,

@@ -26,7 +26,7 @@ from app.main import create_app
 from evals.authenticator import FakeAuthenticator
 from tests.commands import run_on
 from tests.conftest import bearer, create_account, new_name
-from tests.helpers import CLIENT_HEADERS, signed_in_secret
+from tests.helpers import CLIENT_HEADERS, LOCAL_URL, signed_in_secret
 from tests.items import ITEM, list_items, new_id, put_item
 from tests.passkeys import sign_in_with
 from tests.photos import create_item, get_photo, jpeg, put_photo
@@ -276,7 +276,7 @@ async def test_the_restored_copy_starts_and_its_sweep_deletes_the_photo_no_row_n
         restored.router.lifespan_context(restored),
         httpx.AsyncClient(
             transport=httpx.ASGITransport(app=restored),
-            base_url="http://test",
+            base_url=LOCAL_URL,
             headers=CLIENT_HEADERS,
         ) as client,
     ):

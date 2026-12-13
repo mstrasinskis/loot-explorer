@@ -21,6 +21,8 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 EMBEDDINGS_URL = "https://openrouter.ai/api/v1/embeddings"
 TRANSCRIPTIONS_URL = "https://openrouter.ai/api/v1/audio/transcriptions"
 CLIENT_HEADERS = {"X-Requested-With": "loot-explorer"}
+# The address of the test clients, whose Host the API answers (HostCheck in app/main.py)
+LOCAL_URL = "http://localhost"
 RECOGNITION_MODEL = "google/gemini-3.5-flash-lite"
 CHAT_MODEL = "openai/gpt-5.6-luna"
 EMBEDDING_MODEL = "voyageai/voyage-4-lite"
@@ -229,13 +231,13 @@ async def stream_over_asgi(
         "query_string": b"",
         "root_path": "",
         "headers": [
-            (b"host", b"test"),
+            (b"host", b"localhost"),
             *([(b"content-type", b"application/json")] if body is not None else []),
             (b"content-length", str(len(content)).encode()),
             *((name.lower().encode(), value.encode()) for name, value in headers.items()),
         ],
         "client": ("127.0.0.1", 50000),
-        "server": ("test", 80),
+        "server": ("localhost", 80),
     }
     body_sent = False
 

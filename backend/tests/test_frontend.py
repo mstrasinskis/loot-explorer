@@ -12,6 +12,7 @@ from app.config import Settings
 from app.frontend import CONTENT_SECURITY_POLICY, HASHED_ASSETS_CACHE, UNHASHED_CACHE
 from app.main import create_app
 from tests.conftest import without_accounts
+from tests.helpers import LOCAL_URL
 
 INDEX = "<!doctype html><title>Loot Explorer</title>"
 SCRIPT = "console.log('app')"
@@ -34,7 +35,7 @@ def build(tmp_path: Path) -> Path:
 @pytest.fixture
 def site(make_settings: Callable[..., Settings], build: Path) -> Iterator[TestClient]:
     app = without_accounts(create_app(make_settings(static_dir=build)))
-    with TestClient(app) as client:
+    with TestClient(app, base_url=LOCAL_URL) as client:
         yield client
 
 
@@ -187,6 +188,31 @@ def test_every_response_carries_the_sites_policy(site: TestClient, path: str) ->
     assert headers["content-security-policy"] == CONTENT_SECURITY_POLICY
     assert headers["x-content-type-options"] == "nosniff"
     assert headers["referrer-policy"] == "strict-origin-when-cross-origin"
+
+
+def test_without_https_no_response_asks_for_https(site: TestClient) -> None:
+    # localhost, where a browser would ignore it anyway
+    assert "strict-transport-security" not in site.get("/").headers
+
+
+@pytest.mark.parametrize("path", ["/", SCRIPT_PATH, "/api/health", "/api/nothing"])
+def test_under_an_https_base_url_every_response_asks_for_https_for_a_year(
+    make_settings: Callable[..., Settings], build: Path, path: str
+) -> None:
+    app = without_accounts(
+        create_app(make_settings(static_dir=build, base_url="https://loot.example.com"))
+    )
+    with TestClient(app, base_url="https://loot.example.com") as client:
+        response = client.get(path)
+
+    assert response.headers["strict-transport-security"] == "max-age=31536000"
+
+
+@pytest.mark.parametrize("host", ["attacker.example", "loot.example.com.attacker.example"])
+def test_the_files_of_the_build_answer_any_host(site: TestClient, host: str) -> None:
+    # They hold nothing of an account; the API that the page calls refuses the host.
+    assert site.get("/", headers={"Host": host}).status_code == 200
+    assert site.get("/api/nothing", headers={"Host": host}).status_code == 400
 
 
 def test_the_policy_lets_the_page_connect_to_its_own_origin_alone() -> None:

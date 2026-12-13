@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import BODY_SLACK_BYTES, REQUEST_ID_HEADER, create_app
-from tests.helpers import CLIENT_HEADERS
+from tests.helpers import CLIENT_HEADERS, LOCAL_URL
 
 MAX_UPLOAD_BYTES = 1000
 LIMIT = MAX_UPLOAD_BYTES + BODY_SLACK_BYTES
@@ -26,7 +26,9 @@ TOO_LARGE = {
 
 @pytest.fixture
 def limited(make_settings: Callable[..., Settings]) -> Iterator[TestClient]:
-    with TestClient(create_app(make_settings(max_upload_bytes=MAX_UPLOAD_BYTES))) as client:
+    with TestClient(
+        create_app(make_settings(max_upload_bytes=MAX_UPLOAD_BYTES)), base_url=LOCAL_URL
+    ) as client:
         yield client
 
 

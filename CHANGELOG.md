@@ -4,6 +4,10 @@ What each release changes for the people who run the app and use it. The format 
 
 ## [Unreleased]
 
+### Upgrading
+
+- **A proxy in front passes the browser's Host.** The API now answers only under the host of `BASE_URL`, `localhost` and IP addresses. Caddy, Tailscale Serve, Railway, Render and Fly.io pass the Host as the browser sent it, and need nothing. A proxy that sends a name of its own, such as nginx proxying to a container by its name, gets *The Host header names no address of this instance.* on every request: have it pass the browser's Host, as nginx does with `proxy_set_header Host $host`.
+
 ### Added
 
 - The start embeds, after the library, every thing without a current embedding: one whose embedding failed when it was saved, and every thing after a change of `EMBEDDING_MODEL`, which spends credits. Until then the searches missed such a thing. On most starts nothing is missing and nothing is spent, and a failure is logged while the server starts all the same.
@@ -21,6 +25,7 @@ What each release changes for the people who run the app and use it. The format 
 
 - The server stores every photo encoded again, upright and without its metadata: no EXIF, which can hold the camera and the place where it was taken, no XMP and no comment, whether it comes from the app, a script or an imported archive. The thumbnails hold none either. A photo stored before keeps what it had until it is replaced.
 - The log line of an answer counts the handles that the model wrote and the app dropped, where it listed them, since they are the model's text. A place for the weather reaches Open-Meteo only as a name, of letters, digits, spaces and the punctuation of names, so that an instruction planted in the catalog cannot send an address, a link or a sentence of it there.
+- The API answers only under the host of `BASE_URL`, `localhost` and IP addresses, so that a web page that rebinds its DNS to the instance's address reaches nothing of it, and the health check answers any. The development server answers local names alone. The API's answers ask every cache to keep nothing, and under an `https` `BASE_URL` every response asks the browser to come back over HTTPS alone for a year (HSTS).
 
 ## [0.4.0] - 2026-12-13
 

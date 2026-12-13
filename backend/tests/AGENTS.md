@@ -11,13 +11,14 @@ The code map of `tests/`, and the rules of writing a test. [backend/AGENTS.md](.
   - `app` and `api` run the app on the test's database, with `create_account()`, which creates through the options and a passkey of software as the start screen does, `bearer()` and `cookie()`. `api` keeps no cookie, so a request carries only the sign-in that the test sends. A module overrides `app_settings` for other settings. A request through `api` returns only after its background tasks.
   - `outbound` is the respx router of the outbound HTTP, with `embeddings_route` on it. A request that nothing mocks fails.
 - `transactions.py`: the watch for a transaction left open during a call out. `api` fails the test for any call, to a provider or to a scripted model, made while the app's engine had a connection out of its pool.
-- `helpers.py`, `items.py` and `photos.py`: request builders, bodies and images, `with_metadata()`, an image with every kind of metadata of its format, `signed_in_secret()`, the secret of a response's cookie, which no body holds, `load_by_url()`, a GET as an `<img>` sends it, and `stream_over_asgi()`.
+- `helpers.py`, `items.py` and `photos.py`: request builders, bodies and images, `LOCAL_URL`, the address of a test client, `with_metadata()`, an image with every kind of metadata of its format, `signed_in_secret()`, the secret of a response's cookie, which no body holds, `load_by_url()`, a GET as an `<img>` sends it, and `stream_over_asgi()`.
 - `assistant.py`: the seed in an account, a tool context, `ScriptedChatModel`, and `PacedChatModel`, which holds its calls until the test lets them answer.
 - `knowledge.py`, `replaceable.py`, `passkeys.py`, `tracing.py`, `vectors.py`, `weather.py`, `commands.py` and `recordings.py`: the fixture library, a judge on OpenRouter's mocked route, the browser's steps of each passkey ceremony with `FakeAuthenticator` of `evals/authenticator.py`, a confirmation among them, `RecordingClient` with `tracing_through()`, `AccountRef`, Open-Meteo's bodies with `NOW`, the weather tests' clock, `run_on()` for the commands, and recordings in the browsers' containers.
 
 ## Rules
 
 - Build the app with `create_app()` and settings from `make_settings`. Never construct `Settings` without `_env_file`, because that reads the real `backend/.env`.
+- A client of the app takes `LOCAL_URL` as its base, or the address of its settings' `BASE_URL`: the API refuses any other Host, `TestClient`'s `testserver` included.
 - Tests never reach the network. Mock every outbound request with respx, Open-Meteo's on `outbound` with the bodies of `tests/weather.py`, and use the dummy key of `conftest.py`.
 - No test builds a `langsmith.Client`, which sends with `requests` from a thread of its own. A tracing test uses `RecordingClient`, through `tracing_through()` where a `Tracing` takes it, and `isolate_environment` removes LangSmith's variables.
 - A test that watches a stream as it arrives, or a client that leaves, uses `stream_over_asgi()`. httpx's `ASGITransport` returns the body only at the end, and reports no disconnect before.

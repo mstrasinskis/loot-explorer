@@ -33,6 +33,7 @@ from tests.helpers import (
     CHAT_MODEL,
     CLIENT_HEADERS,
     EMBEDDING_MODEL,
+    LOCAL_URL,
     OPENROUTER_URL,
     completion,
 )
@@ -53,6 +54,7 @@ TOTE_TEXT = (
     f"Name: {TOTE}\nCategory: {CATEGORY_LABELS['bags']}\nColor: beige\n"
     "Note: Natural canvas shopping tote with long handles"
 )
+
 # What two calls bill in all
 BILLED_TWICE = {
     "model": CHAT_MODEL,
@@ -468,7 +470,7 @@ def test_without_a_key_the_refresh_is_not_configured_and_calls_nobody(
     app = without_accounts(create_app(make_settings(openrouter_api_key=None)))
 
     # With no route mocked, any request would fail the test.
-    with TestClient(app) as client, respx.mock:
+    with TestClient(app, base_url=LOCAL_URL) as client, respx.mock:
         response = client.post(PATH, headers=CLIENT_HEADERS)
 
     assert response.status_code == 503
@@ -481,7 +483,7 @@ def test_without_a_key_a_request_without_a_token_is_still_unauthorized(
     # The token check comes first, so a stranger cannot tell whether the server has a key.
     app = create_app(make_settings(openrouter_api_key=None))
 
-    with TestClient(app) as client, respx.mock:
+    with TestClient(app, base_url=LOCAL_URL) as client, respx.mock:
         response = client.post(PATH, headers=CLIENT_HEADERS)
 
     assert response.status_code == 401
