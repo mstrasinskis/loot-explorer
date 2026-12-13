@@ -82,12 +82,13 @@ async def refresh_item_functions(
     Each event's data is a JSON object with its `type`: an `item` for each item once it is
     done, with its outcome, then one last event, the `done`, with the counts and what the run
     billed, or an `error` with the API's error body and the code `invalid_model_output`,
-    `provider_error`, `provider_timeout` or `sensitive_content`, which ends the run: the items
-    before it keep their new functions, and the next refresh goes on from them. The response
-    is 200 once the run starts; without an OpenRouter key it is 503 `not_configured` before
-    any work. A comment line keeps the connection alive every 15 seconds. Each call that the
-    provider billed counts in `GET /api/usage`, under `functions` or `embedding`, in a failed
-    run too, and so does each one that ended before the client left, which cancels the run.
+    `provider_error`, `provider_timeout`, `out_of_credit` or `sensitive_content`, which ends the
+    run: the items before it keep their new functions, and the next refresh goes on from them.
+    The response is 200 once the run starts; without an OpenRouter key it is 503
+    `not_configured` before any work. A comment line keeps the connection alive every 15
+    seconds. Each call that the provider billed counts in `GET /api/usage`, under `functions` or
+    `embedding`, in a failed run too, and so does each one that ended before the client left,
+    which cancels the run.
     """
     log: dict[str, object] = request.state.log_fields
     log["model"] = settings.chat_model

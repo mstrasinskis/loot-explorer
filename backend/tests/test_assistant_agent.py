@@ -627,6 +627,27 @@ async def test_a_failed_response_of_the_real_client_is_a_provider_error(
     assert context.trace.model_calls == 0
 
 
+async def test_a_spent_credit_of_the_real_client_is_out_of_credit(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    settings = make_settings()
+    async with httpx.AsyncClient(timeout=60) as http_client:
+        model = build_assistant_model(
+            http_client, settings, settings.chat_model, timeout_seconds=10
+        )
+        with respx.mock:
+            respx.post(OPENROUTER_URL).respond(
+                402, json={"error": {"code": 402, "message": "Insufficient credits"}}
+            )
+            with pytest.raises(ApiError) as error:
+                await ask(model, settings, context, "Anything")
+
+    assert (error.value.code, error.value.message) == (
+        "out_of_credit",
+        "OpenRouter returned HTTP 402: Insufficient credits",
+    )
+
+
 async def test_a_tracer_gets_the_run_as_a_tree_under_the_given_id(
     make_settings: Callable[..., Settings], context: ToolContext
 ) -> None:

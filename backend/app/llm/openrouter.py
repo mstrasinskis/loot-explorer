@@ -10,7 +10,7 @@ import httpx
 from pydantic import AliasChoices, BaseModel, Field, ValidationError
 
 from app.config import Settings
-from app.errors import ApiError
+from app.errors import ApiError, ErrorCode
 from app.schemas import Usage
 
 # The title under which OpenRouter lists the app's calls
@@ -59,8 +59,9 @@ async def post(
 
     `timeout` bounds the whole call, because httpx applies its own to each phase. With `log`, the
     response's status goes there as `upstream_status`, for the request log. Raises ApiError:
-    `not_configured` without a key, `provider_timeout`, and `provider_error` for a request that
-    failed or an answer that is not a JSON object.
+    `not_configured` without a key, `provider_timeout`, `out_of_credit` when the credit that would
+    pay for the request is spent, and `provider_error` for another request that failed or an
+    answer that is not a JSON object.
     """
     key = api_key(settings)
     try:
@@ -86,7 +87,7 @@ async def post(
     if log is not None:
         log["upstream_status"] = response.status_code
     if not response.is_success:
-        raise ApiError("provider_error", upstream_error_message(response, settings))
+        raise upstream_error(response, settings)
     try:
         payload = response.json()
     except ValueError as error:
@@ -158,16 +159,41 @@ def cost_cents(usd: object) -> float:
     return round(usd * 100, 6)
 
 
+def upstream_error(response: httpx.Response, settings: Settings) -> ApiError:
+    """The error of a response that OpenRouter refused: `out_of_credit` when the credit that would
+    pay for the request is spent, and `provider_error` otherwise."""
+    code: ErrorCode = "out_of_credit" if _out_of_credit(response) else "provider_error"
+    return ApiError(code, upstream_error_message(response, settings))
+
+
+def _out_of_credit(response: httpx.Response) -> bool:
+    """Whether OpenRouter refused because the account's credit, the key's own limit or a budget is
+    spent. A 402 is a balance or a limit that cannot pay for the request. A 403 is a spent budget,
+    the key's limit among them, only when its error names the limit in `metadata.limit_source`:
+    a guardrail's or a moderation's 403 names none."""
+    if response.status_code == 402:
+        return True
+    if response.status_code != 403:
+        return False
+    metadata = _upstream_error(response).get("metadata")
+    return isinstance(metadata, dict) and isinstance(metadata.get("limit_source"), str)
+
+
+def _upstream_error(response: httpx.Response) -> dict[str, Any]:
+    """The `error` object of a refused response, empty when the body holds none."""
+    try:
+        payload = response.json()
+    except ValueError:
+        return {}
+    error = payload.get("error") if isinstance(payload, dict) else None
+    return error if isinstance(error, dict) else {}
+
+
 def upstream_error_message(response: httpx.Response, settings: Settings) -> str:
     """Why OpenRouter refused, for the error body: the status, and the message of the response's
     error, with the key redacted, clipped to a sentence or two."""
     message = f"OpenRouter returned HTTP {response.status_code}"
-    try:
-        payload = response.json()
-    except ValueError:
-        return f"{message}."
-    error = payload.get("error") if isinstance(payload, dict) else None
-    detail = error.get("message") if isinstance(error, dict) else None
+    detail = _upstream_error(response).get("message")
     if not isinstance(detail, str) or not detail:
         return f"{message}."
     key = _key(settings)

@@ -188,7 +188,7 @@ async def send_message(
     Each event's data is a JSON object with its `type`: a `step` for each tool call once it has
     ended, a `progress` while the search for replaceable things compares, then one last event,
     the `answer`, or an `error` with the API's error body and the code `call_limit_exceeded`,
-    `invalid_model_output`, `provider_error` or `provider_timeout`.
+    `invalid_model_output`, `provider_error`, `provider_timeout` or `out_of_credit`.
     The response is 200 once the run starts: only a request that fails before it gets an error
     status. A comment line keeps the connection alive every 15 seconds.
 

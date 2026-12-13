@@ -28,6 +28,7 @@ router = APIRouter()
         "invalid_model_output",
         "provider_error",
         "provider_timeout",
+        "out_of_credit",
         "not_configured",
     ),
     dependencies=[

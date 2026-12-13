@@ -39,7 +39,7 @@ from app.dependencies import SettingsDep
 from app.disconnect import ClientLeft
 from app.errors import ApiError
 from app.llm.chat import ChatModel, account_model, build_chat_model
-from app.llm.openrouter import upstream_error_message
+from app.llm.openrouter import upstream_error
 from app.llm.tuning import tuned_for
 
 # A turn is one model call, one or two more after the searches, and room for the retries of the
@@ -149,7 +149,8 @@ async def run_turn(
 
     Raises ApiError: `call_limit_exceeded` when a limit ended the run, `invalid_model_output`
     when the model answered without the turn tool, `provider_timeout` on the turn's deadline or
-    a model call's, and `provider_error` when a model call failed.
+    a model call's, `out_of_credit` when the credit that would pay for a model call is spent, and
+    `provider_error` when a model call failed otherwise.
     """
     tools = [tool for tool in build_tools(context) if tool.name in TOOL_NAMES]
     turn = await _run_agent(
@@ -230,9 +231,7 @@ async def _run_agent(
     except httpx.TimeoutException:
         raise ApiError("provider_timeout", "OpenRouter did not answer in time.") from None
     except OpenRouterError as error:
-        raise ApiError(
-            "provider_error", upstream_error_message(error.raw_response, settings)
-        ) from error
+        raise upstream_error(error.raw_response, settings) from error
     except httpx.HTTPError as error:
         raise ApiError(
             "provider_error", f"OpenRouter request failed: {type(error).__name__}"

@@ -16,6 +16,7 @@ What each release changes for the people who run the app and use it. The format 
 
 - The server compresses its answers for a browser that accepts gzip, the app's files and the catalog among them, which a phone on a slow network loads sooner. The pictures, the export and the chat's streams go as they are.
 - A health check that the server answers with 200 writes no line in the log, where Docker's every 30 seconds wrote one each. A failed health check keeps its line.
+- When the OpenRouter key's credit, or a limit set on it at OpenRouter, is spent, every AI feature says "The server's AI credit is used up. AI works again once its spending limit resets or its owner adds credit.", where it said that it was unavailable and to try again later. The log line has `out_of_credit`.
 
 ### Fixed
 

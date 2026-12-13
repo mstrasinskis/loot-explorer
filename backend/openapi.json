@@ -1405,6 +1405,7 @@
               "rate_limited",
               "provider_error",
               "provider_timeout",
+              "out_of_credit",
               "not_configured"
             ],
             "title": "Code",
@@ -3374,7 +3375,7 @@
         "summary": "Read Conversation"
       },
       "post": {
-        "description": "Send a message to the assistant, and follow its run as server-sent events.\n\nThe server keeps the conversation: its latest exchanges, which `GET` returns, go before the\nmessage as the assistant's history, text only, each answer with the items it named by their\nhandles, and the exchange joins them once the run has answered, so that a reload shows it and\nthe next message follows it. Once the exchanges pass 30, or 40,000 characters, the oldest are\nfolded into the summary of the conversation after the response, by a call to the chat model,\nuntil 20 are left, or 25,000 characters; the summary goes into the assistant's prompt, and so\ndo the notes about the person, which `PUT /api/profile` writes. The reply may cite an item\nthat the conversation named, and the tools act only on the items that they found in the\nrequest. A run that fails stores nothing, and an answer that cannot be stored still goes\nout. `id` is the message's, made by the client: a request sent again with the ID of a stored\nmessage, after its answer was lost on its way, gets that answer as its one event and starts no\nrun. Sent again while the message's run still goes on, it waits for that run to end, and\nthen gets its answer, or runs once that run has failed or its client has left.\n\nEach event's data is a JSON object with its `type`: a `step` for each tool call once it has\nended, a `progress` while the search for replaceable things compares, then one last event,\nthe `answer`, or an `error` with the API's error body and the code `call_limit_exceeded`,\n`invalid_model_output`, `provider_error` or `provider_timeout`.\nThe response is 200 once the run starts: only a request that fails before it gets an error\nstatus. A comment line keeps the connection alive every 15 seconds.\n\nThe assistant answers from the account's catalog and the knowledge base, through its tools,\nand cites the items and the chunks it draws on. A tool's failure is not an error of the\nrequest: the reply reports it. Each model call and each embedding that the provider billed\ncounts in `GET /api/usage`, in a failed run too, and so does each one that ended before the\nclient left, which cancels the run.\n\nFor what to wear, the weather tool reads the forecast at `location`, the person's own, when\nthe question names no place, and `today` lets the assistant resolve \"tomorrow\". Nothing\nstores or logs the location. Without one, when the question names no place, the reply asks\nfor it and `needsLocation` is true.\n\nA request to declutter, the whole catalog, a part of it or one item, runs the search for\nthe things that could replace each other, the tool `find_replaceable`, and gets its groups in\n`replaceable`, beside the reply: each a job with the items that share it, of which one could\ngo. The search compares pairs of items with a model, for up to three minutes beside the\nrun's own time, and keeps its verdicts, so that the next search compares only the pairs that\nare new. While it compares, `progress` events carry the pairs to compare, those compared and\nan estimate of the seconds left. The app shows the groups with the buttons that mark an\nitem, `PUT /api/items/{id}` with its `mark`.\n\nA request to see, change or delete an item gets the item in `openItemId`, and the app opens\nits card. A change to the item's name, category, colors, price, upkeep or usage frequency is\nwritten at once, by the tool `update_item`, which `toolCalls` shows: the app then reads the\ncatalog again. Nothing deletes an item on the assistant's behalf: the card does, after a\nconfirmation.",
+        "description": "Send a message to the assistant, and follow its run as server-sent events.\n\nThe server keeps the conversation: its latest exchanges, which `GET` returns, go before the\nmessage as the assistant's history, text only, each answer with the items it named by their\nhandles, and the exchange joins them once the run has answered, so that a reload shows it and\nthe next message follows it. Once the exchanges pass 30, or 40,000 characters, the oldest are\nfolded into the summary of the conversation after the response, by a call to the chat model,\nuntil 20 are left, or 25,000 characters; the summary goes into the assistant's prompt, and so\ndo the notes about the person, which `PUT /api/profile` writes. The reply may cite an item\nthat the conversation named, and the tools act only on the items that they found in the\nrequest. A run that fails stores nothing, and an answer that cannot be stored still goes\nout. `id` is the message's, made by the client: a request sent again with the ID of a stored\nmessage, after its answer was lost on its way, gets that answer as its one event and starts no\nrun. Sent again while the message's run still goes on, it waits for that run to end, and\nthen gets its answer, or runs once that run has failed or its client has left.\n\nEach event's data is a JSON object with its `type`: a `step` for each tool call once it has\nended, a `progress` while the search for replaceable things compares, then one last event,\nthe `answer`, or an `error` with the API's error body and the code `call_limit_exceeded`,\n`invalid_model_output`, `provider_error`, `provider_timeout` or `out_of_credit`.\nThe response is 200 once the run starts: only a request that fails before it gets an error\nstatus. A comment line keeps the connection alive every 15 seconds.\n\nThe assistant answers from the account's catalog and the knowledge base, through its tools,\nand cites the items and the chunks it draws on. A tool's failure is not an error of the\nrequest: the reply reports it. Each model call and each embedding that the provider billed\ncounts in `GET /api/usage`, in a failed run too, and so does each one that ended before the\nclient left, which cancels the run.\n\nFor what to wear, the weather tool reads the forecast at `location`, the person's own, when\nthe question names no place, and `today` lets the assistant resolve \"tomorrow\". Nothing\nstores or logs the location. Without one, when the question names no place, the reply asks\nfor it and `needsLocation` is true.\n\nA request to declutter, the whole catalog, a part of it or one item, runs the search for\nthe things that could replace each other, the tool `find_replaceable`, and gets its groups in\n`replaceable`, beside the reply: each a job with the items that share it, of which one could\ngo. The search compares pairs of items with a model, for up to three minutes beside the\nrun's own time, and keeps its verdicts, so that the next search compares only the pairs that\nare new. While it compares, `progress` events carry the pairs to compare, those compared and\nan estimate of the seconds left. The app shows the groups with the buttons that mark an\nitem, `PUT /api/items/{id}` with its `mark`.\n\nA request to see, change or delete an item gets the item in `openItemId`, and the app opens\nits card. A change to the item's name, category, colors, price, upkeep or usage frequency is\nwritten at once, by the tool `update_item`, which `toolCalls` shows: the app then reads the\ncatalog again. Nothing deletes an item on the assistant's behalf: the card does, after a\nconfirmation.",
         "operationId": "send_message",
         "parameters": [
           {
@@ -3657,7 +3658,7 @@
                 }
               }
             },
-            "description": "not_configured"
+            "description": "out_of_credit, not_configured"
           },
           "504": {
             "content": {
@@ -3804,7 +3805,7 @@
                 }
               }
             },
-            "description": "not_configured"
+            "description": "out_of_credit, not_configured"
           },
           "504": {
             "content": {
@@ -4144,7 +4145,7 @@
                 }
               }
             },
-            "description": "not_configured"
+            "description": "out_of_credit, not_configured"
           },
           "504": {
             "content": {
@@ -4396,7 +4397,7 @@
     },
     "/api/functions/refresh": {
       "post": {
-        "description": "Refresh the functions of the account's items, and follow the run as server-sent events.\n\nOne call to the chat model per item, with the item's text as its embedding reads it, and\none embedding request per item whose functions lack a vector. An item whose functions the\nmodel read from its current text already is skipped. The model's functions replace the\nitem's, but the functions the person wrote stay, and an item edited during its call keeps\nits functions until the next refresh.\n\nEach event's data is a JSON object with its `type`: an `item` for each item once it is\ndone, with its outcome, then one last event, the `done`, with the counts and what the run\nbilled, or an `error` with the API's error body and the code `invalid_model_output`,\n`provider_error`, `provider_timeout` or `sensitive_content`, which ends the run: the items\nbefore it keep their new functions, and the next refresh goes on from them. The response\nis 200 once the run starts; without an OpenRouter key it is 503 `not_configured` before\nany work. A comment line keeps the connection alive every 15 seconds. Each call that the\nprovider billed counts in `GET /api/usage`, under `functions` or `embedding`, in a failed\nrun too, and so does each one that ended before the client left, which cancels the run.",
+        "description": "Refresh the functions of the account's items, and follow the run as server-sent events.\n\nOne call to the chat model per item, with the item's text as its embedding reads it, and\none embedding request per item whose functions lack a vector. An item whose functions the\nmodel read from its current text already is skipped. The model's functions replace the\nitem's, but the functions the person wrote stay, and an item edited during its call keeps\nits functions until the next refresh.\n\nEach event's data is a JSON object with its `type`: an `item` for each item once it is\ndone, with its outcome, then one last event, the `done`, with the counts and what the run\nbilled, or an `error` with the API's error body and the code `invalid_model_output`,\n`provider_error`, `provider_timeout`, `out_of_credit` or `sensitive_content`, which ends the\nrun: the items before it keep their new functions, and the next refresh goes on from them.\nThe response is 200 once the run starts; without an OpenRouter key it is 503\n`not_configured` before any work. A comment line keeps the connection alive every 15\nseconds. Each call that the provider billed counts in `GET /api/usage`, under `functions` or\n`embedding`, in a failed run too, and so does each one that ended before the client left,\nwhich cancels the run.",
         "operationId": "refresh_item_functions",
         "parameters": [
           {
@@ -4711,7 +4712,7 @@
                 }
               }
             },
-            "description": "not_configured"
+            "description": "out_of_credit, not_configured"
           },
           "504": {
             "content": {
@@ -6043,7 +6044,7 @@
                 }
               }
             },
-            "description": "not_configured"
+            "description": "out_of_credit, not_configured"
           },
           "504": {
             "content": {
@@ -6594,7 +6595,7 @@
                 }
               }
             },
-            "description": "not_configured"
+            "description": "out_of_credit, not_configured"
           },
           "504": {
             "content": {

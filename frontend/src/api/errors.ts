@@ -5,8 +5,12 @@ type ErrorResponse = components['schemas']['ErrorResponse'];
 
 const SERVER_UNREACHABLE_MESSAGE =
   "Can't reach the Loot Explorer server. Check your connection and try again.";
-// Every feature that calls a model can meet the limit, so the text is shared.
-const RATE_LIMITED_MESSAGE = 'Too many AI requests in a minute. Wait a moment and try again.';
+// Every feature that calls a model can meet these, so their texts are shared.
+const SHARED_MESSAGES: Partial<Record<ErrorCode, string>> = {
+  rate_limited: 'Too many AI requests in a minute. Wait a moment and try again.',
+  out_of_credit:
+    "The server's AI credit is used up. AI works again once its spending limit resets or its owner adds credit.",
+};
 
 // Keyed by the generated union, so a new backend code fails `tsc` until it is listed here, and
 // the features decide whether it needs a text of its own.
@@ -39,6 +43,7 @@ const ERROR_CODES: Record<ErrorCode, true> = {
   rate_limited: true,
   provider_error: true,
   provider_timeout: true,
+  out_of_credit: true,
   not_configured: true,
 };
 
@@ -82,8 +87,8 @@ export class ServerUnreachableError extends Error {
 /**
  * The text to show the user for a failed request. `messages` holds the feature's own texts for
  * some codes, and `fallback` covers the other codes and a response without an API error, except
- * `rate_limited`, whose text is the app's. No response at all gets the server message. Pure, so a
- * component may call it while rendering.
+ * `rate_limited` and `out_of_credit`, whose texts are the app's. No response at all gets the
+ * server message. Pure, so a component may call it while rendering.
  */
 export const userMessage = (
   error: unknown,
@@ -91,8 +96,8 @@ export const userMessage = (
   messages: Partial<Record<ErrorCode, string>> = {},
 ): string => {
   if (error instanceof ApiRequestError) {
-    const shared = error.code === 'rate_limited' ? RATE_LIMITED_MESSAGE : undefined;
-    return (error.code === null ? undefined : messages[error.code]) ?? shared ?? fallback;
+    if (error.code === null) return fallback;
+    return messages[error.code] ?? SHARED_MESSAGES[error.code] ?? fallback;
   }
   return error instanceof ServerUnreachableError ? SERVER_UNREACHABLE_MESSAGE : fallback;
 };

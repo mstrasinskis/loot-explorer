@@ -694,6 +694,7 @@ An error has the body `{"error": {"code", "message", "details"}, "usage"}`. Its 
 | Scenario | How it is handled |
 |----------|-------------------|
 | A model call times out | Every call has a deadline, and none retries: 504 `provider_timeout`. The frontend waits longer than the backend. |
+| The key's credit is spent | OpenRouter's 402, or its 403 that names a spent limit, is 503 `out_of_credit`, and every feature shows the app's one text for it. Any other refusal is 502 `provider_error`. |
 | A model refuses, or answers wrong | A refused recognition is 422 `sensitive_content`, an answer that breaks the schema 502 `invalid_model_output`, and the validation drops only an unusable item. A run without its reply tool, or past its limits, fails. |
 | A part of a run fails | A failed tool returns `{"error": …}` for the reply to report, and the search for replaceable things keeps what the judge finished. |
 | An embedding fails | The save stands, and the item waits for its next save or the next start's backfill. |

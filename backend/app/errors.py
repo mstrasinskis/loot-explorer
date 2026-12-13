@@ -35,6 +35,7 @@ ErrorCode = Literal[
     "rate_limited",
     "provider_error",
     "provider_timeout",
+    "out_of_credit",
     "not_configured",
 ]
 
@@ -67,6 +68,7 @@ ERROR_STATUS: dict[ErrorCode, int] = {
     "rate_limited": 429,
     "provider_error": 502,
     "provider_timeout": 504,
+    "out_of_credit": 503,
     "not_configured": 503,
 }
 

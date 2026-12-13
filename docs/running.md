@@ -147,10 +147,12 @@ The log is one level, in that format; a setting for its level waits in the [back
 
 ### OpenRouter refuses
 
-Every feature that calls a model says that it "is unavailable right now", such as "Photo analysis is unavailable right now. Try again later." Its log line has `"error_code": "provider_error"`, or `provider_timeout` for an answer that did not come in time, and the browser's console logs the reason with the request's ID, such as `OpenRouter returned HTTP 402` followed by OpenRouter's words. By its status:
+Every feature that calls a model says "The server's AI credit is used up. AI works again once its spending limit resets or its owner adds credit." when the credit that would pay for the request is spent: OpenRouter answered 402, for the account's balance or the key's limit, or 403 for a budget, the key's own limit among them. Its log line has `"error_code": "out_of_credit"`. Add credit at OpenRouter, raise the key's limit, or wait for its reset, if it has one ([install.md](install.md#what-you-need)).
+
+Any other refusal says that the feature "is unavailable right now", such as "Photo analysis is unavailable right now. Try again later." Its log line has `"error_code": "provider_error"`, or `provider_timeout` for an answer that did not come in time, and the browser's console logs the reason with the request's ID, such as `OpenRouter returned HTTP 401` followed by OpenRouter's words. By its status:
 
 - **401:** the key is wrong or disabled. Check `OPENROUTER_API_KEY` against the keys on OpenRouter.
-- **402:** the key's credit, or the limit set on it, is spent. Add credit at OpenRouter.
+- **403:** a guardrail or a moderation of OpenRouter's refused the request.
 - **429:** OpenRouter or the model's provider is limiting the requests. Wait, and try again.
 - **502:** the model's provider is down, or answered with something that OpenRouter could not read. Try again later.
 

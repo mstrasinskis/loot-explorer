@@ -21,6 +21,7 @@ router = APIRouter()
         "rate_limited",
         "provider_error",
         "provider_timeout",
+        "out_of_credit",
         "not_configured",
     ),
     dependencies=[Depends(require_client_header), Depends(within_request_limit)],

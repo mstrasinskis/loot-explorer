@@ -43,7 +43,7 @@ from app.config import Settings
 from app.decluttering.search import SEARCH_TIMEOUT_SECONDS, Progress
 from app.errors import ApiError
 from app.llm.chat import MODEL_CALL_TIMEOUT_SECONDS, ChatModel, build_chat_model, message_usage
-from app.llm.openrouter import upstream_error_message
+from app.llm.openrouter import upstream_error
 from app.llm.tuning import tuned_for
 from app.usage.service import UsageKind
 
@@ -181,7 +181,8 @@ async def stream_assistant(
 
     Raises ApiError: `call_limit_exceeded` when a limit ended the run, `invalid_model_output`
     when the model answered without the reply tool, `provider_timeout` on the run's deadline or
-    a model call's, and `provider_error` when a model call failed.
+    a model call's, `out_of_credit` when the credit that would pay for a model call is spent, and
+    `provider_error` when a model call failed otherwise.
     """
     # Any states: create_agent() types every middleware with one state, and each limit has its
     # own.
@@ -292,9 +293,7 @@ async def _next_chunk(
     except httpx.TimeoutException:
         raise ApiError("provider_timeout", "OpenRouter did not answer in time.") from None
     except OpenRouterError as error:
-        raise ApiError(
-            "provider_error", upstream_error_message(error.raw_response, settings)
-        ) from error
+        raise upstream_error(error.raw_response, settings) from error
     except httpx.HTTPError as error:
         raise ApiError(
             "provider_error", f"OpenRouter request failed: {type(error).__name__}"

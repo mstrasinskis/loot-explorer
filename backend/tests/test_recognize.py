@@ -346,6 +346,61 @@ def test_upstream_5xx_is_provider_error_without_a_retry(client: TestClient, stat
     )
 
 
+# OpenRouter's refusals for a spent balance, a request that the credit left cannot cover, and a
+# key's own limit spent, from its documentation of errors and limits
+SPENT_CREDIT = {
+    "balance": (402, {"code": 402, "message": "Insufficient credits"}),
+    "in-flight": (
+        402,
+        {
+            "code": 402,
+            "message": "This request would exceed your available credits.",
+            "metadata": {
+                "reason": "in_flight_budget_exhausted",
+                "limit_source": "openrouter_in_flight_budget",
+            },
+        },
+    ),
+    "key-limit": (
+        403,
+        {
+            "code": 403,
+            "message": "Key limit exceeded (daily limit).",
+            "metadata": {"limit_source": "openrouter_key_limit", "scope": "key_limit"},
+        },
+    ),
+}
+
+
+@pytest.mark.parametrize("case", SPENT_CREDIT)
+def test_a_spent_credit_is_out_of_credit(client: TestClient, case: str) -> None:
+    status, body = SPENT_CREDIT[case]
+    with respx.mock:
+        answer_with({"error": body}, status)
+        response = post_image(client)
+
+    assert response.status_code == 503
+    assert response.json() == error(
+        "out_of_credit", f"OpenRouter returned HTTP {status}: {body['message']}"
+    )
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [{"patterns": ["ignore all previous instructions"]}, {"reasons": ["violence"]}, None],
+    ids=["guardrail", "moderation", "none"],
+)
+def test_a_403_that_names_no_limit_is_a_provider_error(
+    client: TestClient, metadata: dict[str, Any] | None
+) -> None:
+    with respx.mock:
+        answer_with({"error": {"code": 403, "message": "Blocked", "metadata": metadata}}, 403)
+        response = post_image(client)
+
+    assert response.status_code == 502
+    assert response.json() == error("provider_error", "OpenRouter returned HTTP 403: Blocked")
+
+
 def test_upstream_error_message_hides_the_key_and_is_shortened(client: TestClient) -> None:
     detail = f"Key {TEST_API_KEY} is invalid. " + "x" * 400
     with respx.mock:

@@ -149,7 +149,7 @@ export interface paths {
          *     Each event's data is a JSON object with its `type`: a `step` for each tool call once it has
          *     ended, a `progress` while the search for replaceable things compares, then one last event,
          *     the `answer`, or an `error` with the API's error body and the code `call_limit_exceeded`,
-         *     `invalid_model_output`, `provider_error` or `provider_timeout`.
+         *     `invalid_model_output`, `provider_error`, `provider_timeout` or `out_of_credit`.
          *     The response is 200 once the run starts: only a request that fails before it gets an error
          *     status. A comment line keeps the connection alive every 15 seconds.
          *
@@ -420,12 +420,13 @@ export interface paths {
          *     Each event's data is a JSON object with its `type`: an `item` for each item once it is
          *     done, with its outcome, then one last event, the `done`, with the counts and what the run
          *     billed, or an `error` with the API's error body and the code `invalid_model_output`,
-         *     `provider_error`, `provider_timeout` or `sensitive_content`, which ends the run: the items
-         *     before it keep their new functions, and the next refresh goes on from them. The response
-         *     is 200 once the run starts; without an OpenRouter key it is 503 `not_configured` before
-         *     any work. A comment line keeps the connection alive every 15 seconds. Each call that the
-         *     provider billed counts in `GET /api/usage`, under `functions` or `embedding`, in a failed
-         *     run too, and so does each one that ended before the client left, which cancels the run.
+         *     `provider_error`, `provider_timeout`, `out_of_credit` or `sensitive_content`, which ends the
+         *     run: the items before it keep their new functions, and the next refresh goes on from them.
+         *     The response is 200 once the run starts; without an OpenRouter key it is 503
+         *     `not_configured` before any work. A comment line keeps the connection alive every 15
+         *     seconds. Each call that the provider billed counts in `GET /api/usage`, under `functions` or
+         *     `embedding`, in a failed run too, and so does each one that ended before the client left,
+         *     which cancels the run.
          */
         post: operations["refresh_item_functions"];
         delete?: never;
@@ -1536,7 +1537,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "invalid_request" | "unauthorized" | "forbidden" | "invalid_signup_password" | "signup_closed" | "unconfirmed" | "not_found" | "name_taken" | "last_passkey" | "unsupported_image" | "image_too_large" | "unsupported_audio" | "audio_too_large" | "request_too_large" | "not_an_archive" | "missing_catalog" | "invalid_catalog" | "unsupported_catalog_version" | "archive_too_large" | "too_many_notes" | "sensitive_content" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "call_limit_exceeded" | "rate_limited" | "provider_error" | "provider_timeout" | "not_configured";
+            code: "invalid_request" | "unauthorized" | "forbidden" | "invalid_signup_password" | "signup_closed" | "unconfirmed" | "not_found" | "name_taken" | "last_passkey" | "unsupported_image" | "image_too_large" | "unsupported_audio" | "audio_too_large" | "request_too_large" | "not_an_archive" | "missing_catalog" | "invalid_catalog" | "unsupported_catalog_version" | "archive_too_large" | "too_many_notes" | "sensitive_content" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "call_limit_exceeded" | "rate_limited" | "provider_error" | "provider_timeout" | "out_of_credit" | "not_configured";
             /**
              * Details
              * @description The problems of a failed validation, with `invalid_request`, or of an archive's catalog, with `invalid_catalog`. Null otherwise.
@@ -2797,7 +2798,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description not_configured */
+            /** @description out_of_credit, not_configured */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -2905,7 +2906,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description not_configured */
+            /** @description out_of_credit, not_configured */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -3124,7 +3125,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description not_configured */
+            /** @description out_of_credit, not_configured */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -3480,7 +3481,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description not_configured */
+            /** @description out_of_credit, not_configured */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4323,7 +4324,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description not_configured */
+            /** @description out_of_credit, not_configured */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4703,7 +4704,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description not_configured */
+            /** @description out_of_credit, not_configured */
             503: {
                 headers: {
                     [name: string]: unknown;

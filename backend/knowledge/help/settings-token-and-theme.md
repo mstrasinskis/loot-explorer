@@ -1,6 +1,6 @@
 ---
 title: Settings, your account, your passkeys, the version and the theme
-tags: [help, settings, answers, quick, thorough, restore, replace catalog, account, name, passkey, sign in, use a code, recovery code, new device, add a device, one-time code, syncs, create a catalog, sign out, sign out everywhere, delete catalog, costs, export, import, backup, zip, move catalog, version, source code, report a problem, theme]
+tags: [help, settings, answers, quick, thorough, credit, spending limit, restore, replace catalog, account, name, passkey, sign in, use a code, recovery code, new device, add a device, one-time code, syncs, create a catalog, sign out, sign out everywhere, delete catalog, costs, export, import, backup, zip, move catalog, version, source code, report a problem, theme]
 ---
 
 *Settings* in the menu holds your account, your passkeys, the notes about you, how the chat answers, the statistics of the AI requests, the refresh of the functions, the export and import of your catalog, and the version of the app. The theme is in the menu itself.
@@ -59,6 +59,8 @@ To add one, type a *Name*, such as the device's, and press *Add a passkey*. The 
 The statistics of every AI request of this catalog: the days, the number of requests, what they cost in all, the tokens, and the averages per request. Under them, *Dictation* gives the part that the transcriptions of the microphone took, its requests, cost and tokens, or says *No dictation yet.* *Show what each AI request cost* shows or hides the cost under the chat's answers, the sessions' turns, the photo recognitions, the things added from a photo, the refresh of the functions and the import of a catalog. It is on by default, and it is a setting of this browser.
 
 The server lets each catalog make a limited number of AI requests a minute, 20 unless its owner set another: a photo's recognition, a message, a dictation and an import each count. Past it, the request fails with "Too many AI requests in a minute. Wait a moment and try again.", costs nothing, and works again a moment later. Saving things does not count.
+
+The server's owner pays for its AI, and may set a limit on what it spends in a day, a week or a month. Once the credit or that limit is used up, every AI request fails with "The server's AI credit is used up. AI works again once its spending limit resets or its owner adds credit." until the limit resets or the owner adds credit. Your things, their photos and notes, the catalog and the export work as before.
 
 ## Functions
 

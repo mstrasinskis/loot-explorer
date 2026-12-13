@@ -23,6 +23,7 @@ router = APIRouter()
         "audio_too_large",
         "provider_error",
         "provider_timeout",
+        "out_of_credit",
         "not_configured",
     ),
     dependencies=[
