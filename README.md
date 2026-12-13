@@ -204,7 +204,7 @@ flowchart LR
 | Built app | one Playwright test of the build on the real backend, with no provider reachable, in Desktop Chrome and in WebKit on a phone: the Content Security Policy, a catalog created and signed in to with a passkey of software, the sign-in's cookie, the pictures and the routes | free |
 | Checks workflow | the two rows above, the secret scan and the release script's 25 tests, on GitHub Actions on every push and pull request and before every release | free |
 | Smoke checks | 14 checks through the app's API on the real models, to tell a working app from a broken one | about $0.03 a run on `openai/gpt-5.6-luna`, the quick model that it runs on, and $0.06 to $0.08 on `openai/gpt-6.1-terra` |
-| Recognition eval | a candidate model beside the configured one on two synthetic photos, with an HTML report | about $0.08, plus the candidate's |
+| Recognition eval | a candidate model beside the configured one on three synthetic photos, with an HTML report | about $0.12, plus the candidate's |
 | Vectors eval | the searches over nine formats of the stored vectors, on the seed, against the full vectors: 1,024 dimensions as 8-bit integers, which the app keeps, found the same items at a quarter of the size | $0.0003 |
 | Replaceable eval | the search for replaceable things on the seed, against its answer key: the key's pairs among the pairs that the vectors propose, without a request, and with `--judge` the judge's verdicts and the groups, with the calls' cost and time | the first stage free; the judged one spends credits, $0.05 a run |
 

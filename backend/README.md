@@ -211,7 +211,7 @@ uv run python -m evals.smoke.run --max-cost-usd 0.30
 
 ## Recognition eval
 
-The recognition eval puts a candidate model beside the configured one, `RECOGNITION_MODEL`, on the two photos in `evals/recognition/images/`. It uses the key in `.env` and spends credits.
+The recognition eval puts a candidate model beside the configured one, `RECOGNITION_MODEL`, on the three photos in `evals/recognition/images/`. It uses the key in `.env` and spends credits.
 
 ```bash
 uv run python -m evals.recognition.run <model> --max-cost-usd 1

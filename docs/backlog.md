@@ -140,7 +140,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 - **Blocks:** nothing.
 - **Decision for now:** `google/gemini-3.5-flash-lite`, chosen by the Stage 2 eval on 2026-09-24 ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)).
 - **Why it is debt:**
-  - The eval has only two synthetic photos, so its outcome may not hold for other photos.
+  - The choice rested on two synthetic photos, and the eval has only three, so its outcome may not hold for other photos.
   - The top two models were close: a box score of 0.953 for the baseline against 0.944 for `google/gemini-3.8-flash`, by the golden boxes of the time. Both models have changed since.
 - **To resolve:** when a model looks promising, run `evals.recognition.run` with it against the configured model and decide on its report ([testing.md](testing.md#recognition-eval)). A switch gets a new ADR, and the new default its own commit.
 
