@@ -2,7 +2,7 @@
 
 **Status:** Accepted · 2026-12-12
 
-Stage 10 builds it ([roadmap](../roadmap.md#stage-10-accounts-with-passkeys-alone)), and the code implements it since the stage's step 4. It supersedes ADR-0042 and revises ADR-0034: the password leaves with its hashes, its limit of guesses, its confirmation of changes and its command, and passkeys take each of its places. It also revises where the sign-up password travels ([ADR-0014](0014-signup-password.md)), and ends the app on a plain HTTP address beyond `localhost`, which [ADR-0033](0033-one-image-with-sqlite.md) and [ADR-0040](0040-the-sign-in-in-a-cookie.md) kept open. The name, the sign-ins with their cookie, the passkeys' ceremonies without the PRF, the relying party and the rules of sign-up stay as they are.
+Stage 10 built it ([roadmap](../roadmap.md#stage-10-accounts-with-passkeys-alone)), and the release 0.3.0 ships it. It supersedes ADR-0042 and revises ADR-0034: the password leaves with its hashes, its limit of guesses, its confirmation of changes and its command, and passkeys take each of its places. It also revises where the sign-up password travels ([ADR-0014](0014-signup-password.md)), and ends the app on a plain HTTP address beyond `localhost`, which [ADR-0033](0033-one-image-with-sqlite.md) and [ADR-0040](0040-the-sign-in-in-a-cookie.md) kept open. The name, the sign-ins with their cookie, the passkeys' ceremonies without the PRF, the relying party and the rules of sign-up stay as they are.
 
 ## Context
 

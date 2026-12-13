@@ -333,7 +333,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **The domain:** an instance's passkeys belong to its host, that of its `BASE_URL`, and a move to another domain orphans every one of them. Each account then needs a recovery code, printed after the move ([running.md](running.md)).
 - **Where to start:** on an instance served over HTTPS, from each of the author's devices, an iPhone and a Mac: create a catalog, sign out, sign in with the passkey, add a second passkey in Settings, give a code with *Add a device* and use it on another device, sign in there through the synced passkey and through the QR code, remove a passkey, and use a recovery code.
 - **Locally:** `npm run dev-https` serves the dev server over HTTPS under the Mac's `.local` name, with a certificate of mkcert, so that a phone on the same network adds and uses passkeys against the local backend, with the HTTPS address as its `BASE_URL` ([frontend README](../frontend/README.md#https-on-the-local-network)). Nothing has run it from a real phone yet: the HTTPS server, its proxy and the backend's settings were checked from the Mac, and the ceremonies with the fake authenticator. Safari on the iOS Simulator needs none of it, since it opens the Mac's `localhost`, a secure context, and `xcrun simctl spawn DEVICE notifyutil -p com.apple.BiometricKit_Sim.fingerTouch.match` answers its prompt.
-- **When:** on the author's server, with the release 0.3.0, the last part of step 5 of [Stage 10](roadmap.md#stage-10-accounts-with-passkeys-alone).
+- **When:** on the author's server, which runs the release 0.3.0 of [Stage 10](roadmap.md#stage-10-accounts-with-passkeys-alone).
 
 ### A sign-in from another device
 
