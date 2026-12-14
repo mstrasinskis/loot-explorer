@@ -4,6 +4,8 @@ What each release changes for the people who run the app and use it. The format 
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-14
+
 ### Added
 
 - On a phone, the camera button, *Before you buy* and the photo editor of a thing let you choose a photo from your library as well as take one: an iPhone offers *Photo Library*, *Take Photo* and *Choose Files*.
