@@ -80,11 +80,6 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 - **Why:** small things that people look for in an image, and miss here: a setting for the log's level, with lines that read without a JSON parser; the user and group that own the data directory, as `PUID` and `PGID`, on a NAS; a path under another site's address, which the app cannot be served at; and templates for the app stores of home servers.
 - **Where to start:** the log's level first, the rest when somebody asks. The install guide says that the app needs a host name of its own ([install.md](install.md#caddy-with-a-domain)).
 
-### The files of a public repository
-
-- **Why:** a public repository is expected to say how to report a vulnerability, how to contribute and what support there is, and to run its checks on every change. `SECURITY.md` with GitHub's private reporting, `CONTRIBUTING.md`, the two workflows of [ADR-0035](adr/0035-releases-and-versions.md) and Dependabot's weekly updates of the dependencies, the actions and the base images are in place; it has no issue templates.
-- **Where to start:** issue templates for a bug, which asks for the version that Settings names, and for an idea.
-
 ## Provisional decisions
 
 Each entry was decided for now and blocks nothing. It says how to settle the decision, with an eval or a check. The outcome then goes into an ADR or into [architecture.md](architecture.md), and the entry goes.

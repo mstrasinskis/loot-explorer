@@ -1,0 +1,48 @@
+name: Bug
+description: Something in the app does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Leave out your photos, your catalog's contents and any key, password, sign-in or one-time
+        code. A vulnerability goes through SECURITY.md, never a public issue.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What *Version* at the end of Settings names, such as 0.5.0.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did
+      description: The steps, from a screen that anyone can reach.
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What the app showed, and any message it gave.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Browser and device
+      description: Such as Safari on an iPhone, or Chrome on Windows.
+  - type: textarea
+    id: instance
+    attributes:
+      label: How the instance runs
+      description: >-
+        Compose on your own machine, or a host such as Railway, and what is in front of it, such
+        as Caddy. Lines of the server's log help, without a key or a sign-in in them.

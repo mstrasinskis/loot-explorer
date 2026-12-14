@@ -1,0 +1,21 @@
+name: Idea
+description: Something the app could do, or do differently.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        The app is kept by one person, for their own use first, and is for personal use: an
+        instance holds your catalog and those of the people you live with.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would like
+      description: What you would do in the app, rather than how it would be built.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do now
+      description: How you manage without it, and what that costs you.
