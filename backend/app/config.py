@@ -10,6 +10,7 @@ from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.background_blur.model_files import BackgroundBlurModel
+from app.log_format import LogFormat, LogLevel
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 ENV_FILE = BACKEND_DIR / ".env"
@@ -136,6 +137,10 @@ class Settings(BaseSettings):
     # (docs/adr/0044-background-blur-by-a-model-in-the-image.md). It runs in a worker of its own,
     # whose peak the larger input raises: docs/settings.md has the memory of each.
     background_blur_model: BackgroundBlurModel = "isnet-768"
+    # The least level that the log writes, the server's and the background blur's worker's, and
+    # whether a line's fields are a JSON object or `key=value` pairs (app/log_format.py).
+    log_level: LogLevel = "info"
+    log_format: LogFormat = "json"
     # The address that people open, such as https://loot.example.com: a scheme, a host and a
     # port, with no path (docs/adr/0033-one-image-with-sqlite.md). It is stored as its origin,
     # the one origin that may answer a passkey's ceremony, and its host is the passkeys' relying

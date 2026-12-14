@@ -72,8 +72,8 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 
 ### The conventions of home servers
 
-- **Why:** small things that people look for in an image, and miss here: a setting for the log's level, with lines that read without a JSON parser; the user and group that own the data directory, as `PUID` and `PGID`, on a NAS; a path under another site's address, which the app cannot be served at; and templates for the app stores of home servers.
-- **Where to start:** the log's level first, the rest when somebody asks. The install guide says that the app needs a host name of its own ([install.md](install.md#caddy-with-a-domain)).
+- **Why:** small things that people look for in an image, and miss here: the user and group that own the data directory, as `PUID` and `PGID`, on a NAS; a path under another site's address, which the app cannot be served at; and templates for the app stores of home servers.
+- **Where to start:** when somebody asks. The install guide says that the app needs a host name of its own ([install.md](install.md#caddy-with-a-domain)).
 
 ## Provisional decisions
 

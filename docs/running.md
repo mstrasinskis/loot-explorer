@@ -136,7 +136,7 @@ The first shows the last hundred lines, and the second follows the log as it gro
 
 It never holds a key, the sign-up password, a sign-in's secret, a one-time code, an account's ID, a photo, a recording, a location, or what a model wrote or read: the names and notes of things stay out. A failed request's line can be found from the browser: its console logs the failure with the request's ID, the `request_id` of its line.
 
-The log is one level, in that format; a setting for its level waits in the [backlog](backlog.md#the-conventions-of-home-servers).
+`LOG_LEVEL=warning` keeps only the warnings and the errors, and `LOG_FORMAT=plain` writes the fields as `key=value` pairs, `app.main request method=GET path=/api/items status=200 latency_ms=36`, in place of the JSON object ([settings.md](settings.md#the-log)). Either applies at the next start.
 
 ## First errors
 

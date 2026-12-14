@@ -122,6 +122,8 @@ def settings_in_effect(settings: Settings) -> dict[str, object]:
         "embedding_model": settings.embedding_model,
         "transcription_model": settings.transcription_model,
         "background_blur_model": settings.background_blur_model,
+        "log_level": settings.log_level,
+        "log_format": settings.log_format,
         "signup_password": settings.signup_password is not None,
         "tracing": settings.langsmith_api_key is not None,
     }
@@ -154,6 +156,7 @@ def prepare() -> Settings | None:
         logger.error("The server did not start: a setting is missing or wrong.")
         return None
     run_as_image_user(settings.data_dir)
+    configure_logging(settings.log_level, settings.log_format)
     logger.info("settings %s", json.dumps(settings_in_effect(settings)))
     if not run_step(MIGRATE):
         logger.error("The server did not start: the migrations failed.")
@@ -197,6 +200,7 @@ def main() -> int:
         host=HOST,
         port=settings.port,
         access_log=False,
+        log_level=settings.log_level,
     )
     return 0
 

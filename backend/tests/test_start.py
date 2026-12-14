@@ -100,6 +100,7 @@ def test_a_start_migrates_ingests_embeds_and_serves_on_its_port(
         "host": "0.0.0.0",
         "port": 8123,
         "access_log": False,
+        "log_level": "info",
     }
 
 
@@ -174,6 +175,7 @@ def test_a_start_names_the_settings_in_effect_without_a_secret(
     assert logged["chat_model"] == settings.chat_model
     assert logged["thorough_chat_model"] == settings.thorough_chat_model
     assert logged["background_blur_model"] == "isnet-768"
+    assert (logged["log_level"], logged["log_format"]) == ("info", "json")
     assert (logged["signup_password"], logged["tracing"]) == (True, True)
     for secret in secrets_of_the_tests():
         assert secret not in caplog.text

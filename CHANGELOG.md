@@ -6,6 +6,7 @@ What each release changes for the people who run the app and use it. The format 
 
 ### Added
 
+- `LOG_LEVEL` sets the least level of what the log writes, and `LOG_FORMAT=plain` writes a line's fields as `key=value` pairs in place of a JSON object ([settings.md](docs/settings.md#the-log)).
 - `python -m app.auth.delete_account NAME` deletes an account with its catalog, once its name is typed again, for whoever runs the instance ([running.md](docs/running.md#deleting-somebodys-catalog)).
 
 ### Changed

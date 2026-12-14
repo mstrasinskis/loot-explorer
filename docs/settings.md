@@ -114,6 +114,16 @@ Where *Source code*, under *Version* in Settings, leads. Whoever runs a changed 
 
 How alike, from 0 to 1, a function of one thing must be to a function of another for the search for things that could replace each other to compare the two things. The chat model then decides about every such pair, so a higher value means fewer pairs: a quicker and cheaper search, which misses more. The default is provisional: no run has calibrated it ([backlog](backlog.md#the-search-for-replaceable-things-not-calibrated)).
 
+## The log
+
+**`LOG_LEVEL`** · default `info` · example: `LOG_LEVEL=warning`
+
+The least level of what the log writes: `debug`, `info`, `warning` or `error`, for the server and the background blur's model alike. `info` writes the start, a line for each request and the model's start and exit; `warning` keeps only the warnings and the errors, such as a photo that could not be deleted or the model stopped for want of memory. The start stops on any other value.
+
+**`LOG_FORMAT`** · default `json` · example: `LOG_FORMAT=plain`
+
+How a line gives its fields: `json`, as one JSON object, `app.main request {"method": "GET", "path": "/api/items", "status": 200}`, or `plain`, as `key=value` pairs, `app.main request method=GET path=/api/items status=200`, which read without a JSON parser. In `plain`, a value with a space, a quote or an equals sign is quoted. The fields, and what the log never holds, are the same in both ([running.md](running.md#logs)).
+
 ## Set by the image
 
 The image sets two more, and `.env.example` leaves them out on purpose:

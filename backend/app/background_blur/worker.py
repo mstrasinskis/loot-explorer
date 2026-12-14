@@ -1,5 +1,6 @@
-"""The background blur's worker, `python -m app.background_blur.worker GRAPH`, which the app
-starts when a photo is to be blurred (app/background_blur/service.py).
+"""The background blur's worker, `python -m app.background_blur.worker [--log-level LEVEL]
+[--log-format FORMAT] GRAPH`, which the app starts when a photo is to be blurred, with the
+server's LOG_LEVEL and LOG_FORMAT (app/background_blur/service.py).
 
 It loads IS-Net's graph into onnxruntime on the CPU, with two threads and without the memory
 arena and the memory pattern, which keeps its peak low. It blurs one photo at a time, from its
@@ -7,9 +8,11 @@ standard input to its standard output (app/background_blur/protocol.py), and exi
 without work, or once the app closes its input, so that its memory goes back to the system. Its
 log goes to its standard error, which is the server's.
 
-It imports onnxruntime, numpy and Pillow, and nothing of the app but its own package.
+It imports onnxruntime, numpy and Pillow, and nothing of the app but its own package and
+`app/log_format.py`.
 """
 
+import argparse
 import json
 import logging
 import os
@@ -18,11 +21,13 @@ import sys
 import time
 from contextlib import suppress
 from pathlib import Path
+from typing import get_args
 
 import onnxruntime
 
 from app.background_blur.blur import Box, blur_photo
 from app.background_blur.protocol import HEADER, message
+from app.log_format import LogFormat, LogLevel, set_format
 
 # How long the worker waits for a photo before it exits
 IDLE_SECONDS = 60
@@ -119,10 +124,19 @@ def serve(session: onnxruntime.InferenceSession, answers: int) -> str:
 
 
 def main(arguments: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="python -m app.background_blur.worker")
+    parser.add_argument("--log-level", choices=get_args(LogLevel), default="info")
+    parser.add_argument("--log-format", choices=get_args(LogFormat), default="json")
+    parser.add_argument("graph", type=Path)
+    args = parser.parse_args(arguments)
     logging.basicConfig(
-        level=logging.INFO, format="%(levelname)s:     %(name)s %(message)s", stream=sys.stderr
+        level=args.log_level.upper(),
+        format="%(levelname)s:     %(name)s %(message)s",
+        stream=sys.stderr,
     )
-    graph = Path(arguments[0])
+    for handler in logging.getLogger().handlers:
+        set_format(handler, args.log_format)
+    graph: Path = args.graph
     # The answers keep the standard output to themselves: anything else that the process prints
     # goes to the log.
     answers = os.dup(1)

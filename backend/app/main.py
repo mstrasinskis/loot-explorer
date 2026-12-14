@@ -29,7 +29,7 @@ from app.assistant.router import router as assistant_router
 from app.auth.router import router as auth_router
 from app.auth.tokens import REDACT_TOKENS
 from app.background_blur.router import router as background_blur_router
-from app.background_blur.service import BackgroundBlur, BackgroundBlurDep
+from app.background_blur.service import WORKER, BackgroundBlur, BackgroundBlurDep
 from app.before_you_buy.agent import build_before_you_buy_model
 from app.before_you_buy.router import router as before_you_buy_router
 from app.catalog.photo_sweep import sweep_photos
@@ -46,6 +46,7 @@ from app.knowledge.store import KnowledgeStore
 from app.llm.chat import chat_model_ids
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import build_tracing
+from app.log_format import LogFormat, LogLevel, set_format
 from app.profile.router import router as profile_router
 from app.recognition.router import router as recognition_router
 from app.request_limit import RequestLimit
@@ -372,13 +373,17 @@ def _document_errors_as_json(schema: dict[str, Any]) -> None:
                     content["application/json"] = content.pop("text/event-stream")
 
 
-def configure_logging() -> None:
+def configure_logging(level: LogLevel = "info", log_format: LogFormat = "json") -> None:
+    """The app's log at `level`, its lines' fields in `log_format`. Each call sets both again,
+    since the start logs before it has read the settings."""
     app_logger = logging.getLogger("app")
     if not app_logger.handlers:
         handler = logging.StreamHandler()
         handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s %(message)s"))
         app_logger.addHandler(handler)
-        app_logger.setLevel(logging.INFO)
+    app_logger.setLevel(level.upper())
+    for handler in app_logger.handlers:
+        set_format(handler, log_format)
     # uvicorn sets up its loggers before it calls the factory.
     for name in ("app", "uvicorn", "uvicorn.error", "uvicorn.access"):
         for handler in logging.getLogger(name).handlers:
@@ -393,7 +398,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     """
     if settings is None:
         settings = get_settings()
-    configure_logging()
+    configure_logging(settings.log_level, settings.log_format)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
@@ -409,7 +414,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tracing = build_tracing(settings)
         app.state.tracing = tracing
         # Its worker starts with the first photo to blur, and exits after a minute without one.
-        background_blur = BackgroundBlur(settings.background_blur_model)
+        background_blur = BackgroundBlur(
+            settings.background_blur_model,
+            worker=(
+                *WORKER,
+                f"--log-level={settings.log_level}",
+                f"--log-format={settings.log_format}",
+            ),
+        )
         app.state.background_blur = background_blur
         try:
             # One client for the app's lifetime, so connections to OpenRouter are reused.
