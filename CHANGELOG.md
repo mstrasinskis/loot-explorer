@@ -12,6 +12,7 @@ What each release changes for the people who run the app and use it. The format 
 ### Changed
 
 - The editor's *Colors* fills the button of each picked color, where a lighter background made it hard to tell from the others.
+- The item's card shows its photo whole, as a square beside the name, where a wide strip cut off its top and bottom. *Blur background* on it is a round button with its icon, filled once the photo is blurred.
 
 ## [0.5.0] - 2026-12-14
 

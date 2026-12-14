@@ -162,7 +162,7 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
               className={cn('mx-auto max-h-80 max-w-full rounded-3xl', isBusy && 'animate-pulse')}
             />
           ) : (
-            <div className="flex aspect-2/1 w-full flex-col items-center justify-center gap-2 rounded-3xl bg-muted text-muted-foreground">
+            <div className="mx-auto flex aspect-square w-full max-w-80 flex-col items-center justify-center gap-2 rounded-3xl bg-muted text-muted-foreground">
               <ImageIcon className="size-6" aria-hidden="true" />
               <p className="text-sm">No photo yet</p>
             </div>

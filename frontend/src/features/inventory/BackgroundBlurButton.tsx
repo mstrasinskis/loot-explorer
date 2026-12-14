@@ -1,5 +1,5 @@
 import type React from 'react';
-import { Focus } from 'lucide-react';
+import { Focus, LoaderCircle } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 
 /** What a photo's blur is doing: blurring, restoring the original, or nothing. */
@@ -13,6 +13,8 @@ type BackgroundBlurButtonProps = {
   disabled?: boolean;
   /** `on-muted` over the photo, `ghost` among the editor's buttons. */
   variant: 'on-muted' | 'ghost';
+  /** A round button with the icon alone, named by its label, primary once the photo is blurred. */
+  iconOnly?: boolean;
   testId: string;
   className?: string;
 };
@@ -29,27 +31,48 @@ const BackgroundBlurButton: React.FC<BackgroundBlurButtonProps> = ({
   onRestore,
   disabled = false,
   variant,
+  iconOnly = false,
   testId,
   className,
-}) => (
-  <Button
-    type="button"
-    variant={variant}
-    size="sm"
-    data-test-id={testId}
-    disabled={disabled || status !== null}
-    onClick={isBlurred ? onRestore : onBlur}
-    className={className}
-  >
-    <Focus aria-hidden="true" />
-    {status === 'blurring'
+}) => {
+  const label =
+    status === 'blurring'
       ? 'Blurring…'
       : status === 'restoring'
         ? 'Restoring…'
         : isBlurred
           ? 'Restore original'
-          : 'Blur background'}
-  </Button>
-);
+          : 'Blur background';
+  const shared = {
+    type: 'button' as const,
+    'data-test-id': testId,
+    disabled: disabled || status !== null,
+    onClick: isBlurred ? onRestore : onBlur,
+    className,
+  };
+  return iconOnly ? (
+    <Button
+      {...shared}
+      variant={isBlurred ? 'default' : variant}
+      size="icon"
+      aria-label={label}
+      title={label}
+    >
+      {status === null ? (
+        <Focus aria-hidden="true" />
+      ) : (
+        <LoaderCircle
+          aria-hidden="true"
+          className="motion-safe:animate-spin motion-reduce:animate-pulse"
+        />
+      )}
+    </Button>
+  ) : (
+    <Button {...shared} variant={variant} size="sm">
+      <Focus aria-hidden="true" />
+      {label}
+    </Button>
+  );
+};
 
 export default BackgroundBlurButton;

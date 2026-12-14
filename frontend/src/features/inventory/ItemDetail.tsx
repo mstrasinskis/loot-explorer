@@ -134,8 +134,10 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
     return (
       <div role="status" className="flex flex-col gap-6 px-6">
         <span className="sr-only">Loading…</span>
-        <div className="aspect-2/1 w-full animate-pulse rounded-3xl bg-muted" />
-        <div className="h-8 w-2/3 animate-pulse rounded-full bg-muted" />
+        <div className="grid grid-cols-2 items-start gap-4">
+          <div className="aspect-square w-full animate-pulse rounded-3xl bg-muted" />
+          <div className="h-8 w-full animate-pulse rounded-full bg-muted" />
+        </div>
       </div>
     );
   }
@@ -155,123 +157,128 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
   return (
     <div data-test-id="item-detail-page" className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pb-6">
-        {photoFailed ? (
-          <div className="flex aspect-2/1 w-full shrink-0 items-center justify-center rounded-3xl bg-muted px-6">
-            {/* An image tells no reason, so the text is the same for every failure. */}
-            <LoadError
-              error={null}
-              message="Couldn't load the photo."
-              onRetry={() => {
-                setPhotoLoad(null);
-                setPhotoAttempt((attempt) => attempt + 1);
-              }}
-              testId="item-detail-photo-error"
-            />
-          </div>
-        ) : itemPhoto ? (
-          <div className="flex shrink-0 flex-col gap-2">
-            <div className="relative">
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 items-start gap-4">
+            {photoFailed ? (
+              <div className="flex aspect-square w-full items-center justify-center rounded-3xl bg-muted px-4">
+                {/* An image tells no reason, so the text is the same for every failure. */}
+                <LoadError
+                  error={null}
+                  message="Couldn't load the photo."
+                  onRetry={() => {
+                    setPhotoLoad(null);
+                    setPhotoAttempt((attempt) => attempt + 1);
+                  }}
+                  testId="item-detail-photo-error"
+                />
+              </div>
+            ) : itemPhoto ? (
+              <div className="relative">
+                <button
+                  type="button"
+                  data-test-id="item-detail-photo-button"
+                  aria-label={`Open photo for ${item.name}`}
+                  // The editor waits for the photo, which it edits as it is stored.
+                  disabled={!photoLoaded}
+                  onClick={() => setIsPhotoModalOpen(true)}
+                  className="group block w-full overflow-hidden rounded-3xl"
+                >
+                  <img
+                    key={photoAttempt}
+                    data-test-id="item-detail-photo"
+                    src={itemPhoto}
+                    alt={item.name}
+                    decoding="async"
+                    onLoad={() => setPhotoLoad({ url: itemPhoto, loaded: true })}
+                    onError={() => setPhotoLoad({ url: itemPhoto, loaded: false })}
+                    className={cn(
+                      'aspect-square w-full bg-muted object-contain transition duration-150 group-hover:brightness-95',
+                      !photoLoaded && 'invisible',
+                    )}
+                  />
+                </button>
+                {!photoLoaded && (
+                  <div
+                    role="status"
+                    data-test-id="item-detail-photo-loading"
+                    className="absolute inset-0 animate-pulse rounded-3xl bg-muted"
+                  >
+                    <span className="sr-only">Loading the photo…</span>
+                  </div>
+                )}
+                {isBlurOffered && (
+                  <BackgroundBlurButton
+                    isBlurred={originalPhotoVersion !== null}
+                    status={photoBlur.status}
+                    onBlur={photoBlur.blur}
+                    onRestore={photoBlur.restore}
+                    variant="on-muted"
+                    iconOnly
+                    testId="item-detail-blur-button"
+                    className="absolute right-2 bottom-2"
+                  />
+                )}
+              </div>
+            ) : (
               <button
                 type="button"
                 data-test-id="item-detail-photo-button"
-                aria-label={`Open photo for ${item.name}`}
-                // The editor waits for the photo, which it edits as it is stored.
-                disabled={!photoLoaded}
+                aria-label={`Add photo for ${item.name}`}
                 onClick={() => setIsPhotoModalOpen(true)}
-                className="group block w-full overflow-hidden rounded-3xl"
+                className="group overflow-hidden rounded-3xl"
               >
-                <img
-                  key={photoAttempt}
-                  data-test-id="item-detail-photo"
-                  src={itemPhoto}
-                  alt={item.name}
-                  decoding="async"
-                  onLoad={() => setPhotoLoad({ url: itemPhoto, loaded: true })}
-                  onError={() => setPhotoLoad({ url: itemPhoto, loaded: false })}
-                  className={cn(
-                    'aspect-2/1 w-full bg-muted object-cover transition duration-150 group-hover:brightness-95',
-                    !photoLoaded && 'invisible',
-                  )}
-                />
+                <span className="flex aspect-square w-full flex-col items-center justify-center gap-2 bg-muted text-muted-foreground transition duration-150 group-hover:bg-accent">
+                  <ImageIcon className="size-6" aria-hidden="true" />
+                  <span className="text-sm">Add photo</span>
+                </span>
               </button>
-              {!photoLoaded && (
-                <div
-                  role="status"
-                  data-test-id="item-detail-photo-loading"
-                  className="absolute inset-0 animate-pulse rounded-3xl bg-muted"
-                >
-                  <span className="sr-only">Loading the photo…</span>
-                </div>
-              )}
-              {isBlurOffered && (
-                <BackgroundBlurButton
-                  isBlurred={originalPhotoVersion !== null}
-                  status={photoBlur.status}
-                  onBlur={photoBlur.blur}
-                  onRestore={photoBlur.restore}
-                  variant="on-muted"
-                  testId="item-detail-blur-button"
-                  className="absolute right-3 bottom-3"
-                />
-              )}
-            </div>
-            {photoBlur.error && !isPhotoModalOpen && (
-              <p
-                role="alert"
-                data-test-id="item-detail-blur-error"
-                className="text-sm text-destructive"
-              >
-                {photoBlur.error}
-              </p>
             )}
-          </div>
-        ) : (
-          <button
-            type="button"
-            data-test-id="item-detail-photo-button"
-            aria-label={`Add photo for ${item.name}`}
-            onClick={() => setIsPhotoModalOpen(true)}
-            className="group shrink-0 overflow-hidden rounded-3xl"
-          >
-            <span className="flex aspect-2/1 w-full flex-col items-center justify-center gap-2 bg-muted text-muted-foreground transition duration-150 group-hover:bg-accent">
-              <ImageIcon className="size-6" aria-hidden="true" />
-              <span className="text-sm">Add photo</span>
-            </span>
-          </button>
-        )}
 
-        <div className="flex flex-col gap-1">
-          <h2
-            data-test-id="item-detail-name"
-            className="font-heading text-2xl font-medium text-balance wrap-anywhere"
-          >
-            {item.name}
-          </h2>
-          <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-            <span data-test-id="item-detail-category">{ITEM_CATEGORY_LABELS[item.category]}</span>
-            <span aria-hidden="true">·</span>
-            {item.colors.map((color) => (
-              <span
-                key={color}
-                data-test-id={`item-detail-color-${toColorTestIdPart(color)}`}
-                className="flex items-center gap-1.5"
+            <div className="flex flex-col gap-1">
+              <h2
+                data-test-id="item-detail-name"
+                className="font-heading text-2xl font-medium text-balance wrap-anywhere"
               >
-                <span
-                  aria-hidden="true"
-                  className="color-swatch size-2.5 rounded-full border"
-                  style={getItemColorSwatchStyle(color)}
-                />
-                {sentenceCase(color)}
-              </span>
-            ))}
-            {container && (
-              <>
+                {item.name}
+              </h2>
+              <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+                <span data-test-id="item-detail-category">
+                  {ITEM_CATEGORY_LABELS[item.category]}
+                </span>
                 <span aria-hidden="true">·</span>
-                <span data-test-id="item-detail-container">in the {container.name}</span>
-              </>
-            )}
-          </p>
-          <ItemMarkButtons item={item} testId="item-detail-mark" className="pt-3" />
+                {item.colors.map((color) => (
+                  <span
+                    key={color}
+                    data-test-id={`item-detail-color-${toColorTestIdPart(color)}`}
+                    className="flex items-center gap-1.5"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="color-swatch size-2.5 rounded-full border"
+                      style={getItemColorSwatchStyle(color)}
+                    />
+                    {sentenceCase(color)}
+                  </span>
+                ))}
+                {container && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span data-test-id="item-detail-container">in the {container.name}</span>
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+          {photoBlur.error && !isPhotoModalOpen && (
+            <p
+              role="alert"
+              data-test-id="item-detail-blur-error"
+              className="text-sm text-destructive"
+            >
+              {photoBlur.error}
+            </p>
+          )}
+          <ItemMarkButtons item={item} testId="item-detail-mark" />
         </div>
 
         <div className="flex flex-col divide-y divide-border">

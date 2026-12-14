@@ -69,8 +69,8 @@ It adds a model to the image, a setting and a worker process. It also raises the
   - `GET /api/items/{id}/original-photo` answers the original, which the photo's editor turns. Unlike the photo and the thumbnail, it takes the client header: only the editor asks for it, never an `<img>`.
 - **The archive carries the original** beside the photo as `originalPhoto`. An older release refuses an unknown field, so `VERSION` becomes 3, and an import reads 1, 2 and 3.
 - **The item's card:**
-  - A small button on the photo's lower right corner, with the icon `Focus` and the text *Blur background*. While it runs it reads *Blurring…*, and once the photo is blurred, *Restore original*.
-  - The photo's editor offers the same button beside its rotations.
+  - A round button with the icon `Focus` on the photo's lower right corner, named *Blur background*. While it runs a spinner takes the icon's place, and once the photo is blurred, a pressed state of it is named *Restore original*.
+  - The photo's editor offers it beside its rotations with its text: *Blur background*, *Blurring…* while it runs, and *Restore original*.
   - Neither shows without a photo or with the setting `off`.
 - **The capture review, one row:**
   - A round button with the icon `Focus` on the thumbnail's upper right corner, the size of the quantity's badge, labelled *Blur background*. Once the photo is blurred, a pressed state of it labelled *Restore original*.
