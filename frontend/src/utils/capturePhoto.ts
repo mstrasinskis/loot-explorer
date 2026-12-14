@@ -26,18 +26,17 @@ export const photoFailureAlert = (error: unknown): AppDialogOptions =>
 let openInput: HTMLInputElement | null = null;
 
 /**
- * Take a photo through a file input with `capture`, which mobile browsers answer with the camera,
- * without HTTPS on the author's machine. Resolves with the photo, or null when the user cancels.
- * Called in the click handler itself, so that the mobile browser allows the camera.
+ * Take a photo through a file input, without HTTPS on the author's machine. A phone offers its own
+ * choice, which on an iPhone is *Photo Library*, *Take Photo* and *Choose Files*, and a computer
+ * opens its file picker. Without `capture`, which would open the camera alone: a phone's choice
+ * then has the camera and the library both. Resolves with the photo, or null when the user
+ * cancels. Called in the click handler itself, so that the mobile browser allows the camera.
  */
 export const capturePhoto = (): Promise<File | null> =>
   new Promise((resolve, reject) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
-    // The rear camera, and on iOS and Android the camera app itself instead of the
-    // "Photo Library / Take Photo" menu.
-    input.capture = 'environment';
     const settle = (file: File | null) => {
       if (openInput === input) openInput = null;
       resolve(file);

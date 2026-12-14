@@ -6,6 +6,7 @@ What each release changes for the people who run the app and use it. The format 
 
 ### Added
 
+- On a phone, the camera button, *Before you buy* and the photo editor of a thing let you choose a photo from your library as well as take one: an iPhone offers *Photo Library*, *Take Photo* and *Choose Files*.
 - *Ask about it* at the foot of a thing's card starts a message to the assistant with the thing's name.
 - An answer that read the weather opens with a line of the forecast above the reply, such as *Light rain 9:00–16:00 · 9–12 °C · gusts 6 m/s*, one for each day, up to three.
 - `LOG_LEVEL` sets the least level of what the log writes, and `LOG_FORMAT=plain` writes a line's fields as `key=value` pairs in place of a JSON object ([settings.md](docs/settings.md#the-log)).
