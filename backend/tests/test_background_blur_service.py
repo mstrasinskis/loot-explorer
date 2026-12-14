@@ -156,9 +156,10 @@ async def test_a_worker_that_the_system_stops_fails_the_photo_and_the_next_start
     try:
         with (
             caplog.at_level(logging.ERROR, logger="app.background_blur.stops"),
-            pytest.raises(BlurFailed, match="ended with -9"),
+            pytest.raises(ApiError) as raised,
         ):
             await background_blur.blur(PHOTO, None)
+        assert raised.value.code == "out_of_memory"
 
         # Said before the photo's failure, with what to change
         [line] = stop_lines(caplog)

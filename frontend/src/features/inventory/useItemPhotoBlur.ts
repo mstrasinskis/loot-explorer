@@ -6,6 +6,9 @@ import type { BackgroundBlurStatus } from './BackgroundBlurButton';
 
 const NOTHING_FOUND_MESSAGE = "Couldn't find the item on the photo.";
 const BLUR_FAILED_MESSAGE = "Couldn't blur the background.";
+/** The text of `out_of_memory`: the system stopped the model, as Linux does when the memory runs out. */
+export const OUT_OF_MEMORY_MESSAGE =
+  'The server ran out of memory while blurring. Its owner can give it more memory or set a smaller blur model.';
 const RESTORE_FAILED_MESSAGE = "Couldn't restore the original photo.";
 
 type PhotoBlurRun = {
@@ -49,7 +52,10 @@ export const useItemPhotoBlur = (itemId: string, loadedPhoto: string, photoFaile
       setRun(null);
       setError(
         status === 'blurring'
-          ? userMessage(failure, BLUR_FAILED_MESSAGE, { nothing_found: NOTHING_FOUND_MESSAGE })
+          ? userMessage(failure, BLUR_FAILED_MESSAGE, {
+              nothing_found: NOTHING_FOUND_MESSAGE,
+              out_of_memory: OUT_OF_MEMORY_MESSAGE,
+            })
           : userMessage(failure, RESTORE_FAILED_MESSAGE),
       );
     }

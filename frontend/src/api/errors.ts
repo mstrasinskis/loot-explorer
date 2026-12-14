@@ -45,6 +45,7 @@ const ERROR_CODES: Record<ErrorCode, true> = {
   provider_error: true,
   provider_timeout: true,
   out_of_credit: true,
+  out_of_memory: true,
   not_configured: true,
 };
 

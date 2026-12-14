@@ -16,7 +16,8 @@ from fastapi import FastAPI
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.background_blur.service import BackgroundBlur, BlurFailed
+from app.background_blur.service import BackgroundBlur
+from app.errors import ApiError
 from app.models import BackgroundBlurWorker
 from app.schemas import unix_ms
 from tests.background_blur import two_things, worker_command, write_model_files
@@ -83,7 +84,7 @@ async def test_a_worker_that_the_system_stops_keeps_its_row_as_a_stop(
     background_blur = BackgroundBlur("isnet-768", model_dir, worker_command(before=KILLED))
     await background_blur.keep_record(open_session)
 
-    with pytest.raises(BlurFailed, match="ended with -9"):
+    with pytest.raises(ApiError, match="SIGKILL"):
         await background_blur.blur(PHOTO, None)
 
     [stopped] = await rows(open_session)

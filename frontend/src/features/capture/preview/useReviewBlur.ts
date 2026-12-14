@@ -1,5 +1,6 @@
 import React from 'react';
 import { ApiRequestError, userMessage } from '../../../api/errors';
+import { OUT_OF_MEMORY_MESSAGE } from '../../inventory/useItemPhotoBlur';
 import { blurPhoto } from '../backgroundBlurApi';
 import type { PendingItem } from './types';
 
@@ -74,7 +75,9 @@ export const useReviewBlur = (
         if (error instanceof ApiRequestError && error.code === 'nothing_found') {
           setNothingFound((found) => ({ ...found, [current]: photo }));
         } else {
-          setFailure(userMessage(error, BLUR_FAILED_MESSAGE));
+          setFailure(
+            userMessage(error, BLUR_FAILED_MESSAGE, { out_of_memory: OUT_OF_MEMORY_MESSAGE }),
+          );
           setQueue([]);
         }
       })

@@ -11,6 +11,7 @@ that runs when the whole server stops, is a stop, which the log says and the hea
 
 import asyncio
 import json
+import signal
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -110,8 +111,9 @@ class BackgroundBlur:
         its turn raises ClientLeft, and is not blurred.
 
         Raises 404 when the setting is off, 503 `not_configured` when the model's files are
-        missing, and BlurFailed when the worker fails, ends before its answer or takes longer
-        than TIMEOUT_SECONDS."""
+        missing, 503 `out_of_memory` when the system stops the worker with SIGKILL, as Linux does
+        when the memory runs out, and BlurFailed when the worker fails, ends otherwise before its
+        answer or takes longer than TIMEOUT_SECONDS."""
         self.check_offered()
         graph = self._model_dir / graph_file(self.model)
         if not graph.is_file() or not (self._model_dir / WEIGHTS_FILE).is_file():
@@ -126,7 +128,7 @@ class BackgroundBlur:
                 raise ClientLeft
             try:
                 return await asyncio.wait_for(self._run(graph, request), TIMEOUT_SECONDS)
-            except BlurFailed:
+            except (BlurFailed, ApiError):
                 raise
             except TimeoutError:
                 await self._kill()
@@ -149,6 +151,12 @@ class BackgroundBlur:
                 # A worker that exited for want of work as the photo came, which another takes
                 if status == 0 and attempt == 0:
                     continue
+                if status == -signal.SIGKILL:
+                    raise ApiError(
+                        "out_of_memory",
+                        "The system stopped the background blur's worker with SIGKILL, as Linux "
+                        "does when the memory runs out.",
+                    ) from None
                 raise BlurFailed(
                     f"The background blur's worker ended with {status} before its answer."
                 ) from None

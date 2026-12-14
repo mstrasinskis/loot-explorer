@@ -1660,7 +1660,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "invalid_request" | "unauthorized" | "forbidden" | "invalid_signup_password" | "signup_closed" | "unconfirmed" | "not_found" | "name_taken" | "last_passkey" | "unsupported_image" | "image_too_large" | "unsupported_audio" | "audio_too_large" | "request_too_large" | "not_an_archive" | "missing_catalog" | "invalid_catalog" | "unsupported_catalog_version" | "archive_too_large" | "too_many_notes" | "sensitive_content" | "low_confidence" | "unsupported_content" | "nothing_found" | "invalid_model_output" | "call_limit_exceeded" | "rate_limited" | "provider_error" | "provider_timeout" | "out_of_credit" | "not_configured";
+            code: "invalid_request" | "unauthorized" | "forbidden" | "invalid_signup_password" | "signup_closed" | "unconfirmed" | "not_found" | "name_taken" | "last_passkey" | "unsupported_image" | "image_too_large" | "unsupported_audio" | "audio_too_large" | "request_too_large" | "not_an_archive" | "missing_catalog" | "invalid_catalog" | "unsupported_catalog_version" | "archive_too_large" | "too_many_notes" | "sensitive_content" | "low_confidence" | "unsupported_content" | "nothing_found" | "invalid_model_output" | "call_limit_exceeded" | "rate_limited" | "provider_error" | "provider_timeout" | "out_of_credit" | "out_of_memory" | "not_configured";
             /**
              * Details
              * @description The problems of a failed validation, with `invalid_request`, or of an archive's catalog, with `invalid_catalog`. Null otherwise.
@@ -2929,7 +2929,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description not_configured */
+            /** @description out_of_memory, not_configured */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4187,7 +4187,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description not_configured */
+            /** @description out_of_memory, not_configured */
             503: {
                 headers: {
                     [name: string]: unknown;

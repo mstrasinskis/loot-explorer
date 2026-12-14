@@ -1483,6 +1483,7 @@
               "provider_error",
               "provider_timeout",
               "out_of_credit",
+              "out_of_memory",
               "not_configured"
             ],
             "title": "Code",
@@ -3763,7 +3764,7 @@
                 }
               }
             },
-            "description": "not_configured"
+            "description": "out_of_memory, not_configured"
           }
         },
         "security": [
@@ -5793,7 +5794,7 @@
                 }
               }
             },
-            "description": "not_configured"
+            "description": "out_of_memory, not_configured"
           }
         },
         "security": [

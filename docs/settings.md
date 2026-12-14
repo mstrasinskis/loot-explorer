@@ -68,7 +68,7 @@ The model behind *Blur background*, which a person presses on a thing's photo, i
 | `isnet-640` | about 0.48 GB | about 0.8 s, and neighbours stay sharp more often | 1 GB |
 | `off` | none | none | 512 MB |
 
-`isnet-768` blurs as well as `isnet-1024` with three quarters of its memory, and smaller inputs take more of the neighbours for the thing. An instance with less memory than its value needs may have the model stopped by the system in the middle of a photo: the app then says *Couldn't blur the background.*, the server goes on, and the next press starts the model again. The log says each such stop, and one of the whole instance by its host, with what to change, and `/api/health` counts them in `backgroundBlurStops`, after a restart too, so that a value too large for the host shows ([running.md](running.md#the-background-blur)). The start stops on any other value, with `BACKGROUND_BLUR_MODEL Input should be 'isnet-1024', 'isnet-768', 'isnet-640' or 'off'`.
+`isnet-768` blurs as well as `isnet-1024` with three quarters of its memory, and smaller inputs take more of the neighbours for the thing. An instance with less memory than its value needs may have the model stopped by the system in the middle of a photo: the app then says that the server ran out of memory while blurring, the server goes on, and the next press starts the model again. The log says each such stop, and one of the whole instance by its host, with what to change, and `/api/health` counts them in `backgroundBlurStops`, after a restart too, so that a value too large for the host shows ([running.md](running.md#the-background-blur)). The start stops on any other value, with `BACKGROUND_BLUR_MODEL Input should be 'isnet-1024', 'isnet-768', 'isnet-640' or 'off'`.
 
 ## Limits
 

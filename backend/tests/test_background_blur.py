@@ -390,6 +390,28 @@ async def test_missing_model_files_are_not_configured(
         assert error_of(response) == (503, "not_configured")
 
 
+async def test_a_worker_that_the_system_stops_answers_out_of_memory(
+    api: httpx.AsyncClient, app: FastAPI, tmp_path: Path
+) -> None:
+    killed = "import os, signal; os.kill(os.getpid(), signal.SIGKILL)"
+    blur = BackgroundBlur(
+        "isnet-768", write_model_files(tmp_path / "models"), worker_command(before=killed)
+    )
+    app.dependency_overrides[get_background_blur] = lambda: blur
+    token = await create_account(api)
+    item_id, _ = await create_item(api, token)
+    await put_photo(api, token, item_id, PHOTO)
+    try:
+        for response in (await post_blur(api, token), await blur_item(api, token, item_id)):
+            assert error_of(response) == (503, "out_of_memory")
+    finally:
+        await blur.close()
+
+    # The photo stays as it was, with no original beside it.
+    assert len(photo_files(tmp_path)) == 1
+    assert blur.stop_count == 2
+
+
 async def test_the_log_holds_the_time_and_no_photo(
     api: httpx.AsyncClient, background_blur: WatchedBlur, caplog: pytest.LogCaptureFixture
 ) -> None:

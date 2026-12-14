@@ -743,7 +743,7 @@ An error has the body `{"error": {"code", "message", "details"}, "usage"}`. Its 
 | The server cannot be reached | The frontend retries network errors and 5xx answers three times, never a 4xx. A message to the assistant goes again only by its retry button, under its ID, so it never runs twice. |
 | An upload is refused | A body over the limit gets 413 before the sign-in is read, and a photo or a recording is checked by its bytes, not its name. |
 | An import is refused | The whole archive is checked before anything is written, with a code per kind of problem. |
-| The background blur fails | A photo of nothing that the model finds is 422 `nothing_found`, and the photo stays. A worker that the system stops, or that takes longer than a minute, ends that request with 500, and the next photo starts another. A stop by the system, or of the whole server while the worker ran, stays in the database, and the log and the health check say it ([running.md](running.md#the-background-blur)). |
+| The background blur fails | A photo of nothing that the model finds is 422 `nothing_found`, and the photo stays. A worker that the system stops ends that request with 503 `out_of_memory`, whose text tells the person that the server ran out of memory, and one that takes longer than a minute with 500; the next photo starts another. A stop by the system, or of the whole server while the worker ran, stays in the database, and the log and the health check say it ([running.md](running.md#the-background-blur)). |
 | The migration refuses | A database that an earlier build sealed stays as it is, and the server does not start ([running.md](running.md#the-server-does-not-start)). |
 
 ## Known limits and possible improvements

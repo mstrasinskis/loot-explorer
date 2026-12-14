@@ -50,7 +50,7 @@ It adds a model to the image, a setting and a worker process. It also raises the
 - **One worker process runs the model, one item at a time.**
   - The first request starts the worker. The worker loads the graph with the arena and the memory pattern off, and exits after a minute without work, so the memory goes back to the system.
   - Requests wait their turn. No database transaction stays open during a run.
-  - A worker that ends unexpectedly stays in the database as a stop, so that a setting too large for the host shows, after a restart too. These are a worker that the system stopped, -9 when Linux stopped it for want of memory, and one that still ran when the whole server stopped, which the next start finds. The log says each stop with what to change, and the health check gives their count and the last.
+  - A worker that ends unexpectedly stays in the database as a stop, so that a setting too large for the host shows, after a restart too. These are a worker that the system stopped, -9 when Linux stopped it for want of memory, and one that still ran when the whole server stopped, which the next start finds. The log says each stop with what to change, and the health check gives their count and the last. A photo whose worker the system stopped gets 503 `out_of_memory`, whose text tells the person that the server ran out of memory.
 - **What a run does:**
   1. It makes the item's mask on the crop.
   2. Given the item's box, it cuts the mask to the box with a soft margin. The capture review knows the box, and a stored item does not.
