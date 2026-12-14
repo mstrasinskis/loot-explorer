@@ -28,6 +28,7 @@ from starlette.routing import Route
 
 from app.assistant.history import append_message, fold_into_summary
 from app.auth import accounts as accounts_service
+from app.auth import delete_account as delete_command
 from app.auth.one_time_codes import set_recovery_code
 from app.auth.sign_ins import SIGN_IN_DAYS
 from app.auth.tokens import (
@@ -1013,3 +1014,72 @@ async def test_the_command_lists_the_names_with_their_creation_dates(
 
     today = datetime.now(UTC).date().isoformat()
     assert capsys.readouterr().out.splitlines() == [f"{today}  {name}" for name in names]
+
+
+async def test_the_delete_command_deletes_the_account_once_its_name_is_typed(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    db_engine: AsyncEngine,
+    make_settings: Callable[..., Settings],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    name, passkey, others = "Ana Lee", FakeAuthenticator(), FakeAuthenticator()
+    token = await create_account(api, name, authenticator=passkey)
+    other_token = await create_account(api, authenticator=others)
+    await fill_account(api, db_connection, token, passkey)
+    await fill_account(api, db_connection, other_token, others)
+    account_id = await account_id_of(db_connection, token)
+    other_id = await account_id_of(db_connection, other_token)
+    # The name is found whatever its case, and typed again as the instance shows it.
+    run_on(monkeypatch, delete_command, make_settings(), db_engine, ["ana lee"], f"{name}\n")
+
+    assert await delete_command.main() == 0
+
+    out = capsys.readouterr().out
+    assert out.startswith(f"{name} holds 2 things. Deleting it takes them")
+    assert out.endswith(f"Deleted {name}.\n")
+    columns = [Account.id] + [table.c.account_id for table in account_tables()]
+    for column in columns:
+        assert set(await db_connection.scalars(select(column))) == {other_id}, column
+    assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]
+    assert not (tmp_path / "data" / "photos" / str(account_id)).exists()
+    response = await api.get("/api/accounts/me", headers=bearer(token))
+    assert response.status_code == 401
+    assert (await api.get("/api/accounts/me", headers=bearer(other_token))).status_code == 200
+
+
+@pytest.mark.parametrize("typed", ["", "ana lee", "Ana"])
+async def test_the_delete_command_deletes_nothing_unless_the_name_is_typed_as_shown(
+    typed: str,
+    api: httpx.AsyncClient,
+    db_engine: AsyncEngine,
+    make_settings: Callable[..., Settings],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    token = await create_account(api, "Ana Lee")
+    run_on(monkeypatch, delete_command, make_settings(), db_engine, ["Ana Lee"], f"{typed}\n")
+
+    assert await delete_command.main() == 1
+
+    captured = capsys.readouterr()
+    assert captured.out.startswith("Ana Lee holds 0 things.")
+    assert captured.err == "The name was not typed, so nothing was deleted.\n"
+    assert await is_signed_in(api, token)
+
+
+async def test_the_delete_command_refuses_an_unknown_name(
+    api: httpx.AsyncClient,
+    db_engine: AsyncEngine,
+    make_settings: Callable[..., Settings],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    await create_account(api)
+    run_on(monkeypatch, delete_command, make_settings(), db_engine, [new_name()], "")
+
+    assert await delete_command.main() == 1
+
+    assert capsys.readouterr() == ("", "No account has this name.\n")

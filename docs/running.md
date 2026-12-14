@@ -91,6 +91,16 @@ The names, each with the day its catalog was created:
 docker compose exec loot-explorer python -m app.auth.accounts
 ```
 
+### Deleting somebody's catalog
+
+To take somebody's catalog off the instance, delete their account by its name, whatever its case:
+
+```bash
+docker compose exec loot-explorer python -m app.auth.delete_account NAME
+```
+
+It says how many things the catalog holds and asks for the name, typed again as it shows it; anything else deletes nothing. Then it deletes the account with its things and their photos, its notes, its conversation, its Before you buy sessions and its passkeys, and every device of it signs out at once, while the server runs. It cannot be undone, and a backup taken before still holds the catalog. A person deletes their own catalog in Settings, with *Delete catalog*.
+
 ### On a host in the cloud
 
 The same commands run in a shell of the service's container, without `docker compose exec loot-explorer`. Nobody has run them there yet, so a first try may find what the hosts' documentation leaves unsaid, such as a shell without the image's working directory or settings.

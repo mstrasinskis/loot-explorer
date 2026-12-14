@@ -164,11 +164,12 @@ uv run python -m app.search.backfill demo
 uv run python -m app.search.backfill
 ```
 
-There is no administrator and no role: whoever runs the instance runs these commands. A person whose devices hold no passkey that the server knows, and who has no device still signed in to give a code from *Add a device*, asks them for a recovery code. The first command prints one, sixteen characters that live an hour, in place of the account's last code, and ends no sign-in; *Use a code* on the start screen takes the name and the code, adds a passkey of the device, and ends every other sign-in of the account then. The catalog stays as it is. The second command lists the accounts' names with the days they were made.
+There is no administrator and no role: whoever runs the instance runs these commands. A person whose devices hold no passkey that the server knows, and who has no device still signed in to give a code from *Add a device*, asks them for a recovery code. The first command prints one, sixteen characters that live an hour, in place of the account's last code, and ends no sign-in; *Use a code* on the start screen takes the name and the code, adds a passkey of the device, and ends every other sign-in of the account then. The catalog stays as it is. The second command lists the accounts' names with the days they were made. The third deletes an account with everything it holds, its photos included, once its name is typed again as the command shows it, and signs its devices out.
 
 ```bash
 uv run python -m app.auth.recovery_code demo
 uv run python -m app.auth.accounts
+uv run python -m app.auth.delete_account demo
 ```
 
 The knowledge base is the library in `knowledge/`, chunked and embedded into `knowledge_chunks`. The ingestion makes the table match the directory: it embeds and adds the chunks that the table lacks, then deletes the ones that no document produces any more. A second run therefore changes nothing and calls no model. Run it after a change to the library, to the chunker in `app/knowledge/chunking.py` or to `EMBEDDING_MODEL`. Embedding the whole library costs under $0.001. It prints counts, tokens and cost, and a failed request stops it with exit status 1, before it deletes anything.

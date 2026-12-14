@@ -4,6 +4,10 @@ What each release changes for the people who run the app and use it. The format 
 
 ## [Unreleased]
 
+### Added
+
+- `python -m app.auth.delete_account NAME` deletes an account with its catalog, once its name is typed again, for whoever runs the instance ([running.md](docs/running.md#deleting-somebodys-catalog)).
+
 ### Changed
 
 - The editor's *Colors* fills the button of each picked color, where a lighter background made it hard to tell from the others.

@@ -65,11 +65,6 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 - **Why:** each account has a catalog of its own, and nothing shares one. A household expects one inventory that several people open and edit.
 - **Where to start:** until it is built, a household shares one account, each person with a passkey of their own ([ADR-0043](adr/0043-accounts-with-passkeys-alone.md)). Sharing proper needs members of a catalog, and an answer to [edit conflicts between devices](#edit-conflicts-between-devices).
 
-### Managing the people of an instance
-
-- **Why:** whoever runs an instance has two commands, to list the accounts and to print a recovery code ([ADR-0043](adr/0043-accounts-with-passkeys-alone.md)). Removing somebody's catalog takes a recovery code, which signs their devices out, and a passkey made as them.
-- **Where to start:** a command that deletes an account by its name. A screen for it needs an administrator, which an instance has none of.
-
 ### Keys for scripts
 
 - **Why:** people automate what they host: a nightly export, a home automation that reads the catalog. With the token and the password gone ([ADR-0043](adr/0043-accounts-with-passkeys-alone.md)), a script takes the secret of a sign-in that a browser opened, from its cookie, and sends it as the Bearer until it expires ([ADR-0040](adr/0040-the-sign-in-in-a-cookie.md)). The image serves no interactive API pages, since `/docs` loads scripts that the site's policy refuses, and `/openapi.json` describes the API.

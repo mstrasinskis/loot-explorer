@@ -19,6 +19,7 @@ uv run python -m app.openapi_export   # rewrite openapi.json after an API change
 uv run python -m app.seed             # a new account with the seed catalog, embedded, under the name it asks for, with a recovery code
 uv run python -m app.search.backfill  # embed the items and functions without a current vector, of one account by its name or of every account; spends credits
 uv run python -m app.auth.accounts    # list the accounts' names with the days they were made
+uv run python -m app.auth.delete_account NAME   # delete an account with everything it holds, once its name is typed again
 uv run python -m app.auth.recovery_code NAME    # print a one-time code that brings an account's person back in, for an hour
 uv run python -m app.backup           # a copy of the data directory into its backup/, or the directory named, while the server runs
 uv run python -m app.knowledge.ingest # make the knowledge base match knowledge/, the help in knowledge/help/ included; spends credits
