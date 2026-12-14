@@ -41,6 +41,8 @@ def test_health_returns_ok_with_the_version_and_the_source_without_outbound_call
         "version": app_version(),
         "sourceUrl": f"{REPOSITORY_URL}/tree/v{app_version()}",
         "backgroundBlur": True,
+        "backgroundBlurStops": 0,
+        "lastBackgroundBlurStop": None,
     }
 
 

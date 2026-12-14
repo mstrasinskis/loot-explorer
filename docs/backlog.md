@@ -207,7 +207,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 - **Built:** [ADR-0044](adr/0044-background-blur-by-a-model-in-the-image.md). The person runs *Blur background* by hand on an item's card, in its photo's editor or in the capture review, on one row or on every kept row. IS-Net runs in the image at an input of 768 px, which the setting `BACKGROUND_BLUR_MODEL` changes or turns off, and the original photo stays beside the blurred one until *Restore original*. The setting's figures were measured on Linux, in Docker with two CPUs of the author's Mac, and in the image capped at 1 GB ([settings.md](settings.md#the-background-blur)).
 - **Why it stays here:** nobody has run the image with the model on a host in the cloud, whose memory and CPUs may not match the measurement, nor pressed the buttons on a real phone. A stored item's photo has no box, so its card may leave a neighbour sharp that the review would have cut away.
-- **Where to start:** on the author's server, after the upgrade, blur a dozen photos on the card and in a review, and read the service's memory and the log's `blur_ms`. For the card, the item's box within its photo could be kept beside the photo, as the review knows it.
+- **Where to start:** on the author's server, after the upgrade, blur a dozen photos on the card and in a review, and read the service's memory, the log's `blur_ms` and `backgroundBlurStops` in `/api/health`, which counts the model's stops for want of memory. For the card, the item's box within its photo could be kept beside the photo, as the review knows it.
 
 ### Edit conflicts between devices
 

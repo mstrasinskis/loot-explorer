@@ -4,14 +4,16 @@ without work (app/background_blur/worker.py), blurring one photo at a time while
 their turn.
 
 The worker is started with the server's interpreter from the backend's folder, so that it runs as
-the server's user, and its log lines go to the server's log.
+the server's user, and its log lines go to the server's log. A worker that the system stops, or
+that runs when the whole server stops, is a stop, which the log says and the health check counts
+(app/background_blur/stops.py).
 """
 
 import asyncio
 import json
-import logging
 import sys
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -25,7 +27,17 @@ from app.background_blur.model_files import (
     graph_file,
 )
 from app.background_blur.protocol import HEADER, message
+from app.background_blur.stops import (
+    Stop,
+    log_stop,
+    recorded_stops,
+    stopped_with_the_server,
+    worker_ended,
+    worker_started,
+    worker_stopped,
+)
 from app.config import BACKEND_DIR
+from app.db import SessionFactory
 from app.disconnect import ClientLeft
 from app.errors import ApiError
 
@@ -35,8 +47,6 @@ WORKER = (sys.executable, "-m", "app.background_blur.worker")
 TIMEOUT_SECONDS = 60
 # How long the worker has to exit once its input is closed, before it is killed
 EXIT_SECONDS = 5
-
-logger = logging.getLogger(__name__)
 
 
 class WorkerGone(Exception):
@@ -49,7 +59,10 @@ class BlurFailed(RuntimeError):
 
 class BackgroundBlur:
     """The worker of BACKGROUND_BLUR_MODEL, started when a photo comes and gone after a minute
-    without one. `worker` is the command that runs it, with the graph's path after it."""
+    without one. `worker` is the command that runs it, with the graph's path after it.
+
+    `stop_count` and `last_stop` are the stops of its workers, for the health check: those of
+    this server's run, and once `keep_record()` has opened the record, those before it."""
 
     def __init__(
         self,
@@ -62,10 +75,27 @@ class BackgroundBlur:
         self._worker = list(worker)
         self._turn = asyncio.Lock()
         self._process: asyncio.subprocess.Process | None = None
+        self._open_session: SessionFactory | None = None
+        # The task that records the end of `_process`, and every such task that runs
+        self._watching: asyncio.Task[None] | None = None
+        self._watchers: set[asyncio.Task[None]] = set()
+        # The workers that this server stops itself, whose end is no stop
+        self._stopped_here: set[asyncio.subprocess.Process] = set()
+        self.stop_count = 0
+        self.last_stop: Stop | None = None
 
     @property
     def offered(self) -> bool:
         return self.model != "off"
+
+    async def keep_record(self, open_session: SessionFactory) -> None:
+        """Record the workers in the database from here on, at the server's start, before the
+        first photo. Each worker that still ran when the server last stopped becomes a stop,
+        which the log says, and the stops recorded so far are counted."""
+        self._open_session = open_session
+        for stop in await stopped_with_the_server(open_session):
+            log_stop(stop)
+        self.stop_count, self.last_stop = await recorded_stops(open_session)
 
     def check_offered(self) -> None:
         """404 on an instance whose BACKGROUND_BLUR_MODEL is off."""
@@ -115,11 +145,10 @@ class BackgroundBlur:
                 return await self._exchange(process, request)
             except WorkerGone:
                 status = await process.wait()
-                self._process = None
+                await self._ended()
                 # A worker that exited for want of work as the photo came, which another takes
                 if status == 0 and attempt == 0:
                     continue
-                logger.warning("background blur worker ended %s", json.dumps({"status": status}))
                 raise BlurFailed(
                     f"The background blur's worker ended with {status} before its answer."
                 ) from None
@@ -128,14 +157,46 @@ class BackgroundBlur:
     async def _started(self, graph: Path) -> asyncio.subprocess.Process:
         if self._process is not None and self._process.returncode is None:
             return self._process
-        self._process = await asyncio.create_subprocess_exec(
+        process = await asyncio.create_subprocess_exec(
             *self._worker,
             str(graph),
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             cwd=BACKEND_DIR,
         )
-        return self._process
+        self._process = process
+        self._watching = asyncio.create_task(self._watch(process))
+        self._watchers.add(self._watching)
+        self._watching.add_done_callback(self._watchers.discard)
+        return process
+
+    async def _watch(self, process: asyncio.subprocess.Process) -> None:
+        """The record of a worker from its start to its end. Nothing stays of a worker that ends
+        as it should, idle, at the server's end or stopped by this server, while one that the
+        system stops, or that fails, is a stop."""
+        open_session = self._open_session
+        row = None if open_session is None else await worker_started(open_session, self.model)
+        status = await process.wait()
+        stopped_here = process in self._stopped_here
+        self._stopped_here.discard(process)
+        if status == 0 or stopped_here:
+            if open_session is not None and row is not None:
+                await worker_ended(open_session, row)
+            return
+        stop = Stop(datetime.now(UTC), self.model, status)
+        self.stop_count += 1
+        self.last_stop = stop
+        log_stop(stop)
+        if open_session is not None and row is not None:
+            await worker_stopped(open_session, row, stop)
+
+    async def _ended(self) -> None:
+        """Once the worker has exited, or has been killed, wait for the record of its end, which
+        goes on when the photo is cut short."""
+        self._process = None
+        watching, self._watching = self._watching, None
+        if watching is not None:
+            await asyncio.shield(watching)
 
     async def _exchange(
         self, process: asyncio.subprocess.Process, request: bytes
@@ -156,24 +217,29 @@ class BackgroundBlur:
         raise BlurFailed(f"The background blur's worker failed on the photo: {head['error']}.")
 
     async def _kill(self) -> None:
-        process, self._process = self._process, None
+        process = self._process
         if process is not None and process.returncode is None:
+            self._stopped_here.add(process)
             process.kill()
             await process.wait()
+        await self._ended()
 
     async def close(self) -> None:
         """Let the worker exit, at the server's end: its input closes, and it is killed if it
-        has not exited within EXIT_SECONDS."""
-        process, self._process = self._process, None
-        if process is None or process.returncode is not None:
-            return
-        assert process.stdin is not None
-        process.stdin.close()
-        try:
-            await asyncio.wait_for(process.wait(), EXIT_SECONDS)
-        except TimeoutError:
-            process.kill()
-            await process.wait()
+        has not exited within EXIT_SECONDS. The records of the workers' ends are written before
+        it returns, while the database is still open."""
+        process = self._process
+        if process is not None and process.returncode is None:
+            assert process.stdin is not None
+            process.stdin.close()
+            try:
+                await asyncio.wait_for(process.wait(), EXIT_SECONDS)
+            except TimeoutError:
+                self._stopped_here.add(process)
+                process.kill()
+                await process.wait()
+        await self._ended()
+        await asyncio.gather(*self._watchers)
 
 
 def get_background_blur(request: Request) -> BackgroundBlur:

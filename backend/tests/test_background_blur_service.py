@@ -1,11 +1,13 @@
 """The background blur as the app reaches it (app/background_blur/service.py), over the real worker
 (app/background_blur/worker.py) on a stand-in of the model: one worker for the photos that come,
 its exit after a time without work, the start of another, a worker that ends or fails, a photo
-that takes too long, a client that left, and the setting off."""
+that takes too long, a client that left, and the setting off. tests/test_background_blur_stops.py
+tests the record of the stops in the database."""
 
 import asyncio
-import json
 import logging
+import os
+import signal
 from pathlib import Path
 
 import pytest
@@ -49,12 +51,11 @@ def once_then(tmp_path: Path, first: str) -> str:
     return f"import pathlib\nif not pathlib.Path({str(marker)!r}).exists():\n    pathlib.Path({str(marker)!r}).touch()\n    {first}"
 
 
-def ended_lines(caplog: pytest.LogCaptureFixture) -> list[dict[str, object]]:
-    prefix = "background blur worker ended "
+def stop_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [
-        json.loads(record.getMessage().removeprefix(prefix))
+        record.getMessage()
         for record in caplog.records
-        if record.getMessage().startswith(prefix)
+        if record.name == "app.background_blur.stops" and record.levelno == logging.ERROR
     ]
 
 
@@ -121,12 +122,13 @@ async def test_a_worker_that_exits_as_the_photo_comes_is_replaced_once(
     command = worker_command(before=once_then(tmp_path, "sys.exit(0)"))
     background_blur = BackgroundBlur("isnet-768", model_dir, command)
     try:
-        with caplog.at_level(logging.WARNING, logger="app.background_blur.service"):
+        with caplog.at_level(logging.ERROR, logger="app.background_blur.stops"):
             assert await background_blur.blur(PHOTO, None) is not None
     finally:
         await background_blur.close()
 
-    assert ended_lines(caplog) == []
+    assert stop_lines(caplog) == []
+    assert background_blur.stop_count == 0
 
 
 async def test_a_worker_that_ends_again_fails_the_photo(
@@ -135,12 +137,14 @@ async def test_a_worker_that_ends_again_fails_the_photo(
     background_blur = BackgroundBlur("isnet-768", model_dir, program("pass"))
 
     with (
-        caplog.at_level(logging.WARNING, logger="app.background_blur.service"),
+        caplog.at_level(logging.ERROR, logger="app.background_blur.stops"),
         pytest.raises(BlurFailed, match="ended with 0"),
     ):
         await background_blur.blur(PHOTO, None)
 
-    assert ended_lines(caplog) == [{"status": 0}]
+    # A worker that exits with 0 ended as a worker may, and is no stop.
+    assert stop_lines(caplog) == []
+    assert background_blur.stop_count == 0
     assert background_blur._process is None
 
 
@@ -151,15 +155,64 @@ async def test_a_worker_that_the_system_stops_fails_the_photo_and_the_next_start
     background_blur = BackgroundBlur("isnet-768", model_dir, worker_command(before=killed))
     try:
         with (
-            caplog.at_level(logging.WARNING, logger="app.background_blur.service"),
+            caplog.at_level(logging.ERROR, logger="app.background_blur.stops"),
             pytest.raises(BlurFailed, match="ended with -9"),
         ):
             await background_blur.blur(PHOTO, None)
-        assert ended_lines(caplog) == [{"status": -9}]
+
+        # Said before the photo's failure, with what to change
+        [line] = stop_lines(caplog)
+        assert "stopped by SIGKILL, which Linux sends when the memory runs out" in line
+        assert "set BACKGROUND_BLUR_MODEL to a smaller input or to off" in line
+        assert line.endswith('{"model": "isnet-768", "exit_status": -9}')
+        assert background_blur.stop_count == 1
+        assert background_blur.last_stop is not None
+        assert (background_blur.last_stop.model, background_blur.last_stop.exit_status) == (
+            "isnet-768",
+            -9,
+        )
 
         assert await background_blur.blur(PHOTO, None) is not None
     finally:
         await background_blur.close()
+
+    assert background_blur.stop_count == 1
+
+
+async def test_a_worker_that_the_system_stops_between_photos_is_a_stop(
+    model_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    background_blur = BackgroundBlur("isnet-768", model_dir, worker_command())
+    with caplog.at_level(logging.ERROR, logger="app.background_blur.stops"):
+        try:
+            await background_blur.blur(PHOTO, None)
+            process = background_blur._process
+            assert process is not None
+            os.kill(process.pid, signal.SIGKILL)
+            assert await exited(background_blur) == -9
+        finally:
+            await background_blur.close()
+
+    assert len(stop_lines(caplog)) == 1
+    assert background_blur.stop_count == 1
+
+
+async def test_a_worker_that_fails_is_a_stop_without_the_advice_on_memory(
+    model_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    background_blur = BackgroundBlur("isnet-768", model_dir, program("raise SystemExit(3)"))
+
+    with (
+        caplog.at_level(logging.ERROR, logger="app.background_blur.stops"),
+        pytest.raises(BlurFailed, match="ended with 3"),
+    ):
+        await background_blur.blur(PHOTO, None)
+
+    assert stop_lines(caplog) == [
+        "The background blur's worker stopped unexpectedly. "
+        '{"model": "isnet-768", "exit_status": 3}'
+    ]
+    assert background_blur.stop_count == 1
 
 
 async def test_a_photo_that_the_worker_cannot_read_fails_and_the_worker_stays(
@@ -191,6 +244,8 @@ async def test_a_photo_that_takes_too_long_stops_the_worker(
 
     assert asyncio.get_running_loop().time() - started < 5
     assert background_blur._process is None
+    # This server stopped it, which is no stop of the system.
+    assert background_blur.stop_count == 0
 
 
 async def test_a_blur_cut_short_stops_the_worker(model_dir: Path, tmp_path: Path) -> None:
@@ -210,6 +265,7 @@ async def test_a_blur_cut_short_stops_the_worker(model_dir: Path, tmp_path: Path
 
     assert process is not None and process.returncode == -9
     assert background_blur._process is None
+    assert background_blur.stop_count == 0
 
 
 async def test_the_photos_take_turns(model_dir: Path) -> None:

@@ -349,3 +349,23 @@ class UsageRecord(Base):
     cost_cents: Mapped[float]
     # Set when the billed request failed
     error_code: Mapped[str | None]
+
+
+class BackgroundBlurWorker(Base):
+    """A worker of the background blur that runs, or that stopped unexpectedly
+    (docs/adr/0044-background-blur-by-a-model-in-the-image.md). The server writes the row as the
+    worker starts and deletes it when the worker ends as it should, so that what stays tells
+    whether the instance has too little memory for its model (app/background_blur/stops.py)."""
+
+    __tablename__ = "background_blur_workers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # The BACKGROUND_BLUR_MODEL that it ran
+    model: Mapped[str]
+    started_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    # Null while it runs. Otherwise when the server learned of its stop: at once, or at the next
+    # start for a worker that ran when the whole server stopped
+    stopped_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    # Its exit status, negative for the signal that stopped it, as -9 is SIGKILL, which Linux
+    # sends when the memory runs out; null for a worker that stopped with the server
+    exit_status: Mapped[int | None]

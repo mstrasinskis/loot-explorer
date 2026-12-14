@@ -469,8 +469,10 @@ export interface paths {
         };
         /**
          * Health
-         * @description The server's status, with the version, the source and whether it blurs a photo's
-         *     background, which need no sign-in (docs/adr/0035-releases-and-versions.md).
+         * @description The server's status, with the version, the source, whether it blurs a photo's
+         *     background and the stops of the blur's worker, which need no sign-in
+         *     (docs/adr/0035-releases-and-versions.md, docs/adr/0044-background-blur-by-a-model-in-the-
+         *     image.md).
          */
         get: operations["health"];
         put?: never;
@@ -1170,6 +1172,24 @@ export interface components {
              */
             type: "step";
         };
+        /** BackgroundBlurStop */
+        BackgroundBlurStop: {
+            /**
+             * Exitstatus
+             * @description The worker's exit status, negative for the signal that stopped it: -9 is SIGKILL, which Linux sends when the memory runs out. Null when the whole server stopped while the worker ran, as a host stops an instance beyond its memory
+             */
+            exitStatus: number | null;
+            /**
+             * Model
+             * @description The BACKGROUND_BLUR_MODEL that the worker ran
+             */
+            model: string;
+            /**
+             * Stoppedat
+             * @description When the server learned of the stop, in Unix milliseconds: at once, or at its next start when the whole server stopped
+             */
+            stoppedAt: number;
+        };
         /** BeforeYouBuyClose */
         BeforeYouBuyClose: {
             /**
@@ -1804,6 +1824,13 @@ export interface components {
              * @description Whether the instance blurs the background of a photo: false when its BACKGROUND_BLUR_MODEL is off
              */
             backgroundBlur: boolean;
+            /**
+             * Backgroundblurstops
+             * @description How many times the background blur's worker stopped unexpectedly on this data directory, which says that the instance may have too little memory for its model
+             */
+            backgroundBlurStops: number;
+            /** @description The last of those stops, or null */
+            lastBackgroundBlurStop: components["schemas"]["BackgroundBlurStop"] | null;
             /**
              * Sourceurl
              * @description Where the source of this version is, SOURCE_URL

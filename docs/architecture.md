@@ -90,7 +90,7 @@ flowchart TB
     env ~~~ lib
 ```
 
-Each table of an account's content holds the account's ID, every query filters by it, and the foreign keys between an account's rows include it, so a deletion cascades through them all ([backend/app/AGENTS.md](../backend/app/AGENTS.md)). The content is stored in the clear, and only the sign-ins' secrets and the one-time codes are hashed ([ADR-0039](adr/0039-no-encryption-at-rest.md)). Whoever holds the data directory, or a copy, reads every catalog, so the disk's encryption guards it ([install.md](install.md#keep-the-data-safe)).
+Each table of an account's content holds the account's ID, every query filters by it, and the foreign keys between an account's rows include it, so a deletion cascades through them all ([backend/app/AGENTS.md](../backend/app/AGENTS.md)). `background_blur_workers` belongs to the instance and holds no content: a row for each worker of the background blur that runs or that stopped unexpectedly. The content is stored in the clear, and only the sign-ins' secrets and the one-time codes are hashed ([ADR-0039](adr/0039-no-encryption-at-rest.md)). Whoever holds the data directory, or a copy, reads every catalog, so the disk's encryption guards it ([install.md](install.md#keep-the-data-safe)).
 
 ```mermaid
 erDiagram
@@ -138,6 +138,11 @@ erDiagram
     usage_records {
         text kind
         float cost_cents
+    }
+    background_blur_workers {
+        text model "the BACKGROUND_BLUR_MODEL that it ran"
+        datetime stopped_at "null while it runs"
+        int exit_status "-9 for SIGKILL, null when the server stopped"
     }
 ```
 
@@ -240,7 +245,7 @@ The contract, with each route's error codes, is [backend/openapi.json](../backen
 
 | Method | Path | What it does |
 |--------|------|--------------|
-| `GET` | `/api/health` | the status, the version and whether the background blur is offered |
+| `GET` | `/api/health` | the status, the version, whether the background blur is offered, and how many times its model stopped unexpectedly, with the last |
 | `POST` | `/api/accounts/options` | the options of a new catalog's first passkey, with the name and the sign-up password |
 | `POST` | `/api/accounts` | creates the catalog with that passkey, and signs the device in |
 | `GET`, `DELETE` | `/api/accounts/me` | the account; deletes the catalog, confirmed by a passkey |
@@ -360,6 +365,8 @@ sequenceDiagram
 ### Background blur
 
 A person blurs a photo's background by hand, a stored item's on its card or in its editor, and a pending item's in the capture review, one at a time or every kept row in turn ([ADR-0044](adr/0044-background-blur-by-a-model-in-the-image.md)). The model runs in a worker process that the first photo starts: one photo at a time, the others waiting their turn, with no transaction open meanwhile, and it exits after a minute without one, which gives its memory back. The review sends the item's box within its crop, `POST /api/background-blur`, which stores nothing, and the save sends the blurred photo with its original. A stored item has no box, so the whole photo counts.
+
+Each worker has a row in `background_blur_workers` from its start, deleted when it ends as it should. What stays is a stop, which says that the instance may have too little memory for its model: a worker that the system stopped, with its exit status, -9 when Linux stopped it for want of memory, which it does to the worker before the server, and one that still ran when the whole server stopped, which the next start finds, since a host stops an instance beyond its memory that way. The log says each with what to change, and `GET /api/health` gives their count and the last, after a restart too ([running.md](running.md#the-background-blur)).
 
 ```mermaid
 sequenceDiagram
@@ -736,7 +743,7 @@ An error has the body `{"error": {"code", "message", "details"}, "usage"}`. Its 
 | The server cannot be reached | The frontend retries network errors and 5xx answers three times, never a 4xx. A message to the assistant goes again only by its retry button, under its ID, so it never runs twice. |
 | An upload is refused | A body over the limit gets 413 before the sign-in is read, and a photo or a recording is checked by its bytes, not its name. |
 | An import is refused | The whole archive is checked before anything is written, with a code per kind of problem. |
-| The background blur fails | A photo of nothing that the model finds is 422 `nothing_found`, and the photo stays. A worker that the system stops, or that takes longer than a minute, ends that request with 500, and the next photo starts another ([running.md](running.md#the-background-blur)). |
+| The background blur fails | A photo of nothing that the model finds is 422 `nothing_found`, and the photo stays. A worker that the system stops, or that takes longer than a minute, ends that request with 500, and the next photo starts another. A stop by the system, or of the whole server while the worker ran, stays in the database, and the log and the health check say it ([running.md](running.md#the-background-blur)). |
 | The migration refuses | A database that an earlier build sealed stays as it is, and the server does not start ([running.md](running.md#the-server-does-not-start)). |
 
 ## Known limits and possible improvements

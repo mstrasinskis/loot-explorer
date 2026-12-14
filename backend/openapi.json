@@ -374,6 +374,39 @@
         "title": "AssistantStepEvent",
         "type": "object"
       },
+      "BackgroundBlurStop": {
+        "properties": {
+          "exitStatus": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The worker's exit status, negative for the signal that stopped it: -9 is SIGKILL, which Linux sends when the memory runs out. Null when the whole server stopped while the worker ran, as a host stops an instance beyond its memory",
+            "title": "Exitstatus"
+          },
+          "model": {
+            "description": "The BACKGROUND_BLUR_MODEL that the worker ran",
+            "title": "Model",
+            "type": "string"
+          },
+          "stoppedAt": {
+            "description": "When the server learned of the stop, in Unix milliseconds: at once, or at its next start when the whole server stopped",
+            "title": "Stoppedat",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stoppedAt",
+          "model",
+          "exitStatus"
+        ],
+        "title": "BackgroundBlurStop",
+        "type": "object"
+      },
       "BeforeYouBuyClose": {
         "additionalProperties": false,
         "properties": {
@@ -1737,6 +1770,22 @@
             "title": "Backgroundblur",
             "type": "boolean"
           },
+          "backgroundBlurStops": {
+            "description": "How many times the background blur's worker stopped unexpectedly on this data directory, which says that the instance may have too little memory for its model",
+            "title": "Backgroundblurstops",
+            "type": "integer"
+          },
+          "lastBackgroundBlurStop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackgroundBlurStop"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last of those stops, or null"
+          },
           "sourceUrl": {
             "description": "Where the source of this version is, SOURCE_URL",
             "title": "Sourceurl",
@@ -1757,7 +1806,9 @@
           "status",
           "version",
           "sourceUrl",
-          "backgroundBlur"
+          "backgroundBlur",
+          "backgroundBlurStops",
+          "lastBackgroundBlurStop"
         ],
         "title": "HealthResponse",
         "type": "object"
@@ -4726,7 +4777,7 @@
     },
     "/api/health": {
       "get": {
-        "description": "The server's status, with the version, the source and whether it blurs a photo's\nbackground, which need no sign-in (docs/adr/0035-releases-and-versions.md).",
+        "description": "The server's status, with the version, the source, whether it blurs a photo's\nbackground and the stops of the blur's worker, which need no sign-in\n(docs/adr/0035-releases-and-versions.md, docs/adr/0044-background-blur-by-a-model-in-the-\nimage.md).",
         "operationId": "health",
         "responses": {
           "200": {
