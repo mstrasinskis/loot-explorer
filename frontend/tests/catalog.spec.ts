@@ -84,7 +84,6 @@ test('opens from the menu with every thing, newest first, named on hover', async
   await mockCatalog(page, [mug, kettle, jacket]);
   await page.goto('/');
 
-  await page.getByTestId('app-menu-button').click();
   await page.getByTestId('catalog-link').click();
 
   await expect(page).toHaveURL('/things');
@@ -108,7 +107,6 @@ test('names the page and the open thing in the browser tab, and the home page by
   await expect(page.getByTestId('assistant-intro')).toBeVisible();
   await expect(page).toHaveTitle('Loot Explorer');
 
-  await page.getByTestId('app-menu-button').click();
   await page.getByTestId('catalog-link').click();
   await expect(page).toHaveTitle('Your things · Loot Explorer');
 

@@ -28,6 +28,6 @@ Press the pressed button again to take the mark off. Only you set a mark: the as
 
 ## Going through the things to rethink
 
-Once a thing has a mark, *Your things* in the menu shows the chips *Loved* and *To rethink*, each with how many things have the mark, and a marked thing shows its mark in the corner of its photo. Open *To rethink* and decide thing by thing: take the mark off to keep the thing, or part with it and delete it with the bin on its card. The app deletes nothing by itself, so a thing you sold or gave away stays in the catalog until you delete it.
+Once a thing has a mark, *Your things*, the backpack at the top right, shows the chips *Loved* and *To rethink*, each with how many things have the mark, and a marked thing shows its mark in the corner of its photo. Open *To rethink* and decide thing by thing: take the mark off to keep the thing, or part with it and delete it with the bin on its card. The app deletes nothing by itself, so a thing you sold or gave away stays in the catalog until you delete it.
 
 A note changes what the search reads: write on the thing's card what you need it for, in the *Notes* section of the editor, and the next search judges the thing again with it.

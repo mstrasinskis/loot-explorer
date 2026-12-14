@@ -107,9 +107,9 @@ const chooseArchive = async (
   await chooser.setFiles({ name: FILE_NAME, mimeType: 'application/zip', buffer: ARCHIVE });
 };
 
-const openFromMenu = async (page: Page, link: 'settings-link' | 'catalog-link') => {
+const openSettings = async (page: Page) => {
   await page.getByTestId('app-menu-button').click();
-  await page.getByTestId(link).click();
+  await page.getByTestId('settings-link').click();
 };
 
 test.beforeEach(async ({ page }) => {
@@ -163,7 +163,7 @@ test('imports a file after the confirmation, and every screen shows what it adde
   // The catalog page first, so that the catalog is in the app's cache before the import.
   await page.goto('/things');
   await expect(page.getByTestId('catalog-count')).toHaveText('1 thing');
-  await openFromMenu(page, 'settings-link');
+  await openSettings(page);
   await expect(page.getByTestId('settings-account-item-count')).toHaveText('1 thing');
   await expect(page.getByTestId('settings-profile-note-input-1')).toHaveValue('I cycle to work.');
   await chooseArchive(page);
@@ -191,7 +191,7 @@ test('imports a file after the confirmation, and every screen shows what it adde
     'I work from home on Fridays.',
   );
   // And the catalog, without a reload.
-  await openFromMenu(page, 'catalog-link');
+  await page.getByTestId('catalog-link').click();
   await expect(page.getByTestId('catalog-count')).toHaveText('3 things');
   await expect(page.getByTestId('catalog-tile-name')).toHaveText([
     'Canvas tote bag',
@@ -269,7 +269,7 @@ test('replaces the catalog after a confirmation of the deletion, and every scree
 
   await page.goto('/things');
   await expect(page.getByTestId('catalog-count')).toHaveText('3 things');
-  await openFromMenu(page, 'settings-link');
+  await openSettings(page);
   await expect(page.getByTestId('settings-account-item-count')).toHaveText('3 things');
   await chooseArchive(page, 'settings-replace-button');
 
@@ -303,7 +303,7 @@ test('replaces the catalog after a confirmation of the deletion, and every scree
     'I work from home on Fridays.',
   );
   await expect(page.getByTestId('settings-profile-note-input-2')).toBeHidden();
-  await openFromMenu(page, 'catalog-link');
+  await page.getByTestId('catalog-link').click();
   await expect(page.getByTestId('catalog-count')).toHaveText('2 things');
   await expect(page.getByTestId('catalog-tile-name')).toHaveText(['Canvas tote bag', 'Desk lamp']);
 });

@@ -7,7 +7,7 @@ Before you buy is a second thought before a purchase: a talk about a thing you a
 
 ## From a photo
 
-*Before you buy* in the menu opens the camera, on a wide screen a file picker. Photograph the product, in a shop or on a screen. "Looking for what you could buy on your photo…" shows while the AI looks. Under the photo stands what the recognition cost, when Settings shows the costs. Then the things on the photo stand with a marker each and a row, with the price when the photo shows one. Choose one by its marker or its row and press *Think it over*; one thing alone starts at once. When nothing was found, *Use another photo* takes another. The page opened without a photo offers *Take a photo*.
+*Before you buy*, the cart at the top right, opens the camera, on a wide screen a file picker. Photograph the product, in a shop or on a screen. "Looking for what you could buy on your photo…" shows while the AI looks. Under the photo stands what the recognition cost, when Settings shows the costs. Then the things on the photo stand with a marker each and a row, with the price when the photo shows one. Choose one by its marker or its row and press *Think it over*; one thing alone starts at once. When nothing was found, *Use another photo* takes another. The page opened without a photo offers *Take a photo*.
 
 ## From the chat
 

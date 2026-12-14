@@ -166,9 +166,9 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
   - the groups of a search for replaceable things under an answer of the chat, each thing with *Could go*, *Only this one:* or *No longer in your catalog*, and the buttons *Loved* and *Rethink*, the line under the groups, the chat's line while a search runs, and the two buttons on a thing's card; the decluttering renders show a page, a session and a trial that the app does not have ([style-guide.md](style-guide.md#decluttering))
   - the chat before the first question, with its greeting, *What can you do?* and the example questions, the steps while an answer is prepared, a clarifying question, the sources, and the offer to share the location with its notice
   - Settings while it loads, after a failure, with no notes and with no AI requests
-  - Before you buy: the menu's item, the page without a photo, the recognition, the pick of a thing, the start, nothing found and a failure, the session with its decisions and once closed, and the chat's offer *Think it over*
+  - Before you buy: the header's shortcut, the page without a photo, the recognition, the pick of a thing, the start, nothing found and a failure, the session with its decisions and once closed, and the chat's offer *Think it over*
   - the confirmations of a deletion
-  - the catalog page, *Your things*, with its menu item: the grid with the search, the chips of the marks, *Loved* and *To rethink*, and of the categories, the order's menu, a thing's mark in its photo's corner, a name over a photo on hover, a thing without a photo, a thing open beside the grid, the loading, a failure, a view that matches nothing and the empty catalog
+  - the catalog page, *Your things*, with its shortcut in the header: the grid with the search, the chips of the marks, *Loved* and *To rethink*, and of the categories, the order's menu, a thing's mark in its photo's corner, a name over a photo on hover, a thing without a photo, a thing open beside the grid, the loading, a failure, a view that matches nothing and the empty catalog
 - **Where to start:** the canvas, with the guide's components only; then the renders of the new boards into `docs/style-guide/` and the guide's [Screens](style-guide.md#screens).
 - **Done when:** the canvas has a board for each of these screens and states.
 

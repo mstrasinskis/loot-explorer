@@ -65,17 +65,10 @@ test('chooses a theme from the keyboard', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('app-menu-button').focus();
   await page.keyboard.press('Enter');
-  // The menu opens on Your things, and the arrows go past Before you buy and Clear chat through
-  // the segments. Radix moves the focus after a timeout, so each press waits for the one
-  // before it.
-  await expect(page.getByTestId('catalog-link')).toBeFocused();
-  for (const testId of [
-    'before-you-buy-menu-item',
-    'clear-chat-menu-item',
-    'theme-mode-auto',
-    'theme-mode-light',
-    'theme-mode-dark',
-  ]) {
+  // The menu opens on Clear chat, and the arrows go past it through the segments. Radix moves
+  // the focus after a timeout, so each press waits for the one before it.
+  await expect(page.getByTestId('clear-chat-menu-item')).toBeFocused();
+  for (const testId of ['theme-mode-auto', 'theme-mode-light', 'theme-mode-dark']) {
     await page.keyboard.press('ArrowDown');
     await expect(page.getByTestId(testId)).toBeFocused();
   }

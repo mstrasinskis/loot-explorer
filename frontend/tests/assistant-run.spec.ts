@@ -137,7 +137,6 @@ const ask = async (page: Page, text: string): Promise<void> => {
 };
 
 const goToCatalog = async (page: Page): Promise<void> => {
-  await page.getByTestId('app-menu-button').click();
   await page.getByTestId('catalog-link').click();
   await expect(page).toHaveURL('/things');
   await expect(page.getByTestId('catalog-tile')).toHaveCount(1);

@@ -7,7 +7,7 @@ A thing is one entry of the catalog, with its photo, its fields, its notes and i
 
 ## Your things, every thing at once
 
-*Your things* in the menu shows every thing in the catalog as a photo, the newest first, with how many there are above them. On a phone each photo has its name under it; on a wide screen the name shows while the pointer is on the photo. A thing without a photo shows its category's icon. Press a photo to open its card.
+*Your things*, the backpack at the top right, shows every thing in the catalog as a photo, the newest first, with how many there are above them. On a phone each photo has its name under it; on a wide screen the name shows while the pointer is on the photo. A thing without a photo shows its category's icon. Press a photo to open its card.
 
 - The search field, *Search your things*, keeps the things whose name, functions or notes hold every word you type.
 - The chips under it, *All* and each category with how many things it holds, show one category. Press the pressed chip again, or *All*, to see them all.

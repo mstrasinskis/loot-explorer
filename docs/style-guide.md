@@ -250,7 +250,8 @@ Four radii, Tailwind's own. shadcn's `--radius` and the steps computed from it g
   | Where | Icon |
   |-------|------|
   | The header's menu | `EllipsisVertical` |
-  | *Your things*, *Before you buy*, *Clear chat* and *Settings* in the menu | `LayoutGrid`, `ShoppingCart`, `Eraser`, `SlidersVertical` |
+  | The header's shortcuts, *Your things* and *Before you buy* | `Backpack`, `ShoppingCart` |
+  | *Clear chat* and *Settings* in the menu | `Eraser`, `SlidersVertical` |
   | The current page in the menu | `Check` |
   | The composer: a photo, dictate, stop recording, send | `Camera`, `Mic`, `Square` filled, `ArrowUp` |
   | Back, the item's paging, a row that opens something | `ChevronLeft`, `ChevronLeft` and `ChevronRight`, `ChevronRight` |
@@ -297,7 +298,7 @@ On the phone, a screen with a main action and a way out, such as the capture rev
 
 ### The header
 
-`h-16`, the logo at its left, with its tagline on the home page, which has no name of its own, and the ⋮ button at its right. The wordmark keeps to one line, and the tagline shows whole or not at all: where the header is too narrow for it, as on a phone 375 px wide, it leaves, and nothing cuts it. The start screen keeps only the logo with its tagline, and its content stands in a column of `max-w-md` in the middle. On the desktop the page's name follows the logo after a slash, in Body, `text-muted-foreground`. An inner page, such as Settings, shows a back button at the header's left, before the logo on the desktop, and on the phone with its title in the logo's place; a flow with a *Cancel* of its own, the capture review, keeps the logo, loses the menu and shows its name at the right in the menu's place, in Body, `text-muted-foreground`. The header sticks to the top, `sticky top-0 bg-background`: once the page has scrolled past it, scrolling down slides it away, `-translate-y-full` over `duration-200`, and the first scroll up brings it back, as does the keyboard's focus. The page's own scrolls, such as a chat's to its latest turn, leave it where it is, and with reduced motion it fades instead of sliding.
+`h-16`, the logo at its left, with its tagline on the home page, which has no name of its own, and at its right the shortcuts to *Your things* and *Before you buy*, then the ⋮ button. A shortcut is a ghost button: on the phone round, `size-11`, with its icon alone at `size-6` and its label `sr-only`, and on the desktop a pill with its icon at `size-5` and its label. While its page, or a page under it, is open, it is `bg-accent` with `aria-current="page"` on the desktop, and on the phone it leaves, so that the page's title keeps its room. The wordmark keeps to one line, and the tagline shows whole or not at all: where the header is too narrow for it, as on a phone 375 px wide, it leaves, and nothing cuts it. The start screen keeps only the logo with its tagline, and its content stands in a column of `max-w-md` in the middle. On the desktop the page's name follows the logo after a slash, in Body, `text-muted-foreground`. An inner page, such as Settings, shows a back button at the header's left, before the logo on the desktop, and on the phone with its title in the logo's place; a flow with a *Cancel* of its own, the capture review, keeps the logo, loses the shortcuts and the menu and shows its name at the right in the menu's place, in Body, `text-muted-foreground`. The header sticks to the top, `sticky top-0 bg-background`: once the page has scrolled past it, scrolling down slides it away, `-translate-y-full` over `duration-200`, and the first scroll up brings it back, as does the keyboard's focus. The page's own scrolls, such as a chat's to its latest turn, leave it where it is, and with reduced motion it fades instead of sliding.
 
 ### Fields
 

@@ -2,10 +2,10 @@ import type React from 'react';
 import { useId } from 'react';
 import { Link, useMatch } from 'react-router-dom';
 import {
+  Backpack,
   Check,
   EllipsisVertical,
   Eraser,
-  LayoutGrid,
   type LucideIcon,
   ShoppingCart,
   SlidersVertical,
@@ -66,23 +66,54 @@ const MenuLink: React.FC<MenuLinkProps> = ({ to, icon: Icon, testId, children })
   );
 };
 
+// A shortcut of the header: a round icon button on the phone, a pill with its label on the
+// desktop. While its page, or a page under it, is open, the phone leaves it out, so that the
+// page's title, which names it, keeps its room, and the desktop fills it.
+const SHORTCUT_CLASS = 'max-lg:w-11 max-lg:px-0';
+const CURRENT_SHORTCUT_CLASS = 'max-lg:hidden bg-accent';
+const SHORTCUT_ICON_CLASS = 'size-6 lg:size-5';
+
+/** *Your things* in the header. */
+const CatalogShortcut: React.FC = () => {
+  const current = useMatch({ path: routes.catalog, end: false }) !== null;
+  return (
+    <Button
+      asChild
+      variant="ghost"
+      className={cn(SHORTCUT_CLASS, current && CURRENT_SHORTCUT_CLASS)}
+    >
+      <Link
+        to={routes.catalog}
+        title="Your things"
+        data-test-id="catalog-link"
+        aria-current={current ? 'page' : undefined}
+      >
+        <Backpack aria-hidden="true" className={SHORTCUT_ICON_CLASS} />
+        <span className="max-lg:sr-only">Your things</span>
+      </Link>
+    </Button>
+  );
+};
+
 /**
- * *Before you buy* in the menu, which opens the camera at once, and with a photo, the feature's
- * page on it. It is checked on the feature's pages, a session's included.
+ * *Before you buy* in the header, which opens the camera at once, and with a photo, the feature's
+ * page on it. Its page is any of the feature's, a session's included.
  */
-const BeforeYouBuyItem: React.FC<{ onSelect: () => void }> = ({ onSelect }) => {
+const BeforeYouBuyShortcut: React.FC<{ onClick: () => void }> = ({ onClick }) => {
   const current = useMatch({ path: routes.beforeYouBuy, end: false }) !== null;
   return (
-    <DropdownMenuItem
-      onSelect={onSelect}
-      data-test-id="before-you-buy-menu-item"
+    <Button
+      type="button"
+      variant="ghost"
+      title="Before you buy"
+      data-test-id="before-you-buy-button"
       aria-current={current ? 'page' : undefined}
-      className={cn(current && 'bg-accent')}
+      onClick={onClick}
+      className={cn(SHORTCUT_CLASS, current && CURRENT_SHORTCUT_CLASS)}
     >
-      <ShoppingCart aria-hidden="true" />
-      Before you buy
-      {current && <Check aria-hidden="true" className="ml-auto" />}
-    </DropdownMenuItem>
+      <ShoppingCart aria-hidden="true" className={SHORTCUT_ICON_CLASS} />
+      <span className="max-lg:sr-only">Before you buy</span>
+    </Button>
   );
 };
 
@@ -138,14 +169,14 @@ const ThemeRow: React.FC = () => {
 };
 
 /**
- * The header of every page but the start screen: the logo or the way back, and the menu. It sticks
+ * The header of every page but the start screen: the logo or the way back, the shortcuts to *Your
+ * things* and *Before you buy*, and the menu. It sticks
  * to the top of the window, slides away while the person scrolls the page down, and comes back as
  * soon as they scroll up, or when the keyboard's focus reaches it. With reduced motion it fades.
  */
 const AppHeader: React.FC<AppHeaderProps> = ({ title, back }) => {
   const isFlow = title !== undefined && back === undefined;
   useDocumentTitle(title);
-  // Outside the menu, whose items go when it closes, so that its alert outlives the menu.
   const beforeYouBuyCamera = useBeforeYouBuyCamera();
   // Outside it too, so that the confirmation of the clearing outlives the menu.
   const { dialogNode, showAlert, showConfirm } = useAppDialog();
@@ -200,32 +231,26 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, back }) => {
         )}
       </div>
       {isFlow && <p className="shrink-0 text-muted-foreground lg:hidden">{title}</p>}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Menu"
-            data-test-id="app-menu-button"
-            className={cn('-mr-3', isFlow && 'max-lg:hidden')}
-          >
-            <EllipsisVertical aria-hidden="true" className="size-6" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <MenuLink to={routes.catalog} icon={LayoutGrid} testId="catalog-link">
-            Your things
-          </MenuLink>
-          {/* The camera opens in the click itself, so that the mobile browser allows it. */}
-          <BeforeYouBuyItem onSelect={() => void beforeYouBuyCamera.takePhoto()} />
-          <ClearChatItem onSelect={() => void clearChat()} />
-          <DropdownMenuSeparator />
-          <ThemeRow />
-          <MenuLink to={routes.settings} icon={SlidersVertical} testId="settings-link">
-            Settings
-          </MenuLink>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <div className={cn('-mr-3 flex shrink-0 items-center', isFlow && 'max-lg:hidden')}>
+        <CatalogShortcut />
+        {/* The camera opens in the click itself, so that the mobile browser allows it. */}
+        <BeforeYouBuyShortcut onClick={() => void beforeYouBuyCamera.takePhoto()} />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Menu" data-test-id="app-menu-button">
+              <EllipsisVertical aria-hidden="true" className="size-6" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <ClearChatItem onSelect={() => void clearChat()} />
+            <DropdownMenuSeparator />
+            <ThemeRow />
+            <MenuLink to={routes.settings} icon={SlidersVertical} testId="settings-link">
+              Settings
+            </MenuLink>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
       {beforeYouBuyCamera.dialogNode}
       {dialogNode}
     </header>
