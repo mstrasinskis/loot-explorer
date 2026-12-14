@@ -18,6 +18,36 @@ COPY frontend/ ./
 RUN npm run build
 
 
+# The background blur's model files, also on the builder's platform: IS-Net's weights from rembg's
+# release, checked by their SHA-256, rewritten by the onnx package into one weights' file and a
+# small graph for each input that BACKGROUND_BLUR_MODEL offers, and the onnx package left behind
+# (docs/adr/0044-background-blur-by-a-model-in-the-image.md). app/background_blur/model_files.py
+# names the same address and checksum.
+FROM --platform=$BUILDPLATFORM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS models
+
+COPY --from=ghcr.io/astral-sh/uv:0.12.7@sha256:95f2aa1fe59274951cfe9b0cbc7972e879ff1004bc8945d130a32eb0dbd85945 /uv /usr/local/bin/uv
+
+ENV UV_PROJECT_ENVIRONMENT=/prepare/.venv \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_LINK_MODE=copy \
+    UV_NO_CACHE=1 \
+    PATH="/prepare/.venv/bin:$PATH"
+
+WORKDIR /prepare
+
+COPY backend/pyproject.toml backend/uv.lock ./
+RUN uv sync --frozen --only-group models
+
+ADD --checksum=sha256:60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a \
+    https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx \
+    /weights/isnet-general-use.onnx
+
+COPY backend/app/__init__.py app/
+COPY backend/app/background_blur/__init__.py backend/app/background_blur/model_files.py \
+    backend/app/background_blur/prepare.py app/background_blur/
+RUN python -m app.background_blur.prepare --weights /weights/isnet-general-use.onnx /models
+
+
 FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
 COPY --from=ghcr.io/astral-sh/uv:0.12.7@sha256:95f2aa1fe59274951cfe9b0cbc7972e879ff1004bc8945d130a32eb0dbd85945 /uv /usr/local/bin/uv
@@ -33,7 +63,11 @@ ENV UV_PROJECT_ENVIRONMENT=/app/.venv \
 WORKDIR /app
 
 COPY backend/pyproject.toml backend/uv.lock ./
-RUN uv sync --frozen --no-dev
+# The app's dependencies alone: neither the development tools nor the onnx package
+RUN uv sync --frozen --no-default-groups
+
+# Before the code, so that a change to it copies the 180 MB again only when they change
+COPY --from=models /models/ models/
 
 COPY backend/alembic.ini ./
 COPY backend/app/ app/

@@ -1,6 +1,6 @@
 ---
 title: Adding things from a photo
-tags: [help, adding, photo, camera, recognition, review, duplicates, quantity]
+tags: [help, adding, photo, camera, recognition, review, duplicates, quantity, blur, background]
 ---
 
 Things come into the catalog from photos: the app recognizes the things on a photo, and you review them before they are saved.
@@ -21,13 +21,21 @@ Each found thing has a row: its crop from the photo, with its quantity in the co
 
 The quantity says how many identical things the row stands for, such as six wine glasses of one set. The AI counts the identical things it sees on the photo as one row with their number, and a pair, such as shoes, as one. It can miscount a stack or a pile, or take two things that differ slightly for the same, so look at a quantity above one before you keep it. Pressing it opens the editor, where *Quantity* changes it. A quantity above one stands out in a dark circle, and the price slider is then *Price each*: the price, the upkeep and the use of a row are those of one of its things.
 
+## Blurring the backgrounds
+
+A crop shows whatever lay around the thing: the floor, a neighbour's sleeve, the next shoe. *Blur background*, the round button in the top corner of a kept row's photo, blurs and lightens everything around the thing, so that it stands out. The button then looks pressed, and pressing it again, *Restore original*, puts the crop back as it was. The row's photo editor offers both too.
+
+*Blur backgrounds*, above the rows, blurs every kept row in turn, about a second each. It says *Blurring 3 of 8…* as it goes, with *Stop* beside it, and a waiting row shows a spinner on its photo. The prices, the uses and the editors stay at hand meanwhile, a row that you stop keeping is skipped, and *Keep N things* waits until the last row is done or you press *Stop*.
+
+Only what stands inside the thing's box stays sharp, so a neighbour that reaches into the box stays sharp with it. A thing the colour of what it lies on may not be found at all: its row then says "Couldn't find the item on the photo.", its photo stays as it was, and *Blur backgrounds* leaves it out. Rotating a blurred photo in the editor turns the crop as it was, and saving the rotation drops the blur. A saved thing keeps its crop beside the blurred photo, so its card can restore it later. The blur runs on the server, and no photo goes to an AI service for it. On a server that has turned it off, none of these buttons shows.
+
 ## Needs a look
 
 A thing that may already be in your catalog shows under *Needs a look*, beside the stored things it resembles, and its marker on the photo is larger. *Same one, skip it* leaves it out; *Keep both* keeps it. The app only asks: it never merges or deletes things.
 
 ## Keeping or cancelling
 
-*Keep N things* at the foot saves the kept things, each with its crop as its photo, and returns to the chat, which shows them as "Added N things to your catalog." with their photos, and under them what adding them cost in all, the recognition of each photo and the checks for things you may already have, when Settings shows the costs. Making the saved things searchable comes after and is not part of it; the statistics in Settings count it. *Cancel* drops the photo and the found things; once you changed something in the review, it asks "Discard this review?" first, and *Keep reviewing* stays. A saved thing can be asked about right away.
+*Keep N things* at the foot saves the kept things, each with its crop as its photo, blurred or not, and returns to the chat, which shows them as "Added N things to your catalog." with their photos, and under them what adding them cost in all, the recognition of each photo and the checks for things you may already have, when Settings shows the costs. Making the saved things searchable comes after and is not part of it; the statistics in Settings count it. *Cancel* drops the photo and the found things; once you changed something in the review, it asks "Discard this review?" first, and *Keep reviewing* stays. A saved thing can be asked about right away.
 
 After *Keep N things* or *Cancel*, going back in the browser does not open the review again. Until then, a review that you left or loaded again shows the things as the AI found them, without recognizing the photo a second time, but without the changes you had made to the rows.
 

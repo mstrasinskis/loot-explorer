@@ -17,6 +17,7 @@ flowchart LR
     api -- "recognition, chat,<br/>embeddings, transcription" --> openrouter["OpenRouter"]
     api --> db[("SQLite<br/>data/loot-explorer.db")]
     api --> photos[("Photo store<br/>files in data/photos")]
+    api -- "a photo to blur,<br/>on demand" --> blur["Background blur<br/>IS-Net, a process of its own"]
     api -- "the weather of What to wear:<br/>a rounded location or a place name" --> openmeteo["Open-Meteo"]
     api -. "the agents' traces,<br/>only with a key" .-> langsmith["LangSmith"]
 ```
@@ -26,7 +27,8 @@ flowchart LR
 | **Frontend** | A React SPA in `frontend/`, the assistant chat as its home page. It calls our API by its path alone. | The sign-in in an `HttpOnly` cookie, the settings, and the pictures in the HTTP cache until *Sign out* ([ADR-0040](adr/0040-the-sign-in-in-a-cookie.md)) |
 | **Backend** | A FastAPI app in `backend/`, one process: the sign-ins, the catalog, the agents, every model call, the usage, and in an instance the frontend's files ([One origin](#one-origin)) | Nothing between requests but the counts of its limits |
 | **Database** | SQLite, through async SQLAlchemy and Alembic ([ADR-0033](adr/0033-one-image-with-sqlite.md)) | The source of truth, in the clear ([Data](#data)) |
-| **Photo store** | Files in the data directory | One photo per item, the confirmed crop ([ADR-0008](adr/0008-server-catalog.md)) |
+| **Photo store** | Files in the data directory | One photo per item, the confirmed crop ([ADR-0008](adr/0008-server-catalog.md)), and beside a blurred photo its original until it is restored ([ADR-0044](adr/0044-background-blur-by-a-model-in-the-image.md)) |
+| **Background blur** | IS-Net in onnxruntime on the CPU, inside the image, in a worker process that the backend starts at the first photo and that exits after a minute without one; `BACKGROUND_BLUR_MODEL` picks its input or turns it off ([ADR-0044](adr/0044-background-blur-by-a-model-in-the-image.md)) | A photo at a time, with the item's box when the review knows it, over a pipe; nothing outlives a photo |
 | **OpenRouter** | The only AI provider; only the backend holds its key ([ADR-0002](adr/0002-recognition-on-backend.md)) | The photos, the recordings, the chats with what the tools read, the texts to embed |
 | **Open-Meteo** | The weather, without a key ([ADR-0018](adr/0018-open-meteo-weather.md)) | A place, or the location rounded to two decimals, with the server's IP address, kept 90 days |
 | **LangSmith** | Traces, only with `LANGSMITH_API_KEY` ([ADR-0015](adr/0015-langsmith-tracing.md)) | The agents' runs, never a key, a secret or an account ID |
@@ -75,7 +77,7 @@ flowchart TB
     end
     subgraph datadir["The data directory"]
         db[("loot-explorer.db")]
-        dir[("photos/<br/>one file per item")]
+        dir[("photos/<br/>one file per item,<br/>two for a blurred photo")]
     end
     subgraph repo["Repository"]
         lib["backend/knowledge/<br/>the advice, and the help in help/"]
@@ -88,7 +90,7 @@ flowchart TB
     env ~~~ lib
 ```
 
-Each table of an account's content holds the account's ID, every query filters by it, and the foreign keys between an account's rows include it, so a deletion cascades through them all ([backend/app/AGENTS.md](../backend/app/AGENTS.md)). The content is stored in the clear, and only the sign-ins' secrets and the one-time codes are hashed ([ADR-0039](adr/0039-no-encryption-at-rest.md)). Whoever holds the data directory, or a copy, reads every catalog, so the disk's encryption guards it ([install.md](install.md#keep-the-data-safe)).
+Each table of an account's content holds the account's ID, every query filters by it, and the foreign keys between an account's rows include it, so a deletion cascades through them all ([backend/app/AGENTS.md](../backend/app/AGENTS.md)). `background_blur_workers` belongs to the instance and holds no content: a row for each worker of the background blur that runs or that stopped unexpectedly. The content is stored in the clear, and only the sign-ins' secrets and the one-time codes are hashed ([ADR-0039](adr/0039-no-encryption-at-rest.md)). Whoever holds the data directory, or a copy, reads every catalog, so the disk's encryption guards it ([install.md](install.md#keep-the-data-safe)).
 
 ```mermaid
 erDiagram
@@ -120,6 +122,8 @@ erDiagram
         uuid id PK "made by the client"
         int number "the handle's, never reused"
         json payload "the fields, the functions, the mark"
+        text photo_file "a file in photos/"
+        text original_photo_file "the photo before its blur, until it is restored"
         blob embedding "int8, with the text's hash"
         blob function_embeddings "int8, one per function"
     }
@@ -135,11 +139,16 @@ erDiagram
         text kind
         float cost_cents
     }
+    background_blur_workers {
+        text model "the BACKGROUND_BLUR_MODEL that it ran"
+        datetime stopped_at "null while it runs"
+        int exit_status "-9 for SIGKILL, null when the server stopped"
+    }
 ```
 
 ### Code
 
-`backend/app/` is one package per feature over a shared HTTP layer and infrastructure. Each package's `AGENTS.md` holds its code map and routes: [auth](../backend/app/auth/AGENTS.md), [catalog](../backend/app/catalog/AGENTS.md), [recognition](../backend/app/recognition/AGENTS.md), [functions](../backend/app/functions/AGENTS.md), [search](../backend/app/search/AGENTS.md), [knowledge](../backend/app/knowledge/AGENTS.md), [assistant](../backend/app/assistant/AGENTS.md), [decluttering](../backend/app/decluttering/AGENTS.md), [before_you_buy](../backend/app/before_you_buy/AGENTS.md), [archive](../backend/app/archive/AGENTS.md), [transcription](../backend/app/transcription/AGENTS.md) and [llm](../backend/app/llm/AGENTS.md), and [app/AGENTS.md](../backend/app/AGENTS.md) the rest.
+`backend/app/` is one package per feature over a shared HTTP layer and infrastructure. Each package's `AGENTS.md` holds its code map and routes: [auth](../backend/app/auth/AGENTS.md), [catalog](../backend/app/catalog/AGENTS.md), [recognition](../backend/app/recognition/AGENTS.md), [functions](../backend/app/functions/AGENTS.md), [search](../backend/app/search/AGENTS.md), [knowledge](../backend/app/knowledge/AGENTS.md), [assistant](../backend/app/assistant/AGENTS.md), [decluttering](../backend/app/decluttering/AGENTS.md), [before_you_buy](../backend/app/before_you_buy/AGENTS.md), [archive](../backend/app/archive/AGENTS.md), [transcription](../backend/app/transcription/AGENTS.md), [background_blur](../backend/app/background_blur/AGENTS.md) and [llm](../backend/app/llm/AGENTS.md), and [app/AGENTS.md](../backend/app/AGENTS.md) the rest.
 
 ```mermaid
 flowchart TB
@@ -162,6 +171,7 @@ flowchart TB
         functions["functions/"]
         transcription["transcription/"]
         usage["usage/"]
+        backgroundBlur["background_blur/<br/>the model's worker"]
     end
     subgraph infra["Infrastructure"]
         llm["llm/<br/>chat models, tunings,<br/>embeddings, tracing"]
@@ -169,7 +179,7 @@ flowchart TB
     end
     main --> deps --> features
     main --> frontend
-    profile & archive & functions --> catalog
+    profile & archive & functions & backgroundBlur --> catalog
     catalog & archive -- "the embeddings after the commit" --> search
     assistant --> search & knowledge
     assistant -- "find_replaceable" --> decluttering
@@ -235,7 +245,7 @@ The contract, with each route's error codes, is [backend/openapi.json](../backen
 
 | Method | Path | What it does |
 |--------|------|--------------|
-| `GET` | `/api/health` | the status and the version |
+| `GET` | `/api/health` | the status, the version, whether the background blur is offered, and how many times its model stopped unexpectedly, with the last |
 | `POST` | `/api/accounts/options` | the options of a new catalog's first passkey, with the name and the sign-up password |
 | `POST` | `/api/accounts` | creates the catalog with that passkey, and signs the device in |
 | `GET`, `DELETE` | `/api/accounts/me` | the account; deletes the catalog, confirmed by a passkey |
@@ -252,8 +262,11 @@ The contract, with each route's error codes, is [backend/openapi.json](../backen
 | `POST` | `/api/sign-ins/code` | makes the passkey, spends the code, and signs this device in; a recovery code ends the other sign-ins |
 | `GET` | `/api/items` | the whole catalog, without the pictures |
 | `GET`, `PUT`, `DELETE` | `/api/items/{id}` | one item: read, create or replace, delete |
-| `GET`, `PUT` | `/api/items/{id}/photo` | the photo, loaded by its URL; replaces it |
+| `GET`, `PUT` | `/api/items/{id}/photo` | the photo, loaded by its URL; replaces it, with the original beside a blurred one |
 | `GET` | `/api/items/{id}/thumbnail` | the thumbnail, loaded by its URL |
+| `POST`, `DELETE` | `/api/items/{id}/photo/background-blur` | blurs the photo's background and keeps the original; puts the original back |
+| `GET` | `/api/items/{id}/original-photo` | the original of a blurred photo, for the photo's editor |
+| `POST` | `/api/background-blur` | a photo with its background blurred, within the item's box if given, stored nowhere |
 | `POST` | `/api/items/duplicates` | the stored items that pending ones may be |
 | `POST` | `/api/recognize` | the items in a photo |
 | `POST` | `/api/functions/refresh` | every item's functions, as server-sent events |
@@ -348,6 +361,35 @@ sequenceDiagram
         A->>D: the vectors into the row
     end
 ```
+
+### Background blur
+
+A person blurs a photo's background by hand, a stored item's on its card or in its editor, and a pending item's in the capture review, one at a time or every kept row in turn ([ADR-0044](adr/0044-background-blur-by-a-model-in-the-image.md)). The model runs in a worker process that the first photo starts: one photo at a time, the others waiting their turn, with no transaction open meanwhile, and it exits after a minute without one, which gives its memory back. The review sends the item's box within its crop, `POST /api/background-blur`, which stores nothing, and the save sends the blurred photo with its original. A stored item has no box, so the whole photo counts.
+
+Each worker has a row in `background_blur_workers` from its start, deleted when it ends as it should. What stays is a stop, which says that the instance may have too little memory for its model: a worker that the system stopped, with its exit status, -9 when Linux stopped it for want of memory, which it does to the worker before the server, and one that still ran when the whole server stopped, which the next start finds, since a host stops an instance beyond its memory that way. The log says each with what to change, and `GET /api/health` gives their count and the last, after a restart too ([running.md](running.md#the-background-blur)).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant A as Backend
+    participant W as Blur worker
+    participant D as SQLite
+    participant P as Photo store
+
+    B->>A: POST /api/items/{id}/photo/background-blur
+    A->>D: read the item's photo file, commit
+    A->>P: read the photo
+    A->>W: the photo, once the one before it is done
+    Note over W: started with the first photo, the model loaded
+    W-->>A: the pixels, or nothing found: 422 nothing_found
+    A->>P: write the blurred photo
+    A->>D: lock, the blurred file as the photo and the old one as its original, the thumbnail, commit
+    A-->>B: the item, with its new photo's version
+    Note over W: exits after a minute without a photo
+```
+
+*Restore original*, `DELETE` on the same route, puts the original back and deletes the blurred file after the commit. A new photo replaces both. The photo's editor rotates the original, which `GET /api/items/{id}/original-photo` gives it, so a saved rotation drops the blur.
 
 ### Assistant chat
 
@@ -465,7 +507,7 @@ sequenceDiagram
 
 ### Export and import
 
-A catalog leaves the app as a ZIP of `catalog.json` and the photos, with no vector, hash or secret, and enters a catalog from one ([ADR-0033](adr/0033-one-image-with-sqlite.md), [archive](../backend/app/archive/AGENTS.md)). The format has a version, 2 since the items' quantity: an import reads versions 1 and 2, a document of version 1 with one of each thing, and refuses any other.
+A catalog leaves the app as a ZIP of `catalog.json` and the photos, with no vector, hash or secret, and enters a catalog from one ([ADR-0033](adr/0033-one-image-with-sqlite.md), [archive](../backend/app/archive/AGENTS.md)). The format has a version, 3 since a blurred photo's original travels beside it as `originalPhoto`: an import reads versions 1, 2 and 3, a document of version 1 with one of each thing, and refuses any other.
 
 - **The export** streams the ZIP as it is built, never on the disk.
 - **The import** reads the body only after the client header, the sign-in and the request limit, into a temporary file with no name. It checks the whole archive as a save checks an item, writes the photos, then the rows in one transaction under the write lock, each item as a new one, or with `replace=true` in place of the catalog's. The embeddings follow the commit. A refused or failed import changes nothing.
@@ -630,7 +672,7 @@ flowchart LR
         vite["Vite dev server :5173<br/>proxies /api"] --> uvicorn["uvicorn :8000<br/>bound to 127.0.0.1"]
         subgraph data["backend/data/, DATA_DIR"]
             db[("loot-explorer.db<br/>SQLite in WAL mode")]
-            dir[("photos/<br/>one file per item")]
+            dir[("photos/<br/>one file per item,<br/>two for a blurred photo")]
         end
         uvicorn --> db & dir
     end
@@ -701,6 +743,7 @@ An error has the body `{"error": {"code", "message", "details"}, "usage"}`. Its 
 | The server cannot be reached | The frontend retries network errors and 5xx answers three times, never a 4xx. A message to the assistant goes again only by its retry button, under its ID, so it never runs twice. |
 | An upload is refused | A body over the limit gets 413 before the sign-in is read, and a photo or a recording is checked by its bytes, not its name. |
 | An import is refused | The whole archive is checked before anything is written, with a code per kind of problem. |
+| The background blur fails | A photo of nothing that the model finds is 422 `nothing_found`, and the photo stays. A worker that the system stops, or that takes longer than a minute, ends that request with 500, and the next photo starts another. A stop by the system, or of the whole server while the worker ran, stays in the database, and the log and the health check say it ([running.md](running.md#the-background-blur)). |
 | The migration refuses | A database that an earlier build sealed stays as it is, and the server does not start ([running.md](running.md#the-server-does-not-start)). |
 
 ## Known limits and possible improvements

@@ -6,10 +6,14 @@ What each release changes for the people who run the app and use it. The format 
 
 ### Upgrading
 
+- **The instance needs 1 GB of memory, or `BACKGROUND_BLUR_MODEL=off`.** *Blur background* runs a model inside the image, which holds about 0.6 GB beside the server's 0.16 GB while it works and frees it a minute after. On a host or a machine with 512 MB, such as Render's 512 MB instance or Railway's *Free*, set `BACKGROUND_BLUR_MODEL=off`, which hides the buttons; `isnet-1024` needs 1.5 GB ([settings.md](docs/settings.md#the-background-blur)). The image is about 250 MB larger, with the model and its runtime.
+- **An archive of this release has version 3,** which an older release refuses. This release still reads the archives of 0.2.0 to 0.4.0.
 - **A proxy in front passes the browser's Host.** The API now answers only under the host of `BASE_URL`, `localhost` and IP addresses. Caddy, Tailscale Serve, Railway, Render and Fly.io pass the Host as the browser sent it, and need nothing. A proxy that sends a name of its own, such as nginx proxying to a container by its name, gets *The Host header names no address of this instance.* on every request: have it pass the browser's Host, as nginx does with `proxy_set_header Host $host`.
 
 ### Added
 
+- *Blur background* blurs and lightens what lies around a thing on its photo, so that the thing stands out from its neighbours, by a model that runs on the instance itself: no photo leaves the instance for it, and it spends no credit ([ADR-0044](docs/adr/0044-background-blur-by-a-model-in-the-image.md)). It is on the card's photo and in the photo editor, and in the capture review on each kept row's photo, where *Blur backgrounds* blurs every kept row in turn without holding up the rest of the review. *Restore original* puts the photo back as it was, which the instance keeps beside the blurred one, and *Export catalog* carries both. A photo on which the model finds no thing stays as it was, with *Couldn't find the item on the photo.* `BACKGROUND_BLUR_MODEL` chooses the model's input size, `isnet-768` by default, or turns it off.
+- The log and `/api/health` say when the background blur's model was stopped for want of memory, or the whole instance with it, so that a `BACKGROUND_BLUR_MODEL` too large for the host shows: `backgroundBlurStops` counts those stops on the data directory, after a restart too, and `lastBackgroundBlurStop` gives the last with its time and model ([running.md](docs/running.md#the-background-blur)).
 - The start embeds, after the library, every thing without a current embedding: one whose embedding failed when it was saved, and every thing after a change of `EMBEDDING_MODEL`, which spends credits. Until then the searches missed such a thing. On most starts nothing is missing and nothing is spent, and a failure is logged while the server starts all the same.
 
 ### Changed

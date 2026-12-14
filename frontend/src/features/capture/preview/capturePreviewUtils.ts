@@ -6,7 +6,7 @@ import type { ItemFunction } from '../../../item/itemFunction';
 import type { Note } from '../../../item/note';
 import type { Item } from '../../../item/itemTypes';
 import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../../item/itemPurchaseDate';
-import { cropImage, resizeImage } from '../../../utils/imageUtils';
+import { boxInCrop, cropImage, imageSize, resizeImage } from '../../../utils/imageUtils';
 import type { DetectedItem } from '../recognitionApi';
 import type { PendingItem } from './types';
 
@@ -92,6 +92,7 @@ export const buildPendingItems = async (
   existingItems: Item[],
 ): Promise<PendingItem[]> => {
   const resolvedNames = resolveDetectedItemNames(detectedItems, existingItems);
+  const { width, height } = await imageSize(originalPhoto);
 
   return Promise.all(
     detectedItems.map(async (item, index): Promise<PendingItem> => {
@@ -105,6 +106,8 @@ export const buildPendingItems = async (
         ),
         functions: item.functions.map((text): ItemFunction => ({ text, source: 'recognition' })),
         croppedPhoto: await resizeImage(croppedPhoto),
+        photoBeforeBlur: null,
+        photoBox: boxInCrop(item.box_2d, width, height),
         // What recognition does not tell. The editor offers no container to a pending item.
         purchaseDate: UNKNOWN_PURCHASE_DATE_VALUE,
         annualUpkeep: 0,

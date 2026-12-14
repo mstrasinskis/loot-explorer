@@ -19,7 +19,14 @@ from app.catalog.content import (
 )
 from app.catalog.functions import merge_functions
 from app.catalog.notes import replace_notes
-from app.catalog.photos import PhotoStore, discard_photos, prepare_photo
+from app.catalog.photos import (
+    PhotoStore,
+    PreparedPhoto,
+    discard_photos,
+    make_thumbnail,
+    photo_type,
+    prepare_photo,
+)
 from app.catalog.schemas import ItemInput
 from app.db import lock_database
 from app.models import Account, Item
@@ -144,25 +151,32 @@ async def save_item(
     return saved_item, existing is None, text
 
 
+def photo_files(item: Item) -> list[str]:
+    """The files of an item's photo and of its original, those it has."""
+    return [name for name in (item.photo_file, item.original_photo_file) if name is not None]
+
+
 async def delete_item(
     session: AsyncSession, photos: PhotoStore, account_id: uuid.UUID, item_id: uuid.UUID
 ) -> None:
-    """Delete an item, and empty the storedIn of the items it held, then its photo after the
-    commit. A missing item is no error.
+    """Delete an item, and empty the storedIn of the items it held, then its photo and the
+    photo's original after the commit. A missing item is no error.
     """
     await session.execute(
         update(Item)
         .where(Item.account_id == account_id, Item.stored_in == str(item_id))
         .values(stored_in="")
     )
-    photo_file = await session.scalar(
-        delete(Item)
-        .where(Item.account_id == account_id, Item.id == item_id)
-        .returning(Item.photo_file)
-    )
+    deleted = (
+        await session.execute(
+            delete(Item)
+            .where(Item.account_id == account_id, Item.id == item_id)
+            .returning(Item.photo_file, Item.original_photo_file)
+        )
+    ).one_or_none()
     await session.commit()
-    if photo_file is not None:
-        await discard_photos(photos, account_id, [photo_file])
+    if deleted is not None:
+        await discard_photos(photos, account_id, [name for name in deleted if name is not None])
 
 
 async def save_photo(
@@ -172,41 +186,130 @@ async def save_photo(
     item_id: uuid.UUID,
     data: bytes,
     mime_type: str,
+    original: tuple[bytes, str] | None = None,
 ) -> OpenItem | None:
     """Replace an item's photo and its thumbnail, or return None when the item is missing.
+    `original`, the photo's bytes and type before its background was blurred, is kept beside a
+    blurred photo; without it the item's photo is no blurred one.
 
-    The new photo is stored before the row names it, and the old one is deleted after the
-    commit, so a row never names a missing photo. A failed commit deletes the new photo instead.
+    The new photos are stored before the row names them, and the old ones, the photo and its
+    original, are deleted after the commit, so a row never names a missing photo. A failed
+    commit deletes the new photos instead.
     """
     if await session.get(Item, (account_id, item_id)) is None:
         return None
-    # The encoding and the file come before the write lock, which every other write would wait
-    # on while the image is decoded and written.
+    # The encoding and the files come before the write lock, which every other write would wait
+    # on while the images are decoded and written.
     prepared = await prepare_photo(data, mime_type)
-    new_file = await photos.write(account_id, prepared.data, mime_type)
+    prepared_original = None if original is None else await prepare_photo(*original)
+    new_files = [await photos.write(account_id, prepared.data, mime_type)]
     try:
+        if original is not None and prepared_original is not None:
+            new_files.append(await photos.write(account_id, prepared_original.data, original[1]))
         # The lock keeps a concurrent upload or delete from orphaning a photo.
         await lock_database(session)
         item = await session.get(Item, (account_id, item_id), populate_existing=True)
     except Exception:
-        await photos.delete(account_id, new_file)
+        await _delete_new(photos, account_id, new_files)
         raise
     if item is None:
-        # Deleted while the photo was written
-        await photos.delete(account_id, new_file)
+        # Deleted while the photos were written
+        await _delete_new(photos, account_id, new_files)
         return None
-    old_file = item.photo_file
+    old_files = photo_files(item)
     item.thumbnail = prepared.thumbnail
-    item.photo_file, item.photo_type = new_file, mime_type
+    item.photo_file, item.photo_type = new_files[0], mime_type
+    item.original_photo_file = new_files[1] if len(new_files) > 1 else None
     saved = open_item(item)
     try:
         await session.commit()
     except Exception:
-        await photos.delete(account_id, new_file)
+        await _delete_new(photos, account_id, new_files)
         raise
-    if old_file is not None:
-        await discard_photos(photos, account_id, [old_file])
+    await discard_photos(photos, account_id, old_files)
     return saved
+
+
+async def set_blurred_photo(
+    session: AsyncSession,
+    photos: PhotoStore,
+    account_id: uuid.UUID,
+    item_id: uuid.UUID,
+    photo_file: str,
+    blurred: PreparedPhoto,
+) -> OpenItem | None:
+    """Make `blurred`, the item's photo in `photo_file` with its background blurred, the item's
+    photo, in the same type, and keep `photo_file` as its original. Return the item, or None
+    when it is missing.
+
+    A photo that was replaced, restored or blurred while the blur ran stays as it is, and the
+    blurred one goes. The new file is stored before the row names it, as a replaced photo is.
+    """
+    mime_type = photo_type(photo_file)
+    new_file = await photos.write(account_id, blurred.data, mime_type)
+    try:
+        await lock_database(session)
+        item = await session.get(Item, (account_id, item_id), populate_existing=True)
+    except Exception:
+        await _delete_new(photos, account_id, [new_file])
+        raise
+    if item is None or item.photo_file != photo_file or item.original_photo_file is not None:
+        await _delete_new(photos, account_id, [new_file])
+        saved = None if item is None else open_item(item)
+        await session.commit()
+        return saved
+    item.original_photo_file = photo_file
+    item.photo_file, item.photo_type = new_file, mime_type
+    item.thumbnail = blurred.thumbnail
+    saved = open_item(item)
+    try:
+        await session.commit()
+    except Exception:
+        await _delete_new(photos, account_id, [new_file])
+        raise
+    return saved
+
+
+async def restore_original_photo(
+    session: AsyncSession, photos: PhotoStore, account_id: uuid.UUID, item_id: uuid.UUID
+) -> OpenItem | None:
+    """Put an item's original photo back in place of the blurred one, with its thumbnail, and
+    delete the blurred file after the commit. An item whose photo is not blurred stays as it
+    is. Return the item, or None when it is missing or has no photo."""
+    item = await session.get(Item, (account_id, item_id))
+    if item is None or item.photo_file is None:
+        return None
+    original = item.original_photo_file
+    if original is None:
+        saved = open_item(item)
+        await session.commit()
+        return saved
+    # The thumbnail before the write lock, which every other write would wait on meanwhile
+    thumbnail = await make_thumbnail(await photos.read(account_id, original))
+    await lock_database(session)
+    item = await session.get(Item, (account_id, item_id), populate_existing=True)
+    if item is None or item.photo_file is None:
+        await session.commit()
+        return None
+    if item.original_photo_file != original:
+        # Replaced or restored meanwhile
+        saved = open_item(item)
+        await session.commit()
+        return saved
+    blurred_file = item.photo_file
+    item.photo_file, item.photo_type = original, photo_type(original)
+    item.original_photo_file = None
+    item.thumbnail = thumbnail
+    saved = open_item(item)
+    await session.commit()
+    await discard_photos(photos, account_id, [blurred_file])
+    return saved
+
+
+async def _delete_new(photos: PhotoStore, account_id: uuid.UUID, names: list[str]) -> None:
+    """Delete the photos that a write stored for a row that will not name them."""
+    for name in names:
+        await photos.delete(account_id, name)
 
 
 async def read_thumbnail(
@@ -234,3 +337,19 @@ async def read_photo(
     if row is None or row.photo_file is None:
         return None
     return await photos.read(account_id, row.photo_file), row.photo_type
+
+
+async def read_original_photo(
+    session: AsyncSession,
+    photos: PhotoStore,
+    account_id: uuid.UUID,
+    item_id: uuid.UUID,
+) -> tuple[bytes, str] | None:
+    """The original of an item's blurred photo and its MIME type, or None when the item is
+    missing or its photo is not blurred."""
+    original = await session.scalar(
+        select(Item.original_photo_file).where(Item.account_id == account_id, Item.id == item_id)
+    )
+    if original is None:
+        return None
+    return await photos.read(account_id, original), photo_type(original)

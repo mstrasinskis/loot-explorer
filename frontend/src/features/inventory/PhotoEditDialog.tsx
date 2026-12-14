@@ -6,14 +6,50 @@ import { resizeImage, rotateImage } from '../../utils/imageUtils';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '../../components/ui/dialog';
 import { cn } from '../../lib/utils';
+import BackgroundBlurButton, { type BackgroundBlurStatus } from './BackgroundBlurButton';
+
+/**
+ * The blur of the photo as it is, which acts at once, apart from the draft
+ * (docs/adr/0044-background-blur-by-a-model-in-the-image.md).
+ */
+export type PhotoBackgroundBlur = {
+  isBlurred: boolean;
+  /**
+   * The photo before its blur, a data URL or the page's own address, which a rotation turns in
+   * place of the blurred photo, so that saving it drops the blur; null while it loads.
+   */
+  original: string | null;
+  status: BackgroundBlurStatus;
+  /** What went wrong with the last blur, in the person's words, or null. */
+  error: string | null;
+  onBlur: () => void;
+  onRestore: () => void;
+};
 
 type PhotoEditDialogProps = {
   open: boolean;
   onClose: () => void;
   photo: string;
   itemName: string;
-  onSave: (photo: string) => Promise<void>;
+  /**
+   * Gets the photo to save, with the quarter turns, clockwise, that it took from the photo as it
+   * was, or null for a new photo.
+   */
+  onSave: (photo: string, quarterTurns: number | null) => Promise<void>;
+  /** The blur's button and its state, where the instance offers it for this photo. */
+  backgroundBlur?: PhotoBackgroundBlur;
 };
+
+type PhotoDraft = {
+  /** What the editor shows and saves. */
+  photo: string;
+  /** The quarter turns, clockwise, from the new photo, or from the photo as it was. */
+  turns: number;
+  /** A new photo, which replaces the item's, or null. */
+  captured: string | null;
+};
+
+const unchanged = (photo: string): PhotoDraft => ({ photo, turns: 0, captured: null });
 
 const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
   open,
@@ -21,25 +57,33 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
   photo,
   itemName,
   onSave,
+  backgroundBlur,
 }) => {
   const { dialogNode, showAlert } = useAppDialog();
-  const [photoDraft, setPhotoDraft] = React.useState(photo);
+  const [draft, setDraft] = React.useState(() => unchanged(photo));
   const [isProcessingPhoto, setIsProcessingPhoto] = React.useState(false);
   const [isSaving, setIsSaving] = React.useState(false);
 
+  // A blur or a restore gives the photo anew, and the draft starts from it.
   React.useEffect(() => {
     if (open) {
-      setPhotoDraft(photo);
+      setDraft(unchanged(photo));
     }
   }, [open, photo]);
 
-  const hasDraftPhoto = photoDraft.trim() !== '';
-  const hasPhotoChanges = photoDraft.trim() !== photo.trim();
+  const hasPhoto = photo.trim() !== '';
+  const hasDraftPhoto = draft.photo.trim() !== '';
+  const hasPhotoChanges = draft.captured !== null || draft.turns !== 0;
+  const isBlurring = (backgroundBlur?.status ?? null) !== null;
   const canDismiss = !isProcessingPhoto && !isSaving;
+  // A rotation turns the photo once from where it came, and a blurred photo's original in its
+  // place.
+  const rotationSource =
+    draft.captured ?? (backgroundBlur?.isBlurred ? backgroundBlur.original : photo);
 
   const handleClose = () => {
     if (!canDismiss) return;
-    setPhotoDraft(photo);
+    setDraft(unchanged(photo));
     onClose();
   };
 
@@ -48,7 +92,8 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
       setIsProcessingPhoto(true);
       const file = await capturePhoto();
       if (file) {
-        setPhotoDraft(await resizeImage(file));
+        const captured = await resizeImage(file);
+        setDraft({ photo: captured, turns: 0, captured });
       }
     } catch (error) {
       console.error('Photo error:', error);
@@ -59,10 +104,13 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
   };
 
   const handleRotate = async (quarterTurns: number) => {
-    if (!hasDraftPhoto) return;
+    if (!hasDraftPhoto || !rotationSource) return;
+    const turns = (((draft.turns + quarterTurns) % 4) + 4) % 4;
     try {
       setIsProcessingPhoto(true);
-      setPhotoDraft(await rotateImage(photoDraft, quarterTurns));
+      const rotated =
+        turns === 0 ? (draft.captured ?? photo) : await rotateImage(rotationSource, turns);
+      setDraft({ photo: rotated, turns, captured: draft.captured });
     } catch (error) {
       console.error('Photo rotation error:', error);
       void showAlert({
@@ -79,7 +127,7 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
     if (!hasPhotoChanges) return;
     try {
       setIsSaving(true);
-      await onSave(photoDraft);
+      await onSave(draft.photo, draft.captured === null ? draft.turns : null);
       onClose();
     } catch (error) {
       console.error('Photo save error:', error);
@@ -93,7 +141,7 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
     }
   };
 
-  const isBusy = isProcessingPhoto || isSaving;
+  const isBusy = isProcessingPhoto || isSaving || isBlurring;
 
   return (
     <>
@@ -109,7 +157,7 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
           {hasDraftPhoto ? (
             // The whole photo, uncropped, so that a rotation shows what it saves.
             <img
-              src={photoDraft}
+              src={draft.photo}
               alt={itemName}
               className={cn('mx-auto max-h-80 max-w-full rounded-3xl', isBusy && 'animate-pulse')}
             />
@@ -119,7 +167,7 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
               <p className="text-sm">No photo yet</p>
             </div>
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="outline"
@@ -140,7 +188,7 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
               onClick={() => {
                 void handleRotate(-1);
               }}
-              disabled={!hasDraftPhoto || isBusy}
+              disabled={!hasDraftPhoto || !rotationSource || isBusy}
             >
               <RotateCcw aria-hidden="true" />
             </Button>
@@ -153,17 +201,38 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
               onClick={() => {
                 void handleRotate(1);
               }}
-              disabled={!hasDraftPhoto || isBusy}
+              disabled={!hasDraftPhoto || !rotationSource || isBusy}
             >
               <RotateCw aria-hidden="true" />
             </Button>
+            {backgroundBlur && hasPhoto && (
+              <BackgroundBlurButton
+                isBlurred={backgroundBlur.isBlurred}
+                status={backgroundBlur.status}
+                onBlur={backgroundBlur.onBlur}
+                onRestore={backgroundBlur.onRestore}
+                // It acts on the photo as it is, so it waits for the draft to be saved or undone.
+                disabled={hasPhotoChanges || isProcessingPhoto || isSaving}
+                variant="ghost"
+                testId="photo-modal-blur-button"
+              />
+            )}
           </div>
+          {backgroundBlur?.error && (
+            <p
+              role="alert"
+              data-test-id="photo-modal-blur-error"
+              className="text-sm text-destructive"
+            >
+              {backgroundBlur.error}
+            </p>
+          )}
           <DialogFooter>
             <Button
               type="button"
               variant="ghost"
               onClick={handleClose}
-              disabled={isBusy}
+              disabled={isProcessingPhoto || isSaving}
               data-test-id="photo-modal-cancel-button"
             >
               Cancel

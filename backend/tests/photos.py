@@ -59,13 +59,17 @@ async def create_item(api: httpx.AsyncClient, token: str) -> tuple[str, dict[str
 
 
 async def put_photo(
-    api: httpx.AsyncClient, token: str, item_id: str, content: bytes
+    api: httpx.AsyncClient,
+    token: str,
+    item_id: str,
+    content: bytes,
+    original: bytes | None = None,
 ) -> httpx.Response:
-    return await api.put(
-        f"/api/items/{item_id}/photo",
-        files={"image": ("photo", content, "application/octet-stream")},
-        headers=bearer(token),
-    )
+    """Upload an item's photo, and with `original` the photo before its background was blurred."""
+    files = {"image": ("photo", content, "application/octet-stream")}
+    if original is not None:
+        files["original"] = ("original", original, "application/octet-stream")
+    return await api.put(f"/api/items/{item_id}/photo", files=files, headers=bearer(token))
 
 
 async def get_photo(api: httpx.AsyncClient, token: str, item_id: str) -> httpx.Response:

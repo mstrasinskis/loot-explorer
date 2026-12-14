@@ -28,6 +28,8 @@ from app.assistant.router import RunningMessages
 from app.assistant.router import router as assistant_router
 from app.auth.router import router as auth_router
 from app.auth.tokens import REDACT_TOKENS
+from app.background_blur.router import router as background_blur_router
+from app.background_blur.service import BackgroundBlur, BackgroundBlurDep
 from app.before_you_buy.agent import build_before_you_buy_model
 from app.before_you_buy.router import router as before_you_buy_router
 from app.catalog.photo_sweep import sweep_photos
@@ -48,7 +50,7 @@ from app.profile.router import router as profile_router
 from app.recognition.router import router as recognition_router
 from app.request_limit import RequestLimit
 from app.responses import AsciiJSONResponse
-from app.schemas import ApiModel, Usage
+from app.schemas import ApiModel, Usage, unix_ms
 from app.search.router import router as search_router
 from app.transcription.router import router as transcription_router
 from app.usage.router import router as usage_router
@@ -66,17 +68,55 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+class BackgroundBlurStop(ApiModel):
+    stopped_at: int = Field(
+        description="When the server learned of the stop, in Unix milliseconds: at once, or at "
+        "its next start when the whole server stopped"
+    )
+    model: str = Field(description="The BACKGROUND_BLUR_MODEL that the worker ran")
+    exit_status: int | None = Field(
+        description="The worker's exit status, negative for the signal that stopped it: -9 is "
+        "SIGKILL, which Linux sends when the memory runs out. Null when the whole server "
+        "stopped while the worker ran, as a host stops an instance beyond its memory"
+    )
+
+
 class HealthResponse(ApiModel):
     status: Literal["ok"]
     version: str = Field(description="The app's version, MAJOR.MINOR.PATCH")
     source_url: str = Field(description="Where the source of this version is, SOURCE_URL")
+    background_blur: bool = Field(
+        description="Whether the instance blurs the background of a photo: false when its "
+        "BACKGROUND_BLUR_MODEL is off"
+    )
+    background_blur_stops: int = Field(
+        description="How many times the background blur's worker stopped unexpectedly on this "
+        "data directory, which says that the instance may have too little memory for its model"
+    )
+    last_background_blur_stop: BackgroundBlurStop | None = Field(
+        description="The last of those stops, or null"
+    )
 
 
 @router.get(HEALTH_PATH)
-def health(settings: SettingsDep) -> HealthResponse:
-    """The server's status, with the version and the source, which need no sign-in
-    (docs/adr/0035-releases-and-versions.md)."""
-    return HealthResponse(status="ok", version=app_version(), source_url=settings.source_url)
+def health(settings: SettingsDep, background_blur: BackgroundBlurDep) -> HealthResponse:
+    """The server's status, with the version, the source, whether it blurs a photo's
+    background and the stops of the blur's worker, which need no sign-in
+    (docs/adr/0035-releases-and-versions.md, docs/adr/0044-background-blur-by-a-model-in-the-
+    image.md)."""
+    stop = background_blur.last_stop
+    return HealthResponse(
+        status="ok",
+        version=app_version(),
+        source_url=settings.source_url,
+        background_blur=settings.background_blur_model != "off",
+        background_blur_stops=background_blur.stop_count,
+        last_background_blur_stop=None
+        if stop is None
+        else BackgroundBlurStop(
+            stopped_at=unix_ms(stop.stopped_at), model=stop.model, exit_status=stop.exit_status
+        ),
+    )
 
 
 def error_response(
@@ -368,6 +408,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # from a thread of its own, and never fails a request (ADR-0015).
         tracing = build_tracing(settings)
         app.state.tracing = tracing
+        # Its worker starts with the first photo to blur, and exits after a minute without one.
+        background_blur = BackgroundBlur(settings.background_blur_model)
+        app.state.background_blur = background_blur
         try:
             # One client for the app's lifetime, so connections to OpenRouter are reused.
             async with httpx.AsyncClient(timeout=settings.openrouter_timeout_seconds) as client:
@@ -394,8 +437,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     app.state.before_you_buy_models = None
                 # Once, before the first request, so that no request writes a photo meanwhile
                 await sweep_photos(app.state.sessionmaker, settings.photo_dir)
+                # The blur's workers are recorded in the database, which only an instance that
+                # its migrations made has: the tests of the routes that store nothing have none.
+                if settings.database_file.exists():
+                    await background_blur.keep_record(app.state.sessionmaker)
                 yield
         finally:
+            await background_blur.close()
             await engine.dispose()
             if tracing is not None:
                 # The traces still queued, for a few seconds at most
@@ -459,6 +507,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_router)
     app.include_router(assistant_router)
     app.include_router(catalog_router)
+    app.include_router(background_blur_router)
     app.include_router(archive_router)
     app.include_router(profile_router)
     app.include_router(recognition_router)

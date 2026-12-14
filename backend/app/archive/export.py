@@ -48,9 +48,12 @@ def _note(note: OpenNote) -> NoteInput:
     return NoteInput(text=note.text, source=note.source, related_item_id=note.related_item_id)
 
 
-def catalog_document(catalog: Catalog, photos: dict[uuid.UUID, str]) -> CatalogDocument:
-    """The document of the catalog, with `photos`, the name of each item's photo in the archive.
-    A container outside the catalog, which only a client's own request leaves, goes as none."""
+def catalog_document(
+    catalog: Catalog, photos: dict[uuid.UUID, str], originals: dict[uuid.UUID, str]
+) -> CatalogDocument:
+    """The document of the catalog, with `photos` and `originals`, the name of each item's photo
+    in the archive and of the original of its blurred one. A container outside the catalog, which
+    only a client's own request leaves, goes as none."""
     ids = {item.id for item in catalog.items}
     items = [
         ArchiveItem(
@@ -73,6 +76,7 @@ def catalog_document(catalog: Catalog, photos: dict[uuid.UUID, str]) -> CatalogD
             quantity=item.quantity,
             creation_time=item.creation_time,
             photo=photos.get(item.id),
+            original_photo=originals.get(item.id),
         )
         for item in catalog.items
     ]
@@ -124,15 +128,18 @@ async def archive_chunks(
     account_id: uuid.UUID,
     log: dict[str, object],
 ) -> AsyncIterator[bytes]:
-    """The archive of `catalog`, an entry at a time: the photos, stored as they are, since they
-    are compressed already, then the document, deflated, and the central directory.
+    """The archive of `catalog`, an entry at a time: the photos, each with the original of a
+    blurred one, stored as they are, since they are compressed already, then the document,
+    deflated, and the central directory.
 
     A photo that the store no longer has, deleted with its item since the catalog was read, is
-    left out, and its item goes without one. The count of the photos goes into `log`.
+    left out, and its item goes without one, and without its original. The counts of the photos
+    and of the originals go into `log`.
     """
     now = datetime.now(UTC)
     chunks = _Chunks()
     names: dict[uuid.UUID, str] = {}
+    originals: dict[uuid.UUID, str] = {}
     # typeshed asks a written file for close(), which zipfile never calls on one it was given.
     with zipfile.ZipFile(chunks, "w") as archive:  # ty: ignore[no-matching-overload]
         for item in catalog.items:
@@ -148,7 +155,20 @@ async def archive_chunks(
             names[item.id] = name
             log["export_photos"] = len(names)
             yield chunks.take()
-        document = catalog_document(catalog, names).model_dump_json(indent=2).encode()
+            if item.original_photo_file is None:
+                continue
+            try:
+                data = await photos.read(account_id, item.original_photo_file)
+            except FileNotFoundError:
+                continue
+            suffix = PurePosixPath(item.original_photo_file).suffix
+            name = f"{PHOTO_FOLDER}/{item.id}-original{suffix}"
+            entry = _entry(name, zipfile.ZIP_STORED, now)
+            await to_thread.run_sync(archive.writestr, entry, data)
+            originals[item.id] = name
+            log["export_originals"] = len(originals)
+            yield chunks.take()
+        document = catalog_document(catalog, names, originals).model_dump_json(indent=2).encode()
         entry = _entry(DOCUMENT_NAME, zipfile.ZIP_DEFLATED, now)
         await to_thread.run_sync(archive.writestr, entry, document)
         yield chunks.take()

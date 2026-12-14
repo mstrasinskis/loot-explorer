@@ -68,7 +68,7 @@ The server's owner pays for its AI, and may set a limit on what it spends in a d
 
 ## Export and import
 
-*Export catalog*, under *Export and import* in Settings, saves your catalog on this device as a ZIP file: every thing with its fields, notes, functions and photo, and the notes about you. The marks *Loved* and *Rethink* go with the things. Your Before you buy sessions, the chat and the statistics of AI use stay out. The file is not encrypted: anyone who has it can read your catalog, so keep it as safe as you would the catalog itself, and delete the copies you no longer need.
+*Export catalog*, under *Export and import* in Settings, saves your catalog on this device as a ZIP file: every thing with its fields, notes, functions and photo, a blurred photo with the photo as it was before, and the notes about you. The marks *Loved* and *Rethink* go with the things. Your Before you buy sessions, the chat and the statistics of AI use stay out. The file is not encrypted: anyone who has it can read your catalog, so keep it as safe as you would the catalog itself, and delete the copies you no longer need.
 
 *Import* asks for such a file and, after a confirmation that names it, adds its things to this catalog. Each comes in as a new thing, even one the catalog has already, so importing the same file twice adds every thing twice. The notes about you that the catalog lacks are added after yours. The app then makes the new things searchable, which spends AI credits, and the line under the button says how many things and notes it added, with the cost when the costs are shown. If that last step fails, the things stay, and the searches find each once you save it again in its editor. The photos come in as they are.
 

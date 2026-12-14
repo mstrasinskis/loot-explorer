@@ -125,11 +125,17 @@ class OpenItem(ItemContent):
     stored_in: str
     photo_file: str | None
     photo_type: str | None
+    # The photo before its background was blurred, while the photo is the blurred one
+    original_photo_file: str | None
     notes: list[OpenNote]
 
     @property
     def photo_version(self) -> str | None:
         return photo_version(self.photo_file)
+
+    @property
+    def original_photo_version(self) -> str | None:
+        return photo_version(self.original_photo_file)
 
 
 def content_of(item: OpenItem) -> ItemContent:
@@ -150,5 +156,6 @@ def open_item(item: models.Item) -> OpenItem:
         stored_in=item.stored_in,
         photo_file=item.photo_file,
         photo_type=item.photo_type,
+        original_photo_file=item.original_photo_file,
         notes=[open_note(note) for note in item.notes],
     )

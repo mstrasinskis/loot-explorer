@@ -344,6 +344,65 @@ async def test_replacing_a_photo_leaves_only_the_new_file(
     assert (photo.content, photo.headers["Content-Type"]) == (upload, "image/jpeg")
 
 
+async def test_a_blurred_photo_keeps_its_original_until_the_next_photo(
+    api: httpx.AsyncClient, tmp_path: Path
+) -> None:
+    token = await create_account(api)
+    item_id, _ = await create_item(api, token)
+    blurred, original = jpeg(40, 30), jpeg(50, 30)
+
+    response = await put_photo(api, token, item_id, blurred, original=original)
+
+    assert response.status_code == 200, response.text
+    item = response.json()
+    assert item["originalPhotoVersion"] not in (None, item["photoVersion"])
+    assert len(photo_files(tmp_path)) == 2
+    assert (await get_photo(api, token, item_id)).content == blurred
+    assert (await thumbnail_image(api, token, item_id)).size == (40, 30)
+    url = f"/api/items/{item_id}/original-photo"
+    kept = await api.get(url, headers=bearer(token))
+    assert (kept.content, kept.headers["Content-Type"]) == (original, "image/jpeg")
+    # The editor fetches it with the client header, which an <img> does not send.
+    assert (await load_by_url(api, url, token)).status_code == 403
+
+    response = await put_photo(api, token, item_id, jpeg(30, 40))
+
+    assert response.json()["originalPhotoVersion"] is None
+    assert [file.read_bytes() for file in photo_files(tmp_path)] == [jpeg(30, 40)]
+    assert (await api.get(url, headers=bearer(token))).status_code == 404
+
+
+async def test_an_original_that_is_no_image_is_refused_and_keeps_no_file(
+    api: httpx.AsyncClient, tmp_path: Path
+) -> None:
+    token = await create_account(api)
+    item_id, created = await create_item(api, token)
+
+    response = await put_photo(api, token, item_id, jpeg(40, 30), original=b"not a photo")
+
+    assert (response.status_code, response.json()["error"]["code"]) == (415, "unsupported_image")
+    assert (await get_item(api, token, item_id)).json() == created
+    assert photo_files(tmp_path) == []
+
+
+async def test_a_failed_commit_deletes_the_new_photo_and_its_original(
+    api: httpx.AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    token = await create_account(api)
+    item_id, created = await create_item(api, token)
+
+    async def fail(self: AsyncSession) -> None:
+        raise RuntimeError("The commit failed")
+
+    monkeypatch.setattr(AsyncSession, "commit", fail)
+    with pytest.raises(RuntimeError, match="The commit failed"):
+        await put_photo(api, token, item_id, jpeg(40, 30), original=jpeg(30, 40))
+    monkeypatch.undo()
+
+    assert photo_files(tmp_path) == []
+    assert (await get_item(api, token, item_id)).json() == created
+
+
 async def test_saving_an_item_again_keeps_its_photo(api: httpx.AsyncClient, tmp_path: Path) -> None:
     token = await create_account(api)
     item_id, _ = await create_item(api, token)
@@ -359,6 +418,19 @@ async def test_saving_an_item_again_keeps_its_photo(api: httpx.AsyncClient, tmp_
     assert (await get_thumbnail(api, token, item_id)).content == thumbnail
     assert (await get_photo(api, token, item_id)).content == upload
     assert photo_files(tmp_path) == files
+
+
+async def test_deleting_an_item_deletes_its_photo_and_its_original(
+    api: httpx.AsyncClient, tmp_path: Path
+) -> None:
+    token = await create_account(api)
+    item_id, _ = await create_item(api, token)
+    await put_photo(api, token, item_id, jpeg(40, 30), original=jpeg(30, 40))
+
+    response = await api.delete(f"/api/items/{item_id}", headers=bearer(token))
+
+    assert response.status_code == 204
+    assert photo_files(tmp_path) == []
 
 
 async def test_deleting_an_item_deletes_only_its_photo(

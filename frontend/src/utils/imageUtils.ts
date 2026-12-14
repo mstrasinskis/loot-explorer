@@ -19,6 +19,51 @@ const loadImage = (src: string): Promise<HTMLImageElement> => {
   });
 };
 
+/** A box on a photo, `[ymin, xmin, ymax, xmax]` from 0 to 1000, as recognition gives it. */
+export type PhotoBox = [number, number, number, number];
+
+/** The size of an image in pixels, as it shows. */
+export const imageSize = async (src: string): Promise<{ width: number; height: number }> => {
+  const img = await loadImage(src);
+  return { width: img.naturalWidth, height: img.naturalHeight };
+};
+
+/**
+ * The item's box within the square that `cropImage()` cuts around it from a photo of `width` by
+ * `height` pixels: in its middle, with the padding around it. Null for a box without an area.
+ */
+export const boxInCrop = (
+  box_2d: PhotoBox,
+  width: number,
+  height: number,
+  extraPaddingPercent: number = 20,
+): PhotoBox | null => {
+  const [ymin, xmin, ymax, xmax] = box_2d;
+  const boxWidth = ((xmax - xmin) / 1000) * width;
+  const boxHeight = ((ymax - ymin) / 1000) * height;
+  const side = Math.max(boxWidth, boxHeight) * (1 + (2 * extraPaddingPercent) / 100);
+  if (!(side > 0)) return null;
+  // At least a unit of the scale on each side of the middle, so that each min stays below its max.
+  const halfWidth = Math.max(1, (boxWidth / side) * 500);
+  const halfHeight = Math.max(1, (boxHeight / side) * 500);
+  return [500 - halfHeight, 500 - halfWidth, 500 + halfHeight, 500 + halfWidth];
+};
+
+/** A box on a photo, after `rotateImage()` turns the photo by `quarterTurns`, clockwise. */
+export const rotateBox = (box: PhotoBox, quarterTurns: number): PhotoBox => {
+  const [ymin, xmin, ymax, xmax] = box;
+  switch (((quarterTurns % 4) + 4) % 4) {
+    case 1:
+      return [xmin, 1000 - ymax, xmax, 1000 - ymin];
+    case 2:
+      return [1000 - ymax, 1000 - xmax, 1000 - ymin, 1000 - xmin];
+    case 3:
+      return [1000 - xmax, ymin, 1000 - xmin, ymax];
+    default:
+      return box;
+  }
+};
+
 /**
  * Converts a file/blob to a base64 data URL.
  */

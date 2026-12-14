@@ -42,8 +42,9 @@ STORED_WEBP_QUALITY = 90
 # writes a JPEG's or a GIF's comment from the rest, so the rest goes.
 _KEPT_INFO = ("transparency",)
 
-# The extension for each type that read_image() accepts
+# The extension for each type that read_image() accepts, and the type of each extension
 _EXTENSIONS = {"image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp"}
+_TYPES = {extension: mime_type for mime_type, extension in _EXTENSIONS.items()}
 _TOO_MANY_PIXELS = f"The image has more than {MAX_PHOTO_PIXELS} pixels."
 # The suffix of a photo while it is written, which a write that stopped halfway leaves
 TEMPORARY_SUFFIX = ".tmp"
@@ -71,6 +72,13 @@ async def prepare_photo(data: bytes, mime_type: str) -> PreparedPhoto:
     return await to_thread.run_sync(_prepare_photo, data, mime_type)
 
 
+async def prepare_blurred(original: bytes, mime_type: str, blurred: Image.Image) -> PreparedPhoto:
+    """`blurred`, the photo `original` with its background blurred, encoded as `prepare_photo()`
+    encodes the original, in its type, `mime_type`, with its colour profile and a JPEG's tables,
+    with its thumbnail (docs/adr/0044-background-blur-by-a-model-in-the-image.md)."""
+    return await to_thread.run_sync(_prepare_blurred, original, mime_type, blurred)
+
+
 async def make_thumbnail(data: bytes) -> bytes:
     """A JPEG of the image, upright as its EXIF orientation says, fitted into THUMBNAIL_SIZE
     pixels without enlarging it, with no metadata.
@@ -88,6 +96,18 @@ def _prepare_photo(data: bytes, mime_type: str) -> PreparedPhoto:
     except Exception:
         raise _undecodable() from None
     return PreparedPhoto(data=encoded, thumbnail=_thumbnail(upright))
+
+
+def _prepare_blurred(original: bytes, mime_type: str, blurred: Image.Image) -> PreparedPhoto:
+    image = _open(original)
+    # A grey or CMYK JPEG keeps its mode, for which its tables were made.
+    if mime_type == "image/jpeg" and image.mode in ("L", "CMYK") and blurred.mode != image.mode:
+        blurred = blurred.convert(image.mode)
+    try:
+        encoded = _encode(image, blurred, mime_type)
+    except Exception:
+        raise _undecodable() from None
+    return PreparedPhoto(data=encoded, thumbnail=_thumbnail(blurred))
 
 
 def _make_thumbnail(data: bytes) -> bytes:
@@ -159,6 +179,11 @@ def _undecodable() -> ApiError:
 def new_name(mime_type: str) -> str:
     """A random name with the extension of `mime_type`."""
     return f"{secrets.token_hex(16)}.{_EXTENSIONS[mime_type]}"
+
+
+def photo_type(name: str) -> str:
+    """The MIME type of a photo that the store keeps, by the extension of its name."""
+    return _TYPES[name.rpartition(".")[2]]
 
 
 class PhotoStore:

@@ -1,7 +1,7 @@
-import { apiRequest } from '../api/client';
+import { apiRequest, apiRequestBlob } from '../api/client';
 import { ApiRequestError } from '../api/errors';
 import type { components } from '../api/schema.gen';
-import { dataUrlToBlob } from '../utils/imageUtils';
+import { dataUrlToBlob, fileToDataUrl } from '../utils/imageUtils';
 import type { Item, ItemFields, ItemToSave } from './itemTypes';
 
 const normalizePhoto = (photo: string): string => photo.trim();
@@ -63,8 +63,9 @@ export const itemPictureUrl = (
 ): string => `${itemPath(itemId)}/${kind}?v=${encodeURIComponent(photoVersion)}`;
 
 /**
- * Create or replace the item, and upload its photo unless the photo is empty. The server makes
- * the thumbnail. Returns the item as stored.
+ * Create or replace the item, and upload its photo unless the photo is empty, with `original`,
+ * the photo before its background was blurred, beside a blurred one. The server makes the
+ * thumbnail. Returns the item as stored.
  *
  * A new item must exist before its photo. A stored item gets its photo first, so that a failed
  * upload leaves the item as it was.
@@ -73,6 +74,7 @@ export const saveItemWithPhoto = async (
   item: ItemToSave,
   photo: Blob | null,
   isStored: boolean,
+  original: Blob | null = null,
 ): Promise<Item> => {
   const path = itemPath(item.id);
   const saveItem = () => apiRequest<ApiItem>(path, { method: 'PUT', json: toItemInput(item) });
@@ -80,6 +82,7 @@ export const saveItemWithPhoto = async (
 
   const form = new FormData();
   form.append('image', photo);
+  if (original !== null) form.append('original', original);
   const savePhoto = () => apiRequest<ApiItem>(`${path}/photo`, { method: 'PUT', body: form });
   if (isStored) {
     await savePhoto();
@@ -94,6 +97,24 @@ export const photoToUpload = (photo: string): Blob | null => {
   const normalizedPhoto = normalizePhoto(photo);
   return normalizedPhoto === '' ? null : dataUrlToBlob(normalizedPhoto);
 };
+
+/**
+ * Blur the background of the item's photo, which keeps the photo as it was until
+ * `restoreItemPhoto()`. A photo of nothing that the model finds gets `nothing_found`.
+ */
+export const blurItemPhoto = async (itemId: string): Promise<Item> =>
+  apiRequest<ApiItem>(`${itemPath(itemId)}/photo/background-blur`, { method: 'POST' });
+
+/** Put the item's photo back as it was before its background was blurred. */
+export const restoreItemPhoto = async (itemId: string): Promise<Item> =>
+  apiRequest<ApiItem>(`${itemPath(itemId)}/photo/background-blur`, { method: 'DELETE' });
+
+/**
+ * The photo as it was before its background was blurred, as a data URL, which the photo's editor
+ * turns in place of the blurred one. The route needs the client header, so no `<img>` loads it.
+ */
+export const getOriginalPhoto = async (itemId: string): Promise<string> =>
+  fileToDataUrl(await apiRequestBlob(`${itemPath(itemId)}/original-photo`));
 
 /** Delete the item with its photo. The server empties the `storedIn` of the items it held. */
 export const deleteItem = async (itemId: string): Promise<void> => {

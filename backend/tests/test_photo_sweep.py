@@ -88,6 +88,26 @@ async def test_the_sweep_deletes_what_no_row_names_and_logs_only_counts(
     assert sweep_logs(caplog) == ['photo sweep {"photos": 1, "folders": 1, "temporary": 1}']
 
 
+async def test_the_sweep_keeps_the_original_of_a_blurred_photo(
+    api: httpx.AsyncClient,
+    app_settings: Settings,
+    db_connection: AsyncConnection,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = await create_account(api)
+    item_id, _ = await create_item(api, token)
+    response = await put_photo(api, token, item_id, jpeg(20, 10), original=jpeg(30, 10))
+    assert response.status_code == 200
+    photo_dir = app_settings.photo_dir
+    named = files_under(photo_dir)
+    assert len(named) == 2
+
+    await sweep_photos(partial(db_session, db_connection), photo_dir)
+
+    assert files_under(photo_dir) == named
+    assert sweep_logs(caplog) == []
+
+
 async def test_the_app_sweeps_at_start_before_it_serves(
     api: httpx.AsyncClient,
     app_settings: Settings,

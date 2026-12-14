@@ -40,4 +40,9 @@ export interface Item extends ItemToSave {
   lastEditedTime: number;
   /** Changes with each new photo, the key of its pictures on the device, or null for no photo. */
   photoVersion: string | null;
+  /**
+   * The version of the photo as it was before its background was blurred, kept until it is
+   * restored, or null while the photo is not blurred.
+   */
+  originalPhotoVersion: string | null;
 }

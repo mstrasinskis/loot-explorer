@@ -84,6 +84,18 @@ export const apiRequest = async <T>(path: string, options: ApiRequestOptions = {
   return body as T;
 };
 
+/**
+ * Send a request to a route that answers with a file, such as a photo, and return it. A failure
+ * throws as `apiRequest()`'s does.
+ */
+export const apiRequestBlob = async (
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<Blob> => {
+  const response = await send(path, options);
+  return withUnreachableError(() => response.blob());
+};
+
 type ApiEventOptions<T extends { type: string }, L extends T['type']> = ApiRequestOptions & {
   /**
    * The type of the stream's last event, which the request returns, or the types, for a stream
