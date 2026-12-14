@@ -13,10 +13,21 @@ import {
 type DuplicatesRequest = components['schemas']['DuplicatesRequest'];
 type DuplicatesResponse = components['schemas']['DuplicatesResponse'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
+type HealthResponse = components['schemas']['HealthResponse'];
 
 const NOT_IN_SAMPLE: ErrorResponse = {
   error: { code: 'not_found', message: 'Not in the sample.' },
   usage: null,
+};
+
+// An instance that blurs, so that the item's card shows the blur's button as most instances do.
+const HEALTH: HealthResponse = {
+  status: 'ok',
+  version: '0.0.0',
+  sourceUrl: 'https://example.com/loot-explorer',
+  backgroundBlur: true,
+  backgroundBlurStops: 0,
+  lastBackgroundBlurStop: null,
 };
 
 const ITEM_PICTURE = /^\/api\/items\/([^/]+)\/(thumbnail|photo)$/;
@@ -35,6 +46,7 @@ const answer = (route: Route): Promise<void> | null => {
       ? route.fulfill({ contentType: 'image/jpeg', body: readFileSync(file) })
       : route.fulfill({ status: 404 });
   }
+  if (read && pathname === '/api/health') return route.fulfill({ json: HEALTH });
   if (read && pathname === '/api/items') return route.fulfill({ json: CATALOG });
   const item = ITEM.exec(pathname);
   if (read && item && item[1] !== 'duplicates') {
