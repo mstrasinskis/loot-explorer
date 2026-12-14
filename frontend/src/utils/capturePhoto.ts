@@ -1,5 +1,5 @@
 import type { AppDialogOptions } from '../components/app/AppDialog';
-import { fileToDataUrl, resizeImage, UnreadableImageError } from './imageUtils';
+import { fileToDataUrl, imageSize, resizeImage, UnreadableImageError } from './imageUtils';
 
 const PHOTO_CAPTURE_FAILED_ALERT: AppDialogOptions = {
   title: 'Photo capture failed',
@@ -63,12 +63,25 @@ export const capturePhoto = async (): Promise<File | null> => (await pickPhotos(
 // as taken spent it, and the next navigation then loaded its page anew, without the photo.
 let lastPhoto: { photoPreview: string; sourcePhoto: string } | null = null;
 
+// The longer side of a photo as taken that the page keeps, in pixels, about what Safari's camera
+// gives. A phone's library holds photos of 48 megapixels, which every crop would decode whole.
+const MAX_TAKEN_PHOTO_SIZE = 4096;
+
+/** A photo as the page keeps it: as taken, or made smaller once past `MAX_TAKEN_PHOTO_SIZE`. */
+const readAsTaken = async (file: File): Promise<string> => {
+  const original = await fileToDataUrl(file);
+  const { width, height } = await imageSize(original);
+  return Math.max(width, height) > MAX_TAKEN_PHOTO_SIZE
+    ? resizeImage(original, MAX_TAKEN_PHOTO_SIZE)
+    : original;
+};
+
 /**
  * Read a photo that the camera gave: resolves with the photo resized, for the recognition and for
  * the history entry, and keeps the photo as taken for `photoAsTaken()`.
  */
 export const readTakenPhoto = async (file: File): Promise<string> => {
-  const sourcePhoto = await fileToDataUrl(file);
+  const sourcePhoto = await readAsTaken(file);
   const photoPreview = await resizeImage(sourcePhoto);
   lastPhoto = { photoPreview, sourcePhoto };
   return photoPreview;
@@ -84,7 +97,7 @@ export const resizeTakenPhoto = async (file: File): Promise<string> =>
 
 /** Keep a photo as taken for `photoAsTaken()`, once its turn comes, under its resized photo. */
 export const keepTakenPhoto = async (file: File, photoPreview: string): Promise<void> => {
-  lastPhoto = { photoPreview, sourcePhoto: await fileToDataUrl(file) };
+  lastPhoto = { photoPreview, sourcePhoto: await readAsTaken(file) };
 };
 
 /**

@@ -108,6 +108,18 @@ const CapturePreview: React.FC = () => {
       isOpen.current = false;
     };
   }, []);
+  // A reload of the page lets go of the capture's other photos, which only the page held, while
+  // the entry still names the capture: the person is told.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: said once, on the page's first render
+  useEffect(() => {
+    if (locationState?.batchId !== undefined && batch === null) {
+      void showAlert({
+        title: 'Only this photo is left',
+        message:
+          'The page reloaded, and that let go of the other photos you chose. Add them again once this one is done.',
+      });
+    }
+  }, []);
   useEffect(() => {
     const handleScroll = () => setIsScrollTopVisible(window.scrollY > 320);
     handleScroll();
@@ -669,8 +681,9 @@ const CapturePreview: React.FC = () => {
           <CaptureFootBar
             onCancel={() => void cancel()}
             action={
-              // A photo of several with nothing to keep goes on to the next, or ends the capture.
-              batch && activeItemsCount === 0 && !isSaving
+              // A photo of several with nothing to keep goes on to the next, or ends the capture,
+              // once its answer is in.
+              batch && activeItemsCount === 0 && !isSaving && !isAnalyzing
                 ? {
                     label: photosLeft > 0 ? 'Next photo' : 'Done',
                     onClick: () =>

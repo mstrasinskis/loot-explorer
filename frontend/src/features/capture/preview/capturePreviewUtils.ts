@@ -6,7 +6,7 @@ import type { ItemFunction } from '../../../item/itemFunction';
 import type { Note } from '../../../item/note';
 import type { Item } from '../../../item/itemTypes';
 import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../../item/itemPurchaseDate';
-import { boxInCrop, cropImage, imageSize, resizeImage } from '../../../utils/imageUtils';
+import { boxInCrop, cropImages, imageSize } from '../../../utils/imageUtils';
 import type { DetectedItem } from '../recognitionApi';
 import type { PendingItem } from './types';
 
@@ -93,30 +93,29 @@ export const buildPendingItems = async (
 ): Promise<PendingItem[]> => {
   const resolvedNames = resolveDetectedItemNames(detectedItems, existingItems);
   const { width, height } = await imageSize(originalPhoto);
+  const crops = await cropImages(
+    originalPhoto,
+    detectedItems.map((item) => item.box_2d),
+  );
 
-  return Promise.all(
-    detectedItems.map(async (item, index): Promise<PendingItem> => {
-      const croppedPhoto = await cropImage(originalPhoto, item.box_2d);
-      return {
-        ...item,
-        id: uuidv4(),
-        name: resolvedNames[index],
-        notes: item.notes.map(
-          (text): Note => ({ text, source: 'recognition', relatedItemId: null }),
-        ),
-        functions: item.functions.map((text): ItemFunction => ({ text, source: 'recognition' })),
-        croppedPhoto: await resizeImage(croppedPhoto),
-        photoBeforeBlur: null,
-        photoBox: boxInCrop(item.box_2d, width, height),
-        // What recognition does not tell. The editor offers no container to a pending item.
-        purchaseDate: UNKNOWN_PURCHASE_DATE_VALUE,
-        annualUpkeep: 0,
-        daysBetweenUses: DEFAULT_DAYS_BETWEEN_USES,
-        storedIn: '',
-        isContainer: false,
-        mark: null,
-        ignored: false,
-      };
+  return detectedItems.map(
+    (item, index): PendingItem => ({
+      ...item,
+      id: uuidv4(),
+      name: resolvedNames[index],
+      notes: item.notes.map((text): Note => ({ text, source: 'recognition', relatedItemId: null })),
+      functions: item.functions.map((text): ItemFunction => ({ text, source: 'recognition' })),
+      croppedPhoto: crops[index],
+      photoBeforeBlur: null,
+      photoBox: boxInCrop(item.box_2d, width, height),
+      // What recognition does not tell. The editor offers no container to a pending item.
+      purchaseDate: UNKNOWN_PURCHASE_DATE_VALUE,
+      annualUpkeep: 0,
+      daysBetweenUses: DEFAULT_DAYS_BETWEEN_USES,
+      storedIn: '',
+      isContainer: false,
+      mark: null,
+      ignored: false,
     }),
   );
 };

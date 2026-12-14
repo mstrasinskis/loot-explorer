@@ -37,9 +37,9 @@ A thing that may already be in your catalog shows under *Needs a look*, beside t
 
 From your library or the file picker, you can choose up to 10 photos at once. Choose more, and the app says so and takes the first 10; add the others afterwards. The review shows one photo at a time, *Reviewing photo 2 of 4* at the top, and looks at the next photo while you review this one, so it is usually ready when you get to it.
 
-*Keep N things* saves this photo's kept things and opens the next photo. A photo with nothing to keep, such as one where you switched every thing off or the AI found nothing, has *Next photo* instead, and the last photo *Done*. A file that cannot be opened as an image is skipped with a message. After the last photo, the chat shows every thing you kept from all the photos. *Cancel* stops the whole set, after asking "Stop adding from these photos?": the things you already kept stay in your catalog, and the rest is dropped.
+*Keep N things* saves this photo's kept things and opens the next photo. A photo with nothing to keep, such as one where you switched every thing off or the AI found nothing, has *Next photo* instead once the AI has looked at it, and the last photo *Done*. A file that cannot be opened as an image is skipped with a message. After the last photo, the chat shows every thing you kept from all the photos. *Cancel* stops the whole set, after asking "Stop adding from these photos?": the things you already kept stay in your catalog, and the rest is dropped.
 
-Keep the page open until you are done: loading it again keeps only the photo you are reviewing, and drops the photos after it. A thing that shows on two of the photos may not show under *Needs a look* on the second, when you get to it right after saving the first, but its name gets a number, such as "desk lamp 2".
+Keep the page open until you are done: loading it again keeps only the photo you are reviewing, and drops the photos after it. If the page reloads by itself, the app says "Only this photo is left"; add the other photos again once this one is done. A thing that shows on two of the photos may not show under *Needs a look* on the second, when you get to it right after saving the first, but its name gets a number, such as "desk lamp 2".
 
 ## Keeping or cancelling
 

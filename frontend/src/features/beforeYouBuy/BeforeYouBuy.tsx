@@ -11,7 +11,7 @@ import { useUserStore } from '../../store';
 import { formatAiCost } from '../../utils/aiUtils';
 import { photoAsTaken } from '../../utils/capturePhoto';
 import { things as countThings } from '../../utils/formatUtils';
-import { cropImage, resizeImage } from '../../utils/imageUtils';
+import { cropImages } from '../../utils/imageUtils';
 import { isAboutPhoto } from '../../utils/photoErrors';
 import CaptureFootBar from '../capture/preview/CaptureFootBar';
 import { getDetectionCenterStyle } from '../capture/preview/capturePreviewUtils';
@@ -26,14 +26,12 @@ type Found = { things: Thing[]; costCents: number };
 
 const findThings = async (photoPreview: string): Promise<Found> => {
   const { things, usage } = await recognizeThings(photoPreview);
-  const sourcePhoto = photoAsTaken(photoPreview);
+  const photos = await cropImages(
+    photoAsTaken(photoPreview),
+    things.map((thing) => thing.box_2d),
+  );
   return {
-    things: await Promise.all(
-      things.map(async (thing) => ({
-        ...thing,
-        photo: await resizeImage(await cropImage(sourcePhoto, thing.box_2d)),
-      })),
-    ),
+    things: things.map((thing, index) => ({ ...thing, photo: photos[index] })),
     costCents: usage?.costCents ?? 0,
   };
 };

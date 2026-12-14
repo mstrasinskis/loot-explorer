@@ -178,108 +178,82 @@ export const rotateImage = async (source: string, quarterTurns: number): Promise
 };
 
 /**
- * Crops an image based on normalized 0-1000 coordinates [ymin, xmin, ymax, xmax].
- * Ensures the output is always a square by expanding the smaller dimension.
- * @param base64 - Original image base64
- * @param box_2d - Normalized coordinates from the recognition model
- * @param extraPaddingPercent - Percentage of the max dimension to add as padding to all sides (default: 20)
+ * The square around one box of a loaded photo, as a JPEG data URL of at most `MAX_IMAGE_SIZE`
+ * pixels a side. The box takes coordinates from 0 to 1000, `[ymin, xmin, ymax, xmax]`, and the
+ * square adds `extraPaddingPercent` of the box's longer side on each side. Where the square
+ * reaches past the photo's edges, mirrored copies of the photo fill it.
+ *
+ * Only the square is drawn: a canvas the size of the photo, for each box at once, took a phone's
+ * page past its memory with a photo of 48 megapixels, and Safari then loaded the page anew.
  */
-export const cropImage = (
-  base64: string,
-  box_2d: [number, number, number, number],
+const cropLoadedImage = (
+  img: HTMLImageElement,
+  box_2d: PhotoBox,
+  extraPaddingPercent: number,
+): string => {
+  const [ymin, xmin, ymax, xmax] = box_2d;
+  const { width, height } = img;
+
+  const origLeft = (xmin / 1000) * width;
+  const origTop = (ymin / 1000) * height;
+  const origWidth = ((xmax - xmin) / 1000) * width;
+  const origHeight = ((ymax - ymin) / 1000) * height;
+
+  // Keep the detected item centered in a square crop.
+  const maxSide = Math.max(origWidth, origHeight);
+  const padding = maxSide * (extraPaddingPercent / 100);
+  const targetSize = maxSide + padding * 2;
+  const cropLeft = origLeft + origWidth / 2 - targetSize / 2;
+  const cropTop = origTop + origHeight / 2 - targetSize / 2;
+
+  const outputSize = Math.max(1, Math.round(Math.min(targetSize, MAX_IMAGE_SIZE)));
+  const scale = targetSize > 0 ? outputSize / targetSize : 1;
+  const canvas = document.createElement('canvas');
+  canvas.width = outputSize;
+  canvas.height = outputSize;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Failed to get canvas context');
+  }
+
+  // The photo's copies that the square overlaps, every other one mirrored, so that they meet at
+  // the photo's edges.
+  const minTileX = Math.floor(cropLeft / width);
+  const maxTileX = Math.ceil((cropLeft + targetSize) / width) - 1;
+  const minTileY = Math.floor(cropTop / height);
+  const maxTileY = Math.ceil((cropTop + targetSize) / height) - 1;
+  for (let tileY = minTileY; tileY <= maxTileY; tileY++) {
+    for (let tileX = minTileX; tileX <= maxTileX; tileX++) {
+      const flipX = Math.abs(tileX) % 2 === 1;
+      const flipY = Math.abs(tileY) % 2 === 1;
+      ctx.setTransform(scale, 0, 0, scale, -cropLeft * scale, -cropTop * scale);
+      ctx.translate(tileX * width + (flipX ? width : 0), tileY * height + (flipY ? height : 0));
+      ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+      ctx.drawImage(img, 0, 0);
+    }
+  }
+  return canvas.toDataURL('image/jpeg', 0.8);
+};
+
+/**
+ * Crops an image, a data URL, to the square around a box from the recognition, as
+ * `cropLoadedImage()` describes: always a square, of at most `MAX_IMAGE_SIZE` pixels a side.
+ */
+export const cropImage = async (
+  source: string,
+  box_2d: PhotoBox,
   extraPaddingPercent: number = 20,
-): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.src = base64;
-    img.onload = () => {
-      const [ymin, xmin, ymax, xmax] = box_2d;
+): Promise<string> => cropLoadedImage(await loadImage(source), box_2d, extraPaddingPercent);
 
-      const origLeft = (xmin / 1000) * img.width;
-      const origTop = (ymin / 1000) * img.height;
-      const origWidth = ((xmax - xmin) / 1000) * img.width;
-      const origHeight = ((ymax - ymin) / 1000) * img.height;
-
-      // Keep the detected item centered in a square crop.
-      const maxSide = Math.max(origWidth, origHeight);
-      const padding = maxSide * (extraPaddingPercent / 100);
-      const targetSize = maxSide + padding * 2;
-
-      const centerX = origLeft + origWidth / 2;
-      const centerY = origTop + origHeight / 2;
-      const rawCropLeft = centerX - targetSize / 2;
-      const rawCropTop = centerY - targetSize / 2;
-      const rawCropRight = rawCropLeft + targetSize;
-      const rawCropBottom = rawCropTop + targetSize;
-
-      const extendLeft = Math.max(0, Math.ceil(-rawCropLeft));
-      const extendTop = Math.max(0, Math.ceil(-rawCropTop));
-      const extendRight = Math.max(0, Math.ceil(rawCropRight - img.width));
-      const extendBottom = Math.max(0, Math.ceil(rawCropBottom - img.height));
-
-      const expandedWidth = img.width + extendLeft + extendRight;
-      const expandedHeight = img.height + extendTop + extendBottom;
-      const expandedCanvas = document.createElement('canvas');
-      expandedCanvas.width = Math.max(1, Math.ceil(expandedWidth));
-      expandedCanvas.height = Math.max(1, Math.ceil(expandedHeight));
-      const expandedCtx = expandedCanvas.getContext('2d');
-
-      if (!expandedCtx) {
-        reject(new Error('Failed to get canvas context'));
-        return;
-      }
-
-      // Fill the expanded canvas with mirrored duplicates of the original image.
-      // This compensates missing space when the object is close to the image edges.
-      const minTileX = Math.floor(-extendLeft / img.width);
-      const maxTileX = Math.ceil((expandedCanvas.width - extendLeft) / img.width) - 1;
-      const minTileY = Math.floor(-extendTop / img.height);
-      const maxTileY = Math.ceil((expandedCanvas.height - extendTop) / img.height) - 1;
-
-      for (let tileY = minTileY; tileY <= maxTileY; tileY++) {
-        for (let tileX = minTileX; tileX <= maxTileX; tileX++) {
-          const drawX = extendLeft + tileX * img.width;
-          const drawY = extendTop + tileY * img.height;
-          const flipX = Math.abs(tileX) % 2 === 1;
-          const flipY = Math.abs(tileY) % 2 === 1;
-
-          expandedCtx.save();
-          expandedCtx.translate(drawX + (flipX ? img.width : 0), drawY + (flipY ? img.height : 0));
-          expandedCtx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
-          expandedCtx.drawImage(img, 0, 0);
-          expandedCtx.restore();
-        }
-      }
-
-      const sourceX = rawCropLeft + extendLeft;
-      const sourceY = rawCropTop + extendTop;
-      const outputSize = Math.max(1, Math.round(targetSize));
-      const finalSourceX = Math.max(0, Math.min(sourceX, expandedCanvas.width - targetSize));
-      const finalSourceY = Math.max(0, Math.min(sourceY, expandedCanvas.height - targetSize));
-
-      const canvas = document.createElement('canvas');
-      canvas.width = outputSize;
-      canvas.height = outputSize;
-      const ctx = canvas.getContext('2d');
-
-      if (!ctx) {
-        reject(new Error('Failed to get canvas context'));
-        return;
-      }
-
-      ctx.drawImage(
-        expandedCanvas,
-        finalSourceX,
-        finalSourceY,
-        targetSize,
-        targetSize,
-        0,
-        0,
-        outputSize,
-        outputSize,
-      );
-      resolve(canvas.toDataURL('image/jpeg', 0.8));
-    };
-    img.onerror = (err) => reject(err);
-  });
+/**
+ * The squares around several boxes of one photo, in their order, as `cropImage()` cuts each. The
+ * photo is decoded once and cut one box at a time, so that the page holds one copy of it.
+ */
+export const cropImages = async (
+  source: string,
+  boxes: PhotoBox[],
+  extraPaddingPercent: number = 20,
+): Promise<string[]> => {
+  const img = await loadImage(source);
+  return boxes.map((box) => cropLoadedImage(img, box, extraPaddingPercent));
 };
