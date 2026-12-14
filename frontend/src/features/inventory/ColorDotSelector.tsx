@@ -52,7 +52,7 @@ const ColorDotSelector: React.FC<ColorDotSelectorProps> = ({
             >
               <Button
                 type="button"
-                variant={isPicked ? 'secondary' : 'outline'}
+                variant={isPicked ? 'default' : 'outline'}
                 size="icon"
                 title={color}
                 className="relative"
@@ -62,7 +62,7 @@ const ColorDotSelector: React.FC<ColorDotSelectorProps> = ({
                 {isPicked && value.length > 1 && (
                   <span
                     aria-hidden="true"
-                    className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground"
+                    className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground ring-2 ring-background"
                   >
                     {position + 1}
                   </span>
