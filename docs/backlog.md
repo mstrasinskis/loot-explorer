@@ -52,7 +52,6 @@ What an image for other people to run still needs, beside what [ADR-0033](adr/00
 - **Why:** the repository is also the author's portfolio. The [README](../README.md) opens with the app's screens, from `docs/screenshots/`, and the start with Compose; what it still lacks is the author's to add.
 - **Where to start:**
   - **A recording:** one short recording of a photo becoming items, beside the pictures.
-  - **Badges of the release and the license,** beside that of the Checks workflow, now that a release gives them something to show ([ADR-0035](adr/0035-releases-and-versions.md)).
   - **The repository on GitHub:** its social preview. Its description and its topics are set.
 
 ### Another provider, or local models

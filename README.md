@@ -1,6 +1,8 @@
 # Loot Explorer
 
 [![Checks](https://github.com/mstrasinskis/loot-explorer/actions/workflows/checks.yml/badge.svg)](https://github.com/mstrasinskis/loot-explorer/actions/workflows/checks.yml)
+[![Release](https://img.shields.io/github/v/release/mstrasinskis/loot-explorer)](https://github.com/mstrasinskis/loot-explorer/releases/latest)
+[![License: AGPL-3.0](https://img.shields.io/github/license/mstrasinskis/loot-explorer)](LICENSE)
 
 A personal inventory that you run yourself: photograph your belongings, let AI list them, and see what each one costs you per use, with an assistant that knows your things, decluttering that finds what you could live without, and a second thought before you buy. Loot Explorer is for personal use: an instance holds your own catalog and those of the people you live with, and is not a service for other people.
 
