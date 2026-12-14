@@ -32,12 +32,12 @@ You need two files from the app's repository, `compose.yaml` and `.env.example`,
   cd loot-explorer
   ```
 
-- **Or the two files alone,** once a release has published the image. They are at the release's tag; take those of the latest release from the [releases](https://github.com/mstrasinskis/loot-explorer/releases), here `v0.6.0`:
+- **Or the two files alone,** once a release has published the image. They are at the release's tag; take those of the latest release from the [releases](https://github.com/mstrasinskis/loot-explorer/releases), here `v0.6.1`:
 
   ```bash
   mkdir loot-explorer && cd loot-explorer
-  curl -fsSLO https://raw.githubusercontent.com/mstrasinskis/loot-explorer/v0.6.0/compose.yaml
-  curl -fsSLO https://raw.githubusercontent.com/mstrasinskis/loot-explorer/v0.6.0/.env.example
+  curl -fsSLO https://raw.githubusercontent.com/mstrasinskis/loot-explorer/v0.6.1/compose.yaml
+  curl -fsSLO https://raw.githubusercontent.com/mstrasinskis/loot-explorer/v0.6.1/.env.example
   ```
 
 Copy `.env.example` to `.env`, which holds the instance's settings, and keep it to yourself:
