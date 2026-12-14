@@ -226,6 +226,7 @@ async def test_the_reply_carries_the_cited_items_sources_tool_calls_and_usage(
             "costCents": 0.030024,
         },
         "needsLocation": False,
+        "weather": [],
         "replaceable": None,
         "purchase": None,
         "openItemId": None,
@@ -983,6 +984,16 @@ async def test_the_location_and_the_date_reach_the_weather_tool_and_the_prompt(
         "ok",
         "your location: 10 to 10 \u00b0C, overcast",
     )
+    [window] = body["weather"]
+    assert window == {
+        "day": tomorrow,
+        "part": None,
+        "hours": window["hours"],
+        "temperatureC": {"min": 10, "max": 10},
+        "precipitationHours": None,
+        "windGustMaxKmh": window["windGustMaxKmh"],
+        "weather": "overcast",
+    }
     params = forecast.calls.last.request.url.params
     assert (params["latitude"], params["longitude"]) == ("56.95", "24.11")
     system = model.calls[0][0]
@@ -1010,6 +1021,7 @@ async def test_without_a_location_or_a_place_the_response_asks_for_the_location(
 
     body = answer_of(response)
     assert (body["reply"], body["needsLocation"]) == ("I need your location or a place.", True)
+    assert body["weather"] == []
     [call] = body["toolCalls"]
     assert (call["status"], call["summary"]) == ("error", "failed")
     assert json.loads(str(model.calls[1][-1].content)) == {

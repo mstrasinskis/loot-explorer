@@ -9,6 +9,7 @@ export type AssistantResponse = components['schemas']['AssistantResponse'];
 export type Exchange = components['schemas']['AssistantMessage'];
 type AssistantConversation = components['schemas']['AssistantConversation'];
 export type ToolCall = components['schemas']['ToolCall'];
+export type WeatherWindow = components['schemas']['WeatherWindow'];
 /** What a search for the things that could replace each other found. */
 export type Replaceable = components['schemas']['Replaceable'];
 /** Where such a search stands, while it compares pairs of things. */

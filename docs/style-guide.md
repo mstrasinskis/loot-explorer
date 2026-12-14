@@ -415,7 +415,7 @@ The renders, light on the left and dark on the right. The phone boards are 390 p
 | <a href="style-guide/home-phone-light.png"><img src="style-guide/home-phone-light.png" width="240" alt="Home on the phone, light"></a> | <a href="style-guide/home-phone-dark.png"><img src="style-guide/home-phone-dark.png" width="240" alt="Home on the phone, dark"></a> |
 | <a href="style-guide/home-desktop-light.png"><img src="style-guide/home-desktop-light.png" width="400" alt="Home on the desktop, light"></a> | <a href="style-guide/home-desktop-dark.png"><img src="style-guide/home-desktop-dark.png" width="400" alt="Home on the desktop, dark"></a> |
 
-The chat with an answer and its items, the composer with the camera, and above the chat a trial whose last day has come, which the app does not show, since it has no trials ([ADR-0036](adr/0036-decluttering-in-the-chat.md)). Not in the app yet: the figure and the chart of what was let go this year ([backlog](backlog.md#what-you-let-go-this-year)), the weather line above the answer ([backlog](backlog.md#the-weather-line-of-an-answer)) and photos dropped on the composer ([backlog](backlog.md#photos-dropped-on-the-composer)).
+The chat with an answer and its items, the composer with the camera, and above the chat a trial whose last day has come, which the app does not show, since it has no trials ([ADR-0036](adr/0036-decluttering-in-the-chat.md)). Not in the app yet: the figure and the chart of what was let go this year ([backlog](backlog.md#what-you-let-go-this-year)), and photos dropped on the composer ([backlog](backlog.md#photos-dropped-on-the-composer)).
 
 ### The menu
 

@@ -79,6 +79,30 @@ class ToolCall(ApiModel):
     summary: str = Field(description="Such as `3 items`, or `failed`")
 
 
+class TemperatureRange(ApiModel):
+    min: int
+    max: int
+
+
+class WeatherWindow(ApiModel):
+    """The forecast of one window that the weather tool read, as the summary of
+    app/assistant/weather.py gives it to the model, without what the line above the reply leaves
+    out."""
+
+    day: IsoDate
+    part: str | None = Field(description="`morning`, `afternoon` or `evening`, or null for the day")
+    hours: str = Field(description="The window's hours where the place is, such as `07:00-22:00`")
+    temperature_c: TemperatureRange
+    precipitation_hours: str | None = Field(
+        description="The hours with precipitation, such as `09:00-12:00, 15:00-16:00`. Null when "
+        "none falls."
+    )
+    wind_gust_max_kmh: int | None
+    weather: str | None = Field(
+        description="The window's most severe weather in words, such as `light rain showers`"
+    )
+
+
 class ReplaceableItem(ApiModel):
     """An item of a group of things that could replace each other."""
 
@@ -136,6 +160,12 @@ class AssistantResponse(ApiModel):
         description="True when the weather tool failed for want of a location: the question "
         "named no place, and the request held none. The reply says so, and the app offers to "
         "share the location."
+    )
+    weather: list[WeatherWindow] = Field(
+        default_factory=list,
+        description="Each window of the forecast that the weather tool read in this request, "
+        "which the app shows in a line above the reply, with the credit to Open-Meteo under it. "
+        "Empty when the tool read none.",
     )
     replaceable: Replaceable | None = Field(
         default=None,

@@ -1001,6 +1001,9 @@ async def test_get_weather_at_a_named_place(
         "Riga, Latvia: 10 to 13 °C, light rain showers",
     )
     assert weather_context.trace.needs_location is False
+    # The window that the line above the reply shows, once however often the model reads it
+    await call(weather_context, "get_weather", days=["2026-10-12"], place="Riga")
+    assert weather_context.trace.weather == {("2026-10-12", None): WINDOW_OF_THE_12TH}
 
 
 async def test_get_weather_at_the_users_location_names_no_coordinate(

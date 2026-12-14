@@ -45,6 +45,7 @@ from app.assistant.schemas import (
     ReplaceableItem,
     Source,
     ToolCall,
+    WeatherWindow,
 )
 from app.assistant.summary import fold_history
 from app.assistant.tools import ToolContext, Trace, record_billed, sum_usage
@@ -339,6 +340,7 @@ async def send_message(
         tool_calls=[ToolCall.model_validate(call, from_attributes=True) for call in trace.calls],
         usage=sum_usage(trace, model.id),
         needs_location=trace.needs_location,
+        weather=[WeatherWindow.model_validate(window) for window in trace.weather.values()],
         replaceable=None if trace.replaceable is None else _replaceable(trace.replaceable),
         purchase=answer.purchase,
         open_item_id=answer.open_item,

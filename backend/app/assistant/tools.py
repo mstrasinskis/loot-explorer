@@ -136,6 +136,9 @@ class Trace:
     # True once the weather tool failed for want of a location: the question named no place,
     # and the request held none. The response tells the app, which offers to share it.
     needs_location: bool = False
+    # The windows of the forecast that the weather tool read, by their day and part, the last
+    # call's where two read the same window, which the response shows above the reply
+    weather: dict[tuple[str, str | None], dict[str, Any]] = field(default_factory=dict)
     # True once the search for replaceable things started, which runs once a request, and what
     # it found, which the response carries beside the reply
     searched: bool = False
@@ -915,6 +918,9 @@ async def _weather(
             errors.append(error)
     if len(errors) == len(dates):
         raise errors[0]
+    for window in windows:
+        if "error" not in window:
+            context.trace.weather[(window["day"], window["part"])] = window
     result = {"place": name, "timezone": forecast.timezone, "windows": windows, "source": SOURCE}
     return result, _weather_summary(name, windows)
 

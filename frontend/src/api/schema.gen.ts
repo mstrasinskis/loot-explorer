@@ -1159,6 +1159,11 @@ export interface components {
             toolCalls: components["schemas"]["ToolCall"][];
             /** @description The sum over the run's model calls and its tools' embeddings, under the chat model's name. Null when the provider billed nothing. */
             usage: components["schemas"]["Usage"] | null;
+            /**
+             * Weather
+             * @description Each window of the forecast that the weather tool read in this request, which the app shows in a line above the reply, with the credit to Open-Meteo under it. Empty when the tool read none.
+             */
+            weather?: components["schemas"]["WeatherWindow"][];
         };
         /**
          * AssistantStepEvent
@@ -2297,6 +2302,13 @@ export interface components {
              */
             title: string;
         };
+        /** TemperatureRange */
+        TemperatureRange: {
+            /** Max */
+            max: number;
+            /** Min */
+            min: number;
+        };
         /**
          * ToolCall
          * @description One call of a tool during the run.
@@ -2426,6 +2438,42 @@ export interface components {
             totalCents: number;
             /** Totaltokens */
             totalTokens: number;
+        };
+        /**
+         * WeatherWindow
+         * @description The forecast of one window that the weather tool read, as the summary of
+         *     app/assistant/weather.py gives it to the model, without what the line above the reply leaves
+         *     out.
+         */
+        WeatherWindow: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Hours
+             * @description The window's hours where the place is, such as `07:00-22:00`
+             */
+            hours: string;
+            /**
+             * Part
+             * @description `morning`, `afternoon` or `evening`, or null for the day
+             */
+            part: string | null;
+            /**
+             * Precipitationhours
+             * @description The hours with precipitation, such as `09:00-12:00, 15:00-16:00`. Null when none falls.
+             */
+            precipitationHours: string | null;
+            temperatureC: components["schemas"]["TemperatureRange"];
+            /**
+             * Weather
+             * @description The window's most severe weather in words, such as `light rain showers`
+             */
+            weather: string | null;
+            /** Windgustmaxkmh */
+            windGustMaxKmh: number | null;
         };
     };
     responses: never;

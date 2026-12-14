@@ -33,6 +33,8 @@ The reply, and under it the things it names, as photos that open their cards. Af
 
 When a question about the weather names no place, the assistant needs your location, and the button *Share my location* appears under its reply. Allow it in the browser: the chat sends "Use my location" with your position rounded to about a kilometre, and uses it for the rest of this visit. Nothing stores it. Or name a place in the question, such as a city. The forecast comes from Open-Meteo.
 
+An answer that read the forecast opens with a line of it above the reply, such as *Light rain 9:00–16:00 · 9–12 °C · gusts 6 m/s*: the weather, the hours it rains or snows, the temperatures and the strongest gust. An answer about several days has a line for each, up to three, and the reply tells the rest.
+
 ## What it knows about you
 
 The assistant reads the notes in *About you* in Settings, such as what you do, your habits and your reasons to keep things, and takes them into account where they matter, such as for what to wear. To change what it knows, edit them there.
