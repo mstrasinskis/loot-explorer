@@ -13,7 +13,7 @@ export interface ItemFields {
   functions: ItemFunction[];
   // 1 to MAX_ITEM_COLORS, each once, the dominant first
   colors: ItemColor[];
-  // Unix milliseconds, or UNKNOWN_PURCHASE_DATE_VALUE
+  // Unix milliseconds
   purchaseDate: number;
   // The price, the upkeep and the use are those of one of the item's `quantity`.
   purchasePrice: number;

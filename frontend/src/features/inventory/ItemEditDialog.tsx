@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from '../../components/ui/dialog';
 import { useAppDialog } from '../../hooks/useAppDialog';
+import { parseDateInputValue } from '../../utils/dateInputUtils';
 import { ITEM_CATEGORIES, ITEM_CATEGORY_LABELS } from '../../item/itemCategory';
 import { newFunctionDraft } from '../../item/functionDraft';
 import { MAX_ITEM_FUNCTIONS } from '../../item/itemFunction';
@@ -69,6 +70,8 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose, dism
 
   const isNameBlank = draft.name.trim() === '';
   const isQuantityInvalid = !isItemQuantityInput(draft.quantity);
+  // A cleared date input, the one way the field leaves the item without a date
+  const isDateMissing = Number.isNaN(parseDateInputValue(draft.purchaseDate));
   const hasChanges = JSON.stringify(draft) !== JSON.stringify(initialDraft);
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -222,7 +225,7 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose, dism
         <Button
           type="submit"
           data-test-id="item-edit-save-button"
-          disabled={isSaving || isNameBlank || isQuantityInvalid || !hasChanges}
+          disabled={isSaving || isNameBlank || isQuantityInvalid || isDateMissing || !hasChanges}
         >
           Save
         </Button>

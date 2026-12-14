@@ -7,7 +7,6 @@ import {
   type FunctionDraft,
 } from '../../item/functionDraft';
 import { applyNoteDrafts, buildNoteDrafts, type NoteDraft } from '../../item/noteDraft';
-import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../item/itemPurchaseDate';
 import type { Item } from '../../item/itemTypes';
 import { parseDateInputValue, toDateInputValue } from '../../utils/dateInputUtils';
 import { normalizeAnnualUpkeep } from '../../utils/itemCostUtils';
@@ -50,7 +49,6 @@ const toInput = (value: number): string => (value > 0 ? String(value) : '');
 const fromInput = (value: string): number => Number(value) || 0;
 
 export const buildItemDraft = (item: EditableItemFields): ItemDraft => {
-  const isDateUnknown = item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE;
   return {
     name: item.name,
     notes: buildNoteDrafts(item.notes),
@@ -58,7 +56,7 @@ export const buildItemDraft = (item: EditableItemFields): ItemDraft => {
     category: item.category,
     purchasePrice: toInput(item.purchasePrice),
     annualUpkeep: toInput(item.annualUpkeep),
-    purchaseDate: isDateUnknown ? '' : toDateInputValue(item.purchaseDate),
+    purchaseDate: toDateInputValue(item.purchaseDate),
     daysBetweenUses: normalizeDaysBetweenUses(item.daysBetweenUses),
     quantity: String(item.quantity),
     colors: item.colors,
@@ -67,8 +65,6 @@ export const buildItemDraft = (item: EditableItemFields): ItemDraft => {
 
 /** The draft as the fields that the API accepts, once its quantity passes isItemQuantityInput(). */
 export const applyItemDraft = (draft: ItemDraft): EditableItemFields => {
-  // An empty date input means the date is unknown.
-  const purchaseDate = parseDateInputValue(draft.purchaseDate);
   return {
     name: draft.name.trim(),
     notes: applyNoteDrafts(draft.notes),
@@ -76,7 +72,7 @@ export const applyItemDraft = (draft: ItemDraft): EditableItemFields => {
     category: draft.category,
     purchasePrice: fromInput(draft.purchasePrice),
     annualUpkeep: normalizeAnnualUpkeep(Number(draft.annualUpkeep)),
-    purchaseDate: Number.isNaN(purchaseDate) ? UNKNOWN_PURCHASE_DATE_VALUE : purchaseDate,
+    purchaseDate: parseDateInputValue(draft.purchaseDate),
     daysBetweenUses: draft.daysBetweenUses,
     quantity: Number(draft.quantity.trim()),
     colors: draft.colors,

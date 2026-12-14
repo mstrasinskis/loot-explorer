@@ -37,7 +37,7 @@
       {"text": "lets dirt fall through", "source": "recognition"}
     ],
     "colors": ["black"],
-    "purchaseDate": -1,
+    "purchaseDate": 1649505600000,
     "purchasePrice": 39,
     "annualUpkeep": 0,
     "daysBetweenUses": 1,
@@ -128,7 +128,7 @@
       {"text": "carries tools to a job", "source": "recognition"}
     ],
     "colors": ["black"],
-    "purchaseDate": -1,
+    "purchaseDate": 1529150400000,
     "purchasePrice": 32,
     "annualUpkeep": 0,
     "daysBetweenUses": 60.88,
@@ -380,7 +380,7 @@
       {"text": "serves as weekend trousers", "source": "recognition"}
     ],
     "colors": ["olive"],
-    "purchaseDate": -1,
+    "purchaseDate": 1693656000000,
     "purchasePrice": 55,
     "annualUpkeep": 0,
     "daysBetweenUses": 14,
@@ -798,7 +798,7 @@
       {"text": "carries audio too", "source": "recognition"}
     ],
     "colors": ["black"],
-    "purchaseDate": -1,
+    "purchaseDate": 1613217600000,
     "purchasePrice": 9,
     "annualUpkeep": 0,
     "daysBetweenUses": 0,
@@ -818,7 +818,7 @@
       {"text": "holds bandages and wipes", "source": "recognition"}
     ],
     "colors": ["red"],
-    "purchaseDate": -1,
+    "purchaseDate": 1667044800000,
     "purchasePrice": 20,
     "annualUpkeep": 0,
     "daysBetweenUses": 487,
@@ -1024,7 +1024,7 @@
       {"text": "heats on a gel burner", "source": "recognition"}
     ],
     "colors": ["red"],
-    "purchaseDate": -1,
+    "purchaseDate": 1576929600000,
     "purchasePrice": 0,
     "annualUpkeep": 0,
     "daysBetweenUses": 0,
@@ -1094,7 +1094,7 @@
       {"text": "marks a page", "source": "recognition"}
     ],
     "colors": ["green"],
-    "purchaseDate": -1,
+    "purchaseDate": 1722686400000,
     "purchasePrice": 25,
     "annualUpkeep": 0,
     "daysBetweenUses": 487,
@@ -1252,7 +1252,7 @@
       {"text": "turns Torx screws", "source": "recognition"}
     ],
     "colors": ["red"],
-    "purchaseDate": -1,
+    "purchaseDate": 1590235200000,
     "purchasePrice": 25,
     "annualUpkeep": 0,
     "daysBetweenUses": 60.88,
@@ -1271,7 +1271,7 @@
       {"text": "serves as a spare set", "source": "recognition"}
     ],
     "colors": ["silver"],
-    "purchaseDate": -1,
+    "purchaseDate": 1583582400000,
     "purchasePrice": 12,
     "annualUpkeep": 0,
     "daysBetweenUses": 487,

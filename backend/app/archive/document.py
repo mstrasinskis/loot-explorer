@@ -28,6 +28,9 @@ from app.schemas import StrictApiModel
 # documents before it lack (docs/adr/0044-background-blur-by-a-model-in-the-image.md).
 VERSION = 3
 READABLE_VERSIONS = (1, 2, 3)
+# The purchase date that the releases with an unknown date wrote for one, which an import reads as
+# the day the item entered its catalog
+UNKNOWN_PURCHASE_DATE = -1
 DOCUMENT_NAME = "catalog.json"
 PHOTO_FOLDER = "photos"
 MAX_ITEMS = 10_000

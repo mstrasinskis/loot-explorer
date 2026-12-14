@@ -13,7 +13,7 @@ Synthetic items for a demo account, for the smoke checks and the tests, and for 
 
 - **IDs never change.** They count up from `5eed0000-0000-4000-8000-000000000001`, and the smoke checks and the tests name the items they expect by them. A new item goes at the end with the next number. A removed item's number is never reused.
 - **Valid input:** every item passes the item API's validation, `ItemInput`, and the profile the profile API's, `ProfileInput`, because the seed loads through them. `tests/test_seed_data.py` checks this, along with the IDs, the enums, the `storedIn` references, the photos and the profile's links.
-- **Dates:** `purchaseDate` is noon UTC of the day, so the day stays the same in nearly every time zone. An unknown date is `-1`, as everywhere else.
+- **Dates:** `purchaseDate` is noon UTC of the day, so the day stays the same in nearly every time zone.
 - **Values** look like recognition output:
   - the lists of `app/catalog/fields.py`
   - `notes` of one sentence each, one to six per item, every one with the source `recognition` and no related item: what the item is, its features and what it is made of, how it is used and how it is cared for. Where the sentences do not say what the item is mostly made of, the last note does, such as "Made mostly of plastic."
@@ -33,7 +33,6 @@ IDs are shortened to their last two digits.
 | Containers | 01 wardrobe, 02 shoe rack, 03 nightstand, 04 storage box, 05 drawer organizer, 06 toolbox, 07 suitcase |
 | Stored in a container | 31 items. The suitcase 07 is itself in the wardrobe 01, one level of nesting. |
 | Near-duplicates | 13 and 14, black T-shirts. 32 and 33, USB-C cables. |
-| Unknown purchase date | 02, 06, 17, 35, 36, 45, 48, 55, 56 |
 | Never used | 35, 37, 45, 50 |
 | Annual upkeep | 08, 11, 20, 38, 39, 46, 58, 66 |
 | Fewer than three notes | 35, 36, 55, 56 |

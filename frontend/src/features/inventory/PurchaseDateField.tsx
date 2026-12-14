@@ -17,7 +17,6 @@ import {
 import { TextField } from '../../components/fields/TextField';
 
 const MODES: SegmentedOption<PurchaseDateMode>[] = [
-  { value: 'unknown', label: 'Unknown' },
   { value: 'owned-for', label: 'Roughly' },
   { value: 'date', label: 'Date' },
 ];
@@ -25,7 +24,7 @@ const MODES: SegmentedOption<PurchaseDateMode>[] = [
 const OWNED_FOR_LABELS = OWNED_FOR_PRESET_DEFINITIONS.map((preset) => preset.buttonLabel);
 
 type PurchaseDateFieldProps = {
-  // The date input's value, empty while the date is unknown
+  // The date input's value, empty while the person clears it, which the editor's save refuses
   value: string;
   onChange: (value: string) => void;
   testIdPrefix: string;
@@ -34,7 +33,7 @@ type PurchaseDateFieldProps = {
 // The mode is the field's own state, because the item stores only the date. A known date
 // therefore opens as a date, however it was entered.
 const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({ value, onChange, testIdPrefix }) => {
-  const [mode, setMode] = React.useState<PurchaseDateMode>(value ? 'date' : 'unknown');
+  const [mode, setMode] = React.useState<PurchaseDateMode>('date');
   const parsedPurchaseDate = parseDateInputValue(value);
   const selectedOwnedForPreset = Number.isNaN(parsedPurchaseDate)
     ? DEFAULT_OWNED_FOR_PRESET
@@ -56,11 +55,6 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({ value, onChange, 
       return;
     }
     setMode(nextMode);
-
-    if (nextMode === 'unknown') {
-      onChange('');
-      return;
-    }
 
     if (nextMode === 'owned-for') {
       const nextPreset = Number.isNaN(parsedPurchaseDate)
@@ -84,7 +78,7 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({ value, onChange, 
         testIdPrefix={testIdPrefix}
       />
 
-      {mode === 'unknown' ? null : mode === 'owned-for' ? (
+      {mode === 'owned-for' ? (
         <OptionSlider
           options={OWNED_FOR_LABELS}
           index={Math.max(selectedOwnedForPresetIndex, 0)}

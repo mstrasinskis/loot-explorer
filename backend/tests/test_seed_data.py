@@ -62,7 +62,6 @@ def test_stored_in_points_to_containers_without_cycles() -> None:
 def test_the_set_covers_what_later_stages_need() -> None:
     assert {item["category"] for item in ITEMS} == set(CATEGORIES)
     assert any(item["storedIn"] for item in ITEMS)
-    assert any(item["purchaseDate"] == -1 for item in ITEMS)
     assert any(item["daysBetweenUses"] == 0 for item in ITEMS)
 
 

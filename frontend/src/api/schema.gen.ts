@@ -1917,7 +1917,7 @@ export interface components {
             photoVersion: string | null;
             /**
              * Purchasedate
-             * @description Unix milliseconds, or -1 when unknown
+             * @description Unix milliseconds, when the thing was bought
              */
             purchaseDate: number;
             /**
@@ -1983,7 +1983,7 @@ export interface components {
             notes: components["schemas"]["NoteInput"][];
             /**
              * Purchasedate
-             * @description Unix milliseconds, or -1 when unknown
+             * @description Unix milliseconds, when the thing was bought
              */
             purchaseDate: number;
             /**

@@ -28,7 +28,7 @@ ITEM: dict[str, Any] = {
     "notes": [note("Natural canvas shopping tote with long handles")],
     "functions": [],
     "colors": ["beige"],
-    "purchaseDate": -1,
+    "purchaseDate": 1_714_564_800_000,
     "purchasePrice": 12,
     "annualUpkeep": 0,
     "daysBetweenUses": 7,

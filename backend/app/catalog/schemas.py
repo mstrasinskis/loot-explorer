@@ -135,7 +135,7 @@ class ItemInput(StrictApiModel):
     purchase_date: int = Field(
         ge=-MAX_SAFE_INTEGER,
         le=MAX_SAFE_INTEGER,
-        description="Unix milliseconds, or -1 when unknown",
+        description="Unix milliseconds, when the thing was bought",
     )
     purchase_price: float = Field(ge=0, description="US dollars, of one")
     annual_upkeep: float = Field(ge=0, description="US dollars a year, of one")

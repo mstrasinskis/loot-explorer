@@ -527,6 +527,20 @@ async def test_the_import_keeps_the_creation_time_but_never_one_after_it(
     assert all(before <= item["lastEditedTime"] <= after for item in items.values())
 
 
+async def test_an_unknown_purchase_date_of_an_older_release_imports_as_the_day_it_was_added(
+    api: httpx.AsyncClient,
+) -> None:
+    token = await create_account(api)
+    unknown = archive_item(name="Old lamp", purchaseDate=-1, creationTime=CREATED)
+    dated = archive_item(name="Desk lamp", purchaseDate=1_690_000_000_000)
+
+    await import_archive(api, token, archive_of(catalog(unknown, dated)))
+
+    items = {item["name"]: item for item in await list_items(api, token)}
+    assert items["Old lamp"]["purchaseDate"] == CREATED
+    assert items["Desk lamp"]["purchaseDate"] == 1_690_000_000_000
+
+
 async def test_the_import_keeps_the_quantity_and_reads_a_document_of_version_1_as_one_each(
     api: httpx.AsyncClient,
 ) -> None:

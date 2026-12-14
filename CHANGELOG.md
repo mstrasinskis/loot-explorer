@@ -4,6 +4,10 @@ What each release changes for the people who run the app and use it. The format 
 
 ## [Unreleased]
 
+### Changed
+
+- Every thing has a purchase date: the review of a photo has an *Owned* slider under the price and the use, at *Brand New* until you move it, and the editor's *Owned since* no longer offers *Unknown*. The things whose date was unknown count as bought on the day they were added, so their cards show a cost per use, and so does Before you buy. An archive of an earlier release imports its unknown dates the same way.
+
 ## [0.6.1] - 2026-12-14
 
 ### Fixed

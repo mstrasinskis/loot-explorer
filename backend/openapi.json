@@ -1974,7 +1974,7 @@
             "title": "Photoversion"
           },
           "purchaseDate": {
-            "description": "Unix milliseconds, or -1 when unknown",
+            "description": "Unix milliseconds, when the thing was bought",
             "maximum": 9007199254740991.0,
             "minimum": -9007199254740991.0,
             "title": "Purchasedate",
@@ -2138,7 +2138,7 @@
             "type": "array"
           },
           "purchaseDate": {
-            "description": "Unix milliseconds, or -1 when unknown",
+            "description": "Unix milliseconds, when the thing was bought",
             "maximum": 9007199254740991.0,
             "minimum": -9007199254740991.0,
             "title": "Purchasedate",

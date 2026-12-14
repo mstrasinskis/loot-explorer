@@ -14,7 +14,6 @@ from app.before_you_buy.agent import build_before_you_buy_model
 from app.before_you_buy.prompt import (
     BEFORE_YOU_BUY_TUNINGS,
     RULES,
-    UNKNOWN_PURCHASE_DATE,
     OwnedItem,
     age_phrase,
     build_session_prompt,
@@ -163,7 +162,6 @@ def test_cost_per_use_counts_a_year_at_least_and_needs_a_use_and_a_date() -> Non
     )
     assert round(cost_per_use(two_years, NOW) or 0, 4) == round(200 / (365.25 / 30.44 * 2), 4)
     assert cost_per_use(owned(3, "Never", days_between_uses=0), NOW) is None
-    assert cost_per_use(owned(4, "Unknown", purchase_date=UNKNOWN_PURCHASE_DATE), NOW) is None
     # Without a use in its time, it counts one use.
     yearly = owned(5, "Rare", days_between_uses=487, purchase_price=30)
     assert cost_per_use(yearly, NOW) == 30
@@ -173,7 +171,6 @@ def test_the_age_in_words() -> None:
     def ago(days: float) -> str:
         return age_phrase(unix_ms(NOW - timedelta(days=days)), NOW)
 
-    assert age_phrase(UNKNOWN_PURCHASE_DATE, NOW) == "bought on an unknown date"
     assert ago(10) == "bought less than a month ago"
     assert ago(30) == "bought 1 month ago"
     assert ago(200) == "bought 7 months ago"

@@ -305,7 +305,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
               data-test-id="item-detail-cost-per-use"
               className="font-heading text-4xl font-medium tabular-nums"
             >
-              {costPerUse === null ? '—' : <MoneyAmount usd={costPerUse} />}
+              <MoneyAmount usd={costPerUse} />
             </span>
             <span className="text-muted-foreground">per use</span>
           </p>

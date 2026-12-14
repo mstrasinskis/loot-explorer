@@ -3,6 +3,11 @@ import { Focus, ImageIcon, LoaderCircle, Pencil } from 'lucide-react';
 import { DAYS_BETWEEN_USES_OPTIONS, normalizeDaysBetweenUses } from '../../../item/daysBetweenUses';
 import { noteKey } from '../../../item/note';
 import { formatItemQuantity } from '../../../item/itemQuantity';
+import {
+  OWNED_FOR_PRESET_DEFINITIONS,
+  getOwnedForPresetForPurchaseDate,
+  getPurchaseDateTimestampForOwnedForPreset,
+} from '../../../item/itemPurchaseDate';
 import { cn } from '../../../lib/utils';
 import { formatUsd } from '../../../utils/moneyUtils';
 import { rotateBox } from '../../../utils/imageUtils';
@@ -21,6 +26,7 @@ const PRICE_STEPS = [
 ];
 const PRICE_STEP_LABELS = PRICE_STEPS.map(formatUsd);
 const USE_LABELS = DAYS_BETWEEN_USES_OPTIONS.map((option) => option.shortLabel);
+const OWNED_LABELS = OWNED_FOR_PRESET_DEFINITIONS.map((preset) => preset.buttonLabel);
 
 // A price that recognition gave between two stops, or above the last, keeps the thumb at the
 // nearest one until the slider moves.
@@ -52,9 +58,10 @@ type PendingItemRowProps = {
 /**
  * A recognized item as a row of the review: its photo, which opens the photo's editor, with its
  * quantity always in the photo's corner, which opens the item's editor, its name, notes and
- * functions, its editor and its keep switch, and under them its price and use as sliders, disabled
- * while the item is skipped. A quantity above one stands out, so that a wrong count is seen before
- * the save. From `xl` the row is a line of a table, whose header the review shows.
+ * functions, its editor and its keep switch, and under them its price, use and time owned as
+ * sliders, disabled while the item is skipped. The time owned starts at *Brand New*, the date the
+ * item gets unless the slider moves. A quantity above one stands out, so that a wrong count is seen before
+ * the save. From `2xl` the row is a line of a table, whose header the review shows.
  *
  * Where the instance blurs, a kept row's photo carries the blur's badge in its other corner,
  * pressed once the photo is blurred, and a spinner in its place while the row waits for its blur
@@ -79,20 +86,26 @@ const PendingItemRow: React.FC<PendingItemRowProps> = ({
       (option) => option.value === normalizeDaysBetweenUses(item.daysBetweenUses),
     ),
   );
+  // A date from the item's editor keeps the thumb at the nearest stop until the slider moves.
+  const ownedPreset = getOwnedForPresetForPurchaseDate(item.purchaseDate);
+  const ownedIndex = Math.max(
+    0,
+    OWNED_FOR_PRESET_DEFINITIONS.findIndex((preset) => preset.value === ownedPreset),
+  );
 
   return (
     <li
       id={`capture-card-${item.id}`}
-      className="flex flex-col gap-3 py-4 xl:flex-row xl:items-center"
+      className="flex flex-col gap-3 py-4 2xl:flex-row 2xl:items-center"
     >
-      <div className="flex items-center gap-3 xl:contents">
+      <div className="flex items-center gap-3 2xl:contents">
         <div className="relative flex shrink-0">
           <button
             type="button"
             onClick={() => setIsPhotoModalOpen(true)}
             aria-label={hasPhoto ? `Edit photo for ${item.name}` : 'Add photo'}
             className={cn(
-              'group shrink-0 overflow-hidden rounded-2xl transition-opacity duration-150 xl:rounded-lg',
+              'group shrink-0 overflow-hidden rounded-2xl transition-opacity duration-150 2xl:rounded-lg',
               item.ignored && 'opacity-50',
             )}
           >
@@ -100,10 +113,10 @@ const PendingItemRow: React.FC<PendingItemRowProps> = ({
               <img
                 src={item.croppedPhoto}
                 alt=""
-                className="size-16 object-cover transition duration-150 group-hover:brightness-95 xl:size-12"
+                className="size-16 object-cover transition duration-150 group-hover:brightness-95 2xl:size-12"
               />
             ) : (
-              <span className="flex size-16 items-center justify-center bg-muted text-muted-foreground transition-colors duration-150 group-hover:bg-accent xl:size-12">
+              <span className="flex size-16 items-center justify-center bg-muted text-muted-foreground transition-colors duration-150 group-hover:bg-accent 2xl:size-12">
                 <ImageIcon aria-hidden="true" />
               </span>
             )}
@@ -192,7 +205,7 @@ const PendingItemRow: React.FC<PendingItemRowProps> = ({
           )}
         </div>
         {/* As wide with the editor's button as without it, so that the table's columns stay. */}
-        <div className="flex shrink-0 items-center justify-end xl:order-last xl:w-22">
+        <div className="flex shrink-0 items-center justify-end 2xl:order-last 2xl:w-22">
           {!item.ignored && (
             <Button
               type="button"
@@ -214,17 +227,17 @@ const PendingItemRow: React.FC<PendingItemRowProps> = ({
           />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-x-6 lg:max-w-md lg:pl-19 xl:contents">
+      <div className="grid grid-cols-2 gap-x-6 lg:max-w-md lg:pl-19 2xl:contents">
         <OptionSlider
           options={PRICE_STEP_LABELS}
           index={nearestPriceStep(item.purchasePrice)}
           onChange={(next) => onUpdateItem(item.id, { purchasePrice: PRICE_STEPS[next] ?? 0 })}
           label={formatUsd(item.purchasePrice)}
           name={item.quantity > 1 ? 'Price each' : 'Price'}
-          nameClassName="xl:hidden"
+          nameClassName="2xl:hidden"
           ariaLabel={item.quantity > 1 ? `Price of one ${item.name}` : `Price of ${item.name}`}
           disabled={item.ignored}
-          className="xl:w-24 xl:shrink-0"
+          className="2xl:w-24 2xl:shrink-0"
           testIdPrefix={`capture-item-price-${index + 1}`}
         />
         <OptionSlider
@@ -237,11 +250,29 @@ const PendingItemRow: React.FC<PendingItemRowProps> = ({
           }
           label={USE_LABELS[useIndex] ?? 'Never'}
           name="Use"
-          nameClassName="xl:hidden"
+          nameClassName="2xl:hidden"
           ariaLabel={`How often you use ${item.name}`}
           disabled={item.ignored}
-          className="xl:w-32 xl:shrink-0"
+          className="2xl:w-32 2xl:shrink-0"
           testIdPrefix={`capture-item-use-${index + 1}`}
+        />
+        <OptionSlider
+          options={OWNED_LABELS}
+          index={ownedIndex}
+          onChange={(next) =>
+            onUpdateItem(item.id, {
+              purchaseDate: getPurchaseDateTimestampForOwnedForPreset(
+                OWNED_FOR_PRESET_DEFINITIONS[next]?.value ?? ownedPreset,
+              ),
+            })
+          }
+          label={OWNED_FOR_PRESET_DEFINITIONS[ownedIndex]?.friendlyLabel ?? 'Brand New'}
+          name="Owned"
+          nameClassName="2xl:hidden"
+          ariaLabel={`How long you have had ${item.name}`}
+          disabled={item.ignored}
+          className="col-span-2 2xl:w-36 2xl:shrink-0"
+          testIdPrefix={`capture-item-owned-${index + 1}`}
         />
       </div>
 

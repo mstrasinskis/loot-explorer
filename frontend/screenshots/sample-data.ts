@@ -36,8 +36,8 @@ type Thing = {
   category: ApiItem['category'];
   colors: ApiItem['colors'];
   price: number;
-  /** The day it was bought, or null when it is unknown. */
-  bought: string | null;
+  /** The day it was bought. */
+  bought: string;
   upkeep?: number;
   daysBetweenUses: number;
   notes: string[];
@@ -224,7 +224,7 @@ const THINGS: Thing[] = [
     category: 'accessories',
     colors: ['green', 'navy'],
     price: 45,
-    bought: null,
+    bought: '2021-11-20',
     daysBetweenUses: 7,
     notes: [
       'A long wool scarf in a green, navy and cream plaid with fringed ends.',
@@ -529,7 +529,7 @@ const CATALOG_ITEMS: ApiItem[] = THINGS.map((thing, index) => {
     })),
     functions: thing.functions.map((text) => ({ text, source: 'recognition', createdAt: created })),
     colors: thing.colors,
-    purchaseDate: thing.bought === null ? -1 : day(thing.bought),
+    purchaseDate: day(thing.bought),
     purchasePrice: thing.price,
     annualUpkeep: thing.upkeep ?? 0,
     daysBetweenUses: thing.daysBetweenUses,

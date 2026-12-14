@@ -5,7 +5,6 @@ import type { UnsavedItem } from '../../../item/itemApi';
 import type { ItemFunction } from '../../../item/itemFunction';
 import type { Note } from '../../../item/note';
 import type { Item } from '../../../item/itemTypes';
-import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../../item/itemPurchaseDate';
 import { boxInCrop, cropImages, imageSize } from '../../../utils/imageUtils';
 import type { DetectedItem } from '../recognitionApi';
 import type { PendingItem } from './types';
@@ -108,8 +107,9 @@ export const buildPendingItems = async (
       croppedPhoto: crops[index],
       photoBeforeBlur: null,
       photoBox: boxInCrop(item.box_2d, width, height),
-      // What recognition does not tell. The editor offers no container to a pending item.
-      purchaseDate: UNKNOWN_PURCHASE_DATE_VALUE,
+      // What recognition does not tell: bought now, as the row's *Owned* slider shows it until
+      // the person moves it. The editor offers no container to a pending item.
+      purchaseDate: Date.now(),
       annualUpkeep: 0,
       daysBetweenUses: DEFAULT_DAYS_BETWEEN_USES,
       storedIn: '',

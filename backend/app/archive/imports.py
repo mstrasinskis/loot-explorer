@@ -27,6 +27,7 @@ from app.archive.document import (
     DOCUMENT_NAME,
     MAX_DOCUMENT_BYTES,
     READABLE_VERSIONS,
+    UNKNOWN_PURCHASE_DATE,
     ArchiveItem,
     CatalogDocument,
     DocumentVersion,
@@ -295,10 +296,13 @@ def _item_row(
     now: int,
 ) -> dict[str, object]:
     """The row of a new item from the archive's `item`, under its new ID, without its number."""
+    creation_time = min(item.creation_time, now)
+    if item.purchase_date == UNKNOWN_PURCHASE_DATE:
+        item = item.model_copy(update={"purchase_date": creation_time})
     return {
         "account_id": account_id,
         "id": item_id,
-        "creation_time": min(item.creation_time, now),
+        "creation_time": creation_time,
         "last_edited_time": now,
         "payload": dump_content(item_content(item, [], now)),
         "stored_in": str(new_ids[uuid.UUID(item.stored_in)]) if item.stored_in else "",

@@ -1,8 +1,6 @@
-// How the editor takes the purchase date: not at all, as a time owned, or as a date. The item
-// stores only the date.
-export type PurchaseDateMode = 'unknown' | 'date' | 'owned-for';
-
-export const UNKNOWN_PURCHASE_DATE_VALUE = -1;
+// How the editor takes the purchase date: as a time owned, or as a date. The item stores only
+// the date.
+export type PurchaseDateMode = 'date' | 'owned-for';
 
 export type OwnedForPreset =
   | '0'

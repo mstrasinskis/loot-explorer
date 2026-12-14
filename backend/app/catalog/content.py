@@ -39,7 +39,7 @@ class ItemContent:
     name: str
     colors: list[Color]
     category: Category
-    # Unix milliseconds, or -1 when unknown
+    # Unix milliseconds
     purchase_date: int
     purchase_price: float
     annual_upkeep: float

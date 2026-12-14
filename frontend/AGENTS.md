@@ -81,7 +81,6 @@ For anything not listed here, read the code rather than old notes.
 - **No normalization on read:** the API validates every item it stores, so the app takes its fields as they are. The editor's `itemDraft.ts` parses its inputs with the domain helpers, such as `normalizeAnnualUpkeep` and `normalizeDaysBetweenUses`, and sends only values that the API accepts. The API's rules are in `../backend/app/catalog/fields.py`.
 - **Versioned persistence:** changing persisted settings needs a `useUserStore` version bump with a migration. `Item` changes go through the backend, whose checklist is in [backend/app/catalog/AGENTS.md](../backend/app/catalog/AGENTS.md).
 - **Pitfalls:**
-  - `purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE` (`-1`) means the date is unknown. Check for it before any date math.
   - `daysBetweenUses === 0` means the item is never used. Skip such items in cost-per-use.
   - `storedIn` must never equal the item's own ID.
 

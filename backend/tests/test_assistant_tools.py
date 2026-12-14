@@ -706,7 +706,7 @@ async def test_update_item_changes_the_named_fields_and_keeps_the_rest(
     assert (item.category, item.annual_upkeep, item.purchase_date, item.stored_in) == (
         "kitchen",
         0,
-        -1,
+        ITEM["purchaseDate"],
         "",
     )
     assert item.last_edited_time > edited_time

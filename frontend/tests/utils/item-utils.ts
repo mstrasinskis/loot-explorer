@@ -21,7 +21,8 @@ export const makeApiItem = (name: string, fields: Partial<ApiItem> = {}): ApiIte
     ],
     functions: [],
     colors: ['black'],
-    purchaseDate: -1,
+    // Local midnight, as the editor's date input writes it, so that a save sends it back as it was
+    purchaseDate: new Date(2024, 4, 1).getTime(),
     purchasePrice: 20,
     annualUpkeep: 0,
     daysBetweenUses: 7,

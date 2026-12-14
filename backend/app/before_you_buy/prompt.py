@@ -14,7 +14,6 @@ from app.decluttering.rendering import CatalogNote, frequency_phrase, render_per
 from app.llm.tuning import Tuning, tuned_for
 from app.schemas import unix_ms
 
-UNKNOWN_PURCHASE_DATE = -1
 AVERAGE_DAYS_IN_YEAR = 365.25
 _MS_PER_DAY = 86_400_000
 
@@ -56,7 +55,7 @@ class OwnedItem:
     days_between_uses: float
     purchase_price: float
     annual_upkeep: float
-    # Unix milliseconds, or -1 when unknown
+    # Unix milliseconds
     purchase_date: int
     notes: tuple[str, ...]
     # What the item can do, a short phrase each (docs/adr/0022-item-functions.md)
@@ -68,8 +67,8 @@ class OwnedItem:
 def cost_per_use(item: OwnedItem, now: datetime) -> float | None:
     """What one use has cost so far, as the frontend's calculateCostPerUse() reckons it: the
     price and the upkeep over the uses, with at least a year owned and one use. None for an item
-    that is never used or whose purchase date is unknown."""
-    if item.days_between_uses == 0 or item.purchase_date == UNKNOWN_PURCHASE_DATE:
+    that is never used."""
+    if item.days_between_uses == 0:
         return None
     days = (unix_ms(now) - item.purchase_date) / _MS_PER_DAY
     years = max(1.0, days / AVERAGE_DAYS_IN_YEAR)
@@ -79,8 +78,6 @@ def cost_per_use(item: OwnedItem, now: datetime) -> float | None:
 
 def age_phrase(purchase_date: int, now: datetime) -> str:
     """How long ago the item was bought, in words: `bought 7 months ago`."""
-    if purchase_date == UNKNOWN_PURCHASE_DATE:
-        return "bought on an unknown date"
     days = (unix_ms(now) - purchase_date) / _MS_PER_DAY
     months = round(days / (AVERAGE_DAYS_IN_YEAR / 12))
     if months < 1:

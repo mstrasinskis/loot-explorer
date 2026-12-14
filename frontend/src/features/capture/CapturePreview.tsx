@@ -642,17 +642,18 @@ const CapturePreview: React.FC = () => {
                       )}
                     </div>
                   )}
-                  {/* The table's header, from `xl`, with the widths of the rows' cells. */}
+                  {/* The table's header, from `2xl`, with the widths of the rows' cells. */}
                   <div
                     aria-hidden="true"
-                    className="hidden gap-3 pb-2 text-sm text-muted-foreground xl:flex"
+                    className="hidden gap-3 pb-2 text-sm text-muted-foreground 2xl:flex"
                   >
                     <span className="flex-1 pl-15">Item</span>
                     <span className="w-24">Price</span>
                     <span className="w-32">Use</span>
+                    <span className="w-36">Owned</span>
                     <span className="w-22 text-right">Keep</span>
                   </div>
-                  <ul className="divide-y divide-border border-t border-border lg:border-t-0 xl:border-t">
+                  <ul className="divide-y divide-border border-t border-border lg:border-t-0 2xl:border-t">
                     {pendingItems.map((item, index) => (
                       <PendingItemRow
                         key={item.id}

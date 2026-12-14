@@ -9,6 +9,7 @@ import io
 import itertools
 import json
 import logging
+import re
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -253,10 +254,12 @@ async def test_a_start_finds_the_items_near_the_thing_and_runs_the_opening_turn(
     prompt = messages[0].text
     assert prompt.startswith(RULES)
     assert "# The thing\n\n**Black rain jacket**\n\n- Category: clothing\n" in prompt
-    assert (
-        f"# What they own like it\n\n- ID {TOTE}: Canvas tote bag (bags; beige; used weekly; "
-        "bought on an unknown date for $12, upkeep $0 a year)\n  - About Canvas tote bag.\n"
-        f"- ID {WINDBREAKER}: Green windbreaker (" in prompt
+    # The age and the cost per use move with the day the test runs
+    assert re.search(
+        rf"# What they own like it\n\n- ID {TOTE}: Canvas tote bag \(bags; beige; used weekly; "
+        r"bought \d+ \w+ ago for \$12, upkeep \$0 a year; about \$\d+\.\d\d per use so far\)\n"
+        rf"  - About Canvas tote bag\.\n- ID {WINDBREAKER}: Green windbreaker \(",
+        prompt,
     )
     assert f"- ID {SHELL}: Navy shell jacket (" in prompt
     assert prompt.endswith(f"Nothing is known about the person.\n\nToday is {today()}.\n")
