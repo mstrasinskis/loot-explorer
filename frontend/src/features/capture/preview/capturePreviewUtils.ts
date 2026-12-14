@@ -40,7 +40,7 @@ export const toUnsavedItem = (item: PendingItem): UnsavedItem => ({
 
 const resolveDetectedItemNames = (
   detectedItems: DetectedItem[],
-  existingItems: Item[],
+  existingItems: Pick<Item, 'name'>[],
 ): string[] => {
   const existingNames = new Set(
     existingItems.map((existingItem) => normalizeBaseName(existingItem.name).toLowerCase()),
@@ -89,7 +89,7 @@ export const buildPendingItems = async (
   detectedItems: DetectedItem[],
   originalPhoto: string,
   // A detected item that shares a name with one of these gets a number.
-  existingItems: Item[],
+  existingItems: Pick<Item, 'name'>[],
 ): Promise<PendingItem[]> => {
   const resolvedNames = resolveDetectedItemNames(detectedItems, existingItems);
   const { width, height } = await imageSize(originalPhoto);

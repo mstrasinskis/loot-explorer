@@ -7,9 +7,11 @@ import { userMessage } from '../../api/errors';
 import { analyzeImage } from './recognitionApi';
 import {
   capturePhoto,
+  keepTakenPhoto,
   photoAsTaken,
   photoFailureAlert,
   readTakenPhoto,
+  resizeTakenPhoto,
 } from '../../utils/capturePhoto';
 import { isAboutPhoto } from '../../utils/photoErrors';
 import AppHeader from '../../components/app/AppHeader';
@@ -23,9 +25,11 @@ import type { CaptureLocationState, CaptureRecognition, PendingItem } from './pr
 import { useReviewBlur } from './preview/useReviewBlur';
 import { useBackgroundBlurOffered } from '../settings/versionApi';
 import { Button } from '../../components/ui/button';
-import { homeLocationState, routes } from '../../routes';
+import { type AddedItem, homeLocationState, routes } from '../../routes';
 import { useUserStore } from '../../store';
 import { things } from '../../utils/formatUtils';
+import { findPhotoBatch, MAX_PHOTOS } from './photoBatch';
+import { useCaptureCamera } from './useCaptureCamera';
 
 const DUPLICATE_CHECK_FAILED_MESSAGE =
   "Couldn't check whether you already have these items. You can still add them.";
@@ -36,7 +40,8 @@ const scrollBehavior = (): ScrollBehavior =>
 /**
  * The review of a photo: the photo with a marker on each recognized item, the items that the
  * catalog may hold already, a row per item with its keep switch, and the action that saves the
- * kept ones. On the desktop the photo and the rows stand side by side.
+ * kept ones. On the desktop the photo and the rows stand side by side. A capture of several photos
+ * reviews them in turn: the save of one opens the next, which was read and recognized meanwhile.
  */
 const CapturePreview: React.FC = () => {
   const navigate = useNavigate();
@@ -64,6 +69,28 @@ const CapturePreview: React.FC = () => {
   // recognition and each duplicate check. The saved items' embeddings come after the save's answer,
   // so Settings counts them and this sum does not.
   const [spentCents, setSpentCents] = useState(0);
+  // The sum as it is when a save ends, which the render that started the save cannot know
+  const spentRef = useRef(0);
+  useEffect(() => {
+    spentRef.current = spentCents;
+  });
+  // The capture's photos, while the page holds them: a reload keeps the photo under review alone.
+  const batch = findPhotoBatch(locationState?.batchId);
+  const batchId = batch?.id;
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const photoCount = batch?.files.length ?? 1;
+  const photosLeft = photoCount - photoIndex - 1;
+  // The things that the capture's earlier photos saved, which the chat shows with the last one's
+  const [savedBefore, setSavedBefore] = useState<AddedItem[]>([]);
+  // The photos read ahead, by their place in the capture, and each photo's recognition, once
+  const photosAhead = useRef(new Map<number, Promise<string>>());
+  const recognitions = useRef(new Map<string, Promise<CaptureRecognition>>());
+  // The photo under review, which an answer that arrives late must still be about
+  const currentPhoto = useRef(photoPreview);
+  useEffect(() => {
+    currentPhoto.current = photoPreview;
+  }, [photoPreview]);
+  const camera = useCaptureCamera();
   const showAiCosts = useUserStore((state) => state.showAiCosts);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   // False after an answer about the photo itself, such as personal data on it
@@ -140,7 +167,8 @@ const CapturePreview: React.FC = () => {
       hasStartedAnalysis.current = true;
       void performAnalysis(photoPreview, sourcePhoto);
     }
-  }, [photoPreview, sourcePhoto, isCatalogPending]);
+    // The photo's place too: two files of one capture may be the same photo.
+  }, [photoPreview, sourcePhoto, isCatalogPending, photoIndex]);
 
   const handleManualCapture = async () => {
     try {
@@ -153,7 +181,8 @@ const CapturePreview: React.FC = () => {
         setAnalysisError(null);
         setPendingItems([]);
         setIsEdited(false);
-        const state: CaptureLocationState = { photoPreview: newPhotoPreview };
+        currentPhoto.current = newPhotoPreview;
+        const state: CaptureLocationState = { photoPreview: newPhotoPreview, batchId };
         navigate(routes.capture, { replace: true, state });
       }
     } catch (error) {
@@ -164,8 +193,13 @@ const CapturePreview: React.FC = () => {
 
   const showRecognition = async (recognition: CaptureRecognition, originalPhoto: string) => {
     setTotalCostCents(recognition.totalCents);
+    // The things that the capture's earlier photos saved count too, before the catalog's list,
+    // which their saves refresh, has them.
     setPendingItems(
-      await buildPendingItems(recognition.items, originalPhoto, existingItemsRef.current),
+      await buildPendingItems(recognition.items, originalPhoto, [
+        ...existingItemsRef.current,
+        ...savedBefore,
+      ]),
     );
   };
 
@@ -188,7 +222,7 @@ const CapturePreview: React.FC = () => {
     answer: Pick<CaptureLocationState, 'recognition' | 'refusal'>,
   ) => {
     if (!isOpen.current) return;
-    const state: CaptureLocationState = { photoPreview: analysisPhoto, ...answer };
+    const state: CaptureLocationState = { photoPreview: analysisPhoto, batchId, ...answer };
     try {
       navigate(routes.capture, { replace: true, state });
     } catch (error) {
@@ -197,18 +231,66 @@ const CapturePreview: React.FC = () => {
     }
   };
 
+  /**
+   * A photo's recognition, a billed call, sent once: a photo read ahead has it on its way already.
+   * Its cost counts once billed, whether or not its photo comes up. A failure is sent again when
+   * asked, but an answer about the photo itself stands.
+   */
+  const recognize = (photo: string): Promise<CaptureRecognition> => {
+    const known = recognitions.current.get(photo);
+    if (known) return known;
+    const recognition = analyzeImage(photo).then(({ items, totalCents }) => {
+      setSpentCents((spent) => spent + totalCents);
+      return { items, totalCents };
+    });
+    recognitions.current.set(photo, recognition);
+    recognition.catch((error: unknown) => {
+      if (!(error instanceof Error && isAboutPhoto(error.cause))) {
+        recognitions.current.delete(photo);
+      }
+    });
+    return recognition;
+  };
+
+  /**
+   * The capture's photo at `index`, resized, read once, and its recognition sent as soon as it is
+   * read, unless the person has left the review. Null past the last photo.
+   */
+  const readAhead = (index: number): Promise<string> | null => {
+    if (!batch || index >= batch.files.length) return null;
+    const known = photosAhead.current.get(index);
+    if (known) return known;
+    const photo = resizeTakenPhoto(batch.files[index]);
+    photosAhead.current.set(index, photo);
+    photo.then(
+      (preview) => {
+        if (isOpen.current) recognize(preview).catch(() => {});
+      },
+      () => {},
+    );
+    return photo;
+  };
+
+  // The next photo is read and recognized while this one is reviewed, one photo at a time, so that
+  // it is ready when its turn comes and the requests keep within the minute's limit.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: readAhead is inline, and reads each photo once
+  useEffect(() => {
+    if (!isAnalyzing) readAhead(photoIndex + 1);
+  }, [isAnalyzing, photoIndex, batchId]);
+
   const performAnalysis = async (analysisPhoto: string, originalPhoto: string) => {
     try {
       setIsAnalyzing(true);
       setAnalysisError(null);
       setTotalCostCents(null);
 
-      const { items, totalCents } = await analyzeImage(analysisPhoto);
-      setSpentCents((spent) => spent + totalCents);
-      const recognition: CaptureRecognition = { items, totalCents };
+      const recognition = await recognize(analysisPhoto);
+      // The person went on to another photo meanwhile.
+      if (currentPhoto.current !== analysisPhoto) return;
       await showRecognition(recognition, originalPhoto);
       keepAnswer(analysisPhoto, { recognition });
     } catch (error) {
+      if (currentPhoto.current !== analysisPhoto) return;
       console.error('Analysis error:', error);
       const message = error instanceof Error ? error.message : 'Failed to analyze photo.';
       const isRefusal = error instanceof Error && isAboutPhoto(error.cause);
@@ -219,7 +301,7 @@ const CapturePreview: React.FC = () => {
       // A photo turned away is not sent again, on a load of the page either.
       if (isRefusal) keepAnswer(analysisPhoto, { refusal: message });
     } finally {
-      setIsAnalyzing(false);
+      if (currentPhoto.current === analysisPhoto) setIsAnalyzing(false);
     }
   };
 
@@ -239,22 +321,63 @@ const CapturePreview: React.FC = () => {
 
   const setKept = (id: string, kept: boolean) => updatePendingItem(id, { ignored: !kept });
 
+  /**
+   * The chat, with the things that the capture saved and what it cost. It takes the review's
+   * history entry, so that going back never shows the saved things as found ones again.
+   */
+  const finish = (saved: AddedItem[]) => {
+    navigate(routes.home, {
+      replace: true,
+      state: saved.length > 0 ? homeLocationState(saved, spentRef.current) : null,
+    });
+  };
+
+  /**
+   * The capture's next photo, in this one's place, with the things saved so far. A photo that
+   * cannot be opened is passed over with a word, and past the last the capture ends.
+   */
+  const showNextPhoto = async (saved: AddedItem[]) => {
+    setSavedBefore(saved);
+    for (let index = photoIndex + 1; batch && index < batch.files.length; index++) {
+      try {
+        const nextPhoto = await (readAhead(index) ?? Promise.reject(new Error('No such photo.')));
+        await keepTakenPhoto(batch.files[index], nextPhoto);
+        blur.stop();
+        hasStartedAnalysis.current = false;
+        currentPhoto.current = nextPhoto;
+        setIsAnalyzing(true);
+        setAnalysisError(null);
+        setCanRetryAnalysis(true);
+        setPendingItems([]);
+        setTotalCostCents(null);
+        setIsEdited(false);
+        setIsSaving(false);
+        setPhotoIndex(index);
+        window.scrollTo({ top: 0 });
+        const state: CaptureLocationState = { photoPreview: nextPhoto, batchId };
+        navigate(routes.capture, { replace: true, state });
+        return;
+      } catch (error) {
+        console.error('A photo of the capture could not be read:', error);
+        await showAlert({
+          title: `Photo ${index + 1} of ${photoCount} skipped`,
+          message: 'It could not be opened as an image.',
+          variant: 'danger',
+        });
+      }
+    }
+    finish(saved);
+  };
+
   const saveAll = async () => {
     setIsSaving(true);
+    let saved: AddedItem[];
     try {
       const itemsToSave = pendingItems.filter((item) => !item.ignored);
       for (const item of itemsToSave) {
         await saveItem({ item, photo: item.croppedPhoto, originalPhoto: item.photoBeforeBlur });
       }
-      // The chat shows the saved items when it opens. It takes the review's history entry, so that
-      // going back never shows the saved things as found ones again.
-      navigate(routes.home, {
-        replace: true,
-        state: homeLocationState(
-          itemsToSave.map(({ id, name }) => ({ id, name })),
-          spentCents,
-        ),
-      });
+      saved = [...savedBefore, ...itemsToSave.map(({ id, name }) => ({ id, name }))];
     } catch (error) {
       setIsSaving(false);
       console.error('Save error:', error);
@@ -263,11 +386,33 @@ const CapturePreview: React.FC = () => {
         message: 'The reviewed items could not be saved. Please try again.',
         variant: 'danger',
       });
+      return;
+    }
+    if (photosLeft > 0) {
+      await showNextPhoto(saved);
+    } else {
+      finish(saved);
     }
   };
 
   const cancel = async () => {
-    if (isEdited) {
+    if (photosLeft > 0 || (batch && isEdited)) {
+      const kept =
+        savedBefore.length > 0
+          ? `The ${things(savedBefore.length)} you kept stay in your catalog. `
+          : '';
+      const dropped =
+        photosLeft > 0
+          ? `Nothing from this photo or the ${photosLeft === 1 ? 'next one' : `next ${photosLeft}`} will be saved.`
+          : 'Nothing from this photo will be saved.';
+      const shouldStop = await showConfirm({
+        title: 'Stop adding from these photos?',
+        message: kept + dropped,
+        confirmLabel: 'Stop',
+        cancelLabel: 'Keep reviewing',
+      });
+      if (!shouldStop) return;
+    } else if (isEdited) {
       const shouldDiscard = await showConfirm({
         title: 'Discard this review?',
         message: 'None of these things will be saved, and your changes to them will be lost.',
@@ -276,8 +421,8 @@ const CapturePreview: React.FC = () => {
       });
       if (!shouldDiscard) return;
     }
-    // The chat takes the review's history entry, which held the photo and what was found on it.
-    navigate(routes.home, { replace: true });
+    // The capture's earlier photos saved what the chat then shows.
+    finish(savedBefore);
   };
 
   if (!photoPreview) {
@@ -286,14 +431,16 @@ const CapturePreview: React.FC = () => {
         <AppHeader title="Adding from a photo" />
         <main className="flex flex-1 flex-col">
           <p className="max-w-prose flex-1 px-6 lg:flex-none lg:px-8">
-            Take a photo of your things, and I'll find each of them on it.
+            Take a photo of your things or choose up to {MAX_PHOTOS}, and I'll find each thing on
+            them.
           </p>
           <CaptureFootBar
             onCancel={() => void cancel()}
-            action={{ label: 'Open camera', onClick: () => void handleManualCapture() }}
+            action={{ label: 'Add photos', onClick: () => void camera.takePhotos() }}
           />
         </main>
         {dialogNode}
+        {camera.dialogNode}
       </div>
     );
   }
@@ -303,7 +450,13 @@ const CapturePreview: React.FC = () => {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <AppHeader title="Reviewing a photo" />
+      <AppHeader
+        title={
+          photoCount > 1
+            ? `Reviewing photo ${photoIndex + 1} of ${photoCount}`
+            : 'Reviewing a photo'
+        }
+      />
       <main className="flex flex-1 flex-col lg:grid lg:grid-cols-2">
         <div className="flex flex-col gap-6 px-6 pb-6 lg:px-8 lg:pb-8">
           {isAnalyzing ? (
@@ -515,12 +668,22 @@ const CapturePreview: React.FC = () => {
 
           <CaptureFootBar
             onCancel={() => void cancel()}
-            action={{
-              label: isSaving ? 'Saving…' : `Keep ${things(activeItemsCount)}`,
-              onClick: () => void saveAll(),
-              // It waits for the blur of the photos, until the last is done or it is stopped.
-              disabled: activeItemsCount === 0 || isSaving || blur.isRunning,
-            }}
+            action={
+              // A photo of several with nothing to keep goes on to the next, or ends the capture.
+              batch && activeItemsCount === 0 && !isSaving
+                ? {
+                    label: photosLeft > 0 ? 'Next photo' : 'Done',
+                    onClick: () =>
+                      photosLeft > 0 ? void showNextPhoto(savedBefore) : finish(savedBefore),
+                    testId: 'capture-next-photo-button',
+                  }
+                : {
+                    label: isSaving ? 'Saving…' : `Keep ${things(activeItemsCount)}`,
+                    onClick: () => void saveAll(),
+                    // It waits for the blur of the photos, until the last is done or it is stopped.
+                    disabled: activeItemsCount === 0 || isSaving || blur.isRunning,
+                  }
+            }
             showScrollTop={isScrollTopVisible}
             onScrollTop={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}
             stickyOnDesktop

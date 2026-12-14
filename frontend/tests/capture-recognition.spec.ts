@@ -81,7 +81,7 @@ test.beforeEach(async ({ page }) => {
 
 const analyzeDemoPhoto = async (page: Page): Promise<void> => {
   await page.goto('/capture');
-  await uploadPhoto(page, page.getByRole('button', { name: 'Open camera' }), DEMO_PHOTO);
+  await uploadPhoto(page, page.getByRole('button', { name: 'Add photos' }), DEMO_PHOTO);
 };
 
 test('shows the recognized items as rows', async ({ page }) => {

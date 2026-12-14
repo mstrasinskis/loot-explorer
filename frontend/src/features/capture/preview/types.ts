@@ -36,4 +36,6 @@ export interface CaptureLocationState {
   recognition?: CaptureRecognition;
   /** The text of an answer about the photo itself, such as personal data on it. */
   refusal?: string;
+  /** The capture of several photos that this one belongs to, while the page holds them. */
+  batchId?: string;
 }

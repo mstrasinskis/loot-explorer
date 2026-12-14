@@ -254,7 +254,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 ### Photos dropped on the composer
 
 - **Why:** the composer of the desktop renders reads *Ask about your things, or drop photos here…*: a photo dropped on it starts its capture, as the camera button does ([style-guide.md](style-guide.md#home)).
-- **Where to start:** the file handling of `frontend/src/features/capture/CaptureButton.tsx`, with one photo at first, since the capture reviews one photo.
+- **Where to start:** `frontend/src/features/capture/useCaptureCamera.ts`, which starts a capture of up to ten photos from a picker, would take the dropped files in its place.
 
 ### A capture row pointing at its marker
 

@@ -73,7 +73,7 @@ test('assistant', async ({ page }, testInfo) => {
 
 test('capture', async ({ page }, testInfo) => {
   await page.goto('/capture');
-  await uploadPhoto(page, page.getByRole('button', { name: 'Open camera' }), CAPTURE_SCENE);
+  await uploadPhoto(page, page.getByRole('button', { name: 'Add photos' }), CAPTURE_SCENE);
   await expect(page.getByTestId('capture-needs-a-look')).toBeVisible();
   await shoot(page, testInfo, 'capture');
 });

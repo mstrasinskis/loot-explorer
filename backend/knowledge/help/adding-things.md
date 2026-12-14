@@ -7,7 +7,7 @@ Things come into the catalog from photos: the app recognizes the things on a pho
 
 ## Taking the photo
 
-Press the camera button at the left of the chat's message field, or the one at the top of *Your things*. On a phone it lets you take a photo or choose one from your photos: an iPhone offers *Photo Library*, *Take Photo* and *Choose Files*. On a wide screen it is the button *Add from a photo*, which picks an image file. One photo can hold many things: a flat lay of clothes, a shelf, the contents of a drawer. Spread the things out in good light, so that each one is whole.
+Press the camera button at the left of the chat's message field, or the one at the top of *Your things*. On a phone it lets you take a photo or choose photos from your library: an iPhone offers *Photo Library*, *Take Photo* and *Choose Files*. On a wide screen it is the button *Add from a photo*, which picks image files. One photo can hold many things: a flat lay of clothes, a shelf, the contents of a drawer. Spread the things out in good light, so that each one is whole.
 
 ## The recognition
 
@@ -32,6 +32,14 @@ Only what stands inside the thing's box stays sharp, so a neighbour that reaches
 ## Needs a look
 
 A thing that may already be in your catalog shows under *Needs a look*, beside the stored things it resembles, and its marker on the photo is larger. *Same one, skip it* leaves it out; *Keep both* keeps it. The app only asks: it never merges or deletes things.
+
+## Several photos at once
+
+From your library or the file picker, you can choose up to 10 photos at once. Choose more, and the app says so and takes the first 10; add the others afterwards. The review shows one photo at a time, *Reviewing photo 2 of 4* at the top, and looks at the next photo while you review this one, so it is usually ready when you get to it.
+
+*Keep N things* saves this photo's kept things and opens the next photo. A photo with nothing to keep, such as one where you switched every thing off or the AI found nothing, has *Next photo* instead, and the last photo *Done*. A file that cannot be opened as an image is skipped with a message. After the last photo, the chat shows every thing you kept from all the photos. *Cancel* stops the whole set, after asking "Stop adding from these photos?": the things you already kept stay in your catalog, and the rest is dropped.
+
+Keep the page open until you are done: loading it again keeps only the photo you are reviewing, and drops the photos after it. A thing that shows on two of the photos may not show under *Needs a look* on the second, when you get to it right after saving the first, but its name gets a number, such as "desk lamp 2".
 
 ## Keeping or cancelling
 

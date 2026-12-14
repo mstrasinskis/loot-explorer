@@ -26,23 +26,26 @@ export const photoFailureAlert = (error: unknown): AppDialogOptions =>
 let openInput: HTMLInputElement | null = null;
 
 /**
- * Take a photo through a file input, without HTTPS on the author's machine. A phone offers its own
+ * Take photos through a file input, without HTTPS on the author's machine. A phone offers its own
  * choice, which on an iPhone is *Photo Library*, *Take Photo* and *Choose Files*, and a computer
  * opens its file picker. Without `capture`, which would open the camera alone: a phone's choice
- * then has the camera and the library both. Resolves with the photo, or null when the user
- * cancels. Called in the click handler itself, so that the mobile browser allows the camera.
+ * then has the camera and the library both. With `multiple`, the library and the file picker take
+ * several photos, in the order chosen; the camera takes one. Resolves with the photos, none when
+ * the user cancels. Called in the click handler itself, so that the mobile browser allows the
+ * camera.
  */
-export const capturePhoto = (): Promise<File | null> =>
+export const pickPhotos = ({ multiple = false } = {}): Promise<File[]> =>
   new Promise((resolve, reject) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
-    const settle = (file: File | null) => {
+    input.multiple = multiple;
+    const settle = (files: File[]) => {
       if (openInput === input) openInput = null;
-      resolve(file);
+      resolve(files);
     };
-    input.onchange = () => settle(input.files?.[0] ?? null);
-    input.oncancel = () => settle(null);
+    input.onchange = () => settle(Array.from(input.files ?? []));
+    input.oncancel = () => settle([]);
     openInput = input;
     try {
       input.click();
@@ -51,6 +54,9 @@ export const capturePhoto = (): Promise<File | null> =>
       reject(error instanceof Error ? error : new Error('Could not open the camera.'));
     }
   });
+
+/** Take one photo, as `pickPhotos()` does: resolves with it, or null when the user cancels. */
+export const capturePhoto = async (): Promise<File | null> => (await pickPhotos())[0] ?? null;
 
 // The last photo taken, as taken. A history entry carries a photo resized, never as taken: WebKit
 // allows a page 64 MB of history state in all, of which going back frees nothing, so a few photos
@@ -66,6 +72,19 @@ export const readTakenPhoto = async (file: File): Promise<string> => {
   const photoPreview = await resizeImage(sourcePhoto);
   lastPhoto = { photoPreview, sourcePhoto };
   return photoPreview;
+};
+
+/**
+ * A photo resized, as `readTakenPhoto()` resizes it, without keeping it as taken: a photo of a
+ * capture that waits for its turn, since a phone's photo can weigh 17 MB, and ten as taken would
+ * hold the page's memory.
+ */
+export const resizeTakenPhoto = async (file: File): Promise<string> =>
+  resizeImage(await fileToDataUrl(file));
+
+/** Keep a photo as taken for `photoAsTaken()`, once its turn comes, under its resized photo. */
+export const keepTakenPhoto = async (file: File, photoPreview: string): Promise<void> => {
+  lastPhoto = { photoPreview, sourcePhoto: await fileToDataUrl(file) };
 };
 
 /**

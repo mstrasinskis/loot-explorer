@@ -331,7 +331,7 @@ flowchart LR
 
 ### Capture and save
 
-The backend recognizes the photo in one call, which counts identical items, such as six matching glasses, as one item with its quantity. The review shows each row's quantity on its photo, so that a wrong count is seen before the save, checks the pending items for duplicates ([Duplicate check](#duplicate-check)), and saves each accepted item with its crop, its quantity and the notes and functions that the recognition read. Its embeddings follow the commit, so a search never meets a vector of old text ([Item embeddings](#item-embeddings)).
+The backend recognizes the photo in one call, which counts identical items, such as six matching glasses, as one item with its quantity. The review shows each row's quantity on its photo, so that a wrong count is seen before the save, checks the pending items for duplicates ([Duplicate check](#duplicate-check)), and saves each accepted item with its crop, its quantity and the notes and functions that the recognition read. Its embeddings follow the commit, so a search never meets a vector of old text ([Item embeddings](#item-embeddings)). A capture takes up to ten photos and reviews them in turn, in the browser alone: while one is reviewed, the next is resized and recognized, one photo ahead, so that the requests keep within the minute's limit, and the photos wait in the page's memory, so that a reload keeps only the one under review.
 
 ```mermaid
 sequenceDiagram

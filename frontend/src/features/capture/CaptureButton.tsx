@@ -1,11 +1,7 @@
 import type React from 'react';
 import { Camera } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
-import { useAppDialog } from '../../hooks/useAppDialog';
-import { routes } from '../../routes';
-import { capturePhoto, photoFailureAlert, readTakenPhoto } from '../../utils/capturePhoto';
-import type { CaptureLocationState } from './preview/types';
+import { useCaptureCamera } from './useCaptureCamera';
 
 type CaptureButtonProps = {
   /** The composer's own by default; outlined, or heather as the main action, on a page. */
@@ -14,37 +10,22 @@ type CaptureButtonProps = {
 };
 
 /**
- * The camera, which starts a capture: it opens the camera, then the review with the photo. On the
- * phone it is an icon, and on the desktop a pill with its label. The composer has it, and the
- * catalog page.
+ * The camera, which starts a capture: it takes a photo or chooses up to ten, then opens the review
+ * with them. On the phone it is an icon, and on the desktop a pill with its label. The composer has
+ * it, and the catalog page.
  */
 const CaptureButton: React.FC<CaptureButtonProps> = ({
   variant = 'on-muted',
   testId = 'home-add-item-button',
 }) => {
-  const navigate = useNavigate();
-  const { dialogNode, showAlert } = useAppDialog();
-
-  const handleStartCapture = async () => {
-    try {
-      // Keep capture in direct click path for mobile browser camera permissions.
-      const file = await capturePhoto();
-      if (!file) return;
-
-      const state: CaptureLocationState = { photoPreview: await readTakenPhoto(file) };
-      navigate(routes.capture, { state });
-    } catch (err) {
-      console.error('Capture start error:', err);
-      void showAlert(photoFailureAlert(err));
-    }
-  };
+  const { takePhotos, dialogNode } = useCaptureCamera();
 
   return (
     <>
       <Button
         type="button"
         variant={variant}
-        onClick={handleStartCapture}
+        onClick={() => void takePhotos()}
         data-test-id={testId}
         className="w-11 px-0 lg:w-auto lg:px-4"
       >
