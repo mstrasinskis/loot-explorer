@@ -146,11 +146,11 @@ async def test_a_model_with_a_tuning_of_its_own_gets_its_rules_and_its_effort(
     assert effort(of_the_default) is None
 
 
-def test_cost_per_use_counts_a_year_at_least_and_needs_a_use_and_a_date() -> None:
+def test_cost_per_use_counts_a_year_and_a_use_at_least() -> None:
     weekly = owned(1, "Shell")
 
     # A year at least: 52 dollars over a year of weekly uses
-    assert round(cost_per_use(weekly, NOW) or 0, 4) == round(52 / (365.25 / 7), 4)
+    assert round(cost_per_use(weekly, NOW), 4) == round(52 / (365.25 / 7), 4)
     # Two years: the price and two years of upkeep over two years of monthly uses
     two_years = owned(
         2,
@@ -160,8 +160,10 @@ def test_cost_per_use_counts_a_year_at_least_and_needs_a_use_and_a_date() -> Non
         annual_upkeep=10,
         purchase_date=unix_ms(NOW - timedelta(days=730.5)),
     )
-    assert round(cost_per_use(two_years, NOW) or 0, 4) == round(200 / (365.25 / 30.44 * 2), 4)
-    assert cost_per_use(owned(3, "Never", days_between_uses=0), NOW) is None
+    assert round(cost_per_use(two_years, NOW), 4) == round(200 / (365.25 / 30.44 * 2), 4)
+    # Never used: all it has cost, the price and a year of upkeep, over the one use it counts
+    never = owned(3, "Never", days_between_uses=0, annual_upkeep=4)
+    assert cost_per_use(never, NOW) == 56
     # Without a use in its time, it counts one use.
     yearly = owned(5, "Rare", days_between_uses=487, purchase_price=30)
     assert cost_per_use(yearly, NOW) == 30

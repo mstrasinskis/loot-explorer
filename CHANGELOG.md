@@ -4,6 +4,10 @@ What each release changes for the people who run the app and use it. The format 
 
 ## [Unreleased]
 
+### Changed
+
+- A thing that is never used shows on its card all it has cost as its cost per use, its price and its upkeep so far, in place of $0. Before you buy reckons it the same way.
+
 ## [0.7.0] - 2026-12-14
 
 ### Changed

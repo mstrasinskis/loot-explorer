@@ -207,7 +207,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 - **Why:** the assistant has eight tools: five that read the catalog and the knowledge base, `search_catalog`, `list_catalog`, `summarize_catalog`, `search_knowledge_base` and `search_help`, then `get_weather` ([ADR-0018](adr/0018-open-meteo-weather.md)), `find_replaceable`, which stores the verdicts of its search ([ADR-0036](adr/0036-decluttering-in-the-chat.md)), and `update_item`, the one that changes an item. Further tools are decided once those work.
 - **Candidates:**
-  - an ownership-cost calculation, per use and per year. It must handle never-used items (`daysBetweenUses === 0`).
+  - an ownership-cost calculation, per use and per year. An item never used (`daysBetweenUses === 0`) costs per use all it has cost, as on its card.
   - an item's age in what `search_catalog` and `list_catalog` return, now that the prompt holds the date of today when the app sends it, or a tool for one item's details. Their results already hold the price, the upkeep and the usage frequency.
 - **Where to start:** after Stage 5. A new tool's account comes from the request, and one that changes the catalog follows `update_item`: only an item that a tool returned in the request, only what the user asked for, and the old value in the answer.
 
@@ -244,7 +244,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 ### Cost per use over the years
 
 - **Why:** the item renders chart the cost per use from the purchase to five years on, with its drop since the first year, *−62% since year 1*, and add two figures to the price and the upkeep, in a grid of three columns: *Spent so far* and *Uses so far* ([style-guide.md](style-guide.md#the-item)). All of it comes from the item's price, upkeep, purchase date and days between uses, so the API needs no change.
-- **Where to start:** `calculateCostPerUse` in `frontend/src/utils/itemCostUtils.ts`, for each year of ownership. An item never used (`daysBetweenUses === 0`) has no cost per use. *Uses so far* is an estimate from the frequency, shown with `~`, until [Records of individual uses](#records-of-individual-uses) gives a count.
+- **Where to start:** `calculateCostPerUse` in `frontend/src/utils/itemCostUtils.ts`, for each year of ownership. An item never used (`daysBetweenUses === 0`) costs per use all it has cost so far, and its line stays flat. *Uses so far* is an estimate from the frequency, shown with `~`, until [Records of individual uses](#records-of-individual-uses) gives a count.
 
 ### A question scoped to an item
 

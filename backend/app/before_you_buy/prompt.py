@@ -64,15 +64,16 @@ class OwnedItem:
     quantity: int = 1
 
 
-def cost_per_use(item: OwnedItem, now: datetime) -> float | None:
+def cost_per_use(item: OwnedItem, now: datetime) -> float:
     """What one use has cost so far, as the frontend's calculateCostPerUse() reckons it: the
-    price and the upkeep over the uses, with at least a year owned and one use. None for an item
-    that is never used."""
-    if item.days_between_uses == 0:
-        return None
+    price and the upkeep over the uses, with at least a year owned and one use, so that an item
+    that is never used costs all it has cost so far."""
     days = (unix_ms(now) - item.purchase_date) / _MS_PER_DAY
     years = max(1.0, days / AVERAGE_DAYS_IN_YEAR)
-    uses = max(1.0, AVERAGE_DAYS_IN_YEAR / item.days_between_uses * years)
+    yearly_uses = (
+        0 if item.days_between_uses == 0 else AVERAGE_DAYS_IN_YEAR / item.days_between_uses
+    )
+    uses = max(1.0, yearly_uses * years)
     return (item.purchase_price + item.annual_upkeep * years) / uses
 
 
@@ -101,9 +102,7 @@ def _owned_summary(item: OwnedItem, now: datetime) -> str:
         f"{age_phrase(item.purchase_date, now)} for ${item.purchase_price:g}{each}, "
         f"upkeep ${item.annual_upkeep:g} a year{each}"
     )
-    cost = cost_per_use(item, now)
-    if cost is not None:
-        parts.append(f"about ${cost:.2f} per use so far")
+    parts.append(f"about ${cost_per_use(item, now):.2f} per use so far")
     return "; ".join(part for part in parts if part)
 
 

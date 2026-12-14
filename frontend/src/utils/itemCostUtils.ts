@@ -33,8 +33,8 @@ const calculateYearsOwned = (purchaseDate: number, now: number = Date.now()): nu
 };
 
 /**
- * The cost of one use, 0 for an item that is never used. The number of uses depends on how long
- * the item has been owned, at least a year.
+ * The cost of one use. The number of uses depends on how long the item has been owned, at least a
+ * year, and is one at least, so an item that is never used costs all it has cost so far.
  */
 export const calculateCostPerUse = (
   purchasePrice: number,
@@ -44,11 +44,10 @@ export const calculateCostPerUse = (
   now: number = Date.now(),
 ): number => {
   const normalizedDays = normalizeDaysBetweenUses(daysBetweenUses);
-  if (normalizedDays === 0) return 0;
   const safePrice = Math.max(0, sanitizeFiniteNumber(purchasePrice, 0));
   const safeAnnualUpkeep = normalizeAnnualUpkeep(annualUpkeep);
   const yearsOwned = calculateYearsOwned(purchaseDate, now);
-  const annualUseCount = AVERAGE_DAYS_IN_YEAR / normalizedDays;
+  const annualUseCount = normalizedDays === 0 ? 0 : AVERAGE_DAYS_IN_YEAR / normalizedDays;
   const totalUses = Math.max(MIN_USES_FOR_COST_PER_USE, annualUseCount * yearsOwned);
 
   return (safePrice + safeAnnualUpkeep * yearsOwned) / totalUses;
