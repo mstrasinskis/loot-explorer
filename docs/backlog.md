@@ -246,10 +246,10 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **Why:** the item renders chart the cost per use from the purchase to five years on, with its drop since the first year, *−62% since year 1*, and add two figures to the price and the upkeep, in a grid of three columns: *Spent so far* and *Uses so far* ([style-guide.md](style-guide.md#the-item)). All of it comes from the item's price, upkeep, purchase date and days between uses, so the API needs no change.
 - **Where to start:** `calculateCostPerUse` in `frontend/src/utils/itemCostUtils.ts`, for each year of ownership. An unknown purchase date (`-1`) has no curve, and an item never used (`daysBetweenUses === 0`) has no cost per use. *Uses so far* is an estimate from the frequency, shown with `~`, until [Records of individual uses](#records-of-individual-uses) gives a count.
 
-### Ask about an item
+### A question scoped to an item
 
-- **Why:** the item renders make *Ask about it* the item's main action, the heather button at the foot before *Edit* and *Delete*, and on the desktop the composer reads *Ask about the yellow rain jacket…* while the item is open: a question about one item, without naming it ([style-guide.md](style-guide.md#the-item)). Until then the foot holds no heather button.
-- **Where to start:** the simplest form puts the question to the chat with the item's name in it. A scoped form sends the item's handle with the request, so that the tools start from it ([ADR-0019](adr/0019-item-handles.md)).
+- **Why:** *Ask about it* on the item's card starts the chat's message with the item's name, and the model finds the item by it. A name that two items share, such as two kettles, leaves the model to ask which. The item renders show the composer reading *Ask about the yellow rain jacket…* while the item is open: a question about one item, without naming it ([style-guide.md](style-guide.md#the-item)).
+- **Where to start:** send the item's handle with the request, so that the tools start from it ([ADR-0019](adr/0019-item-handles.md)).
 
 ### Photos dropped on the composer
 

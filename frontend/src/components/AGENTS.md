@@ -6,7 +6,7 @@ The code map of `src/components/`, and the rules of its components. [frontend/AG
 
 - `app/`: the app shell.
   - `AppHeader`: the logo, the page's name and the ⋮ menu. The menu's items unmount when it closes, so the header itself holds `useBeforeYouBuyCamera()` and `useClearConversation()`, whose dialogs must outlive the menu. `useHideOnScroll()` in `src/hooks/` hides it while the person scrolls down, and ignores the page's own scrolls.
-  - `Composer`: the chat's message field, with the dictation of `src/features/dictation/`. While `busy` it holds the send and a new dictation, and keeps the text editable.
+  - `Composer`: the chat's message field, with the dictation of `src/features/dictation/`. While `busy` it holds the send and a new dictation, and keeps the text editable. A new `focusRequest` focuses the text with the caret at its end.
   - `AppDialog`, the dialogs of `useAppDialog()`, `LoadError`, a failed load with its retry, and the small parts: `ContentSection`, `BackLinkButton` and `Logo`.
 - `fields/`: the reusable form fields. `OptionSlider` is built on Radix's slider, because shadcn's thumb takes no accessible name or value text. `TextListField`'s rows have stable keys, so a row keeps its input when the rows before it go.
 - `ui/`: the shadcn primitives that the app renders. One that nothing renders is deleted, and `npx shadcn add` brings it back.

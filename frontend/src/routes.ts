@@ -49,3 +49,28 @@ export const readAddedItems = (
       : [];
   return { items, costCents: typeof costCents === 'number' ? costCents : null };
 };
+
+/**
+ * What *Ask about it* on an item's card adds to `location.state`: the item's name, which the
+ * chat's message then starts with, beside what the state already held, such as the items to page
+ * through.
+ */
+export type AskAboutState = { askAbout: string };
+
+export const askAboutState = (name: string, state: unknown): AskAboutState => ({
+  ...(typeof state === 'object' && state !== null ? state : {}),
+  askAbout: name,
+});
+
+/** The item's name that *Ask about it* left in `location.state`, or null. */
+export const readAskAbout = (state: unknown): string | null => {
+  const name = (state as Partial<AskAboutState> | null | undefined)?.askAbout;
+  return typeof name === 'string' ? name : null;
+};
+
+/** `location.state` without what *Ask about it* added. */
+export const withoutAskAbout = (state: unknown): unknown => {
+  if (typeof state !== 'object' || state === null || !('askAbout' in state)) return state;
+  const { askAbout: _, ...rest } = state as AskAboutState;
+  return Object.keys(rest).length > 0 ? rest : null;
+};

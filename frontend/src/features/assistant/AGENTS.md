@@ -6,6 +6,7 @@ The code map of `src/features/assistant/`. [frontend/AGENTS.md](../../../AGENTS.
 
 - `AssistantChat.tsx`: the chat on `/`.
   - The conversation is the server's, from `GET /api/assistant/messages` through `useConversation()` in `assistantApi.ts`, so a reload shows it on every device. Nothing is sent before it has loaded, because the server puts it before each message.
+  - A location whose state carries a name from *Ask about it* (`readAskAbout()`) starts the draft with it and a colon, once, focuses the field with `Composer`'s `focusRequest`, and replaces the entry without it (`withoutAskAbout()`), so a reload starts no message.
   - Each message goes alone through `sendMessage()`, under an ID that the chat makes. A retry sends the failed message again under the same ID, so an answer that the server stored meanwhile comes back without another run.
   - `appendExchange()` puts the answered exchange in the query's cache, trimmed to the 40 that the server keeps. The server folds older exchanges into its summary after an answer, so a reload may show fewer.
   - The send is a mutation under `SEND_MUTATION_KEY`. The `onSuccess` in its options, which appends the exchange and calls `invalidateItems()` after a successful `update_item`, runs wherever the person is. The chat reads the latest send through `useMutationState()`, so a chat opened again during or after a run shows its message, steps, progress and retry. The steps and the progress live in `assistantRun.ts`, a zustand store in memory, under the message's ID.

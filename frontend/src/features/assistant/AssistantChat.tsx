@@ -13,7 +13,13 @@ import LoadError from '../../components/app/LoadError';
 import { Button } from '../../components/ui/button';
 import { invalidateItems, useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
-import { itemLocationState, readAddedItems, routes } from '../../routes';
+import {
+  itemLocationState,
+  readAddedItems,
+  readAskAbout,
+  routes,
+  withoutAskAbout,
+} from '../../routes';
 import { useStartSession as useBeforeYouBuySession } from '../beforeYouBuy/beforeYouBuyApi';
 import CaptureButton from '../capture/CaptureButton';
 import {
@@ -83,6 +89,8 @@ const AssistantChat: React.FC = () => {
     readAddedItems(routerLocation.state),
   );
   const [draft, setDraft] = useState('');
+  // Raised by *Ask about it*, which puts the item's name in the message
+  const [focusRequest, setFocusRequest] = useState(0);
   // The person's location, once they shared it in this conversation. Every later request carries it.
   const [location, setLocation] = useState<Location | null>(null);
   const [locating, setLocating] = useState(false);
@@ -166,6 +174,20 @@ const AssistantChat: React.FC = () => {
       navigate(routerLocation.pathname, { replace: true, state: null });
     }
   }, []);
+
+  // *Ask about it* on an item's card starts the message with the item's name, and the state lets
+  // go of it, so that a reload starts no message.
+  const askAbout = readAskAbout(routerLocation.state);
+  useEffect(() => {
+    if (askAbout === null) return;
+    const start = `${askAbout}: `;
+    setDraft((current) => (current.startsWith(start) ? current : start + current));
+    setFocusRequest((request) => request + 1);
+    navigate(routerLocation.pathname, {
+      replace: true,
+      state: withoutAskAbout(routerLocation.state),
+    });
+  }, [askAbout, navigate, routerLocation.pathname, routerLocation.state]);
 
   // The stored conversation, with the saved items between the exchanges that were there when the
   // chat opened and those sent since, then the message on its way, or the one whose request failed
@@ -414,6 +436,7 @@ const AssistantChat: React.FC = () => {
         leading={<CaptureButton />}
         inputTestId="assistant-input"
         sendTestId="assistant-send"
+        focusRequest={focusRequest}
         className="sticky bottom-0 bg-background pb-4"
       />
       {/* The foot of the page, which a new turn scrolls to, so that the composer stays under it. */}

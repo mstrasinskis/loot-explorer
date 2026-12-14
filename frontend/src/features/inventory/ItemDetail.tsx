@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { ImageIcon, Pencil, Trash2 } from 'lucide-react';
 import { getDaysBetweenUsesLabel } from '../../item/daysBetweenUses';
 import { ITEM_CATEGORY_LABELS } from '../../item/itemCategory';
@@ -15,6 +16,8 @@ import {
   useSaveItemWithPhoto,
 } from '../../item/itemQueries';
 import { useAppDialog } from '../../hooks/useAppDialog';
+import { useIsDesktop } from '../../hooks/useIsDesktop';
+import { askAboutState, routes } from '../../routes';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { MoneyAmount } from '../../components/MoneyAmount';
 import { Badge } from '../../components/ui/badge';
@@ -63,6 +66,21 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
   const { data: catalog } = useAllItems();
   const { mutateAsync: saveItem } = useSaveItemWithPhoto();
   const { mutateAsync: deleteItem } = useDeleteItem();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const isDesktop = useIsDesktop();
+  // The chat's item, which on the desktop stands in a panel beside the chat
+  const besideTheChat = useMatch(routes.item(':id')) !== null && isDesktop;
+
+  // The chat's message starts with the item's name: beside the chat the item stays open, and
+  // elsewhere the chat replaces it, so that going back opens it again.
+  const askAbout = (name: string) => {
+    if (besideTheChat) {
+      navigate(location.pathname, { replace: true, state: askAboutState(name, location.state) });
+    } else {
+      navigate(routes.home, { state: askAboutState(name, null) });
+    }
+  };
 
   const { dialogNode, showAlert, showConfirm } = useAppDialog();
 
@@ -340,6 +358,15 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
       </div>
 
       <div className="flex shrink-0 justify-end gap-2 px-6 pt-2 pb-6">
+        <Button
+          type="button"
+          variant="heather"
+          data-test-id="item-detail-ask-button"
+          onClick={() => askAbout(item.name)}
+          className="flex-1"
+        >
+          Ask about it
+        </Button>
         {/* A round icon button on the phone, a pill with its label on the desktop. */}
         <Button
           type="button"

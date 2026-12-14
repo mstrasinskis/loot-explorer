@@ -27,6 +27,8 @@ type ComposerProps = {
   inputTestId: string;
   sendTestId: string;
   className?: string;
+  /** Focuses the text, with the caret at its end, each time it changes. */
+  focusRequest?: number;
 };
 
 /**
@@ -46,6 +48,7 @@ const Composer: React.FC<ComposerProps> = ({
   inputTestId,
   sendTestId,
   className,
+  focusRequest,
 }) => {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [multiline, setMultiline] = useState(false);
@@ -67,6 +70,13 @@ const Composer: React.FC<ComposerProps> = ({
     observer.observe(input);
     return () => observer.disconnect();
   }, []);
+
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!focusRequest || input === null) return;
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }, [focusRequest]);
 
   const send = () => {
     if (busy) return;

@@ -19,7 +19,7 @@ Loot Explorer is a personal inventory. You photograph your belongings, the app r
 
 The assistant can find, list and sum up your things; give advice on looking after belongings; read the weather for what to wear; find the things that could replace each other, in the whole catalog or in the part you want to declutter; look up what you own like a thing you are thinking of buying and offer to think it over; open a thing's card; change a thing's name, category, colors, price, upkeep, usage frequency or quantity when you ask; and explain the app. It answers in your language.
 
-It cannot add things, delete a thing, mark a thing, or change its notes, its functions, its photo or its purchase date. The card does these: open the thing from *Your things*, or ask the assistant to open it, then use *Edit*, the buttons *Loved* and *Rethink*, or the bin.
+It cannot add things, delete a thing, mark a thing, or change its notes, its functions, its photo or its purchase date. The card does these: open the thing from *Your things*, or ask the assistant to open it, then use *Edit*, the buttons *Loved* and *Rethink*, or the bin. *Ask about it* on the card starts a question about the thing in the chat.
 
 ## The menu
 
