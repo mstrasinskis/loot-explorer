@@ -4,6 +4,8 @@ What each release changes for the people who run the app and use it. The format 
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-14
+
 ### Fixed
 
 - Adding several photos from an iPhone's library reviewed only the first: the large photos of a library took the page past Safari's memory while the things on them were cut out, and Safari loaded the page anew, which keeps only the photo under review. The things are now cut from each photo with a fraction of that memory, a photo is kept at no more than 4096 pixels a side, and if the page reloads all the same, the review says "Only this photo is left".
