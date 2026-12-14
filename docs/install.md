@@ -32,12 +32,12 @@ You need two files from the app's repository, `compose.yaml` and `.env.example`,
   cd loot-explorer
   ```
 
-- **Or the two files alone,** once a release has published the image. They are at the release's tag; take those of the latest release from the [releases](https://github.com/mstrasinskis/loot-explorer/releases), here `v0.4.0`:
+- **Or the two files alone,** once a release has published the image. They are at the release's tag; take those of the latest release from the [releases](https://github.com/mstrasinskis/loot-explorer/releases), here `v0.5.0`:
 
   ```bash
   mkdir loot-explorer && cd loot-explorer
-  curl -fsSLO https://raw.githubusercontent.com/mstrasinskis/loot-explorer/v0.4.0/compose.yaml
-  curl -fsSLO https://raw.githubusercontent.com/mstrasinskis/loot-explorer/v0.4.0/.env.example
+  curl -fsSLO https://raw.githubusercontent.com/mstrasinskis/loot-explorer/v0.5.0/compose.yaml
+  curl -fsSLO https://raw.githubusercontent.com/mstrasinskis/loot-explorer/v0.5.0/.env.example
   ```
 
 Copy `.env.example` to `.env`, which holds the instance's settings, and keep it to yourself:
@@ -60,7 +60,7 @@ and open <http://localhost:8000>. The first start creates the database, embeds t
 What `compose.yaml` does:
 
 - **It runs one container,** `loot-explorer`, on port 8000 of the machine itself, restarted unless you stop it, with its settings from `.env` and its data in `data/` beside the file: the database, `loot-explorer.db`, and the photos. It holds every catalog in the clear ([Keep the data safe](#keep-the-data-safe)). The start gives `data/` to the user with the ID 1000, the first user of most Linux systems; where you are another user, copy or delete it with `sudo`.
-- **It names the published image,** `ghcr.io/mstrasinskis/loot-explorer` ([its page](https://github.com/mstrasinskis/loot-explorer/pkgs/container/loot-explorer)), with the tag of its version's line, such as `0.4`, and pulls it when the machine has no image of that tag. The release signs where the image comes from, which [GitHub's command line](https://cli.github.com/) checks: `gh attestation verify oci://ghcr.io/mstrasinskis/loot-explorer:0.4 --repo mstrasinskis/loot-explorer` says whether this repository's release workflow built it.
+- **It names the published image,** `ghcr.io/mstrasinskis/loot-explorer` ([its page](https://github.com/mstrasinskis/loot-explorer/pkgs/container/loot-explorer)), with the tag of its version's line, such as `0.5`, and pulls it when the machine has no image of that tag. The release signs where the image comes from, which [GitHub's command line](https://cli.github.com/) checks: `gh attestation verify oci://ghcr.io/mstrasinskis/loot-explorer:0.5 --repo mstrasinskis/loot-explorer` says whether this repository's release workflow built it.
 - **It builds the image from the source beside it** when the registry has none of that tag, which takes some minutes the first time. With the two files alone, there is nothing to build from, so they need the published image.
 - **It starts the image it has.** `docker compose pull` takes the newer image of the line, and `docker compose up -d` then starts it ([running.md](running.md#upgrading)). `docker compose up -d --build` builds the clone's source in its place.
 
@@ -160,7 +160,7 @@ The steps below follow each host's documentation; nobody has run the app on any 
 
 On [Render](https://render.com/docs), create a web service from an existing image:
 
-1. *New*, then *Web Service*, then *Existing Image*, with `ghcr.io/mstrasinskis/loot-explorer:0.4` as the *Image URL* and no *Credential*.
+1. *New*, then *Web Service*, then *Existing Image*, with `ghcr.io/mstrasinskis/loot-explorer:0.5` as the *Image URL* and no *Credential*.
 2. Choose a paid instance type: only those can have a disk. With the background blur, the app needs 1 GB, and the instance that has it is the 2 GB one, at $25 a month. On the 512 MB one, at $7, add `BACKGROUND_BLUR_MODEL=off` in the next step, or the system stops the model in the middle of a photo.
 3. Add a [disk](https://render.com/docs/disks) with the mount path `/data`.
 4. Add the settings as environment variables. Render sets `PORT` itself, and the image listens on it.
@@ -170,7 +170,7 @@ Render takes a snapshot of the disk every day and keeps it seven days. It does n
 
 ### Railway
 
-On [Railway](https://docs.railway.com/), create a service from a *Docker Image*, `ghcr.io/mstrasinskis/loot-explorer:0.4`, then:
+On [Railway](https://docs.railway.com/), create a service from a *Docker Image*, `ghcr.io/mstrasinskis/loot-explorer:0.5`, then:
 
 1. Attach a [volume](https://docs.railway.com/volumes) to it with the mount path `/data`.
 2. Add the settings above as the service's *Variables*, and `PORT=8000`, so that the port the image listens on is the one you give the domain.
@@ -198,7 +198,7 @@ app = "my-loot-explorer"
 primary_region = "ams"
 
 [build]
-  image = "ghcr.io/mstrasinskis/loot-explorer:0.4"
+  image = "ghcr.io/mstrasinskis/loot-explorer:0.5"
 
 [env]
   BASE_URL = "https://my-loot-explorer.fly.dev"
