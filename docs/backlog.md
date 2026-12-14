@@ -378,11 +378,6 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **Why:** there are no data migrations for now. A schema migration carries what a new column needs, and rows that a change leaves outside the model, such as items holding a value that left a list, are deleted, or the database recreated, in the author's environments, which hold seed and demo data. An account with such a row fails `GET /api/items`. The migration that drops `decluttering_sessions` and `trials` drops their rows with it, and the notes with the source `decluttering` stay ([ADR-0036](adr/0036-decluttering-in-the-chat.md)).
 - **Where to start:** once a catalog is worth keeping, a value leaving a list gets a data migration that rewrites the rows holding it, in the same commit. Embedding those items again is optional: only the writers compare the text hash, and `app/search/backfill.py` renews a stale embedding, one account at a time with its token.
 
-### The open findings of the security review
-
-- **Why:** the review of 2026-10-20 fixed what it confirmed within its scope, and left the findings O-1 to O-9 in [security-review.md](security-review.md#open-findings), of which one stays open, O-3: SR-11 closes O-5, SR-12 what O-4 left open, whose rest the author accepted, SR-13 closes O-6, SR-14 what O-8 left open, whose rest the author accepted, SR-15 closes O-7, the rewrite of the history O-9, the author accepted O-1, a day's spending, which the key's credit limit at OpenRouter caps ([Abuse and spending limits](#abuse-and-spending-limits)), and O-2 is withdrawn. O-3 blocks nothing.
-- **O-3** needs a paid check with an injection case on every change of a prompt or a model. The assistant checks held one, an item whose notes carry an instruction (`git show d324829:backend/evals/assistant/cases.json`); the smoke checks have none.
-
 ## Repository hygiene
 
 ### Secret scanning
