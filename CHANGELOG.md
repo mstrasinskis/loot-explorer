@@ -4,6 +4,8 @@ What each release changes for the people who run the app and use it. The format 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
 ### Upgrading
 
 - **The instance needs 1 GB of memory, or `BACKGROUND_BLUR_MODEL=off`.** *Blur background* runs a model inside the image, which holds about 0.6 GB beside the server's 0.16 GB while it works and frees it a minute after. On a host or a machine with 512 MB, such as Render's 512 MB instance or Railway's *Free*, set `BACKGROUND_BLUR_MODEL=off`, which hides the buttons; `isnet-1024` needs 1.5 GB ([settings.md](docs/settings.md#the-background-blur)). The image is about 250 MB larger, with the model and its runtime.
